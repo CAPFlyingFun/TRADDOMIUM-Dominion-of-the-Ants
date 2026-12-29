@@ -1,5 +1,5 @@
 land,animal,perHectare,speed,stopsOf30,within5m,minutesToOneWithin30cm,minutesToOneAfterHer,minutesToOneThatStrikes
-grassland,jumping-spider,500,10,0,4.6,5,6.7,25
-grassland,jumping-spider,500,10,10,4.6,6.9,9.1,17.1
-forest,stag-beetle,320,10,0,2.9,7.7,,
-forest,stag-beetle,320,10,10,2.9,10.9,600,600
+grassland,jumping-spider,120,10,0,1.5,21.4,28.6,60
+grassland,jumping-spider,120,10,10,1.5,31.6,42.9,150
+forest,stag-beetle,35,10,0,0.5,54.5,,
+forest,stag-beetle,35,10,10,0.4,75,,

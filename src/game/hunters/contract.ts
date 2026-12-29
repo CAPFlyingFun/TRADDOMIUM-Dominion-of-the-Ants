@@ -26,9 +26,13 @@ export type HunterKey = 'jumping-spider' | 'stag-beetle';
  * `dies` · `lies` dead · `sleeps` knocked out (step 9).
  * The spider: `creeps` nearer, low · `crouches` and is about to leap · `leaps` · `lands` · `bites`.
  * The beetle: `rears`, jaws wide, and is about to charge · `charges` head low · `clamps` its jaws on somebody · `tosses` her away.
+ * The wolf spider: `creeps` nearer · `rears`, four legs up, and is about to charge · `charges` · `grabs` somebody with her front legs · `bites`.
+ * The cane spider: `creeps` nearer · `flattens` herself, gets up high, and is about to dart · `darts` · `grabs` · `bites`.
+ * The ant-mimic: `creeps` nearer · `crouches`, her feelers down and her abdomen up, and is about to lunge · `lunges` along the ground · `bites`.
  */
 export type Act =
-  | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps';
+  | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps'
+  | 'grabs' | 'flattens' | 'darts' | 'lunges';
 
 /** One of them, as the mind has it now. The same object from frame to frame. */
 export interface Moved {

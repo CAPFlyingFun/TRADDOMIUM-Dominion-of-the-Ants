@@ -8,10 +8,10 @@ import type { Mood } from './prey';
 import type { Quarry } from './quarry';
 
 /**
- * Why anybody would go for it. `called`: she has called for help. `attacked`: it goes for her. `hers`: she bites it herself. `ordered`: she has told somebody to. `prowls`: one of hers looks for trouble.
+ * Why anybody would go for it. `called`: she has called for help. `attacked`: it goes for her. `hers`: she bites it herself. `ordered`: she has told somebody to. `prowls`: one of hers looks for trouble. `struck`: it has struck one of the nest.
  * What weighs most counts, in that order; who goes for what is said in `orders/rules.ts`.
  */
-export type Cause = 'called' | 'attacked' | 'hers' | 'ordered' | 'prowls';
+export type Cause = 'called' | 'attacked' | 'hers' | 'ordered' | 'prowls' | 'struck';
 
 /** There as long as there is something to bite: what she fights, or the animal somebody has called about, whether anybody has bitten it yet or not. */
 export interface Hunt {

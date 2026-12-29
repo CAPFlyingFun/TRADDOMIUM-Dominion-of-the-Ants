@@ -12,7 +12,7 @@ import { CombinedSurface, type Solid, type SurfaceWorld } from '../../src/game/g
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { ThingMaker } from '../../src/game/ground/things';
 import type { Act, HunterKey } from '../../src/game/hunters/contract';
-import type { Around, Bar, Blow, HunterSeat, Somebody } from '../../src/game/hunters/mind/contract';
+import type { Around, Bar, Blow, HunterSeat, SeatNow, Somebody } from '../../src/game/hunters/mind/contract';
 import { mindOf } from '../../src/game/hunters/mind/make';
 import type { Mind } from '../../src/game/hunters/mind/Mind';
 import { set, v3 } from '../../src/game/vec';
@@ -53,20 +53,24 @@ export const at = (x: number, z: number): WorldPoint => world(OX + x, OZ + z);
 export const handMade = (solids: readonly Solid[] = [], ground: (x: number, z: number) => number = () => 0, water: (x: number, z: number) => number | null = () => null): SurfaceWorld =>
   new CombinedSurface({ heightAt: (p) => ground(p.wx - OX, p.wz - OZ) }, { solidsNear: () => solids }, (p) => water(p.wx - OX, p.wz - OZ));
 
+/** Hungry, but no more than that: neither speaks for beginning with somebody nor against it. */
+export const HUNGRY = 0.5;
 export const seatOf = (species: HunterKey, place: WorldPoint, n = 0, size = 1): HunterSeat => {
   const { health = 1, stamina = 1, bite = 1 } = statsOf({ species, level: 1, size, wild: {} });
-  return { name: `i:${species}:${n}.0.0`, species, size, at: place, stats: { health, stamina, bite } };
+  return { name: `i:${species}:${n}.0.0`, species, size, at: place, stats: { health, stamina, bite }, now: { at: place, hunger: HUNGRY } };
 };
 
 export type Told = { -readonly [K in keyof Somebody]: Somebody[K] };
 /** Somebody who stands there, a grown Worker unless something else is said. */
 export const somebody = (name: string, place: WorldPoint, more: Partial<Somebody> = {}): Told =>
-  ({ name, at: place, height: 0, going: v3(), faces: v3(0, 0, 1), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null, ...more });
+  ({ name, what: 'ant', at: place, height: 0, going: v3(), faces: v3(0, 0, 1), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null, ...more });
 
 export const around = (ground: SurfaceWorld, all: readonly Somebody[] = [], light = 1): Around => ({ all, light, ground, temper: 100 });
 
 export const SPIDER: HunterKey = 'jumping-spider', BEETLE: HunterKey = 'stag-beetle';
 export const BOTH = [SPIDER, BEETLE] as const;
+/** So light it is when one of these is about. */
+export const lightFor = (species: HunterKey): number => (species === BEETLE ? 0 : 1);
 
 export interface StageOptions {
   readonly ground?: SurfaceWorld;
@@ -75,6 +79,14 @@ export interface StageOptions {
   /** Another one of the same species: it does other things by chance. */
   readonly n?: number;
   readonly home?: WorldPoint;
+  /** 0 full .. 1 starving. */
+  readonly hunger?: number;
+  /** Its own place is so far to the west of where it begins, cm. */
+  readonly away?: number;
+  /** What else is known of it as it wakes up. */
+  readonly now?: Partial<SeatNow>;
+  /** Another mind than the one its species has. */
+  readonly mind?: (seat: HunterSeat) => Mind;
 }
 
 /** One of them at `at(0, 0)`, and whoever is in `all`. Nobody moves but by `goes`, and nothing hurts anybody. */
@@ -85,19 +97,23 @@ export class Stage {
   readonly ground: SurfaceWorld;
   readonly dt: number;
   health = 1;
-  light = 1;
+  /** Its own time of day, if nothing else is said. */
+  light: number;
   /** Whether one of them begins with somebody goes by lot. Here it always does, if nothing else is said. */
   temper = 100;
+  /** Where there is something for it that is no animal. */
+  finds: Around['finds'] = undefined;
   /** s since the beginning. */
   t = 0;
   /** What it has done to whom, and when, and every act it has begun with, and when. */
   readonly blows: (Blow & { readonly t: number })[] = [];
   readonly acts: { readonly act: Act; readonly t: number }[] = [];
 
-  constructor(readonly species: HunterKey, { ground = handMade(), fps = 60, size = 1, n = 0, home = at(0, 0) }: StageOptions = {}) {
+  constructor(readonly species: HunterKey, { ground = handMade(), fps = 60, size = 1, n = 0, home = at(0, 0), hunger = HUNGRY, away = 0, now = {}, mind = mindOf }: StageOptions = {}) {
     this.ground = ground;
+    this.light = lightFor(species);
     this.dt = 1 / fps;
-    this.mind = mindOf(seatOf(species, home, n, size));
+    this.mind = mind({ ...seatOf(species, world(home.wx - away, home.wz), n, size), now: { at: home, hunger, ...now } });
     this.mind.minds(true);
   }
 
@@ -121,9 +137,9 @@ export class Stage {
   }
 
   step(): void {
-    const { mind, all, bars, ground, light, temper, health, dt } = this, was = mind.moved.act, since = mind.moved.since;
+    const { mind, all, bars, ground, light, temper, finds, health, dt } = this, was = mind.moved.act, since = mind.moved.since;
     this.t += dt;
-    mind.step(dt, health, { all, light, temper, ground, bars });
+    mind.step(dt, health, { all, light, temper, finds, ground, bars });
     const { act } = mind.moved;
     if (act !== was || mind.moved.since < since || this.acts.length === 0) this.acts.push({ act, t: this.t });
     for (const blow of mind.blows) this.blows.push({ ...blow, t: this.t });

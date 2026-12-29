@@ -25,13 +25,13 @@ const conditions: WildlifeConditions = {
   version: 'v3.0.84 · test', when: 'Dec 28, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB, depth maps on', detail: [['Ground shader', 'New']], screen: '932 × 430',
   sharpness: 'Auto, for this at its softest: 1.00x', land: 'grassland',
 };
-const took = (seconds: number, more: Partial<FrameTook> = {}): FrameTook => ({ seconds, code: 6, draw: 4, think: 0.4, move: 0.6, seen: 400_000, shade: 40_000, draws: 180, awake: 30, inView: 2, ...more });
+const took = (seconds: number, more: Partial<FrameTook> = {}): FrameTook => ({ seconds, code: 6, draw: 4, think: 0.4, move: 0.6, seen: 400_000, shade: 40_000, draws: 180, active: 30, inView: 2, ...more });
 /** A phone that manages `fps(n)` with n animals. Returns the seconds it took. */
 const play = (run: WildlifeSteps, fps: (n: number, t: number) => number): number => {
   let t = 0;
   while (!run.over && t < 600) {
     const n = run.animals, dt = 1 / fps(n, t);
-    run.frame(took(dt, { draw: 4 + n * 0.02, code: 6 + n * 0.03, draws: 180 + n, awake: n * 0.6, inView: n / 20 }));
+    run.frame(took(dt, { draw: 4 + n * 0.02, code: 6 + n * 0.03, draws: 180 + n, active: n * 0.6, inView: n / 20 }));
     t += dt;
   }
   return t;
@@ -171,7 +171,7 @@ describe('what it says', () => {
       expect(text).toContain(`the ${AWAKE} animals nearest to you are awake`);
     }
     const table = wildlifeTable(done(at({ 0: 60, 15: 60, 31: 55, 61: 48, 122: 31, 183: 19 })), conditions);
-    expect(table).toContain('                      none     ¼     ½   all    2x    3x  none\n  Animals                0    15    31    61   122   183     0\n    awake                0     9    19    37    73   110     0\n    in view              0     1     2     3     6     9     0\n  FPS                 60.0  60.0  55.0  48.0  31.0  19.0  60.0\n');
+    expect(table).toContain('                      none     ¼     ½   all    2x    3x  none\n  Animals                0    15    31    61   122   183     0\n    active               0     9    19    37    73   110     0\n    in view              0     1     2     3     6     9     0\n  FPS                 60.0  60.0  55.0  48.0  31.0  19.0  60.0\n');
     expect(table).toContain('    they are drawn       -   0.3   0.6   1.2   2.4   3.7     -\n');
     expect(table).toContain('  25 ants     for 22 kinds: ants and termites\n  11 aphids   for 2 kinds: aphids\n   9 flies    for 11 kinds: flies, bees, wasps, butterflies, dragonflies\n   3 worms    for 5 kinds: worms, centipedes, millipedes\n   7 spiders  for 14 kinds: spiders, mantises, scorpions, crickets\n   6 beetles  for 10 kinds: beetles, ladybirds, roaches, snails\n');
   });

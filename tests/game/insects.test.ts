@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CreatureSim } from '../../src/engine/creatures/CreatureSim';
 import { sizeRatio, speciesProblems, type WildCreatureId } from '../../src/engine/creatures/species';
 import type { CreatureState } from '../../src/engine/creatures/state';
+import type { Disturbance } from '../../src/engine/creatures/world';
 import { distance, world, type WorldPoint } from '../../src/engine/world/coords';
 import type { Habitat } from '../../src/engine/world/habitat';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
@@ -12,11 +13,12 @@ import { SolidList } from '../../src/game/ground/solidBox';
 import type { ThingStore } from '../../src/game/ground/thingStore';
 import { Insects, type InsectsOptions } from '../../src/game/insects/Insects';
 import { Seats } from '../../src/game/insects/seats';
-import { awayFromNest, disturbanceOf, hasPrey, manyOf, nameOf, onNest, WILD, WILD_IDS, wildOf, type HowMany, type Wild } from '../../src/game/insects/wild';
+import { awayFromNest, beginningOf, disturbanceOf, hasPrey, manyOf, nameOf, onNest, seemsTo, SITTING, WILD, WILD_IDS, wildOf, type HowMany, type InJaws, type Wild } from '../../src/game/insects/wild';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { beingOf } from '../../src/game/wild/being';
 import { Budget } from '../../src/game/wildlife/budget';
+import type { Told } from '../../src/game/wildlife/clock';
 import { kindFor } from '../../src/game/wildlife/kinds';
 import { Wildlife } from '../../src/game/wildlife/Wildlife';
 
@@ -223,6 +225,61 @@ describe('who sits where', () => {
   });
 });
 
+describe('who wakes up when she comes near', () => {
+  const told = (doing: Told['doing'], hunger = 0.2) => (name: string): Told => ({ name, doing, on: null, at: BESIDE, hunger });
+
+  it('isn’t there if it was eaten meanwhile, but nobody vanishes who is awake already', async () => {
+    const eaten = new Set<string>(), who = { changes: 0, generationOf: () => 0, isIn: () => true, wakes: (name: string) => !eaten.has(name) };
+    const { insects: twin } = await live(), { insects } = await live({ who }), ids = (i: Insects): string[] => i.about.map((c) => c.id);
+    pass(twin, 0.1);
+    const now = ids(twin);
+    pass(twin, 1);
+    // Two that are among the nearest all the while.
+    const [first, second] = now.filter((id) => ids(twin).includes(id));
+    eaten.add(nameOf(first)!);
+    pass(insects, 0.1);
+    expect(ids(insects)).toEqual(now.filter((id) => id !== first));
+    // It is that one's turn while she looks at it.
+    eaten.add(nameOf(second)!);
+    pass(insects, 1);
+    expect(ids(insects)).toContain(second);
+    // Its time has come again.
+    eaten.delete(nameOf(first)!);
+    pass(insects, 0.1);
+    expect(ids(insects)).toContain(first);
+    // She was down in her nest, and nobody was awake.
+    insects.rest();
+    pass(insects, 0.1);
+    expect(ids(insects)).not.toContain(second);
+  });
+
+  it('is at what it was at while nobody looked, and goes on with that', async () => {
+    const at = async (doing: Told['doing'], hunger?: number): Promise<Insects> => {
+      const { insects } = await live({ who: { changes: 0, generationOf: () => 0, isIn: () => true, told: told(doing, hunger) } });
+      insects.update({ passers: [her(BESIDE)], eye: BESIDE, eyeHeight: GROUND + 2, dt: 1 / 30 });
+      return insects;
+    };
+    const [rests, about, eats] = [await at('rests'), await at('about'), await at('eats')], words = (i: Insects, id: WildCreatureId): string[] => [...new Set(of(i, id).map((c) => c.behaviour))];
+    expect([rests, about, eats].map((i) => words(i, 'housefly'))).toEqual([['rest'], ['idle'], ['feed']]);
+    // A worm is down in the soil, whatever it is at, and comes up as soon as it always has.
+    expect([rests, about, eats].map((i) => words(i, 'earthworm'))).toEqual([['burrow'], ['burrow'], ['burrow']]);
+    for (const c of of(rests, 'earthworm')) expect(c.height).toBeLessThan(GROUND - 0.5);
+    // Those that sit there don't all get up at the same moment.
+    expect(new Set(of(about, 'housefly').map((c) => c.behaviourUntilS)).size).toBe(5);
+    // Whoever is hungry by the clockwork is so by the engine.
+    const [hungry, full] = [await at('about', 0.9), await at('about', 0.05)];
+    for (const c of of(hungry, 'housefly')) expect(c.hunger).toBeGreaterThanOrEqual(WILD.housefly.needs.feedAt);
+    for (const c of of(full, 'housefly')) expect(c.hunger).toBeLessThan(WILD.housefly.needs.feedAt);
+  });
+
+  it('is as she left it when she comes back at once', () => {
+    const fly = { species: 'housefly', phase: 0.4 } as const;
+    expect(beginningOf({ doing: 'rests', hunger: 0 }, fly, 20)).toBeNull();
+    expect(beginningOf({ doing: 'rests', hunger: 0 }, fly, 600)).toMatchObject({ behaviour: 'rest' });
+    expect(beginningOf({ doing: 'rests', hunger: 0 }, fly, Infinity)).toMatchObject({ behaviour: 'rest' });
+  });
+});
+
 describe('the wild ones round her', () => {
   it('are a few of each, within reach, and the same on every phone', async () => {
     const [a, b] = [await live(), await live()];
@@ -312,6 +369,40 @@ describe('a fly', () => {
     const { insects } = await live({ still: new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => stone }) });
     expect(sitting(insects).height).toBeCloseTo(GROUND + 1.5, 1);
   }, 60_000);
+});
+
+describe('a fly that is hunted', () => {
+  /** What a spider 0.9 cm long is to it that comes so fast, so far off. */
+  const spider = (fly: CreatureState, far: number, speed: number): Disturbance => ({ at: world(fly.at.wx + far, fly.at.wz), height: GROUND + 0.2, radius: seemsTo({ length: 0.9, speed }) });
+  const isOff = (c: CreatureState): boolean => !SITTING.has(c.behaviour);
+
+  it('lets a spider creep up to a few centimetres, and is off when she comes nearer or leaps', async () => {
+    for (const [far, speed, goes] of [[4, 2.6, false], [1.2, 2.6, true], [4, 60, true]] as const) {
+      const { insects } = await live(), fly = sitting(insects);
+      let off = false;
+      for (let i = 0; i < 30 && !off; i += 1) {
+        insects.update({ passers: [her(BESIDE)], stirs: [spider(fly, far, speed)], eye: BESIDE, eyeHeight: GROUND + 2, dt: 1 / 30 });
+        off = isOff(fly);
+      }
+      expect(off, `${far} cm at ${speed} cm/s`).toBe(goes);
+    }
+  });
+});
+
+describe('a dead one in somebody’s jaws', () => {
+  it('is drawn where those are, and nobody meets it: it isn’t about, nor in anybody’s way', async () => {
+    const { insects, bumped } = await live(), dead: InJaws = { id: 'housefly:1,1:1', species: 'housefly', lengthMm: 6.5, at: world(BESIDE.wx + 1, BESIDE.wz), height: GROUND + 0.4, heading: 0.3, up: v3(1, 0, 0) };
+    // Only it, for none of the others is near her here.
+    insects.update({ passers: [her(BESIDE)], carried: [dead], eye: BESIDE, eyeHeight: GROUND + 2, dt: 1 / 30 });
+    const { drawn, shown } = insects as unknown as { drawn: CreatureState[]; shown: CreatureState[] };
+    expect(drawn.find((c) => c.id === dead.id)).toMatchObject({ at: dead.at, height: dead.height, heading: 0.3, lengthMm: 6.5, tier: 'full' });
+    expect(drawn.find((c) => c.id === dead.id)?.up).toEqual({ x: 1, y: 0, z: 0 });
+    expect([...shown, ...insects.about].some((c) => c.id === dead.id)).toBe(false);
+    expect(insects.find(dead.id)).toBeNull();
+    expect(bumped.filter((solids) => solids !== null)).toHaveLength(0);
+    insects.update({ passers: [her(BESIDE)], eye: BESIDE, eyeHeight: GROUND + 2, dt: 1 / 30 });
+    expect(drawn.some((c) => c.id === dead.id)).toBe(false);
+  });
 });
 
 describe('an aphid', () => {

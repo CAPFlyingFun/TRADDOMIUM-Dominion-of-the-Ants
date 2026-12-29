@@ -1,0 +1,468 @@
+{
+  "says": "How every kind of animal lives: whom it begins with, how soon it is hungry and what it eats, how far it notices and follows, how it looks after itself and how it hunts. One row for a kind, by the workbook's id, so that the two can be laid side by side. Every number has a plain line beside it. Three things are not said again here: how dangerous one is, when it is about and how long it is (data/wildlife.json, the workbook), which of the game's animals it is (data/wildlife-ours.json), and how that one moves, strikes and gets clear (data/hunters.json). A source is named where its own title says so, or where Joshua and ChatGPT found it. All else is a guess, to be tuned",
+
+  "begins": {
+    "says": "What turns the chance up and down that one begins with somebody. It starts from aggression in its row, and all of these are times that: 1 speaks neither for it nor against it. It is worked out when somebody is noticed, and in the same meeting once more only when something big has changed: it has got hungry, she has come close or into its territory, her company has gone, it is hurt. The lot that is held against it stays the same for the whole meeting, so nobody attacks only because time goes by. The world's own setting (Aggression) counts besides. All this is about whoever can defend herself. Whom it eats that can do it no harm, a fly or an aphid, it takes by its hunger and by how gladly it eats it, and by nothing else. A kind that differs in one of these has a number of its own in its row",
+    "parts": [120, "s. When one hasn't noticed somebody for so long, the next time is another meeting, with another lot"],
+    "full": [0.3, "times as often when it has just eaten, with somebody it would eat. From there it goes up to 1 until it is hungry (seeks)"],
+    "best": [3.5, "times as often, as soon as it is hungry (seeks), with what it likes best of all. With what it likes less by as much less, but never less than once"],
+    "starving": [6, "times as often when it is starving, with what it likes best of all. The less gladly it eats somebody, the less that counts. In between it is the more the hungrier it is"],
+    "enough": [0.12, "of its hunger. Somebody who takes away that much is worth the trouble"],
+    "morsel": [0.4, "times as often for somebody there is next to nothing to eat of"],
+    "weaker": [1.5, "times as often with somebody who is nothing against it"],
+    "fair": [0.8, "of what it counts for itself. Somebody who counts for that much is neither easy nor hard"],
+    "dares": [1.25, "times what it counts for itself. It begins with nobody who counts for more"],
+    "bold": [1.3, "times as much of all it dares when it is so hungry that it takes risks (risks)"],
+    "company": [3.2, "times what it counts for itself, and its own kind beside it. It begins with nobody who counts for more together with those beside her. Guardians and nestmates count"],
+    "guarded": [0.4, "times as often with the most company it still dares. In between it is the more the fewer they are"],
+    "beside": [4.5, "cm. Whoever is this near to somebody is in her company. That counts when it begins, not once it is at it"],
+    "intrudes": [1.6, "times as often with somebody who has come into its territory (suffers)"],
+    "whole": [0.8, "of its health. With less it begins less and less often, and with so little that it would get away (hurt) never"],
+    "winded": [0.5, "of its breath. With less it begins with nobody"],
+    "far": [0.5, "of how far from home it follows anybody (leash). Beyond that somebody is worth it less and less, and at the end of it not at all"],
+    "quick": [0.5, "times as often with somebody who is going away faster than it can run"],
+    "steep": [0.7, "times as often with somebody up a slope that rises more than it is long"]
+  },
+
+  "light": {
+    "says": "When it is somebody's time to be about (day, night or dusk in the workbook), by how light it is: 0 the darkest night, 1 broad day",
+    "day": [0.3, "From here on it is day for those who are about by day. Below it, it is night for those who are about by night"],
+    "dusk": [0.6, "Below this those set out who are about from dusk on, and they stay out for the night"]
+  },
+
+  "picks": {
+    "says": "Whom it takes when there are several: whoever is worth most to it. That is how gladly it eats each of them, how much of it there is, how easy it is and how near. What it likes best of all counts 1",
+    "near": [10, "cm. Somebody who is so much farther off is worth half as much"],
+    "easy": [0.7, "So much is left of what somebody is worth who is as strong as it dares. Of somebody who can do it no harm all of it"],
+    "minds": [1, "So much counts somebody it goes for without wanting to eat her: whoever has given it a reason, or has come into its territory"],
+    "angry": [3, "times as much counts whoever has bitten it a moment ago"],
+    "keeps": [1.5, "times as much counts the one it is after already, or it would think of another all the time"]
+  },
+
+  "meals": {
+    "says": "What it does with whom it has caught, and what it does when it isn't hungry",
+    "aside": [[4, 8], "cm. Between so far and so far it carries off whoever is small enough, away from where it was, and eats there"],
+    "least": [6, "s. It takes at least so long over anything, however small"],
+    "lazes": [3, "times as long it sits in one place when it isn't hungry"]
+  },
+
+  "kinds": {
+    "spider.jumping": {
+      "says": "She sees better than anybody of her size and stalks what she sees, by day",
+      "aggression": [0.3, "0 to 1. So likely she goes for somebody when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [180, "min of the world, which is a whole day. So long after a full meal she is starving. Much less, and she would starve every night, when she can't hunt"],
+        "seeks": [0.5, "0 full to 1 starving. From here on she is hungry and goes looking for food"],
+        "risks": [0.85, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1.1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [40, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "fly": [1, "Flies before anything. That she is choosy is known (Foraging behaviour in the jumping spider Phidippus audax: bases for selectivity), how much she likes them best is a guess"],
+        "butterfly": [0.6, "Moths more than butterflies. A guess"],
+        "hopper": [0.6, "Small crickets and grasshoppers. A guess"],
+        "termite": [0.6, "Soft and slow. A guess"],
+        "roach": [0.4, "Young ones. A guess"],
+        "spider": [0.3, "Smaller ones, her own kind too. A guess"],
+        "aphid": [0.25, "Hardly worth it, and poor food for spiders (The quality of aphids as food for generalist predators). How much she likes them is a guess"],
+        "bee": [0.2, "They sting. A guess"],
+        "ant": [0.15, "Seldom, for they bite back. She tells one ant from another by sight (Look before you jump: jumping spiders discriminate different ants by visual cues). How seldom is a guess"],
+        "ant-winged": [0.4, "Fatter than a worker, and she flies like a fly. A guess"],
+        "ant-queen": [0.3, "Alone she is slow and fat. A guess"],
+        "carrion": [0.3, "She takes what lies there dead, too (Scavenging throughout the life cycle of the jumping spider, Phidippus audax)"],
+        "nectar": [0.15, "A drink now and then (Jumping spiders that feed on nectar)"]
+      },
+      "notices": {
+        "sees": [28, "cm. So far off she sees somebody who moves, straight ahead of her and by day"],
+        "aside": [0.65, "Of that so much beside and behind her"],
+        "still": [0.5, "And so much of it when somebody keeps still"],
+        "dark": [0.25, "And so much of it in the darkest night"],
+        "feels": [1.6, "cm. So near she notices anybody"]
+      },
+      "territory": {
+        "roams": [35, "cm. So far round her own place she goes about"],
+        "suffers": [12, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [75, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [14, "s. When she hasn't found a leap for so long she gives up"]
+      },
+      "defends": {
+        "warns": [true, "She never strikes without her sign"],
+        "fights": [1, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0, "0 to 1. And so likely she gets away instead, whole as she is"],
+        "hurt": [0.3, "of her health. With so little left she breaks off and springs away, once"],
+        "crowd": [1.9, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [3, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["stalks", "Nearer and nearer, low and in jerks, and then a leap. How exactly is in data/hunters.json"]
+    },
+
+    "beetle.stag": {
+      "says": "It grazes by night, rests under cover by day and wants to be left alone",
+      "aggression": [0.05, "0 to 1. So likely it begins with somebody who stands before its jaws, when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [0.2, "times as big as it is it seems to small animals when it comes near them: they hardly mind it"],
+      "hunger": {
+        "lasts": [240, "min of the world. So long after a full meal it is starving"],
+        "seeks": [0.4, "0 full to 1 starving. From here on it is hungry and goes looking for food"],
+        "risks": [1, "Never: hunger makes it no bolder"],
+        "fills": [0, "It eats nobody"],
+        "takes": [180, "s over a full meal"]
+      },
+      "eats": {
+        "sap": [1, "What runs out of a hurt stem. The workbook says sap and wood, how much of each is a guess"],
+        "litter": [0.8, "Rotten wood and what lies at the foot of trees and shrubs. The workbook says sap and wood, how much of each is a guess"]
+      },
+      "notices": {
+        "sees": [6, "cm. So far off it notices somebody who moves, straight ahead. It sees next to nothing"],
+        "aside": [0.4, "Of that so much beside and behind it"],
+        "still": [0.6, "And so much of it when somebody keeps still"],
+        "dark": [0.9, "And so much of it in the darkest night: it goes by its feelers more than by its eyes"],
+        "feels": [1.4, "cm. So near it notices anybody"]
+      },
+      "territory": {
+        "roams": [25, "cm. So far round its own place it goes about"],
+        "suffers": [6, "cm. Nearer to its own place than this it suffers none of its own kind"]
+      },
+      "follows": {
+        "leash": [45, "cm. Farther from its own place than this it lets everybody be"],
+        "patience": [9, "s. For so long after a bite it wants to get at whoever bit it"]
+      },
+      "defends": {
+        "warns": [true, "It rears before it charges, always"],
+        "fights": [1, "0 to 1. So likely it fights back when it is bitten"],
+        "runs": [0, "0 to 1. And so likely it gets away instead"],
+        "hurt": [0, "of its health. It never breaks off"],
+        "crowd": [null, "No number of them drives it off. It breaks out from among them"],
+        "rounds": [2, "cm. Whoever is this near to it is round it"]
+      },
+      "hunts": [null, "Nobody"]
+    },
+
+    "worm.earth": {
+      "says": "It eats its way through the soil and wants nothing of anybody. How it takes flight when it is bitten is in data/fight.json",
+      "aggression": [0, "It never begins with anybody"],
+      "startles": [0, "Nobody shies at it"],
+      "hunger": {
+        "lasts": [360, "min of the world. So long after a full meal it is starving. A guess"],
+        "seeks": [0.3, "0 full to 1 starving. From here on it is hungry and goes looking for food. A guess"],
+        "risks": [1, "Never"],
+        "fills": [0, "It eats nobody"],
+        "takes": [600, "s over a full meal. A guess"]
+      },
+      "eats": {
+        "litter": [1, "Rotten leaves and soil, as the workbook says"]
+      },
+      "notices": [null, "It has no eyes. What startles it is the engine's to say (senses in engine/creatures/species.ts)"],
+      "territory": {
+        "roams": [60, "cm. So far round its own place it goes about, under the ground. A guess"],
+        "suffers": [0, "cm. It suffers everybody"]
+      },
+      "follows": {
+        "leash": [0, "cm. It goes after nobody"],
+        "patience": [0, "s"]
+      },
+      "defends": {
+        "warns": [false, "It gives no sign"],
+        "fights": [0, "0 to 1. It thrashes about, and fights nobody"],
+        "runs": [1, "0 to 1. It goes under, always"],
+        "hurt": [1, "of its health. The first bite will do"],
+        "crowd": [null, "No number of them matters to it"],
+        "rounds": [2, "cm. Whoever is this near to it is round it"]
+      },
+      "hunts": [null, "Nobody"]
+    },
+
+    "fly.house": {
+      "says": "It sits, licks what is rotten or sweet, and is off before anybody is there",
+      "aggression": [0, "It never begins with anybody"],
+      "startles": [0, "Nobody shies at it"],
+      "hunger": {
+        "lasts": [180, "min of the world. So long after a full meal it is starving. A guess"],
+        "seeks": [0.3, "0 full to 1 starving. From here on it is hungry and goes looking for food. A guess"],
+        "risks": [1, "Never"],
+        "fills": [0, "It eats nobody"],
+        "takes": [25, "s over a full meal. A guess"]
+      },
+      "eats": {
+        "carrion": [1, "Whatever is rotten, as the workbook says"],
+        "nectar": [0.6, "And flowers and fruit, as the workbook says. How much less is a guess"],
+        "litter": [0.4, "Rotten leaves when there is nothing better. A guess"]
+      },
+      "notices": [null, "What startles it is the engine's to say (senses in engine/creatures/species.ts)"],
+      "territory": {
+        "roams": [150, "cm. So far round its own place it goes about. A guess"],
+        "suffers": [0, "cm. It suffers everybody"]
+      },
+      "follows": {
+        "leash": [0, "cm. It goes after nobody"],
+        "patience": [0, "s"]
+      },
+      "defends": {
+        "warns": [false, "It gives no sign"],
+        "fights": [0, "0 to 1. Never"],
+        "runs": [0.5, "0 to 1. So likely it notices in time that somebody leaps at it or rushes at it, and is off. When somebody only comes too near it always is. A guess"],
+        "hurt": [1, "of its health. The first bite will do"],
+        "crowd": [null, "It doesn't wait for that"],
+        "rounds": [3, "cm. Whoever is this near to it is round it"]
+      },
+      "hunts": [null, "Nobody"]
+    },
+
+    "engine.aphid": {
+      "says": "It sits on its plant and drinks. Ants look after it",
+      "aggression": [0, "It never begins with anybody"],
+      "startles": [0, "Nobody shies at it"],
+      "hunger": {
+        "lasts": [60, "min of the world. So long after a full meal it is starving. A guess"],
+        "seeks": [0.2, "0 full to 1 starving. From here on it is hungry: it is nearly always at it. A guess"],
+        "risks": [1, "Never"],
+        "fills": [0, "It eats nobody"],
+        "takes": [600, "s over a full meal. A guess"]
+      },
+      "eats": {
+        "sap": [1, "Out of the stem it sits on, and nothing else, as the workbook says"]
+      },
+      "notices": [null, "What startles it is the engine's to say (senses in engine/creatures/species.ts)"],
+      "territory": {
+        "roams": [6, "cm. So far round its own place it goes about, on its plant. A guess"],
+        "suffers": [0, "cm. It sits among its own"]
+      },
+      "follows": {
+        "leash": [0, "cm. It goes after nobody"],
+        "patience": [0, "s"]
+      },
+      "defends": {
+        "warns": [false, "It gives no sign"],
+        "fights": [0, "0 to 1. Never"],
+        "runs": [0.1, "0 to 1. So likely it notices in time that somebody leaps at it or rushes at it, and lets go of its plant. When somebody only comes too near it walks off. A guess"],
+        "hurt": [1, "of its health. The first bite will do"],
+        "crowd": [null, "It sits among its own"],
+        "rounds": [1, "cm. Whoever is this near to it is round it"]
+      },
+      "hunts": [null, "Nobody"]
+    },
+
+    "spider.wolf": {
+      "says": "She goes about at dusk and runs down what she meets. All her numbers are guesses where no source is named",
+      "aggression": [0.3, "0 to 1. So likely she goes for somebody when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [180, "min of the world. So long after a full meal she is starving"],
+        "seeks": [0.45, "0 full to 1 starving. From here on she is hungry and goes looking for food"],
+        "risks": [0.8, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1.1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [50, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "hopper": [1, "Crickets on the ground at dusk. A guess"],
+        "roach": [0.8, "A guess"],
+        "fly": [0.8, "When one sits low enough. A guess"],
+        "termite": [0.7, "A guess"],
+        "butterfly": [0.5, "Moths on the ground. A guess"],
+        "spider": [0.5, "Smaller ones, her own kind too. A guess"],
+        "beetle": [0.4, "The ones that aren't too hard. A guess"],
+        "ant": [0.25, "Now and then. A guess"],
+        "ant-winged": [0.5, "On the ground, before and after she flies. A guess"],
+        "ant-queen": [0.5, "Alone on the ground. A guess"],
+        "aphid": [0.1, "She learns to leave them alone (Acquired food aversion of a wolf spider to three cereal aphids)"],
+        "carrion": [0.2, "A guess"]
+      },
+      "notices": {
+        "sees": [22, "cm. So far off she sees somebody who moves, straight ahead of her and by day"],
+        "aside": [0.8, "Of that so much beside and behind her"],
+        "still": [0.35, "And so much of it when somebody keeps still"],
+        "dark": [0.8, "And so much of it in the darkest night"],
+        "feels": [3, "cm. So near she notices anybody, by the ground that shakes"]
+      },
+      "territory": {
+        "roams": [70, "cm. So far round her own place she goes about"],
+        "suffers": [15, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [160, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [7, "s. She runs after somebody no longer than this"]
+      },
+      "defends": {
+        "warns": [true, "She rears before she strikes"],
+        "fights": [0.7, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.3, "0 to 1. And so likely she gets away instead, whole as she is"],
+        "hurt": [0.35, "of her health. With so little left she gets away"],
+        "crowd": [2.2, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [4, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["runs", "She goes straight at it, fast, and gives up when she is out of breath or too far from home"]
+    },
+
+    "spider.huntsman": {
+      "says": "The cane spider sits flat on a stem or a wall by day and goes out by night when she is hungry. All her numbers are guesses where no source is named",
+      "aggression": [0.25, "0 to 1. So likely she goes for somebody when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [240, "min of the world. So long after a full meal she is starving"],
+        "seeks": [0.55, "0 full to 1 starving. From here on she is hungry and goes looking for food"],
+        "risks": [0.8, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1.2, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [90, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "roach": [1, "What she is let live in houses for (Role of Heteropoda venatoria in household pest control: a comparative study)"],
+        "hopper": [0.8, "Crickets. A guess"],
+        "butterfly": [0.7, "Moths. A guess"],
+        "fly": [0.4, "Small for her. A guess"],
+        "spider": [0.3, "Smaller ones, her own kind too. A guess"],
+        "beetle": [0.3, "A guess"],
+        "termite": [0.3, "Small for her. A guess"],
+        "ant": [0.3, "Small for her, but there are many. A guess: Joshua wants her to go hunting when she is hungry"],
+        "ant-winged": [0.4, "A guess"],
+        "ant-queen": [0.4, "A guess"],
+        "carrion": [0.1, "A guess"]
+      },
+      "notices": {
+        "sees": [30, "cm. So far off she notices somebody who moves, straight ahead of her"],
+        "aside": [0.9, "Of that so much beside and behind her"],
+        "still": [0.35, "And so much of it when somebody keeps still"],
+        "dark": [1, "The night is her time: she notices no less in it"],
+        "feels": [4, "cm. So near she notices anybody, by the ground that shakes"]
+      },
+      "territory": {
+        "roams": [120, "cm. So far round her own place she goes about"],
+        "suffers": [25, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [300, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [6, "s. She runs after somebody no longer than this"]
+      },
+      "defends": {
+        "warns": [true, "She lifts her front legs before she strikes"],
+        "fights": [0.4, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.6, "0 to 1. And so likely she gets away instead, whole as she is"],
+        "hurt": [0.5, "of her health. With so little left she gets away"],
+        "crowd": [2.5, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [5, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["runs", "She sits still until something moves, and then she is on it. Very fast, and not for long"]
+    },
+
+    "spider.antmimic": {
+      "says": "She looks and walks like an ant, lives among them and leaves them alone. All her numbers are guesses where no source is named",
+      "aggression": [0.1, "0 to 1. So likely she goes for somebody when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [0.6, "times as big as she is she seems to small animals when she comes near them: like an ant. A guess"],
+      "hunger": {
+        "lasts": [180, "min of the world. So long after a full meal she is starving"],
+        "seeks": [0.5, "0 full to 1 starving. From here on she is hungry and goes looking for food"],
+        "risks": [0.95, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [35, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "fly": [1, "Small ones. A guess"],
+        "butterfly": [0.7, "Small moths. A guess"],
+        "termite": [0.6, "A guess"],
+        "aphid": [0.35, "Slow, and just her size. A guess"],
+        "spider": [0.2, "Smaller ones. A guess"],
+        "ant": [0, "Never. She tells the ants she looks like from her prey (Vision-based ability of an ant-mimicking jumping spider to discriminate between models, conspecific individuals and prey)"],
+        "ant-winged": [0, "Never, as with all ants"],
+        "ant-queen": [0, "Never, as with all ants"],
+        "nectar": [0.2, "As other jumping spiders do (Jumping spiders that feed on nectar)"],
+        "carrion": [0.1, "A guess"]
+      },
+      "notices": {
+        "sees": [18, "cm. So far off she sees somebody who moves, straight ahead of her and by day"],
+        "aside": [0.6, "Of that so much beside and behind her"],
+        "still": [0.5, "And so much of it when somebody keeps still"],
+        "dark": [0.2, "And so much of it in the darkest night"],
+        "feels": [1.2, "cm. So near she notices anybody"]
+      },
+      "territory": {
+        "roams": [40, "cm. So far round her own place she goes about"],
+        "suffers": [5, "cm. Nearer to her own place than this she suffers none of her own kind"]
+      },
+      "follows": {
+        "leash": [60, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [8, "s. When she hasn't found a leap for so long she gives up"]
+      },
+      "defends": {
+        "warns": [true, "She lifts her front legs as an ant does her feelers, and stands still"],
+        "fights": [0.2, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.8, "0 to 1. And so likely she gets away instead, whole as she is"],
+        "hurt": [0.6, "of her health. With so little left she gets away"],
+        "crowd": [3, "times what she counts for herself. She is used to many round her"],
+        "rounds": [3, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["stalks", "She walks up like an ant and leaps from close by"]
+    },
+
+    "spider.widow": {
+      "says": "The black widow hangs in her web by night and stays beside it by day. Whoever doesn't touch the web has nothing to fear. All her numbers are guesses where no source is named",
+      "aggression": [0.05, "0 to 1. So likely she goes for somebody who only passes by, when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [360, "min of the world. So long after a full meal she is starving"],
+        "seeks": [0.3, "0 full to 1 starving. From here on she is hungry. She needn't go looking: it comes to her web"],
+        "risks": [0.95, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [120, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "ant": [1, "Three of four animals in her webs were fire ants (The southern black widow spider as a predator of the red imported fire ant in Texas cotton fields; the share is from Joshua and ChatGPT)"],
+        "ant-winged": [1, "As with all ants"],
+        "ant-queen": [1, "As with all ants"],
+        "beetle": [0.7, "Those that live near the ground. A relative of hers lives mostly on them (Red widow spiders prey extensively on scarab beetles endemic in Florida scrub)"],
+        "roach": [0.6, "A guess"],
+        "hopper": [0.6, "Crickets. A guess"],
+        "fly": [0.4, "Her web is too low for most. A guess"],
+        "termite": [0.4, "A guess"],
+        "spider": [0.2, "A guess"]
+      },
+      "notices": {
+        "sees": [3, "cm. She sees next to nothing"],
+        "aside": [1, "Of that so much beside and behind her"],
+        "still": [0.2, "And so much of it when somebody keeps still"],
+        "dark": [1, "She goes by what shakes, and that by night as well as by day"],
+        "feels": [2, "cm. So near she notices anybody. What touches her web she feels wherever it is"]
+      },
+      "territory": {
+        "roams": [8, "cm. So far round her own place she goes about: she stays in her web"],
+        "suffers": [12, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [18, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [5, "s. She follows nobody who has got out of her web"]
+      },
+      "defends": {
+        "warns": [false, "She draws back into her corner"],
+        "fights": [0.4, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.6, "0 to 1. And so likely she gets away instead, whole as she is"],
+        "hurt": [0.6, "of her health. With so little left she gets away"],
+        "crowd": [2, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [3, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["web", "Threads down to the ground with glue at their lowest end. They tear off when somebody walks into one, and pull her up"]
+    }
+  },
+
+  "later": {
+    "says": "Of animals that are still to come, only what a source says about ants. A key without a dot is a whole group of the workbook. The antlion, the lynx spider and the phorid fly are not in the workbook yet and so have no id to stand here by",
+    "spider.orb": {
+      "eats": {
+        "ant-winged": [0.6, "Her webs catch the winged ones of ants (Friend or Foe? Orb-Weaver Spiders Inhabiting Ant-Acacias Capture Both Herbivorous Insects and Acacia Ant Alates). How gladly she takes them is a guess"]
+      },
+      "hunts": ["web", "A wheel with spokes and a spiral, between stems"]
+    },
+    "dragonfly.skimmer": {
+      "eats": {
+        "ant-winged": [0.5, "Filmed (Dragonflies catching ants during their nuptial flight), no study found. How gladly is a guess"]
+      },
+      "hunts": ["runs", "In the air, after whatever flies"]
+    },
+    "ant": {
+      "eats": {
+        "ant-queen": [0.9, "A young queen who has just begun a nest (Ant Predators of Founder Queens of Solenopsis invicta in Central Texas). How gladly is a guess"],
+        "ant": [0.4, "An ant of another nest by herself, as Joshua and ChatGPT found out. How often is a guess"]
+      },
+      "hunts": ["together", "Several from one nest at one of another"]
+    }
+  }
+}

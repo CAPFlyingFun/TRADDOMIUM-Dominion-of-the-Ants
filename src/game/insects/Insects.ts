@@ -12,6 +12,8 @@
  *
  * WHO OF THEM SITS WHERE is the host's to say (`wild/Wilds.ts`, `InsectsOptions.who`). One that was brought down or has got away isn't about, though the engine goes on with it and it keeps its place among the nearest; and where somebody new
  * has come, the engine makes that one, in every square there is just now, near her or not. Nothing of it is remembered here, so nobody is somebody else because she walked off and came back.
+ *
+ * WHOEVER WAKES UP because she has come near may have been eaten in the meantime, and is at what it was at while nobody looked: that says the clockwork (`wildlife/clock.ts`). Whoever is about already isn't asked about there any more.
  */
 import * as THREE from 'three';
 import type { Assets } from '../../engine/assets/assets';
@@ -31,10 +33,11 @@ import { SolidList } from '../ground/solidBox';
 import { newHit, type IsLaidOut, type SurfaceWorld } from '../ground/surface';
 import { INSECT_DETAIL } from '../settings';
 import type { Budget } from '../wildlife/budget';
+import type { Told } from '../wildlife/clock';
 import { kindFor } from '../wildlife/kinds';
 import type { Wildlife } from '../wildlife/Wildlife';
 import { Seats } from './seats';
-import { awayFromNest, disturbanceOf, manyOf, nameOf, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type Passer, type Wild } from './wild';
+import { awayFromNest, beginningOf, disturbanceOf, manyOf, nameOf, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type InJaws, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
 import { WormView, type Led } from './worm/WormView';
 
@@ -63,8 +66,11 @@ export interface InsectsOptions {
   readonly bump: (solids: SolidList | null) => void;
   /** Animals of another sort (`hunters/`) that are to be solid as well: there is one list for all that moves. How many solids that were. */
   readonly others?: (at: WorldPoint, height: number, near: number, into: SolidList) => number;
-  /** Which of those who ever sat in a seat is there, by name, and whether it is about just now. `changes`: how often that has been somebody else. Left out: the first ones, all of them about. */
-  readonly who?: { readonly changes: number; generationOf(name: string): number; isIn(name: string): boolean };
+  /**
+   * Which of those who ever sat in a seat is there, by name, and whether it is about just now. `changes`: how often that has been somebody else. Left out: the first ones, all of them about.
+   * And of one that hasn't been about until now, whether it is there to wake up, and what it was at. Left out: it is there if it is about, and begins as it comes.
+   */
+  readonly who?: { readonly changes: number; generationOf(name: string): number; isIn(name: string): boolean; wakes?(name: string): boolean; told?(name: string): Told | null };
   /** The world's settings, for how many of a kind move at once. The same object until one of them changes. Left out: as many as to begin with. */
   readonly settings?: () => HowMany;
   /** For a test (`dev/WildlifeRun.ts`): nobody lives here by itself, only whoever is put here (`puts`), of these kinds and however many. Left out: the wild ones. */
@@ -79,6 +85,10 @@ export interface InsectsOptions {
 export interface InsectsFrame {
   /** Her, and everybody else there is. */
   readonly passers: readonly Passer[];
+  /** What else they shy at: whoever hunts them (`Beasts.stirs`). Left out: nobody does. */
+  readonly stirs?: readonly Disturbance[];
+  /** Dead ones in somebody's jaws (`Beasts.carried`). Left out: there are none. */
+  readonly carried?: readonly InJaws[];
   readonly eye: WorldPoint;
   readonly eyeHeight: number;
   readonly dt: number;
@@ -128,6 +138,8 @@ export class Insects {
   private bumping = false;
   /** The worms, which the game draws itself. */
   readonly worms: WormView;
+  /** Those that were about in the last frame, by id. */
+  private readonly awake = new Set<string>();
   /** Those that have just been let go of as dead or gone, by id, and until when the host has to say so, ms. */
   private readonly gone = new Map<string, number>();
   private readonly names = new Map<string, string>();
@@ -135,8 +147,9 @@ export class Insects {
   private heard = 0;
   /** How flies and aphids sit on what is under them. */
   private readonly seats: Seats;
-  /** What the view is shown: the same, sitting properly. */
+  /** What there is of flies and aphids: the same, sitting properly. And all that is drawn: those, and the dead ones in somebody's jaws. */
   private readonly shown: CreatureState[] = [];
+  private readonly drawn: CreatureState[] = [];
   /** There is nothing there that a worm so thick, cm, can't crawl over. */
   readonly roomAt: (at: WorldPoint, radius: number) => boolean;
   /** What throws a shadow just now. */
@@ -166,6 +179,10 @@ export class Insects {
     const counts = {
       expectedIn: wildlife === undefined ? undefined : ({ id }: CreatureSpecies, cell: ObjectCellId): number => wildlife.expected(kindFor(id as WildCreatureId), cell),
       room: budget === undefined ? undefined : (id: CreatureId, far: readonly number[]): number => budget.room(kindFor(id as WildCreatureId), far),
+      begins: who?.told === undefined ? undefined : (c: Readonly<CreatureState>, sleptS: number) => {
+        const told = who.told?.(this.nameOf(c.id)) ?? null;
+        return told === null ? null : beginningOf(told, c, sleptS);
+      },
     };
     const flies = ({ id }: CreatureSpecies): boolean => id === 'housefly', more = { seed, rung, generationOf, populate: only === undefined, now, ...counts };
     this.living = (wild) => {
@@ -220,28 +237,33 @@ export class Insects {
   }
 
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
-  update({ passers, eye, eyeHeight, dt }: InsectsFrame): void {
+  update({ passers, stirs, carried, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
     this.pieces = PIECES;
     this.her = her.at;
     this.group.visible = true;
-    this.passers = passers.map(disturbanceOf);
+    this.passers = [...passers.map(disturbanceOf), ...(stirs ?? [])];
     this.count();
-    const changes = this.options.who?.changes ?? 0, isNews = changes !== this.heard;
+    const { awake, options: { who } } = this, changes = who?.changes ?? 0, isNews = changes !== this.heard;
     this.heard = changes;
     this.all.length = 0;
     for (const sim of this.sims) {
       if (isNews) sim.renew();
       sim.update(her.at, dt);
       // Whatever a fight leads is there until the fight lets go of it: it may just be dying.
-      for (const c of sim.creatures()) if (this.worms.led.has(c.id) || this.isIn(c.id)) this.all.push(c);
+      for (const c of sim.creatures()) if (this.worms.led.has(c.id) || (this.isIn(c.id) && (awake.has(c.id) || who?.wakes?.(this.nameOf(c.id)) !== false))) this.all.push(c);
     }
+    awake.clear();
+    for (const { id } of this.all) awake.add(id);
     this.makeWay();
     this.shown.length = 0;
     // Whoever else a test puts here walks about, and doesn't sit on anything.
     for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
     this.seats.forget(this.all);
-    this.view.update(this.shown, eye, dt, eyeHeight);
+    this.drawn.length = 0;
+    this.drawn.push(...this.shown);
+    for (const c of carried ?? []) this.drawn.push({ ...newCreature({ ...c, cellKey: '', phase: 0 }), tier: 'full' });
+    this.view.update(this.drawn, eye, dt, eyeHeight);
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(her);
     this.harden(her);
@@ -305,6 +327,7 @@ export class Insects {
   /** Nobody sees them just now, and for them no time goes by. */
   rest(): void {
     this.group.visible = false;
+    this.awake.clear();
     if (this.bumping) this.options.bump(null);
     this.bumping = false;
   }
@@ -357,7 +380,7 @@ export class Insects {
     const { shading } = this;
     for (const mesh of shading) mesh.castShadow = false;
     shading.clear();
-    for (const c of this.shown) {
+    for (const c of this.drawn) {
       if (c.tier === 'far' || Math.hypot(c.at.wx - at.wx, c.height - height, c.at.wz - at.wz) > SHADES + length) continue;
       for (const { mesh } of this.view.skinsOf(c.id)) {
         castShade(mesh);

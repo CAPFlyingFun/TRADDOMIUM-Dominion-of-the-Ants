@@ -9,7 +9,7 @@ import { MINDS } from '../../src/game/hunters/mind/numbers';
 import { v3 } from '../../src/game/vec';
 import { PLACES } from './groundIsland';
 import { nestPlace, type NestPlace } from './nestPlace';
-import { around, at, BEETLE, BOTH, counted, handMade, OX, OZ, realGround, seatOf, somebody, SPIDER, Stage, type Told } from './hunterMindRig';
+import { around, at, BEETLE, BOTH, counted, handMade, lightFor, OX, OZ, realGround, seatOf, somebody, SPIDER, Stage, type Told } from './hunterMindRig';
 
 const TICK = 1 / 60, hit = newHit();
 /** Something round that stands there: a stem, or, if it is low, a pebble. */
@@ -45,9 +45,10 @@ describe('about its own place, on the island’s own ground', () => {
   it('goes over and round whatever lies there: never in it, never jumping, never spinning, and it gets somewhere', () => {
     const ground = realGround();
     for (const species of BOTH) {
-      const { walks, turns, roams } = MINDS[species].mind;
+      // A hungry spider looks for something to eat halfway to where she would turn back.
+      const { walks, turns, roams: usual, leash } = MINDS[species].mind, roams = species === SPIDER ? (usual + leash) / 2 : usual;
       for (const [name, p] of Object.entries(PLACES)) {
-        const home = world(p.wx + 31, p.wz - 17), mind = mindOf(seatOf(species, home, 3)), watch = new Watch(), about = around(ground);
+        const home = world(p.wx + 31, p.wz - 17), mind = mindOf(seatOf(species, home, 3)), watch = new Watch(), about = around(ground, [], lightFor(species));
         mind.minds(true);
         let way = 0, deepest = Infinity, farthest = 0, was = { ...home };
         for (let i = 0; i < 40 / TICK; i += 1) {
@@ -77,7 +78,7 @@ describe('about its own place, on the island’s own ground', () => {
   it('asks the ground a few times a second while it stands, and never more than about 12 times in a frame while it fights', () => {
     const ground = counted(realGround());
     for (const species of BOTH) for (const p of [PLACES.forest, PLACES.grass]) {
-      const home = world(p.wx + 11, p.wz + 23), mind = mindOf(seatOf(species, home, 1)), her: Told = { name: 'a1', at: world(home.wx + 4, home.wz), height: 0, going: v3(), faces: v3(0, 0, 1), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null };
+      const home = world(p.wx + 11, p.wz + 23), mind = mindOf(seatOf(species, home, 1)), her: Told = { name: 'a1', what: 'ant', at: world(home.wx + 4, home.wz), height: 0, going: v3(), faces: v3(0, 0, 1), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null };
       mind.minds(true);
       her.height = ground.groundAt(her.at);
       let stood = 0, seconds = 0, most = 0, next = 0;
@@ -85,7 +86,7 @@ describe('about its own place, on the island’s own ground', () => {
         // Half a minute it is by itself, and then she stands there and bites it whenever it is near.
         const fights = i * TICK > 30;
         ground.asked = 0;
-        mind.step(TICK, 1, around(ground, fights ? [her] : []));
+        mind.step(TICK, 1, around(ground, fights ? [her] : [], lightFor(species)));
         expect(mind.asked).toBe(ground.asked);
         most = Math.max(most, ground.asked);
         if (!fights && mind.moved.act === 'stands') {
@@ -127,7 +128,7 @@ describe('what stands in its way', () => {
   });
 
   it('is gone over when it is low, and it leans as the ground does', () => {
-    const ground = handMade([pebble(3, 0, 1.6, 0.4)]), mind = mindOf(seatOf(SPIDER, at(0, 0), 0)), her = [{ name: 'a1', at: at(12, 0), height: 0, going: v3(), faces: v3(1, 0, 0), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null }];
+    const ground = handMade([pebble(3, 0, 1.6, 0.4)]), mind = mindOf(seatOf(SPIDER, at(0, 0), 0)), her = [{ name: 'a1', what: 'ant', at: at(12, 0), height: 0, going: v3(), faces: v3(1, 0, 0), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null }];
     mind.minds(true);
     let top = 0, leans = 0, aside = 0;
     for (let i = 0; i < 6 / TICK && place(mind.moved).x < 5.5; i += 1) {
@@ -204,7 +205,7 @@ describe('a nest', () => {
           her.at = world(m.wx + m.x * d, m.wz + m.z * d);
           her.height = heightAt(her.at.wx, her.at.wz);
           if (k % 60 === 30) mind.bitten('a1', 'legs', 0.005);
-          mind.step(TICK, 1, { ...around(surface, [her]) });
+          mind.step(TICK, 1, around(surface, [her], lightFor(species)));
           const { act, at: { wx, wz }, forward: { x, z } } = mind.moved;
           if (act === 'leaps') continue;
           frames += 1;
@@ -221,7 +222,7 @@ describe('a nest', () => {
   it('may have one living half a metre from its middle, who goes about on its mound and never over a mouth', () => {
     const place = nestPlace(3), { nest, surface } = place;
     for (const species of BOTH) for (const n of [0, 1, 2, 3]) {
-      const mind = mindOf(seatOf(species, world(nest.at.wx + Math.cos(n * 1.6) * 50, nest.at.wz + Math.sin(n * 1.6) * 50), n)), about = around(surface);
+      const mind = mindOf(seatOf(species, world(nest.at.wx + Math.cos(n * 1.6) * 50, nest.at.wz + Math.sin(n * 1.6) * 50), n)), about = around(surface, [], lightFor(species));
       let nearest = Infinity, way = 0, was = mind.moved.at;
       for (let i = 0; i < 300 / 0.05; i += 1) {
         mind.step(0.05, 1, about);
@@ -251,7 +252,7 @@ describe('a nest', () => {
           her.at = world(m.wx + m.x * d, m.wz + m.z * d);
           her.height = d > 1.5 ? heightAt(her.at.wx, her.at.wz) : surface.groundAt(her.at, her.height + 0.4);
           if (Math.abs(t - 0.5) < TICK / 2) mind.bitten('a1', 'legs', 0.005);
-          mind.step(TICK, 1, around(surface, [her]));
+          mind.step(TICK, 1, around(surface, [her], lightFor(species)));
           if (her.height > heightAt(her.at.wx, her.at.wz) - 0.8) continue;
           const { act, at: { wx, wz } } = mind.moved, far = Math.hypot(wx - m.wx, wz - m.wz);
           down += TICK;
@@ -278,7 +279,7 @@ describe('a nest', () => {
       mind.minds(near);
       for (let i = 0; i < 40 / TICK; i += 1) {
         isDug = i > 60;
-        mind.step(TICK, 1, around(ground));
+        mind.step(TICK, 1, around(ground, [], lightFor(species)));
         const { at: { wx, wz }, height } = mind.moved;
         if (i > 1) expect(height - heightAt(wx, wz)).toBeGreaterThan(-0.4);
       }
@@ -343,7 +344,7 @@ describe('nobody near', () => {
     // Its place is in the middle of a stone.
     const ground = counted(handMade([pebble(0, 0, 3, 2.5)]));
     for (const species of BOTH) {
-      const mind = mindOf(seatOf(species, at(0, 0), 5)), about = around(ground), watch = new Watch();
+      const mind = mindOf(seatOf(species, at(0, 0), 5)), about = around(ground, [], lightFor(species)), watch = new Watch();
       ground.asked = 0;
       for (let i = 0; i < 3 / TICK; i += 1) mind.step(TICK, 1, about);
       expect(ground.asked).toBe(0);
@@ -384,10 +385,10 @@ describe('whoever bars its way', () => {
   });
 
   it('keeps nobody in: one who has got past them walks away from them freely', () => {
-    const stage = new Stage(SPIDER, { home: at(0, 0) }), her = stage.puts('a1', -16, 0);
+    const stage = new Stage(SPIDER, { hunger: 0.1, n: 1 }), her = stage.puts('a1', -16, 0);
     // It stands right behind them, on her side, and lets her be.
     line(stage, her, 0.5, [-0.8, 0, 0.8]);
-    const free = new Stage(SPIDER, { home: at(0, 0) });
+    const free = new Stage(SPIDER, { hunger: 0.1, n: 1 });
     free.puts('a1', -16, 0);
     stage.temper = free.temper = 0;
     stage.plays(30);

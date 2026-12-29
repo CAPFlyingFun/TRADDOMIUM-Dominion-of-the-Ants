@@ -10,7 +10,8 @@
  * WHO GOES WITH HER: two Workers and a Major, until she is Sub-adult. For the grown one it is what it would be with them. The fourth is one Worker more.
  *
  * GUESSED: how well she plays (`hunters-arena.ts`). `middling`: at five signs of ten she does the right thing, and `good` at eight, and she saves her breath. It matters more than her level.
- * EVERY ONE HERE HAS DECIDED TO FIGHT. In the game three spiders of ten begin with her, and of the beetles whose jaws she stands before one of twenty (`aggression` in `data/hunters.json`). The others let her be.
+ * EVERY ONE HERE HAS DECIDED TO FIGHT. In the game three hungry spiders of ten begin with her, and of the beetles whose jaws she stands before one of twenty (`aggression` in `data/habits.json`). The others let her be, and so does nearly every spider that has eaten:
+ * so it is longer until one goes for her than `meets` says.
  * A WORM HURTS NOBODY: whom she can't bring down gets away. Worms are fought by the simulator's rules, where they get away sooner than in the game.
  */
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
@@ -78,7 +79,7 @@ for (const { level, stage, points } of SHE) {
 const NOTICES = { 'jumping-spider': 0.75, 'stag-beetle': 0 } as const;
 const PACE = speedAt({ kind: 'worker', growth: 1 } as Parameters<typeof speedAt>[0], MARCH, DEFAULT_SETTINGS), NEAR = 30, meets: Row[] = [];
 for (const species of ['jumping-spider', 'stag-beetle'] as const) for (const land of ['grassland', 'shrubland', 'forest'] as const) {
-  const kind = kindFor(species), goes = NOTICES[species] * MINDS[species].mind.aggression;
+  const kind = kindFor(species), goes = NOTICES[species] * MINDS[species].habits.aggression;
   const [easy, , hard] = DANGER.byDifficulty.map((by) => kind.perHectare[land] * kind.times * (kind.hunts ? by : 1)), minutes = (many: number): number | null => (many <= 0 ? null : round(1 / ((many / 1e8) * 2 * NEAR * PACE * 60), 0));
   meets.push({ animal: species, land, perHectareInAnEasyRegion: easy, minutesToOneNearHer: minutes(easy), minutesToOneThatGoesForHer: minutes(easy * goes), theSameInAHardRegion: minutes(hard * goes) });
 }

@@ -41,8 +41,10 @@ export type Ask =
    */
   | { readonly ask: 'fell'; readonly prey: string; readonly generation?: number }
   | { readonly ask: 'lives'; readonly prey: string; readonly generation?: number; readonly left: number; readonly gone: boolean }
-  /** An animal that fights back (`by`, its seat) has struck her, or one who goes with her, with this attack. Told by whoever walks it: again only in a world of her own. How much that hurts the host works out, by how strong this very one is. */
+  /** An animal that fights back (`by`, its seat) has struck her, one who goes with her, or another animal like it, with this attack. Told by whoever walks it: again only in a world of her own. How much that hurts the host works out, by how strong this very one is. */
   | { readonly ask: 'struck'; readonly by: string; readonly whom: string; readonly attack: AttackId }
+  /** One animal (`by`) has brought down another, to eat it or because it was attacked. Nobody learns anything from that. Told once, by whoever walks them, and only in a world of her own. */
+  | { readonly ask: 'preyed'; readonly by: string; readonly prey: string; readonly generation?: number }
   /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
   | { readonly ask: 'lies'; readonly carcass: CarcassState }
   | { readonly ask: 'digs'; readonly tunnel: TunnelState | null }
@@ -145,8 +147,10 @@ export function readAsk(raw: unknown): Ask | null {
       return sortOf(prey) === 'insect' && isWhich(generation) && typeof left === 'number' && left >= 0 && left <= 1 ? { ask, prey: prey as string, generation, left, gone: gone === true } : null;
     case 'struck': {
       const struck = sortOf(whom);
-      return sortOf(by) === 'insect' && (struck === 'player' || struck === 'mate' || struck === 'guard') && isAttack(attack) ? { ask, by: by as string, whom: whom as string, attack } : null;
+      return sortOf(by) === 'insect' && whom !== by && (struck === 'player' || struck === 'mate' || struck === 'guard' || struck === 'insect') && isAttack(attack) ? { ask, by: by as string, whom: whom as string, attack } : null;
     }
+    case 'preyed':
+      return sortOf(by) === 'insect' && sortOf(prey) === 'insect' && prey !== by && isWhich(generation) ? { ask, by: by as string, prey: prey as string, generation } : null;
     case 'school':
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':

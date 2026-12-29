@@ -14,7 +14,7 @@
  *
  * HOW GOOD THE PLAYERS ARE is a guess, and it matters more than any number here. `skill 0.8`: at eight signs of ten she does the right thing after 0.3 to 0.5 s. `middling` is five of ten.
  *
- * EVERY FIGHT HERE IS WITH ONE THAT HAS DECIDED TO FIGHT, and in `meets` every one of them goes for her: in the game three spiders of ten do and one beetle of twenty (`aggression` in `data/hunters.json`), and the others let her be.
+ * EVERY FIGHT HERE IS WITH ONE THAT HAS DECIDED TO FIGHT, and in `meets` every one of them goes for her: in the game three spiders of ten do and one beetle of twenty (`aggression` in `data/habits.json`), and the others let her be.
  *
  * HYPOTHETICAL: the animals, for the game has none that fight back yet. The ants' legs, breath, reach and bites are the game's own.
  */
@@ -34,7 +34,7 @@ import { CREATURES, eligible } from '../../src/game/wild/species';
 import { kindFor } from '../../src/game/wildlife/kinds';
 import { PLACES } from '../../tests/game/groundIsland';
 import { realGround } from '../../tests/game/hunterMindRig';
-import { DECIDED, Fight, FLAT, HERE, type FightOptions, type Result, type Role } from './hunters-arena';
+import { DECIDED, Fight, FLAT, HERE, HUNGRY, type FightOptions, type Result, type Role } from './hunters-arena';
 import { evenly } from './progress-lib';
 import { write, type Row } from './write';
 
@@ -221,14 +221,14 @@ say(whatIf, (r) => `${String(r.animal).padEnd(15)} ${String(r.what).padEnd(58)} 
 
 /** Somebody walks straight on, at so many cm/s, for so many minutes, and stops for a while in every half minute. How often is there one? */
 function meets(species: HunterKey, perHectare: number, speed: number, stops: number, minutes: number): Row {
-  const CELL = 400, stats = strong(species, 1, 0), dt = 1 / 20, she: { -readonly [K in keyof Somebody]: Somebody[K] } = { name: 'a1', at: HERE, height: 0, going: v3(), faces: v3(1, 0, 0), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null };
+  const CELL = 400, stats = strong(species, 1, 0), dt = 1 / 20, she: { -readonly [K in keyof Somebody]: Somebody[K] } = { name: 'a1', what: 'ant', at: HERE, height: 0, going: v3(), faces: v3(1, 0, 0), length: 0.45, counts: 1, flies: false, hangsOn: null, standsOn: null };
   const seats = (from: { readonly wx: number; readonly wz: number }, within: number): HunterSeat[] => {
     const out: HunterSeat[] = [];
     for (let cx = Math.floor((from.wx - within) / CELL); cx <= (from.wx + within) / CELL; cx += 1) for (let cz = Math.floor((from.wz - within) / CELL); cz <= (from.wz + within) / CELL; cz += 1) {
       const roll = mulberry32(Math.imul(cx, 73_856_093) ^ Math.imul(cz, 19_349_663)), expected = (perHectare * CELL * CELL) / 1e8, many = Math.floor(expected) + (roll() < expected % 1 ? 1 : 0);
       for (let n = 0; n < many; n += 1) {
         const home = world((cx + roll()) * CELL, (cz + roll()) * CELL);
-        if (Math.hypot(home.wx - from.wx, home.wz - from.wz) < within) out.push({ name: `i:${species}:${cx}.${cz}.${n}`, species, size: 1, at: home, stats });
+        if (Math.hypot(home.wx - from.wx, home.wz - from.wz) < within) out.push({ name: `i:${species}:${cx}.${cz}.${n}`, species, size: 1, at: home, stats, now: { at: home, hunger: HUNGRY } });
       }
     }
     return out;
@@ -268,8 +268,10 @@ const worth = ([[SPIDER, 'spider, two middling Workers', 'spider, one Worker who
 console.log('\nWHAT EITHER IS WORTH');
 say(worth, (r) => `${String(r.animal).padEnd(15)} ${r.bitesItTakes} bites of a grown Worker. At the worm's ${WORM.xp} XP for ${WORM.bites} bites that is ${r.atTheWormsRate}, and with ${Math.round(100 * (DANGER - 1))} % more for the danger ${r.xp}`);
 
+/** The numbers one moves and strikes by. How it lives has a file of its own. */
+const numbersOf = (species: HunterKey): object => ({ mind: MINDS[species].mind, attacks: MINDS[species].attacks });
 const { stats: spider, mends: spiderMends } = CREATURES[SPIDER], { stats: beetle, mends: beetleMends } = CREATURES[BEETLE];
 write('hunters', {
   study: 'The jumping spider and the stag beetle against ants', says: 'Fights played out with the minds the game will have, on the game’s own legs, breath and bites. What the players are like is a guess: at so many signs of a hundred they do the right thing after 0.3 to 0.5 s',
   hypothetical: ['the animals that fight back, which the game has not got yet', 'how good the players are', 'the points of level 1 in data/creatures.json, of which the armor is not counted here'], battlesPerMatchup: MANY,
-}, { aims, who, skill, others, levels, deadly, ground, 'what-if': whatIf, meets: met, worth }, { playedWith: { numbers: MINDS, animals: { [SPIDER]: { stats: spider, mends: spiderMends }, [BEETLE]: { stats: beetle, mends: beetleMends } } } });
+}, { aims, who, skill, others, levels, deadly, ground, 'what-if': whatIf, meets: met, worth }, { playedWith: { numbers: { [SPIDER]: numbersOf(SPIDER), [BEETLE]: numbersOf(BEETLE) }, animals: { [SPIDER]: { stats: spider, mends: spiderMends }, [BEETLE]: { stats: beetle, mends: beetleMends } } } });

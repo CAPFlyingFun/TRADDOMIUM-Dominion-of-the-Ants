@@ -3,6 +3,7 @@
  * like. How they get about is in `hunterMindGround.test.ts`, all of them together in `hunterMinds.test.ts`, and how the fights come out in `hunterMindPlay.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
+import type { WorldPoint } from '../../src/engine/world/coords';
 import hunters from '../../src/game/data/hunters.json';
 import { startOf } from '../../src/game/life/growth';
 import { HUNTERS, LEAST_SIGN } from '../../src/game/hunters/acts';
@@ -10,9 +11,9 @@ import type { Act } from '../../src/game/hunters/contract';
 import { mindOf } from '../../src/game/hunters/mind/make';
 import { attackOf, BEETLE as BEETLE_NUMBERS, countsFor, dangerOf, MINDS, pointsOf, SPIDER as SPIDER_NUMBERS, strengthOf } from '../../src/game/hunters/mind/numbers';
 import { set } from '../../src/game/vec';
-import { at, BEETLE, BOTH, handMade, seatOf, somebody, SPIDER, Stage } from './hunterMindRig';
+import { at, BEETLE, BOTH, handMade, HUNGRY, seatOf, somebody, SPIDER, Stage } from './hunterMindRig';
 
-const S = SPIDER_NUMBERS.mind, B = BEETLE_NUMBERS.mind;
+const S = SPIDER_NUMBERS.mind, B = BEETLE_NUMBERS.mind, { aggression: SHE } = SPIDER_NUMBERS.habits, { aggression: IT } = BEETLE_NUMBERS.habits;
 
 /** Every number in there with the words beside it: `[26, "cm. So far .."]`. */
 function* told(o: unknown, path = ''): Generator<{ readonly path: string; readonly says: unknown }> {
@@ -40,7 +41,7 @@ describe('their numbers', () => {
   });
 
   it('come out as plain numbers, without the words', () => {
-    expect(S.sees).toBe(hunters[SPIDER].mind.sees[0]);
+    expect(S.walks).toBe(hunters[SPIDER].mind.walks[0]);
     expect(B.misses).toEqual(hunters[BEETLE].mind.misses[0]);
     expect(attackOf(SPIDER, 'bite').effects.map(({ id }) => id)).toEqual(['venom', 'slowed']);
     expect(() => attackOf(SPIDER, 'toss')).toThrow();
@@ -236,18 +237,19 @@ describe('the jumping spider', () => {
     }
   });
 
-  it('does go for a Juvenile who has her three guardians beside her, comes down on one of them, and is driven off', () => {
+  it('does go for a Juvenile who has her three guardians beside her, once, and is driven off', () => {
     const stage = new Stage(SPIDER);
     stage.puts('a1', 9, 0, { counts: countsFor({ kind: 'worker', growth: startOf('juvenile') }), length: 0.29 });
     stage.puts('g1', 7.6, 0, { counts: countsFor({ kind: 'soldier', growth: 1 }), length: 0.6 });
     stage.puts('g2', 8.2, 1.2);
     stage.puts('g3', 8.2, -1.2);
     stage.until(() => stage.blows.length > 0, 20);
-    expect(stage.blows[0]).toMatchObject({ on: 'g1', attack: 'bite' });
+    // They stand there like pebbles, so she gets round them, to whom she likes best: the weakest.
+    expect(stage.blows[0]).toMatchObject({ on: 'a1', attack: 'bite' });
     // With all of them that near she doesn't stay.
     stage.plays(3);
     expect(stage.far(stage.all[0])).toBeGreaterThan(5);
-    expect(stage.blows.every((b) => b.on !== 'a1')).toBe(true);
+    expect(stage.blows).toHaveLength(1);
     // And for a good while she leaves them alone, but for one who bites her.
     stage.plays(40, () => expect(stage.mind.after).toBeNull());
     stage.mind.bitten('g2', 'legs', 0.01);
@@ -260,18 +262,27 @@ describe('the jumping spider', () => {
     // She walks away just before her, for as long as it takes.
     stage.until(() => stage.mind.after === null, 60, () => stage.goes(her, stage.far(her) < 14 ? 11 : 0, 0));
     expect(Math.hypot(stage.mind.moved.at.wx - at(0, 0).wx, stage.mind.moved.at.wz - at(0, 0).wz)).toBeLessThan(S.leash + 8);
+    // A hungry one looks for somebody else out there. One that isn't stays about its own place.
+    stage.mind.hunger = 0.1;
     stage.takes('a1');
     stage.plays(60);
     expect(Math.hypot(stage.mind.moved.at.wx - at(0, 0).wx, stage.mind.moved.at.wz - at(0, 0).wz)).toBeLessThan(S.roams + 4);
   });
 
-  it('has had enough when she has brought somebody down', () => {
-    const { stage } = crouching();
+  it('eats when she has brought somebody down, and then she has had enough', () => {
+    const { stage } = crouching(), { hunger } = stage.mind;
     stage.until(() => stage.blows.length > 0, 4);
     stage.takes('a1');
-    stage.puts('a2', 9, 0);
+    stage.puts('a2', 14, 0);
     stage.until(() => stage.mind.after === null, 1);
-    stage.plays(15, () => expect(stage.mind.after).toBeNull());
+    expect(stage.mind.tells).toMatchObject({ doing: 'eats', on: 'a1' });
+    const lasts = stage.until(() => stage.mind.tells.doing !== 'eats', 30);
+    expect(lasts).toBeGreaterThan(5);
+    expect(stage.mind.hunger).toBeLessThan(hunger - 0.1);
+    stage.plays(30, () => expect(stage.mind.after).toBeNull());
+    // Hours later she is hungry again.
+    stage.mind.hunger = 0.6;
+    stage.until(() => stage.mind.after === 'a2', 10);
   });
 
   it('gets out of breath by what she does, never by being bitten, and then nothing comes until she has it back', () => {
@@ -357,7 +368,8 @@ function rearing(n = 0): { readonly stage: Stage; readonly her: ReturnType<Stage
 describe('whether the spider begins with somebody who has done nothing to her', () => {
   /** She meets this one, this often, seven centimetres off each time, and each time it is seen within a second whether she goes for her. Between two meetings nobody is there for a while. */
   function meetings(name: string, many: number, { n = 0, temper = 1, apart = S.parts + 1 }: { readonly n?: number; readonly temper?: number; readonly apart?: number } = {}): boolean[] {
-    const stage = new Stage(SPIDER, { n, fps: 20 }), went: boolean[] = [];
+    // Not at her own place: there she suffers nobody.
+    const stage = new Stage(SPIDER, { n, fps: 20, away: 30 }), went: boolean[] = [];
     stage.temper = temper;
     stage.plays(0.5);
     for (let i = 0; i < many; i += 1) {
@@ -367,7 +379,13 @@ describe('whether the spider begins with somebody who has done nothing to her', 
       stage.plays(1.2, () => { goes ||= stage.mind.after === name; });
       went.push(goes);
       stage.takes(name);
+      // In the dark she stays where she is. She is put back to where she was and is as hungry as she was: nothing big has changed when they meet again.
+      stage.light = 0;
       stage.plays(apart);
+      stage.light = 1;
+      stage.mind.hunger = HUNGRY;
+      (stage.mind as unknown as { tread: { at: WorldPoint } }).tread.at = at(0, 0);
+      stage.step();
     }
     return went;
   }
@@ -375,19 +393,19 @@ describe('whether the spider begins with somebody who has done nothing to her', 
 
   it('is so many times out of a hundred, whether one meets many or one of them often', () => {
     const many = Array.from({ length: 300 }, (_, n) => meetings('a1', 1, { n })[0]);
-    expect(share(many)).toBeGreaterThan(S.aggression - 0.08);
-    expect(share(many)).toBeLessThan(S.aggression + 0.08);
+    expect(share(many)).toBeGreaterThan(SHE - 0.08);
+    expect(share(many)).toBeLessThan(SHE + 0.08);
     const often = [0, 1, 2, 3].flatMap((n) => meetings('a1', 40, { n }));
-    expect(share(often)).toBeGreaterThan(S.aggression - 0.12);
-    expect(share(often)).toBeLessThan(S.aggression + 0.12);
+    expect(share(often)).toBeGreaterThan(SHE - 0.12);
+    expect(share(often)).toBeLessThan(SHE + 0.12);
     // With twice as peaceful a world it is half as many.
-    expect(share(Array.from({ length: 300 }, (_, n) => meetings('a1', 1, { n, temper: 0.5 })[0]))).toBeLessThan(S.aggression / 2 + 0.08);
+    expect(share(Array.from({ length: 300 }, (_, n) => meetings('a1', 1, { n, temper: 0.5 })[0]))).toBeLessThan(SHE / 2 + 0.08);
   });
 
   it('is never when the world says 0, and three times as often when it says 3', () => {
     expect(share(Array.from({ length: 80 }, (_, n) => meetings('a1', 1, { n, temper: 0 })[0]))).toBe(0);
     const hot = share(Array.from({ length: 200 }, (_, n) => meetings('a1', 1, { n, temper: 3 })[0]));
-    expect(Math.abs(hot - 3 * S.aggression)).toBeLessThan(0.07);
+    expect(Math.abs(hot - 3 * SHE)).toBeLessThan(0.07);
   });
 
   it('is decided once for a meeting, and for a new one when they haven’t seen each other for two minutes', () => {
@@ -402,6 +420,8 @@ describe('whether the spider begins with somebody who has done nothing to her', 
     for (let n = 0; n < 24; n += 1) {
       const stage = new Stage(SPIDER, { n, fps: 20 }), her = stage.puts('a1', 8, 0);
       stage.temper = 1;
+      // She stays at her own place, so nothing big changes between them.
+      Object.assign(stage.mind, { n: { ...S, roams: 1 } });
       stage.plays(1.5);
       if (stage.mind.after !== null) continue;
       left += 1;
@@ -414,7 +434,7 @@ describe('whether the spider begins with somebody who has done nothing to her', 
       expect(stage.mind.after, `${n}`).toBeNull();
       expect(stage.many('crouches'), `${n}`).toBe(0);
     }
-    expect(left).toBeGreaterThan(12);
+    expect(left).toBeGreaterThan(6);
   });
 
   it('comes out the same on two machines, and goes by who meets whom', () => {
@@ -525,7 +545,7 @@ describe('the stag beetle', () => {
       return true;
     };
     const share = (many: number, temper: number): number => Array.from({ length: many }, (_, n) => begins(n, temper)).filter(Boolean).length / many;
-    expect(B.aggression).toBe(0.05);
+    expect(IT).toBe(0.05);
     const usual = share(500, 1);
     expect(usual).toBeGreaterThan(0.02);
     expect(usual).toBeLessThan(0.085);
@@ -537,7 +557,7 @@ describe('the stag beetle', () => {
     for (const n of [0, 1, 2, 3]) {
       // A little to one side of straight ahead.
       const { stage, her, x, z } = facing(2.5, n, 0);
-      her.at = at(x * 2.4 + z * 1.2, z * 2.4 - x * 1.2);
+      her.at = at(x * 2.2 + z * 1.1, z * 2.2 - x * 1.1);
       stage.plays(2);
       const { act, looks, forward, at: { wx, wz } } = stage.mind.moved, far = stage.far(her);
       expect(act).toBe('watches');

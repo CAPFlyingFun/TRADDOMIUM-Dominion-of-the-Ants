@@ -4,10 +4,14 @@
  *   NEAR HER     within a metre or so: every frame, over whatever lies there
  *   FARTHER OFF  over the bare ground. The pebbles and stems there have not been laid out yet, which takes long, and nobody can see from there what it goes through. In turns, a few times a second, but for one that is after somebody, and one
  *                that is seen well enough (`MindsOptions.isWatched`): that would go by jerks
- *   FAR AWAY     it is forgotten. When she comes back it is at its own place again. Who it is and how hurt it is `wild/` remembers
+ *   FAR AWAY     it is let go of. For some minutes it is still known where it was, and when she comes back by then it goes on from there. Who it is and how hurt it is `wild/` remembers
  *   TOO MANY     as soon as more live round her than there is room for among all wild animals (`MindsOptions.room`), the farthest are forgotten as well, though never one that is after somebody
  *
- * One list says where all of them are (`moved`, for `HunterBodies.update`), one whom somebody has to be kept from (`threats`), and one what they have done in this frame (`blows`, for the host). They are the same lists every time.
+ * THEY ARE THERE FOR EACH OTHER AS WELL. Whoever says who is about (`MindsFrame.all`) needn't speak of them: each of them notices the others as it notices everybody, and a blow that lands on one of them is felt here at once (`Wounds.struck`).
+ * They live as far round her as any wild animal stirs, and what they do to each other out there they do whether anybody looks or not.
+ *
+ * One list says where all of them are (`moved`, for `HunterBodies.update`), one whom somebody has to be kept from (`threats`), and three what they have done in this frame, for the host: `blows`, who of them has been brought down by another
+ * (`fallen`) and which small animal has been caught (`taken`). They are the same lists every time.
  *
  * WHOEVER BITES ONE asks for its wounds by name (`prey`), and says there where and how hard. `prey` and `leave` are two of the four things a fight wants of `Fighters` (`fight/contract.ts`). The other two, all their places and how a dead one
  * lies, the bodies know (`Hunters`).
@@ -16,11 +20,13 @@
  */
 import type { WorldPoint } from '../../../engine/world/coords';
 import type { IsLaidOut, SurfaceWorld } from '../../ground/surface';
+import { habitsFor } from '../../wildlife/habits';
 import { HUNTER_KEYS } from '../acts';
 import type { HunterKey, Moved } from '../contract';
-import type { Around, Bar, Blow, HunterSeat, Somebody, Threat, Wounded } from './contract';
+import type { Around, Bar, Blow, HunterSeat, SeatNow, Somebody, Threat, Wounded } from './contract';
 import { mindOf } from './make';
 import type { Mind } from './Mind';
+import { pointsOf } from './numbers';
 import { Wounds } from './Wounds';
 
 export interface MindsOptions {
@@ -40,10 +46,12 @@ export interface MindsFrame {
   /** Where she is, round whom they are, and how high, cm. Left out: on the ground. */
   readonly at: WorldPoint;
   readonly height?: number;
-  /** Everybody they may notice, she among them. All that are alive. */
+  /** Everybody they may notice, she among them, and small animals. All that are alive. Of each other they know. */
   readonly all: readonly Somebody[];
   /** Those who bar their way (`Around.bars`). Left out: nobody does. */
   readonly bars?: readonly Bar[];
+  /** Where there is something for them that is no animal (`Around.finds`). Left out: nowhere. */
+  readonly finds?: Around['finds'];
   /** 0 the darkest night .. 1 broad day. */
   readonly light: number;
   /** So many times as likely they begin with somebody (`Around.temper`). Left out: 1. */
@@ -53,8 +61,10 @@ export interface MindsFrame {
   readonly left: (name: string) => number;
 }
 
-/** cm: so far off they are made, and from so far off they are forgotten. */
-const LIVES = 500, FORGOTTEN = 620;
+/** cm: so far off they are made, as far as any wild animal stirs (`reachM` in `data/insects.json`), and from so far off they are let go of. */
+const LIVES = 600, FORGOTTEN = 720;
+/** s: so long it is known where one was that has been let go of. And of so many at the most. */
+const KNOWN = 600, MOST = 80;
 /** cm she has gone, and s that have passed, until it is asked anew who lives there. */
 const GOES = 80, ASKS = 4;
 /** cm: so near her it goes by everything there is, and so much farther off not any more, or one on the border would change all the time. That near the game has laid it all out round her (`PlantSolids.prepare`). */
@@ -71,6 +81,8 @@ const KEEPS = 0.85;
 interface One {
   readonly mind: Mind;
   readonly wounds: Wounds;
+  /** As the others see it. */
+  readonly self: { -readonly [K in keyof Somebody]: Somebody[K] };
   isNear: boolean;
   /** Nobody knows yet how high the ground is where it stands. */
   isNew: boolean;
@@ -83,7 +95,15 @@ export class Minds {
   readonly moved: Moved[] = [];
   readonly threats: Threat[] = [];
   readonly blows: Blow[] = [];
+  /** Who has been brought down by which other animal in this frame, by name, and who was so small that it was caught and that was all. */
+  readonly fallen: { readonly name: string; readonly by: string }[] = [];
+  readonly taken: { readonly name: string; readonly by: string }[] = [];
   private readonly all = new Map<string, One>();
+  /** Everybody there is, they themselves as well. */
+  private readonly folk: Somebody[] = [];
+  /** Where those were that have been let go of, how hungry they were, and when that was, s. */
+  private readonly left = new Map<string, SeatNow & { readonly at: WorldPoint; readonly hunger: number; readonly when: number }>();
+  private seconds = 0;
   private readonly around: { -readonly [K in keyof Around]: Around[K] };
   private frame = 0;
   private asked: WorldPoint | null = null;
@@ -93,26 +113,31 @@ export class Minds {
   private laid = false;
 
   constructor(private readonly options: MindsOptions) {
-    this.around = { all: [], light: 1, ground: options.ground, temper: undefined, bars: undefined };
+    this.around = { all: this.folk, light: 1, ground: options.ground, temper: undefined, finds: undefined, bars: undefined };
   }
 
   /** Once a frame. */
-  update({ at, height, all, bars, light, temper, dt, left }: MindsFrame): void {
-    const { moved, threats, blows, around } = this;
+  update({ at, height, all, bars, finds, light, temper, dt, left }: MindsFrame): void {
+    const { moved, threats, blows, fallen, taken, folk, around } = this;
     this.frame += 1;
     this.since += dt;
+    this.seconds += dt;
     if (this.asked === null || this.since > ASKS || Math.hypot(this.asked.wx - at.wx, this.asked.wz - at.wz) > GOES) this.asks(at, left);
-    around.all = all;
+    folk.length = 0;
+    for (const who of all) folk.push(who);
+    // Those who haven't got up yet nobody can notice.
+    for (const { mind, self, isNew } of this.all.values()) if (!isNew && !mind.isDead) folk.push(self);
     around.bars = bars;
     around.light = light;
     around.temper = temper;
-    moved.length = threats.length = blows.length = 0;
+    around.finds = finds;
+    moved.length = threats.length = blows.length = fallen.length = taken.length = 0;
     this.laid = false;
     let come = COMES;
     for (const [name, one] of this.all) {
       const { mind, wounds } = one, { at: there } = mind.moved, far = Math.hypot(there.wx - at.wx, there.wz - at.wz);
       if (far > FORGOTTEN) {
-        this.all.delete(name);
+        this.letsGo(name, mind);
         continue;
       }
       if (one.isNew && come === 0) continue;
@@ -133,10 +158,44 @@ export class Minds {
       wounds.step(one.waits, left(name));
       mind.step(one.waits, wounds.left, around);
       one.waits = 0;
+      this.shows(one);
       moved.push(mind.moved);
       if (mind.threat !== null) threats.push(mind.threat);
       for (const blow of mind.blows) blows.push(blow);
+      for (const caught of mind.taken) taken.push({ name: caught, by: name });
     }
+    for (const { by, on, attack } of blows) {
+      const one = this.all.get(on), other = this.all.get(by);
+      if (one === undefined || other === undefined || one.mind.isDead) continue;
+      const { species, stats: { bite } } = other.mind.seat;
+      one.wounds.struck(pointsOf(species, attack, bite), by);
+      if (one.mind.isDead) fallen.push({ name: on, by });
+    }
+  }
+
+  /** Where it is and what it is like by now, for the others. */
+  private shows({ mind: { moved: { at, height }, strength }, self }: One): void {
+    self.at = at;
+    self.height = height;
+    self.counts = strength;
+  }
+
+  /** It is too far off for anybody to see, or there is no room for it. How it was is known for a while. */
+  private letsGo(name: string, { isDead, hunger, moved: { at } }: Mind): void {
+    const { all, left } = this;
+    all.delete(name);
+    left.delete(name);
+    if (isDead) return;
+    if (left.size >= MOST) left.delete(left.keys().next().value as string);
+    left.set(name, { at, hunger, when: this.seconds });
+  }
+
+  /** The seat of one that wakes up: as it was not long ago, but hungrier by so much, or what whoever gave us the seat knows. */
+  private woken(seat: HunterSeat): HunterSeat {
+    const was = this.left.get(seat.name), ago = was === undefined ? Infinity : this.seconds - was.when;
+    this.left.delete(seat.name);
+    if (was === undefined || ago > KNOWN) return seat;
+    return { ...seat, now: { at: was.at, hunger: Math.min(1, was.hunger + ago / (60 * (habitsFor(seat.species)?.hunger.lasts ?? Infinity))) } };
   }
 
   /** Is everything there that lies round it? If it isn't, one piece of it is made now, and no more than one in a frame for all of them together. */
@@ -152,9 +211,12 @@ export class Minds {
     this.since = 0;
     const come = this.options.seats(at, LIVES).filter(({ name }) => !this.all.has(name)).map((seat) => ({ seat, has: left(seat.name), far: Math.hypot(seat.at.wx - at.wx, seat.at.wz - at.wz) })).filter(({ has }) => has > 0);
     for (const { seat, has } of [...this.roomFor(at, come)].sort((a, b) => a.far - b.far)) {
-      const mind = mindOf(seat);
+      const mind = mindOf(this.woken(seat)), { name, species } = seat, { moved: { at: there, height, forward }, going, long, strength } = mind;
       this.made += 1;
-      this.all.set(seat.name, { mind, wounds: new Wounds(mind, has), isNear: false, isNew: true, waits: 0, turn: this.made });
+      this.all.set(name, {
+        mind, wounds: new Wounds(mind, has), isNear: false, isNew: true, waits: 0, turn: this.made,
+        self: { name, what: species, at: there, height, going, faces: forward, length: long, counts: strength, flies: false, hangsOn: null, standsOn: null },
+      });
     }
   }
 
@@ -168,7 +230,7 @@ export class Minds {
       for (const one of come) if (one.seat.species === species) near.push({ far: away(one.seat.at), name: one.seat.name, one });
       near.sort((a, b) => a.far - b.far);
       const many = room(species, near.map(({ far }) => far));
-      for (const { far, name, one } of near.slice(many)) if (one === null && far > 0) all.delete(name);
+      for (const { far, name, one } of near.slice(many)) if (one === null && far > 0) this.letsGo(name, (all.get(name) as One).mind);
       return near.slice(0, many).map(({ one }) => one).filter((one) => one !== null);
     });
   }

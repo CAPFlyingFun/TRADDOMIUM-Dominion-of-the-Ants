@@ -1,0 +1,22 @@
+{
+  "says": "What animals do where nobody is (src/game/wildlife/clock.ts). Any of these numbers can be changed at any time: then everybody has been at something else, and who lives where and how strong they are stays as it is. What one kind is like is in habits.json",
+  "slot": [10, "minutes of the world. Through all of a slot everybody stays at one thing"],
+  "block": [18, "slots. So many are worked out at once, when somebody comes near: three hours, which is a day of the game"],
+  "before": [24, "slots. They are played from so long before that, for the meals of the last hours count"],
+  "goes": [3, "times. So often a hungry one goes over the ground round its home in a slot. Each time it may find something, until it isn't hungry any more"],
+  "least": [1, "square meters. For what never runs out it goes over no less ground than this, however near to its home it stays"],
+  "grazes": [0.25, "of its hunger. So much of it what never runs out takes away in a slot, at each go. So whoever lives on it is at it for a good part of its time"],
+  "rests": [0.4, "Of the slots in which it is about and isn't hungry it rests in so many. In the others it goes about"],
+  "grows": {
+    "says": "To a square meter, of what never runs out: so much there is of each. All of them are guesses",
+    "sap": [2, "Wherever a stem is hurt"],
+    "nectar": [0.3, "In flowers and fruit"],
+    "litter": [3, "Rotten leaves and wood"],
+    "carrion": [0.02, "What lies there dead"]
+  },
+  "light": {
+    "says": "How light it is by the clock of the game: 0 at night, 1 by day, and evenly from the one to the other. It is the mean of a year on Kauai, for the same hour has to be as light for everybody. Near her it goes by the sun she sees",
+    "dawn": [[6.1, 6.8], "o'clock. From when to when it gets light"],
+    "dusk": [[18.4, 19.1], "o'clock. And from when to when dark"]
+  }
+}

@@ -39,6 +39,11 @@
  * beyond the cap is not dropped from the world; it waits in its cell,
  * frozen, and resumes where it stood when it is near again.
  *
+ * WHAT IT DID MEANWHILE somebody else may know (`begins`): then it is at
+ * that when it is taken up, on the very spot where it was left, since
+ * nobody sees one that isn't simulated and so nothing jumps. One that
+ * was left up in the air sits below that.
+ *
  * TIERS. Far: exists, counts, nothing else. Near: thinks every `thinkS`
  * and moves at ten hertz, with the frames' `dt` accumulated so distance
  * is conserved. Full: thinks every `thinkS` and moves every frame. The
@@ -90,13 +95,13 @@ import { mulberry32, stableSeed } from '../world/random';
 import type { ControlLedger } from './control';
 import { applyDemand, newMutableIntent, playerDemand, wordFor, type MutableIntent } from './demand';
 import { CALM_WEATHER, hostPlantOf, senseAlarm, senseFlood, think, thinkDue, thinkPending, tickNeeds } from './intent';
-import { move } from './locomotion';
+import { floorAt, isAirborne, move } from './locomotion';
 import { hostCandidates, populateCreatures } from './population';
 import {
   CREATURE_IDS, CREATURE_SPECIES, assertSpeciesTable, sizeRatio, speciesProblems, unitsOfMm, type CreatureId, type CreatureSpecies,
 } from './species';
 import { unitsOfMetres } from './finder';
-import { newCreature, type CreatureState, type NewCreatureOptions, type Tier } from './state';
+import { behaviourAllowedFor, clamp01, newCreature, type Beginning, type CreatureState, type NewCreatureOptions, type Tier } from './state';
 import { burrowGate, NO_BURROW_EDITOR, type BurrowEditor, type BurrowGate } from './terrainEdit';
 import type { CreatureCost, CreatureCounts, CreatureSimulation, CreatureWorld } from './world';
 
@@ -138,6 +143,13 @@ export interface CreatureSimOptions {
    * simulations. Absent: the cap.
    */
   readonly room?: (species: CreatureId, far: readonly number[]) => number;
+  /**
+   * What a creature is at as it comes to be simulated (the header), and
+   * for how long it hasn't been, seconds: Infinity the first time. Not
+   * asked of one a player holds. Null: it goes on from where it was
+   * left, and so does everybody when this is absent.
+   */
+  readonly begins?: (c: Readonly<CreatureState>, sleptS: number) => Beginning | null;
   /**
    * The session's book of who drives whom (the header). Absent: every
    * body gets its brain, which is also what an empty ledger means
@@ -205,6 +217,8 @@ interface Run {
   /** The simulated set: the nearest, up to the cap. */
   readonly kept: CreatureState[];
   readonly keptIds: Set<string>;
+  /** Since when somebody who was in it isn't any more, on the simulation's own clock, seconds. */
+  readonly slept: Map<string, number>;
   /** The near tier's accumulated step and the burrower's travel since its last bore, by creature id. */
   readonly acc: Map<string, number>;
   readonly bore: Map<string, { from: SoilPoint; distance: number }>;
@@ -234,6 +248,9 @@ export class CreatureSim implements CreatureSimulation {
   private readonly generationOf: ((id: string) => number) | undefined;
   private readonly expectedIn: CreatureSimOptions['expectedIn'];
   private readonly room: CreatureSimOptions['room'];
+  private readonly begins: CreatureSimOptions['begins'];
+  /** Simulation seconds so far. */
+  private seconds = 0;
   /** How far off the nearest of a species are, reused at every selection. */
   private readonly far: number[] = [];
   private readonly runs: Run[];
@@ -270,6 +287,7 @@ export class CreatureSim implements CreatureSimulation {
     this.generationOf = options.generationOf;
     this.expectedIn = options.expectedIn;
     this.room = options.room;
+    this.begins = options.begins;
     this.rung = options.rung ?? 'medium';
     this.burrows = burrowGate(options.editor ?? NO_BURROW_EDITOR);
     this.habitatAt = (at) => this.world.habitatAt(at);
@@ -292,6 +310,7 @@ export class CreatureSim implements CreatureSimulation {
       dirty: false,
       kept: [],
       keptIds: new Set(),
+      slept: new Map(),
       acc: new Map(),
       bore: new Map(),
       hosts: new Map(),
@@ -320,6 +339,7 @@ export class CreatureSim implements CreatureSimulation {
       run.all.length = 0;
       run.kept.length = 0;
       run.keptIds.clear();
+      run.slept.clear();
       run.acc.clear();
       run.bore.clear();
       for (const [id] of run.hosts) if (!this.index.has(id)) run.hosts.delete(id);
@@ -375,6 +395,7 @@ export class CreatureSim implements CreatureSimulation {
 
   update(focus: WorldPoint, dt: number): void {
     const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
+    this.seconds += step;
     const t0 = this.now();
     this.syncControl();
     this.stream(focus, step);
@@ -672,6 +693,7 @@ export class CreatureSim implements CreatureSimulation {
           cell.creatures.splice(i, 1, ...fresh);
           this.index.delete(id);
           run.hosts.delete(id);
+          run.slept.delete(id);
           run.acc.delete(id);
           run.bore.delete(id);
           this.settle(run, cell.id, fresh);
@@ -685,6 +707,7 @@ export class CreatureSim implements CreatureSimulation {
     for (const c of cell.creatures) {
       this.index.delete(c.id);
       run.hosts.delete(c.id);
+      run.slept.delete(c.id);
       run.acc.delete(c.id);
       run.bore.delete(c.id);
     }
@@ -752,6 +775,7 @@ export class CreatureSim implements CreatureSimulation {
       const kept = run.kept;
       kept.length = 0;
       for (let j = 0; j < keep; j += 1) kept.push(all[run.order[j]]);
+      if (this.begins !== undefined) this.takeUp(run, this.begins);
       keptIds.clear();
       for (let j = 0; j < kept.length; j += 1) keptIds.add(kept[j].id);
       for (let i = 0; i < n; i += 1) if (!keptIds.has(all[i].id)) all[i].tier = 'far';
@@ -779,6 +803,36 @@ export class CreatureSim implements CreatureSimulation {
         this.resident.push(c);
       }
     }
+  }
+
+  /** Who is in the simulated set now and wasn't before begins with what it did meanwhile, and since when the others are out of it is written down (the header). */
+  private takeUp(run: Run, begins: NonNullable<CreatureSimOptions['begins']>): void {
+    const { kept, keptIds, slept } = run;
+    for (let j = 0; j < kept.length; j += 1) {
+      const c = kept[j];
+      if (keptIds.delete(c.id) || this.control?.isPossessed(c.id) === true) continue;
+      const since = slept.get(c.id), now = begins(c, since === undefined ? Infinity : this.seconds - since);
+      slept.delete(c.id);
+      if (now !== null) this.begin(run, c, now);
+    }
+    for (const id of keptIds) slept.set(id, this.seconds);
+  }
+
+  private begin(run: Run, c: CreatureState, { behaviour, untilS, hunger, fatigue }: Beginning): void {
+    const { species } = run;
+    if (!behaviourAllowedFor(species, behaviour)) throw new Error(`creatures/CreatureSim: "${c.id}" is to begin with "${behaviour}", which a ${species.id} can't do`);
+    if (species.medium === 'air' && !isAirborne(behaviour)) {
+      const floor = floorAt(this.world, c.at);
+      if (Number.isFinite(floor)) c.height = floor;
+    }
+    c.behaviour = behaviour;
+    c.behaviourS = 0;
+    c.behaviourUntilS = untilS;
+    c.hunger = clamp01(hunger);
+    c.fatigue = clamp01(fatigue);
+    c.target = null;
+    c.targetHeight = c.height;
+    c.pitch = 0;
   }
 
   creatures(): readonly CreatureState[] {

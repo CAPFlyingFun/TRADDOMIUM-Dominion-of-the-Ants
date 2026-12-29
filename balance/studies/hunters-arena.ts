@@ -14,7 +14,7 @@
  *   guards    she stands between it and whoever she goes with, who is the first in the list that is no guardian, and bites it from there as guardians do. It can't walk through her (`mind/bars.ts`)
  *   waits     she stands there and does nothing
  *
- * EVERY FIGHT IS WITH ONE THAT HAS DECIDED TO FIGHT (`DECIDED`). In the game a spider goes for three of ten she meets and a beetle for one of twenty who stand before it, and they let the others be (`aggression` in `data/hunters.json`).
+ * EVERY FIGHT IS WITH ONE THAT HAS DECIDED TO FIGHT (`DECIDED`). In the game a spider goes for three of ten she meets and a beetle for one of twenty who stand before it, and they let the others be (`aggression` in `data/habits.json`).
  *
  * WHAT THE HOST DOES is done here in a few lines (`Fight`): a bite takes 12 points, times her jaws, times what it counts for on that part of it (`zones` in `data/hunters.json`). The `armor` in `data/creatures.json` is not counted: the zones are
  * its shell.
@@ -109,8 +109,8 @@ export interface Result {
   readonly taken: readonly number[];
 }
 
-/** For `Around.temper`: so many times as likely as in the data, which is always, but for one that never begins. */
-export const DECIDED = 100;
+/** For `Around.temper`: so many times as likely as in the data, which is always, but for one that never begins. And it is hungry (0 full .. 1 starving), or it would only mind who comes too near. */
+export const DECIDED = 100, HUNGRY = 0.6;
 const SCOUT = levelOf('scout');
 const S = DEFAULT_SETTINGS, BITE = ABILITIES.bite, GRIP = ABILITIES.grip, { every: EVERY, share: SHARE } = HELP;
 /** Out in the world, far from its middle. */
@@ -199,7 +199,7 @@ export class Ant {
     this.round = roll() < 0.5 ? 1 : -1;
     this.most = this.health = mostOf(this.body, 'health');
     this.jaws = biteOf(this.body);
-    this.seen = { name, at, height, going: v3(), faces: this.body.forward, length: this.length, counts: countsFor(this.body), flies: false, hangsOn: null, standsOn: null };
+    this.seen = { name, what: 'ant', at, height, going: v3(), faces: this.body.forward, length: this.length, counts: countsFor(this.body), flies: false, hangsOn: null, standsOn: null };
   }
 
   get alive(): boolean { return this.health > 0; }
@@ -461,7 +461,7 @@ export class Fight {
     this.stats = options.stats ?? { health: has.health ?? 1, stamina: has.stamina ?? 1, bite: has.bite ?? 1 };
     this.health = this.stats.health;
     this.zones = HUNTERS[species].zones;
-    this.mind = mindOf({ name: `i:${species}:${seed % 100_000}.${Math.floor(seed / 100_000) % 1000}.0`, species, size, at, stats: this.stats });
+    this.mind = mindOf({ name: `i:${species}:${seed % 100_000}.${Math.floor(seed / 100_000) % 1000}.0`, species, size, at, stats: this.stats, now: { at, hunger: HUNGRY } });
     this.mind.minds(true);
     if (options.mind !== undefined) Object.assign(this.mind, { n: { ...MINDS[species].mind, ...options.mind } });
     const hit = newHit(), turn = roll() * Math.PI * 2;

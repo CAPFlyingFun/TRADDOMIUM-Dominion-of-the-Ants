@@ -32,6 +32,7 @@ import { Colony } from '../colony/Colony';
 import { COLONY, isMate, QUIET, type CallNow } from '../colony/contract';
 import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
+import { AnimalWatch } from '../dev/AnimalWatch';
 import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
@@ -123,9 +124,12 @@ import { FOUGHT_MS, knownTo, whyNot } from '../travel/travel';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { calledOf } from '../wild/numbers';
 import { Budget, roomInFrame } from '../wildlife/budget';
+import { Clockwork, isThere, type Told } from '../wildlife/clock';
 import { Grounds } from '../wildlife/grounds';
 import { whoLivesHere } from '../wildlife/here';
+import type { Land } from '../wildlife/homes';
 import { kindFor } from '../wildlife/kinds';
+import { Pantry } from '../wildlife/pantry';
 import { Wildlife } from '../wildlife/Wildlife';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
@@ -283,6 +287,8 @@ export class World {
   private readonly still: CombinedSurface;
   /** Wild ones round her, in a world of her own. */
   private readonly insects: Insects | null;
+  /** What all of them do where nobody is. */
+  private readonly clockwork: Clockwork;
   /** Those that fight back, and what their blows leave with her. */
   private readonly perils: Perils | null;
   /** Her jaws against one of them. */
@@ -306,6 +312,8 @@ export class World {
   /** What she points at, and who hears her (`orders/`). */
   private readonly pointer: Pointer;
   private readonly highlight: Highlight;
+  /** What is said over the animals near her (Settings → DEV). Null: there are none in a room. */
+  private readonly watch: AnimalWatch | null;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
@@ -464,16 +472,27 @@ export class World {
     this.still = new CombinedSurface(this.detail, this.detail.still, (at) => island.waterAt(at));
     // Who lives where, for all wild animals alike, and how many of them all are awake at once.
     const habitatAt = (at: WorldPoint) => island.habitat.at(at), wildlife = new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => link.settings.now }), budget = new Budget(), grounds = new Grounds(habitatAt);
+    // And what all of them do while nobody looks. Whoever wakes up near her was at that until now, or isn't there because somebody has eaten it.
+    const land: Land = { habitatAt, groundAt: (at) => island.groundAt(at), suits: (kind, at) => grounds.suits(kind, at) }, clockwork = new Clockwork({ seed: WORLD_SEED, wildlife, land, settings: () => link.settings.now });
+    const wakes = (name: string): boolean => isThere(name, link.worldMs(), link.wild, clockwork), told = (name: string): Told | null => clockwork.told(name, link.worldMs());
+    this.clockwork = clockwork;
+    const pantry = new Pantry({
+      plantsOf: (cx, cz, families) => {
+        const grown = island.objects.populationOf({ cx, cz });
+        return grown === null ? null : plantSourcesOf(grown, families);
+      },
+      litterAt: (at) => grounds.at(at).litter,
+    });
     this.insects = link.status.state !== 'solo' ? null : this.insectsHere({
       bump: (solids) => this.detail.setMoving(solids), others: (at, height, near, into) => this.perils?.beasts.harden(at, height, near, into) ?? 0,
-      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()) }, settings: () => link.settings.now, wildlife, budget,
+      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()), wakes, told }, settings: () => link.settings.now, wildlife, budget,
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
     const { insects } = this;
     this.perils = insects === null ? null : new Perils(this.beastsHere({
       link, bodyOf: (name) => this.guards.bodyOf(name) ?? this.colony.bodyOf(name), strikes: (who, body, flung) => this.fight?.struck(who, body, flung),
-      seats: (sitters) => seatsBy({ seed: WORLD_SEED, sitters, settings: () => link.settings.now, wildlife, habitatAt, groundAt: (at) => island.groundAt(at), suits: (kind, at) => grounds.suits(kind, at) }),
-      room: (species, far) => budget.room(kindFor(species), far),
+      seats: ({ generationOf, isIn }) => seatsBy({ seed: WORLD_SEED, sitters: { generationOf, isIn: (name) => isIn(name) && wakes(name) }, settings: () => link.settings.now, wildlife, told, ...land }),
+      room: (species, far) => budget.room(kindFor(species), far), insects, pantry, isFought: (name) => this.fight?.isAt(name) === true,
     }), link, this.body);
     const beasts = this.perils?.beasts ?? null;
     if (beasts !== null) this.scene.add(beasts.group);
@@ -504,6 +523,7 @@ export class World {
     });
     this.guards = new Guards({ link, colony: this.colony, hunt: () => this.fight?.hunt ?? null, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), threats: () => this.perils?.beasts.threats ?? NO_THREATS });
     this.highlight = new Highlight(this.detail, this.scene);
+    this.watch = insects === null ? null : new AnimalWatch({ link, insects, beasts, groundAt: (at) => this.detail.heightAt(at) });
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
@@ -1236,24 +1256,28 @@ export class World {
       perils?.rest(dt);
       return;
     }
-    const settings = this.options.link.settings.now, { x, y, z } = this.passes.near.position;
+    const { link } = this.options, settings = link.settings.now, { x, y, z } = this.passes.near.position;
+    // Before anybody near her wakes up.
+    this.clockwork.nears(body.at, link.worldMs());
     this.fears(others, dt);
     insects.update({
       passers: [body, ...others].map((ant) => {
         const { at, height, speed } = 'pose' in ant ? ant.pose : ant;
         return { at, height, speed, length: bodyLength(ant, settings) };
       }),
+      stirs: perils?.beasts.stirs, carried: perils?.beasts.carried,
       eye: toWorld(local(x, z)), eyeHeight: y, dt,
     });
   }
 
-  /** Those that fight back. They leave nobody alone for being young, only her while she is on her way somewhere or something is measured. When one goes for her, whoever is with her goes for it. */
+  /** Those that fight back. They leave nobody alone for being young, only her while she is on her way somewhere or something is measured. When one goes for her, whoever is with her goes for it. When one has struck a nestmate, her nest's soldiers do. */
   private fears(others: readonly RemoteAnt[], dt: number): void {
     const { perils, fight, body } = this;
     if (perils === null || fight === null) return;
     const { beasts } = perils, { hangsOn, standsOn } = fight, isHere = !this.life.down && this.life.journey === null && !cockpit.testing;
     perils.update({ her: body, isHere, folk: others, hangsOn, standsOn, bars: beasts.threats.length > 0 ? barsOf(this.guards.barring(), this.options.link.settings.now) : undefined, light: 1 - nightAt(this.island.sunElevation), camera: this.passes.near, dt });
     if (beasts.coming.length > 0) fight.calledAbout(beasts.coming[0].name, 'attacked');
+    for (const { by, on } of beasts.minds.blows) if (isMate(on) && fight.calledAbout(by, 'struck')) this.colony.struck(on, by);
   }
 
   /** A test with animals of its own is on: nobody else is to be there. */
@@ -1585,7 +1609,7 @@ export class World {
     this.controls.tag(this.highlight.look({
       camera: near, her: this.body, length, sees, mine: this.mine.now, wantsSeed: this.loads.wantsSeed,
       grabs: aims.things ? this.loads.lit : null, tastes: tastes === null ? null : { offer: tastes, title: nameOfFood(tastes.food, tastes.name), touch: this.forage.touches },
-    }));
+    }), this.mine.now.animalWords && !this.under ? this.watch?.look(near, this.body) : null);
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());

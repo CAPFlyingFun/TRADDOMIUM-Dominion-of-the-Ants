@@ -396,6 +396,44 @@ describe('she calls', () => {
     expect(let_.size).toBeLessThanOrEqual(12);
   }, 60_000);
 
+  it('or a spider has struck one of them out there: her nest’s soldiers go for it without being called, and for nothing else', async () => {
+    for (const isIt of [true, false]) {
+      const life = await new Life().begin(), { link, colony } = life, clung = new Set<string>(), SPIDER = 'i:jumping-spider:1.1.1';
+      const outside = (): (typeof colony.doings)[number] | undefined => colony.doings.find((d) => !d.inside && d.kind === 'worker');
+      let struck = outside();
+      for (let i = 0; i < 40 && struck === undefined; i += 1) {
+        await life.run(10);
+        struck = outside();
+      }
+      const { name, at } = struck!, place = offHome(at.x + 3, at.z), { wx: x, wz: z } = place, y = heightAt(place);
+      life.hunt = {
+        prey: isIt ? SPIDER : 'i:jumping-spider:2.2.2', why: 'struck', most: 5, leave: () => undefined, toward: () => v3(x, y, z),
+        cling: (body, who) => {
+          if (Math.hypot(body.at.wx - x, body.at.wz - z) > 1.5) return false;
+          clung.add(who);
+          return true;
+        },
+      } satisfies Hunt;
+      // She stands by and sees it.
+      life.her.at = offHome(at.x + 9, at.z + 4);
+      life.her.height = heightAt(life.her.at);
+      colony.struck(name, SPIDER);
+      // It strikes on, and that is no new alarm.
+      colony.struck(name, SPIDER);
+      await life.run(0.3);
+      const team = colony.doings.filter((d) => d.doing === 'answers' || d.doing === 'fights');
+      expect(team.length).toBeGreaterThan(0);
+      for (const d of team) expect(d.kind).toBe('soldier');
+      expect(link.mates.callNow.state).toBe('quiet');
+      await life.run(45);
+      expect(clung.size > 0, `${isIt}`).toBe(isIt);
+      for (const who of clung) expect(colony.doings.find((d) => d.name === who)?.kind).toBe('soldier');
+      life.hunt = null;
+      await life.run(COLONY_NUMBERS.call.within + COLONY_NUMBERS.call.waits + 5);
+      expect(colony.doings.some((d) => d.doing === 'answers' || d.doing === 'fights')).toBe(false);
+    }
+  }, 120_000);
+
   it('which is over when she is put into another nest: they stay behind', async () => {
     const life = await new Life().begin(), { link, her } = life;
     link.mates.call(v3(her.at.wx, her.height, her.at.wz), '');

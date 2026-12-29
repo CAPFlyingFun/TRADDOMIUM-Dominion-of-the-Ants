@@ -11,15 +11,20 @@
  *
  * IT FOLLOWS NOBODY. Whoever goes a few steps away is soon forgotten, and it goes on grazing.
  *
+ * WHAT IT LIVES ON is the sap that runs out of a stem, and what lies rotten on the ground. By night, when it is hungry, it goes to the nearest place there is some and eats until it is full. By day it sits at the foot of something and stays
+ * there, for the cover.
+ *
  * Pure. The server runs this file.
  */
 import { v3 } from '../../vec';
+import { isAnt } from '../../wildlife/habits';
+import type { Table, TableFor } from '../../wildlife/pantry';
 import { clamp, ramp } from '../acts';
 import type { Act } from '../contract';
 import { LONG } from '../beetle/plan';
-import type { HunterSeat } from './contract';
+import type { Doing, HunterSeat } from './contract';
 import { Mind, wideOf, type Known } from './Mind';
-import { attackOf, BEETLE, type BeetleNumbers } from './numbers';
+import { BEETLE, type BeetleNumbers } from './numbers';
 
 /** At its mean size, cm: from where to where ahead of its middle its jaws get hold of somebody while it charges (`JAWS` in `../places.ts`: their middle is 0.95 ahead then, and they reach 0.24), how far its trunk reaches ahead and back, and how thick that is. */
 const JAWS = [0.7, 1.2] as const, TRUNK = [-0.45, 0.35] as const, THICK = 0.42;
@@ -35,6 +40,10 @@ const KEEPS = 0.5;
 const EASES = 0.2;
 /** s: so long it looks at somebody who only stands before it, and then it goes somewhere else. */
 const GAZES = 3;
+/** cm at its mean size: so near it stands to what it eats. And cm: when it can't get on no farther from there than this, it is as good as there. */
+const TABLE = 0.9, NEARLY = 5;
+/** s: so long it doesn't look again when there was nothing, or no way there. And longer than this it is on its way nowhere. */
+const LOOKS_AGAIN = 30, LONG_WAY = 60;
 
 export class BeetleMind extends Mind<BeetleNumbers> {
   private foe: Known | null = null;
@@ -53,10 +62,19 @@ export class BeetleMind extends Mind<BeetleNumbers> {
   private squeezed = false;
   private readonly shoved: string[] = [];
   private speed = 0;
+  /** What it wants of a place just now, the one it has picked for that, for how long it has been on its way there and how long it doesn't look for another, s. And it is there. */
+  private seeks: TableFor | null = null;
+  private table: Table | null = null;
+  private onWay = 0;
+  private looked = 0;
+  private isThereNow = false;
+  /** It has begun to eat, and isn't full yet. */
+  private feeds: boolean;
   private readonly p = v3();
 
   constructor(seat: HunterSeat) {
-    super(seat, BEETLE.mind, LONG);
+    super(seat, BEETLE, LONG);
+    this.feeds = seat.now?.doing === 'eats';
   }
 
   // ---- What it does next, the most urgent first ----------------------------------------------------
@@ -73,7 +91,74 @@ export class BeetleMind extends Mind<BeetleNumbers> {
     }
     this.picks(dt);
     if (this.foe !== null) this.faces(this.foe, dt);
-    else if (!this.lingers(dt) && !this.letsBe(dt)) this.idles(dt, true);
+    else if (!this.lingers(dt) && !this.letsBe(dt) && !this.keepsHouse(dt)) this.idles(dt, this.isOut);
+  }
+
+  protected get quickest(): number {
+    return this.n.charges;
+  }
+
+  protected override get doing(): Doing {
+    return this.after === null && this.isThereNow ? (this.seeks === 'cover' ? 'rests' : 'eats') : this.table !== null && this.after === null ? 'about' : super.doing;
+  }
+
+  protected override get on(): string | null {
+    return this.isThereNow && this.after === null && this.seeks !== 'cover' ? this.seeks : super.on;
+  }
+
+  // ---- What it lives on ----------------------------------------------------------------------------
+
+  /** By night it eats when it is hungry, until it is full, and by day it sits under something. False: it does neither, for it isn't hungry or there is no such place. */
+  private keepsHouse(dt: number): boolean {
+    const { n, size, tread, table } = this, hides = !this.isOut;
+    this.isThereNow = false;
+    if (!hides && !this.isHungry && !this.feeds) {
+      this.leaves();
+      return false;
+    }
+    if (hides !== (this.seeks === 'cover')) this.leaves();
+    if (table === null || this.table === null) return (this.looked -= dt) <= 0 && this.looksFor(hides);
+    const far = Math.hypot(table.at.wx - tread.at.wx, table.at.wz - tread.at.wz) - table.round;
+    if (far > TABLE * size && !(far < NEARLY && tread.goesRound)) {
+      this.begins('walks');
+      this.wants = n.walks * size;
+      if ((this.onWay += dt) < LONG_WAY && tread.walks(table.at, this.wants, n.turns * 0.4, dt)) return true;
+      if (far > NEARLY) {
+        this.leaves();
+        this.looked = LOOKS_AGAIN;
+        return false;
+      }
+    }
+    this.isThereNow = true;
+    this.onWay = 0;
+    this.eyes = null;
+    this.begins('stands');
+    this.stays(dt);
+    if (hides) return true;
+    this.hunger = Math.max(0, this.hunger - dt / this.habits.hunger.takes);
+    this.feeds = this.hunger > 0;
+    return true;
+  }
+
+  /** The nearest place for that. Of what it eats, first what it likes best. */
+  private looksFor(hides: boolean): boolean {
+    const { around: { finds }, habits: { eats }, n: { leash }, seat: { at: home } } = this, foods = hides ? ['cover'] as const : (['sap', 'litter'] as const).filter((what) => (eats[what] ?? 0) > 0).sort((a, b) => (eats[b] ?? 0) - (eats[a] ?? 0));
+    this.looked = LOOKS_AGAIN;
+    for (const what of foods) {
+      this.table = finds?.(what, home, leash) ?? null;
+      if (this.table === null) continue;
+      this.seeks = what;
+      this.stops();
+      return true;
+    }
+    return false;
+  }
+
+  /** It has nothing more to do there. */
+  private leaves(): void {
+    this.table = this.seeks = null;
+    this.feeds = false;
+    this.onWay = this.looked = 0;
   }
 
   /** Whom it minds: of those who have given it a reason and those it begins with the one it has to turn least for. */
@@ -88,7 +173,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
       if (this.isOn(k) || (who.flies && k.high > 2 * size)) continue;
       const isClose = !isFar && unseen === 0 && far < (n.minds + JAWS[0]) * size, stands = isClose && Math.abs(off) < n.front;
       if (stands && far < (this.front?.far ?? Infinity)) this.front = k;
-      const minds = ((bit < n.angry || eager) && far < n.calms * size) || (isClose && this.hasReason(k)) || (stands && this.wills(k) && (k === this.foe || this.warned > n.warns));
+      const minds = ((bit < n.angry || (eager && isAnt(who.what))) && far < n.calms * size) || (isClose && this.hasReason(k)) || (stands && this.wills(k) && (k === this.foe || this.warned > n.warns));
       if (!minds) continue;
       const counts = Math.abs(off) + 0.1 * far - (k === this.foe ? KEEPS : 0);
       if (counts >= least) continue;
@@ -135,7 +220,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
 
   /** It rears, if it has the breath for a charge. */
   private threatens(): boolean {
-    if (!this.hasBreath(attackOf(this.species, 'clamp').costs)) return false;
+    if (!this.hasBreath(this.attack('clamp').costs)) return false;
     this.settled = false;
     this.begins('rears');
     return true;
@@ -221,7 +306,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
 
   protected ends(act: Act): void {
     if (act === 'rears') {
-      if (!this.spends(attackOf(this.species, 'clamp').costs)) return;
+      if (!this.spends(this.attack('clamp').costs)) return;
       this.shoved.length = 0;
       this.begins('charges');
     } else if (act === 'charges') this.missed = this.between(this.n.misses);
@@ -238,7 +323,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
     const several = near.filter(({ bit, far }) => bit < n.angry && far < 2 * size).length > 1, breaksOut = this.shook >= (several ? 1 : n.alone);
     if (breaksOut) {
       if (!this.threatens()) return false;
-    } else if (this.spends(attackOf(this.species, 'shake').costs)) this.begins('shakes');
+    } else if (this.spends(this.attack('shake').costs)) this.begins('shakes');
     else return false;
     this.shook = breaksOut ? 0 : this.shook + 1;
     this.bother = 0;

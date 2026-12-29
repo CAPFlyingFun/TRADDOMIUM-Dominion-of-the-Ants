@@ -270,6 +270,12 @@
 .aim-tag { position: absolute; left: 0; top: 0; opacity: 0.74; will-change: transform; transition: opacity 0.12s; animation: tag-comes 0.16s; }
 .aim-tag.is-strong { opacity: 1; background: rgba(28, 18, 10, 0.84); }
 @keyframes tag-comes { from { opacity: 0; } }
+/* Over the animals near her, what each of them is at (`AnimalTags.ts`): small, and under all the buttons. Reddish while it is after her. */
+.animal-tag { position: absolute; left: 0; top: 0; padding: 1px 7px 2px; border-radius: 8px; background: rgba(28, 18, 10, 0.7); color: var(--ink); font-size: 11.5px; line-height: 14px; font-weight: 600; text-align: center; white-space: pre; text-shadow: var(--shade); font-variant-numeric: tabular-nums; will-change: transform; animation: tag-comes 0.16s; }
+.animal-tag.is-strong { background: rgba(122, 36, 12, 0.86); }
+/* The stem from a line that found no room right over its animal. */
+.animal-tag::after { content: ''; position: absolute; left: calc(50% + var(--aside, 0px)); top: 100%; width: 1px; height: var(--stem, 0px); background: rgba(241, 214, 160, 0.8); }
+.animal-tag.is-under::after { top: auto; bottom: 100%; }
 /* Where there are no slots it opens the wheel, and says so with a small picture over it. */
 .crosshair > i { display: none; position: absolute; left: 50%; bottom: calc(100% + 2px); width: 34px; height: 30px; margin-left: -17px; }
 .crosshair.is-button { pointer-events: auto; touch-action: none; opacity: 0.9; }

@@ -85,7 +85,7 @@ export class WildlifeRun implements BenchRun {
   /** So many of the crowd are there. */
   private there = 0;
   /** What they took in the last frame, ms, how many of them did anything, and how many were in the picture. */
-  private readonly last = { think: 0, move: 0, awake: 0, inView: 0 };
+  private readonly last = { think: 0, move: 0, active: 0, inView: 0 };
   private note = '';
 
   constructor(private readonly options: WildlifeRunOptions) {
@@ -139,7 +139,7 @@ export class WildlifeRun implements BenchRun {
     const { animals } = steps;
     if (animals > this.there && !this.brings(animals)) return;
     group.visible = animals > 0;
-    last.think = last.move = last.awake = last.inView = 0;
+    last.think = last.move = last.active = last.inView = 0;
     if (animals > 0) this.live(dt, eye, eyeHeight);
   }
 
@@ -160,12 +160,12 @@ export class WildlifeRun implements BenchRun {
     last.think = insects.cost.think + beasts.cost.think;
     last.move = Math.max(0, all - last.think);
     for (const m of beasts.about) {
-      last.awake += 1;
+      last.active += 1;
       if (shows(m.at, m.height, KINDS[m.species].long * m.size)) last.inView += 1;
     }
     for (const c of insects.about) {
       if (c.tier === 'far') continue;
-      last.awake += 1;
+      last.active += 1;
       if (shows(c.at, c.height, unitsOfMm(c.lengthMm))) last.inView += 1;
     }
   }

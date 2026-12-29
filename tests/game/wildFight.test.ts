@@ -10,6 +10,7 @@ import { setOrigin, toLocal } from '../../src/engine/world/origin';
 import type { AntBody } from '../../src/game/ants/body';
 import { bodyLength } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
+import type { Fighters, Wounded } from '../../src/game/fight/contract';
 import { Fight } from '../../src/game/fight/Fight';
 import type { Holds } from '../../src/game/fight/Holds';
 import { biteOf } from '../../src/game/fight/prey';
@@ -18,7 +19,7 @@ import { CombinedSurface } from '../../src/game/ground/surface';
 import { Insects } from '../../src/game/insects/Insects';
 import { nameOf, WILD } from '../../src/game/insects/wild';
 import type { Happened } from '../../src/game/life/happenings';
-import type { WorldSettings } from '../../src/game/settings';
+import { HARVEST, type WorldSettings } from '../../src/game/settings';
 import { set } from '../../src/game/vec';
 import { calledOf, statsOf, xpOf } from '../../src/game/wild/numbers';
 import type { Being } from '../../src/game/wild/contract';
@@ -34,7 +35,7 @@ class Field {
   readonly laid: string[] = [];
   private constructor(readonly room: Room, readonly her: Phone, readonly insects: Insects, readonly fight: Fight) {}
 
-  static async begin(settings: Partial<WorldSettings> = {}): Promise<Field> {
+  static async begin(settings: Partial<WorldSettings> = {}, fighters?: Fighters): Promise<Field> {
     const room = new Room({ alone: true, bornAs: 1 }), her = room.phone('p-her', { settings });
     await room.run(2500);
     const { link } = her, laid: string[] = [];
@@ -46,7 +47,7 @@ class Field {
     });
     await insects.ready();
     const fight = new Fight({
-      insects, link, scene: new THREE.Scene(), baseHeight: groundHeight, detail: { heightAt: groundHeight, still: bare } as never, home: { nest: { under: () => true } } as never, carcasses: { remains: [], lay: ({ name }: { name: string }) => laid.push(name) } as never,
+      insects, link, scene: new THREE.Scene(), baseHeight: groundHeight, detail: { heightAt: groundHeight, still: bare } as never, home: { nest: { under: () => true } } as never, carcasses: { remains: [], lay: ({ name }: { name: string }) => laid.push(name) } as never, fighters,
     });
     const field = new Field(room, her, insects, fight);
     Object.assign(field, { laid });
@@ -208,5 +209,28 @@ describe('who is there afterwards', () => {
     expect([gone(), holding, field.felled]).toEqual([true, true, []]);
     expect(holds.at(MATE)).toBeUndefined();
     for (const other of [place - 1, place, place + 1]) expect(holds.isFree({ id: worm.id, place: other }, 'c:n:0:2')).toBe(true);
+  }, 60_000);
+});
+
+describe('one she is at, when another animal gives it the rest', () => {
+  it('is told to the host all the same, and only once', async () => {
+    const NAME = 'i:stag-beetle:0.0.1', it = { size: 1, most: 100, health: 100, mood: 'fights' as Wounded['mood'], since: 0, unhurt: 0, wild: 0, bite: () => {}, unbite: () => {} }, left: string[] = [];
+    const quarry = { touch: () => null, seatOf: () => false, placesOf: () => 0 } as never;
+    const field = await Field.begin({}, { quarry, prey: (name) => (name === NAME && left.length === 0 ? it : null), lineOf: () => [], leave: (name) => left.push(name) });
+    const { fight, her: { link } } = field, told: string[] = [], ask = link.ask.bind(link);
+    link.ask = (a) => { if (a.ask === 'fell') told.push(a.prey); ask(a); };
+    (fight as unknown as { meet(id: string): boolean }).meet(NAME);
+    expect([fight.isAt(NAME), fight.isAt('i:stag-beetle:0.0.2')]).toEqual([true, false]);
+    await field.run(0.5);
+    expect(told).toEqual([]);
+    // Not by her.
+    Object.assign(it, { health: 0, mood: 'dead' });
+    await field.run(0.5);
+    expect(told).toEqual([NAME]);
+    // And then it is what is left of an animal.
+    it.since = HARVEST.rests;
+    await field.run(0.5);
+    expect([told, left, field.laid]).toEqual([[NAME], [NAME], [NAME]]);
+    expect(fight.isAt(NAME)).toBe(false);
   }, 60_000);
 });

@@ -14,6 +14,7 @@ studies/*.ts             the questions asked
 studies/in-play.ts       the same battles once more, by what stands in the game now. Run it before a modifier or a curve is changed for good
 studies/guards-chase.ts  no battle but a chase, walked by the game's own code: who gets to a young one past her guardians. Run it before a number in src/game/data/guards.json is changed
 studies/ants-minutes.ts  typical minutes of guardians and nestmates with a stopwatch: who is in her way, who dithers, how long until they stand
+studies/wild-clock.ts    what goes on where nobody is: who is eaten, how hungry whoever hunts is at every hour, and whether anybody gets rare. Run it when src/game/data/clock.json, or hunger and food in habits.json, are changed
 studies/wild-deal.ts     the wild ones by their levels: what a level comes to, how the levels fall in each sort of region, and what that means for a hunter. Run it when `levels` in src/game/data/creatures.json is changed
 studies/first-days.ts    what somebody meets in an easy region at level 1, 10 and 25, played out with real animals from there
 results/                 the answers, .json and .csv

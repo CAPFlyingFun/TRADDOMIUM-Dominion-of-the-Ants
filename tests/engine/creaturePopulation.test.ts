@@ -13,7 +13,7 @@
  *     moves nobody else
  */
 import { describe, expect, it } from 'vitest';
-import { APHID, CREATURE_IDS, CREATURE_SPECIES, CreatureSim, EARTHWORM, HOUSEFLY, unitsOfMm, type CreatureSpecies, type CreatureWorld } from '../../src/engine/creatures';
+import { APHID, CREATURE_IDS, CREATURE_SPECIES, CreatureSim, EARTHWORM, HOUSEFLY, unitsOfMm, type CreatureSpecies, type CreatureState, type CreatureWorld } from '../../src/engine/creatures';
 import {
   CELL_HECTARES, HOST_SCATTER_LENGTHS, drawLengthMm, expectedCount, hostCandidates, lengthMmAt, populateCreatures, siteCount,
 } from '../../src/engine/creatures/population';
@@ -442,5 +442,63 @@ describe('who, when somebody has died', () => {
     run(here);
     expect(sim.creature(id)).not.toBe(now);
     expect(sim.creature(id)).toMatchObject({ generation: 1, lengthMm: now.lengthMm });
+  });
+});
+
+describe('who begins anew when somebody comes near', () => {
+  const { habitatAt, plantsOf } = options('wetland'), here = world((CELL.cx + 0.5) * CELL_SPAN, (CELL.cz + 0.5) * CELL_SPAN);
+  const land: CreatureWorld = {
+    policy: { predation: 'off' }, groundAt: () => 500, normalAt: () => ({ nx: 0, ny: 1, nz: 0 }), habitatAt, plantsOf, inBounds: () => true, inwardTarget: (at) => at, resourcesOf: () => null, water: null,
+    weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: false }), disturbances: () => [],
+  };
+  /** Two of a kind at a time, so that a few steps are enough for somebody to be left behind. */
+  const few = (species: CreatureSpecies): CreatureSpecies => ({ ...species, population: { ...species.population, clump: 0.1, perHectare: { ...species.population.perHectare, wetland: 1500 }, caps: { 'ultra-low': 2, low: 2, medium: 2, high: 2, 'ultra-high': 2 } } });
+  const run = (sim: CreatureSim, at: WorldPoint, seconds: number): void => { for (let i = 0; i < seconds * 30; i += 1) sim.update(at, 1 / 30); };
+
+  it('is at what somebody else says it was at, on the spot where it is, and is asked again only when it has been left', () => {
+    const asked: { id: string; sleptS: number }[] = [];
+    const sim = new CreatureSim({ world: land, species: [few(HOUSEFLY)], seed: 7, rung: 'medium', begins: ({ id }, sleptS) => {
+      asked.push({ id, sleptS });
+      return { behaviour: 'rest', untilS: 40, hunger: 0.3, fatigue: 0.7 };
+    } });
+    sim.update(here, 1 / 30);
+    const [fly] = sim.creatures(), spot = { ...fly.at };
+    expect(sim.creatures()).toHaveLength(2);
+    expect(asked.map(({ id }) => id).sort()).toEqual(sim.creatures().map((c) => c.id).sort());
+    expect(asked.every(({ sleptS }) => sleptS === Infinity)).toBe(true);
+    expect(fly).toMatchObject({ behaviour: 'rest', behaviourUntilS: 40, height: 500, target: null });
+    run(sim, here, 20);
+    expect(asked).toHaveLength(2);
+    expect(fly).toMatchObject({ behaviour: 'rest', at: spot });
+    // Others are nearer over there, and those two are left behind for a while.
+    run(sim, world(here.wx + 500, here.wz + 500), 10);
+    expect(sim.creatures().map((c) => c.id)).not.toContain(fly.id);
+    run(sim, here, 1);
+    const again = asked.filter(({ id }) => id === fly.id);
+    expect(again).toHaveLength(2);
+    expect(again[1].sleptS).toBeGreaterThan(8);
+    expect(again[1].sleptS).toBeLessThan(12);
+  });
+
+  it('sits down where it was left up in the air, and goes on as it was when nobody knows', () => {
+    let knows = false;
+    const flies = new CreatureSim({ world: land, species: [few(HOUSEFLY)], seed: 7, rung: 'medium', begins: () => (knows ? { behaviour: 'idle', untilS: 5, hunger: 0, fatigue: 0 } : null) });
+    // Until one of them is up.
+    let up: CreatureState | undefined;
+    for (let i = 0; i < 3000 && up === undefined; i += 1) {
+      flies.update(here, 1 / 30);
+      up = flies.creatures().find((c) => c.behaviour === 'fly' && c.height > 505);
+    }
+    const { id, height, at } = up!, far = world(here.wx + 700, here.wz + 700);
+    flies.update(far, 1 / 30);
+    flies.update(world(up!.at.wx, up!.at.wz), 0);
+    expect(flies.creatures().find((c) => c.id === id)).toMatchObject({ behaviour: 'fly', height, at });
+    flies.update(far, 1 / 30);
+    knows = true;
+    flies.update(world(up!.at.wx, up!.at.wz), 0);
+    expect(flies.creatures().find((c) => c.id === id)).toMatchObject({ behaviour: 'idle', height: 500, at });
+    // Nobody is told to do what it can't.
+    const wrong = new CreatureSim({ world: land, species: [few(EARTHWORM)], seed: 7, rung: 'medium', begins: () => ({ behaviour: 'fly', untilS: 1, hunger: 0, fatigue: 0 }) });
+    expect(() => wrong.update(here, 1 / 30)).toThrow(/fly/);
   });
 });

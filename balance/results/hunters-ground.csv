@@ -1,11 +1,11 @@
 fight,antsWin,antsLose,letGo,tooLong,firstLives,seconds,wonIn10,wonIn,wonIn90,othersLost,signs,hits,bites,weakBites,animalLeft,fights
-"spider, one Worker who dodges well",65,25,10,0,75,83,81,84,88,0,10.8,2.1,43.8,33.1,18,20
-"spider, two middling Workers",80,10,10,0,80,26,21,25,35,0.3,5.5,3.4,54.6,24.1,5,20
+"spider, one Worker who dodges well",65,25,10,0,75,83,80,85,88,0,10.7,2.1,43.8,33.1,18,20
+"spider, two middling Workers",85,10,5,0,85,25,21,24,36,0.3,5.5,3.2,55.4,24.9,3,20
 "spider, two middling Soldiers",100,0,0,0,100,15,14,15,17,0,3.2,1.8,36.1,14.8,0,20
 "spider, a Juvenile runs at the first sign",0,0,100,0,100,6,,,,0,1,0,0,0,100,20
 "spider, a Juvenile with her three guardians",0,0,100,0,100,47,,,,0,1,1,2.2,0,100,20
-"beetle, three middling Workers",90,5,5,0,65,26,23,24,57,0.8,6.5,5.2,85.2,63.6,3,20
-"beetle, two middling Soldiers",100,0,0,0,90,23,20,23,51,0.1,6.3,4.1,55.2,39.4,0,20
-"beetle, one Worker who dodges well",50,35,15,0,65,255,255,281,316,0,19.8,3.3,70.9,61.2,25,20
+"beetle, three middling Workers",85,10,5,0,60,25,23,24,48,0.7,6.8,5.4,84.6,63.2,3,20
+"beetle, two middling Soldiers",95,5,0,0,85,23,20,23,51,0.2,6.4,4.2,54.5,38.8,1,20
+"beetle, one Worker who dodges well",45,45,10,0,55,234,234,272,314,0,24.4,3.7,73.4,58,24,20
 "beetle, one Worker who stands before it",0,100,0,0,0,8,,,,0,3.7,3.5,12,0.2,90,20
-"beetle, a Juvenile runs at the first sign",0,0,100,0,100,45,,,,0,0.3,0,0,0,100,20
+"beetle, a Juvenile runs at the first sign",0,0,100,0,100,45,,,,0,0.2,0,0,0,100,20

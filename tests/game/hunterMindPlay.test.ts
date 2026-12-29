@@ -113,9 +113,8 @@ describe('the study', () => {
   it('was played with the numbers there are now, and says what it says of all that was asked for', () => {
     // Fails when a number of theirs was changed: run `npx vite-node balance/studies/hunters.ts` again (some minutes) and look at what it says.
     const { playedWith: { numbers, animals }, tables: { aims, who, worth } } = study;
-    // How likely it is that one begins at all says nothing about a fight: there every one of them has decided to. Nor does it where and how many of them live.
-    const played = (all: unknown): unknown => JSON.parse(JSON.stringify(all, (key, value: unknown) => (key === 'aggression' || key === 'lives' ? undefined : value)));
-    expect(played(numbers)).toEqual(played(MINDS));
+    // How it moves and strikes. Whether it begins at all says nothing about a fight: there every one of them has decided to.
+    for (const species of BOTH) expect(numbers[species], species).toEqual(JSON.parse(JSON.stringify({ mind: MINDS[species].mind, attacks: MINDS[species].attacks })));
     for (const species of BOTH) expect(animals[species]).toEqual(JSON.parse(JSON.stringify({ stats: CREATURES[species].stats, mends: CREATURES[species].mends })));
     expect(aims.length).toBeGreaterThanOrEqual(13);
     expect(aims.filter((a) => a.met).length).toBeGreaterThanOrEqual(9);

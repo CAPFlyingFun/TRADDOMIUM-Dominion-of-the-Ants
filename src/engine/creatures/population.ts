@@ -271,6 +271,16 @@ function countOf(expected: number, u01: number): number {
 }
 
 /**
+ * How many ids of a species a cell gives out when so many are meant for
+ * it, for somebody who wants nobody laid out: the very count
+ * `populateCreatures` comes to. A few of them may have nobody, for whose
+ * spot is in the sea is left out there.
+ */
+export function idsIn(species: CreatureId, seed: number, cell: ObjectCellId, expected: number): number {
+  return countOf(expected, stableHash(cell.cx, cell.cz, saltOf(species, seed) + CELL_Q));
+}
+
+/**
  * Generate one cell's creatures of one species. Deterministic in
  * (`seed`, `cell`, what `habitatAt` and `expectedIn` answer, the cell's
  * id-bearing host plants, and the ground); allocates the states it

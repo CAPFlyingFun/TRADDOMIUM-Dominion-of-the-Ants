@@ -9,7 +9,7 @@ import type { WorldSettings } from '../settings';
 export const FIRST_HOUR = 9;
 
 /** 0..24, from milliseconds since the world began. */
-export function gameHour(worldMs: number, settings: WorldSettings): number {
+export function gameHour(worldMs: number, settings: Pick<WorldSettings, 'dayMinutes'>): number {
   const days = worldMs / (settings.dayMinutes * 60_000);
   const hour = (FIRST_HOUR + days * 24) % 24;
   return hour < 0 ? hour + 24 : hour;

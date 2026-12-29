@@ -10,6 +10,7 @@ import type { WorldPoint } from '../../../engine/world/coords';
 import type { Bar } from '../../fight/inTheWay';
 import type { SurfaceWorld } from '../../ground/surface';
 import type { Vec3 } from '../../vec';
+import type { Table, TableFor } from '../../wildlife/pantry';
 import type { HunterKey } from '../contract';
 import type { AttackId, Effect } from './numbers';
 
@@ -20,13 +21,28 @@ export interface HunterSeat {
   readonly species: HunterKey;
   /** How many times as long as the mean of its species. */
   readonly size: number;
-  /** The middle of its own place. It begins there, goes about round it and comes back to it. */
+  /** The middle of its own place. It goes about round it and comes back to it, and begins there if nobody knows better (`now`). */
   readonly at: WorldPoint;
   /** What this very one has (`statsOf` in `wild/numbers.ts`), points. Its health is told in every step, as a share. */
   readonly stats: HunterStats;
-  /** It was brought here for trying out, and goes for whoever it notices, however many there are, by night as well as by day, and whatever its lot is (`aggression`). Left out: it is one like any other. */
+  /** It was brought here for trying out, and goes for any ant it notices, however many there are, by night as well as by day, hungry or not, and whatever its lot is (`aggression`). Left out: it is one like any other. */
   readonly eager?: boolean;
+  /** Where it is as it wakes up. Left out: at its own place. */
+  readonly now?: SeatNow;
 }
+
+/** What is so with one that wakes up because somebody has come near. What nobody knows is left out. */
+export interface SeatNow {
+  readonly at: WorldPoint;
+  /** 0: it has just eaten its fill .. 1: starving. */
+  readonly hunger?: number;
+  readonly doing?: Doing;
+  /** Whom or what it is doing that with, by name. */
+  readonly on?: string | null;
+}
+
+/** What an animal is at, in a word that says it for all of them, whoever has it live just now: its mind here, or the clock (`wildlife/clock.ts`) where nobody is near. */
+export type Doing = 'rests' | 'about' | 'eats' | 'hunts' | 'flees' | 'defends';
 
 export interface HunterStats {
   readonly health: number;
@@ -34,9 +50,11 @@ export interface HunterStats {
   readonly bite: number;
 }
 
-/** Somebody it could notice: a player, or one who goes with a player. All that are alive, and one list for all the animals there are. */
+/** Somebody it could notice: a player, one who goes with a player, or another animal. All that are alive, and one list for all the animals there are: a player is one of many. Nobody has to leave out the one that looks, it knows itself. */
 export interface Somebody {
   readonly name: string;
+  /** What she is. An ant by a word for her (`ant`, `ant-winged` while she flies, `ant-queen`), any other animal by the game's own key (`housefly`). By that and by how long she is each of them knows what she is to it (`wildlife/habits.ts`). */
+  readonly what: string;
   readonly at: WorldPoint;
   readonly height: number;
   /** How she really gets on, cm/s: x = wx, y = up, z = wz. And the way she faces, one long. */
@@ -44,7 +62,7 @@ export interface Somebody {
   readonly faces: Vec3;
   /** cm */
   readonly length: number;
-  /** What she counts for in a fight, a grown Worker being 1 (`countsFor` in `numbers.ts`). */
+  /** What she counts for in a fight, a grown Worker being 1 (`countsFor` in `numbers.ts`). 0: she can do nobody any harm, as a fly. */
   readonly counts: number;
   /** She is up on her wings. Not for one who hops or falls. */
   readonly flies: boolean;
@@ -58,10 +76,12 @@ export interface Around {
   readonly all: readonly Somebody[];
   /** 0 the darkest night .. 1 broad day. */
   readonly light: number;
-  /** So many times as likely as in the data any of them begins with somebody (`aggression`): the world's to say, 0 never. Left out: 1. */
+  /** So many times as likely as in the data any of them begins a fight (`aggression`): the world's to say, 0 never. Whom it eats that can do it no harm it takes whatever this says. Left out: 1. */
   readonly temper?: number;
   /** The ground with everything that lies and grows on it, its water, and what is dug in it: by that it knows where there is a hole. But WITHOUT the animals themselves: it would climb on its own back. */
   readonly ground: SurfaceWorld;
+  /** The nearest place with something for it that is no animal, no farther from there than so many cm (`Pantry.finds`). Null: there is none. Left out: nobody knows of any. */
+  readonly finds?: (what: TableFor, at: WorldPoint, within: number) => Table | null;
   /** Those who bar its way on foot (`bars.ts`): guardians who ward one of them off, and whoever they do it for. Left out: nobody does. */
   readonly bars?: readonly Bar[];
 }

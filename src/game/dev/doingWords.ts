@@ -1,0 +1,90 @@
+/**
+ * WHAT AN ANIMAL IS AT, IN WORDS, for whoever watches them and wants to say what is wrong with it (Settings → DEV, "Show what animals are at"): what it is, how hungry, and what it is doing with whom.
+ *
+ *   Jumping spider · level 12 · hungry · stalks a housefly
+ *
+ * IT SAYS WHAT WHOEVER HAS IT LIVE GOES BY, and nothing it doesn't know: of a spider or a beetle what its mind says (`hunters/`), of an aphid, a worm or a fly what the engine has it do. Over a meal nothing is said of its hunger, for that is
+ * just going away.
+ *
+ * Pure.
+ */
+import type { Behaviour } from '../../engine/creatures/state';
+import { matePartsOf } from '../colony/contract';
+import { guardPartsOf } from '../guard/contract';
+import type { Act } from '../hunters/contract';
+import type { Doing } from '../hunters/mind/contract';
+import { insectParts, sortOf } from '../life/names';
+import { CREATURES, isCreature, type CreatureKey } from '../wild/species';
+import { habitsFor, isFood, type FoodWord } from '../wildlife/habits';
+
+/** Letters in a line. What is longer goes on under the name. */
+export const ONE_LINE = 34;
+/** Of what makes it look for food: with less hunger than so much of that it has only just eaten. */
+const JUST_ATE = 0.34;
+/** 0 to 1: as hungry as it can be. */
+const ALL = 0.995;
+
+const FOODS: Readonly<Record<FoodWord, string>> = { sap: 'sap', nectar: 'nectar', litter: 'rotting leaves', carrion: 'something dead' };
+
+/** `a housefly`, `an aphid` */
+const oneOf = (key: CreatureKey): string => {
+  const name = CREATURES[key].name.toLowerCase();
+  return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+};
+
+/** Somebody, or something to eat, by the name it has in the world, as she would call it who is called `me`. */
+export function whomWords(name: string, me: string): string {
+  if (name === me) return 'you';
+  if (isFood(name)) return FOODS[name];
+  const guard = guardPartsOf(name), species = insectParts(name)?.species ?? '';
+  if (guard !== null) return guard.owner === me ? 'your guardian' : 'a guardian';
+  if (matePartsOf(name) !== null) return 'a nestmate';
+  if (isCreature(species)) return oneOf(species);
+  return sortOf(name) === 'player' ? 'another ant' : 'somebody';
+}
+
+/** How hungry: 0 full to 1 starving. `seeks`: from here on it looks for food. `risks`: and from here on it takes risks for it, or 1: never. */
+export function hungerWords(hunger: number, { seeks, risks }: { readonly seeks: number; readonly risks: number }): string {
+  if (hunger < seeks * JUST_ATE) return 'full';
+  if (hunger < seeks) return 'not hungry';
+  // Whoever takes no risks for it is hungry and no more than that.
+  if (risks >= 1 || hunger < risks) return 'hungry';
+  return hunger < ALL ? 'very hungry' : 'starving';
+}
+
+/** What it does to somebody, and what it is at when nobody knows to whom. */
+const ACTS: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
+  watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], crouches: ['about to leap at *', 'about to leap'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'],
+  rears: ['about to charge at *', 'about to charge'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
+  grabs: ['grabs *', 'grabs'], flattens: ['about to dart at *', 'about to dart'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
+  flinches: ['was bitten', 'was bitten'], staggers: ['out of breath', 'out of breath'], dies: ['dies', 'dies'], lies: ['dead', 'dead'], sleeps: ['knocked out', 'knocked out'],
+};
+/** While it only stands or walks: what for. */
+const DOES: Readonly<Record<Exclude<Doing, 'about'>, readonly [string, string]>> = {
+  rests: ['rests', 'rests'], eats: ['eats *', 'eats'], hunts: ['goes after *', 'looks for food'], flees: ['runs away from *', 'runs away'], defends: ['defends itself against *', 'defends itself'],
+};
+const said = ([with_, without]: readonly [string, string], whom: string): string => (whom === '' ? without : with_.replace('*', whom));
+
+/** One that fights back, by its act and what its mind says besides. `whom`: in words, or ''. */
+export function hunterWords(act: Act, doing: Doing, whom: string): string {
+  const does = ACTS[act];
+  if (does !== undefined) return said(does, whom);
+  if (doing !== 'about') return said(DOES[doing], whom);
+  return act === 'walks' ? 'goes about' : 'sits still';
+}
+
+const SMALL: Readonly<Record<Behaviour, string>> = {
+  idle: 'sits still', wander: 'goes about', feed: 'eats', rest: 'rests', flee: 'gets away', burrow: 'digs itself in', surface: 'out on the ground', takeoff: 'takes off', fly: 'flies', hover: 'hovers', land: 'lands', defend: 'defends itself', attack: 'attacks',
+};
+
+/** One the engine has live. Who eats one thing only, eats that. */
+export function smallWords(species: CreatureKey, behaviour: Behaviour): string {
+  const eats = Object.keys(habitsFor(species)?.eats ?? {});
+  return behaviour === 'feed' && eats.length === 1 && isFood(eats[0]) ? `eats ${FOODS[eats[0]]}` : SMALL[behaviour];
+}
+
+/** All of it, in one line or in two: what is empty is left out. `called`: `Jumping spider · level 12`. */
+export function lineOf(called: string, ...rest: readonly string[]): string {
+  const what = rest.filter((w) => w !== '').join(' · ');
+  return `${called}${what === '' ? '' : called.length + what.length + 3 > ONE_LINE ? '\n' : ' · '}${what}`;
+}

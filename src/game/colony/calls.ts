@@ -60,7 +60,7 @@ export class CallState {
   private fought = false;
   over = false;
 
-  constructor(readonly call: Call, private readonly scene: Scene) {}
+  constructor(readonly call: Call, readonly scene: Scene) {}
 
   /** Once a frame. */
   pass(dt: number): void {

@@ -214,6 +214,19 @@ export interface NewCreatureOptions {
 }
 
 /**
+ * What a creature is at as it comes to be simulated, from whoever knows
+ * what it did while nobody looked (`CreatureSimOptions.begins`): a word
+ * its species may use where it is, for how much longer, and how its
+ * needs stand, 0..1.
+ */
+export interface Beginning {
+  readonly behaviour: Behaviour;
+  readonly untilS: number;
+  readonly hunger: number;
+  readonly fatigue: number;
+}
+
+/**
  * A creature at rest at its spawn: idle, nothing targeted, needs as
  * given, tier far until the simulation places it.
  *

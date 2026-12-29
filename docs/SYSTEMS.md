@@ -56,7 +56,10 @@ what she has = caste at her stage × species × points
 - **One place is asked**: `wildlife/`. How many of a kind live in a square (`Wildlife.expected`), where each of them sits (`homesIn`), and how many of it may be awake (`Budget.room`). A new kind brings no number of its own for any of that, and a new system keeps no second list.
 - **A kind goes by the workbook’s id** (`spider.jumping`) in every table that is about all of them: how many there are, what they eat, how they behave. Which of the game’s animals that is (`jumping-spider`) stands once, in `data/wildlife-ours.json`.
 - **A seat is never moved and never given to another animal**, because saves know it. More of them are seats behind the last one, fewer leave out the last ones.
+- **Where nobody is they live by a clockwork** (`Clockwork`, `wildlife/clock.ts`), which is asked and never runs. Whoever wakes one up asks `isThere` first, begins with what `told` says, and from then on goes by its mind and the book (`Wilds`) alone. What a new kind eats and how soon it is hungry again is a row in `data/habits.json`, and the clockwork needs no more of it.
 - **What one is capable of, whether it begins, and how it goes about it are three things**: `danger` in the workbook, `aggression`, and its mind. And a world sets how many there are, how many of them hunt, and how aggressive they are, each by itself.
+- **How a kind lives stands once**, in its row of `data/habits.json`: hunger, prey table, territory, how it defends itself. Whoever wants to know it asks `wildlife/habits.ts`.
+- **A fight is one thing and a meal another.** Aggression is how likely one begins with somebody who can defend herself. Whom it eats that can’t, it takes by hunger and by its prey table, whatever the world’s setting says.
 
 ## XP
 
@@ -101,6 +104,7 @@ what she has = caste at her stage × species × points
 |---|---|
 | All of the game’s thinking in a frame | 4 ms at the most. One system: about 0.5 |
 | Wild animals awake round her | 60 at the most, the nearest, all kinds together (`wildlife/budget.ts`) |
+| What they do where nobody is | 1 ms for a square that is new, no more than one of those a frame, nothing for one that is known (`wildlife/clock.ts`) |
 | Of those that fight back, in one frame | 24 with their legs going and 48 drawn at the most, the biggest on the screen first (`frame` in `data/wildlife-ours.json`) |
 | Somebody nobody sees | is where it is and thinks in turns. No legs, no questions to the ground, nothing made to draw it with |
 | The first question about a place | takes milliseconds, for only then what lies there is made. Ask `GroundDetail.isLaidOut` first, and have it made a piece in a frame |

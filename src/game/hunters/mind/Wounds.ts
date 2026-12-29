@@ -1,6 +1,6 @@
 /**
  * HOW MUCH ONE OF THEM HAS LEFT, as a fight asks for it (`Wounded` in `contract.ts`). A bite is told here: how hard, at which of its places, and whose. What that part of it makes of a bite (`zones` in `data/hunters.json`) is reckoned in
- * here and nowhere else, and its mind hears of it.
+ * here and nowhere else, and its mind hears of it. A blow by another animal (`struck`) has no place of its own: it counts as one at its middle, here and at the host alike.
  *
  * WHOSE WORD COUNTS. While somebody is at it, what is counted here, for here every bite is known first. It mends all the while, as the host has it (`mends` in `data/creatures.json`). Once nobody has touched it for longer than a fight goes on
  * without a bite, what the host says of it counts again, as it does for one that nobody has bitten here.
@@ -11,9 +11,11 @@ import { feltAt } from '../../fight/prey';
 import { HARVEST } from '../../settings';
 import { CREATURES } from '../../wild/species';
 import { HUNTERS } from '../acts';
+import type { Zone } from '../contract';
 import { zoneOf } from '../places';
 import type { Wounded } from './contract';
 import type { Mind } from './Mind';
+import { struckBy } from './numbers';
 
 /** s: longer than a fight lasts in which nobody bites anybody (`FIGHT.done`). By then the host has been told what is left of it. */
 const TOLD = 45;
@@ -63,12 +65,20 @@ export class Wounds implements Wounded {
   }
 
   bite(points: number, place: number, who: string): void {
+    this.takes(this.countsAt(points, place), zoneOf(this.mind.seat.species, place), who);
+  }
+
+  /** Another animal has struck it, so hard. */
+  struck(points: number, by: string): void {
+    this.takes(struckBy(this.mind.seat.species, points), 'middle', by);
+  }
+
+  private takes(points: number, zone: Zone, who: string): void {
     const { mind, most } = this;
     if (mind.isDead) return;
-    const hurts = this.countsAt(points, place);
-    this.health = Math.max(0, this.health - hurts);
+    this.health = Math.max(0, this.health - points);
     this.unhurt = 0;
-    mind.bitten(who, zoneOf(mind.seat.species, place), hurts / most);
+    mind.bitten(who, zone, points / most);
     if (this.health <= 0) this.falls();
   }
 

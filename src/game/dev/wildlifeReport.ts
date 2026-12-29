@@ -90,7 +90,7 @@ export function wildlifeTable(run: Done, conditions: WildlifeConditions): string
   if (none !== undefined) {
     out.push(
       line('', all((s) => named(s.times))),
-      line('Animals', all((s) => String(s.animals))), line('  awake', all((s) => whole(s.awake))), line('  in view', all((s) => whole(s.inView))),
+      line('Animals', all((s) => String(s.animals))), line('  active', all((s) => whole(s.active))), line('  in view', all((s) => whole(s.inView))),
       line('FPS', all((s) => s.fps.toFixed(1))), line('Low', all((s) => whole(s.low))), line('Longest frame, ms', all((s) => whole(s.longest))),
       '', line('Game’s code, ms', all((s) => ms(s.code))), line('  they think', all((s) => ms(s.think))), line('  they move', all((s) => ms(s.move))), line('  they are drawn', all((s) => (s.times === 0 ? '-' : ms(s.draw - none.draw)))),
       '', line('Triangles, 1000s', all((s) => whole((s.seen + s.shade) / 1000))), line('Draw calls', all((s) => whole(s.draws))),
@@ -111,7 +111,7 @@ export function wildlifeTable(run: Done, conditions: WildlifeConditions): string
     '', 'WHERE AND HOW',
     row('When', c.when), row('Place', `${c.place}, ${land}, ${c.clock} on the island`), row('Asked for by', 'the creature sheet v0.4, animals to a hectare,'), row('', 'without what it makes of a region'), row('Your ant', c.ant), row('Graphics', c.graphics), row('Textures', c.textures),
     ...c.detail.map(([name, value]) => row(name, value)), row('Screen', c.screen), row('Sharpness', c.sharpness), '',
-    ...folded(`Held is ${HOLDS} FPS and more. Each number of animals had ${PACE.settles} seconds to settle and was then timed for ${PACE.counts}. FPS is the average, Low the longest frame in two seconds, as the FPS display shows it. Awake are those that think and move; the others are too far off to be seen and are only there, as in the game. In view are those in the picture and big enough on it to be made out. More than the sheet asks for came only while there were ${LEAST} FPS. The last column is without any again: where it is much slower than the first, the phone itself got slower.`),
+    ...folded(`Held is ${HOLDS} FPS and more. Each number of animals had ${PACE.settles} seconds to settle and was then timed for ${PACE.counts}. FPS is the average, Low the longest frame in two seconds, as the FPS display shows it. Active are those that think and move; the others are too far off to be seen and are only there, as in the game. Both count as awake. In view are those in the picture and big enough on it to be made out. More than the sheet asks for came only while there were ${LEAST} FPS. The last column is without any again: where it is much slower than the first, the phone itself got slower.`),
   );
   return out.join('\n');
 }

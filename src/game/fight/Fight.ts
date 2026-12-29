@@ -95,6 +95,8 @@ interface Foe {
   readonly generation: number;
   readonly called: string;
   readonly prey: Wounded;
+  /** The host has been told that it is dead. */
+  isTold: boolean;
   /** A worm, and how it gets away. Null: one that fights back goes where it likes (`hunters/`). */
   readonly worm: Fleeing | null;
 }
@@ -143,7 +145,7 @@ const stone = newHit(), seat = newSeat();
 /** Why nothing came of it, for the player. */
 const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
 /** What weighs most first. */
-const WHYS: readonly Cause[] = ['called', 'attacked', 'hers', 'ordered', 'prowls'];
+const WHYS: readonly Cause[] = ['called', 'attacked', 'hers', 'ordered', 'prowls', 'struck'];
 /** No more than so many at one animal. */
 const MOST = 12;
 
@@ -480,13 +482,24 @@ export class Fight {
   }
 
   /** Her bite, or that of somebody who helps her. When nothing is left of it the host is told, whoever did the last one, and says what that was worth to her (`merit/`). */
-  private wound({ prey, name, generation }: Foe, points: number, place: number, who: string): void {
+  private wound(foe: Foe, points: number, place: number, who: string): void {
+    const { prey } = foe;
     if (prey.health <= 0) return;
     this.fought = 0;
     prey.bite(points, place, who);
-    if (prey.health > 0) return;
+    if (prey.health <= 0) this.brings(foe);
+  }
+
+  /** Nothing is left of it: the host is told, once. */
+  private brings(foe: Foe): void {
+    foe.isTold = true;
     this.holds.clear();
-    this.options.link.ask({ ask: 'fell', prey: name, generation });
+    this.options.link.ask({ ask: 'fell', prey: foe.name, generation: foe.generation });
+  }
+
+  /** Is this the one she is at? By its name. */
+  isAt(name: string): boolean {
+    return this.foe?.name === name;
   }
 
   /** One that fights back has struck somebody (`hunters/`): she is thrown so fast, cm/s, off whatever she held on to, or (null) she stays where she is. What that costs her is the host's to say. */
@@ -527,7 +540,7 @@ export class Fight {
    */
   calledAbout(name: string, why: Exclude<Cause, 'hers'> = 'called'): boolean {
     const parts = insectParts(name), id = this.idOf(name) ?? '', { target } = this;
-    if (this.alive || (target !== null && (name === '' || why === 'prowls'))) {
+    if (this.alive || (target !== null && (name === '' || why === 'prowls' || why === 'struck'))) {
       if (name !== '' && target !== id) return false;
       this.whys.add(why);
       return true;
@@ -661,14 +674,14 @@ export class Fight {
     const { generation } = who, called = calledOf(who);
     if (fighter !== null) {
       if (fighter.mood === 'dead') return false;
-      this.begins(id, { id, name, generation, called, prey: fighter, worm: null });
+      this.begins(id, { id, name, generation, called, prey: fighter, isTold: false, worm: null });
       return true;
     }
     // The seat can be somebody else's since the last frame, and the one she sees is only still there until the next.
     if (c === null || generation !== c.generation || !isPrey(c.species)) return false;
     const size = sizeRatio(c, WILD[c.species as keyof typeof WILD]), prey = new Prey(PREY[c.species], size, c.phase, statsOf(who).health, link.wild.leftOf(name, link.worldMs()));
     const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
-    this.begins(id, { id, name, generation, called, prey, worm });
+    this.begins(id, { id, name, generation, called, prey, isTold: false, worm });
     this.plan(worm);
     return true;
   }
@@ -783,6 +796,8 @@ export class Fight {
     }
     const { prey, worm } = foe;
     if (worm !== null) this.writhe(worm, dt);
+    // It was another animal that gave it the rest.
+    if (prey.mood === 'dead' && !foe.isTold) this.brings(foe);
     if (prey.mood === 'dead' && prey.since >= HARVEST.rests) return this.layDown(foe);
     // One that fights back sees to itself. She is done with it when it is gone, or when neither has touched the other for long.
     const over = worm === null ? prey.mood !== 'dead' && (fighters?.prey(foe.id) == null || prey.unhurt > FIGHT.done) : prey.mood === 'away' || (prey.mood === 'rests' && worm.way === null) || insects.find(foe.id) === null;

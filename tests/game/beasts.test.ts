@@ -1,6 +1,8 @@
 /** The animals that fight back, out in the world: mind, body, wounds and the fight joined (`hunters/Beasts.ts`), and what her screen is told of it (`scene/Perils.ts`). On flat ground, with everything real but the host. */
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { newCreature, type CreatureState } from '../../src/engine/creatures/state';
+import { aheadOn } from '../../src/engine/creatures/surface';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { cellAt } from '../../src/engine/world/objects/cells';
 import { setOrigin, toLocal } from '../../src/engine/world/origin';
@@ -17,7 +19,7 @@ import { insectParts } from '../../src/game/life/names';
 import type { RemoteAnt, WorldLink } from '../../src/game/net/link';
 import { Perils } from '../../src/game/scene/Perils';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import type { Vec3 } from '../../src/game/vec';
+import { dot, v3, type Vec3 } from '../../src/game/vec';
 import { Wilds } from '../../src/game/wild/Wilds';
 
 const X = 2_551_167, Z = -914_672, DT = 1 / 60, ME = 'a1';
@@ -41,6 +43,9 @@ class Scene {
   readonly beasts: Beasts;
   isHere = true;
   folk = false;
+  /** Small animals that are about, and those that were let go of. */
+  readonly small: CreatureState[] = [];
+  readonly away: string[] = [];
   t = 0;
   readonly acts: string[] = [];
   /** Whom it has had in its jaws, and how far she was from them at the end of that. */
@@ -49,7 +54,7 @@ class Scene {
   constructor() {
     const link = this.link();
     this.beasts = new Beasts({
-      link, bodies, ground: flat, seats: () => () => [], bodyOf: (name) => (name === 'g:a1:1' ? this.guard : null),
+      link, bodies, ground: flat, insects: { about: this.small, away: (id) => { this.away.push(id); } }, seats: () => () => [], bodyOf: (name) => (name === 'g:a1:1' ? this.guard : null),
       strikes: (who, body, flung) => {
         this.struck.push({ who, flung });
         if (flung === null) return;
@@ -157,6 +162,116 @@ describe('a beetle she comes too near to', () => {
     expect(thrown.flung!.y).toBeGreaterThan(10);
     expect(high).toBeGreaterThan(0.5);
     expect(s.blows().length).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe('small animals', () => {
+  /** A fly that sits there. */
+  const fly = (n: number, x: number, z: number): CreatureState => newCreature({ id: `housefly:0,0:${n}`, species: 'housefly', cellKey: '', at: at(x, z), height: 0, heading: 0, phase: 0 });
+  /** One that lives here, hungry, and has nobody but them. */
+  const hungry = (species: HunterKey, hunger = 0.9): { readonly s: Scene; readonly name: string } => {
+    const s = new Scene(), name = s.brings(species);
+    s.isHere = false;
+    const mind = s.beasts.minds.find(name)!;
+    mind.hunger = hunger;
+    return { s, name };
+  };
+
+  it('are hunted when she is hungry: the host hears of the one she has caught once, and nobody else meets it any more', () => {
+    const { s, name } = hungry('jumping-spider'), { at: { wx, wz } } = s.beasts.about[0];
+    s.small.push(fly(1, wx - X + 6, wz - Z));
+    s.pass(40, () => s.away.length > 0);
+    expect(s.away).toEqual(['housefly:0,0:1']);
+    expect(s.asked).toEqual([{ ask: 'preyed', by: name, prey: 'i:housefly:0.0.1', generation: 0 }]);
+    s.small.length = 0;
+    s.pass(1);
+    expect(s.beasts.minds.find(name)?.tells).toMatchObject({ doing: 'eats', on: 'i:housefly:0.0.1' });
+    // She has it by the neck, and it lies before her on its back, wherever she goes with it, as long as it was.
+    const mouth = v3(), ahead = v3();
+    let walked = 0;
+    s.pass(4, () => {
+      const [dead] = s.beasts.carried, { at: p, height, up, heading } = dead, k = 0.24 * (dead.lengthMm / 10), { speed, up: over, forward: way } = s.beasts.about[0];
+      expect(s.beasts.carried).toHaveLength(1);
+      expect(dead).toMatchObject({ id: 'housefly:0,0:1', species: 'housefly', lengthMm: 6.5 });
+      s.beasts.quarry.mouthOf(name, mouth);
+      aheadOn(up, heading, ahead);
+      expect(dot(up, over)).toBeLessThan(-0.95);
+      expect(dot(ahead, way)).toBeCloseTo(-1, 6);
+      const neck = 0.38 * (dead.lengthMm / 10);
+      expect(Math.hypot(p.wx + up.x * k + ahead.x * neck - mouth.x, height + up.y * k + ahead.y * neck - mouth.y, p.wz + up.z * k + ahead.z * neck - mouth.z)).toBeLessThan(1e-6);
+      walked = Math.max(walked, speed);
+    });
+    expect(walked).toBeGreaterThan(2);
+    s.pass(60);
+    expect(s.beasts.carried).toHaveLength(0);
+    expect(s.asked).toHaveLength(1);
+  });
+
+  it('are nowhere to be seen in her jaws once nobody looks at her any more, or she is dead', () => {
+    for (const ends of [(s: Scene) => s.beasts.rest(), (s: Scene, name: string) => { s.beasts.prey(name)!.bite(1e6, 3, ME); s.pass(0.1); }]) {
+      const { s, name } = hungry('jumping-spider'), { at: { wx, wz } } = s.beasts.about[0];
+      s.small.push(fly(1, wx - X + 6, wz - Z));
+      s.pass(40, () => s.beasts.carried.length > 0);
+      expect(s.beasts.carried).toHaveLength(1);
+      ends(s, name);
+      expect(s.beasts.carried).toHaveLength(0);
+    }
+  });
+
+  it('shy at a spider as at something as big as she is, and hardly at a beetle, and not at one nobody sees', () => {
+    for (const [species, share] of [['jumping-spider', 1], ['stag-beetle', 0.2]] as const) {
+      const s = new Scene(), name = s.brings(species), { long } = s.beasts.minds.find(name)!;
+      s.pass(0.1);
+      const { speed, at: there } = s.beasts.about[0], [stir] = s.beasts.stirs;
+      expect(s.beasts.stirs).toHaveLength(1);
+      expect(stir.at).toEqual(there);
+      expect(stir.radius).toBeCloseTo(share * (long / 2) * (1 + speed / 15), 6);
+      expect(stir.source).toBeUndefined();
+      s.beasts.rest();
+      expect(s.beasts.stirs).toHaveLength(0);
+    }
+  });
+
+  it('see her leap, or don’t: when they don’t, it is as if nobody were there', () => {
+    let seen = 0, unseen = 0;
+    for (let n = 0; n < 12; n += 1) {
+      const { s, name } = hungry('jumping-spider'), { at: { wx, wz } } = s.beasts.about[0], mind = s.beasts.minds.find(name)!;
+      s.small.push(fly(n, wx - X + 4, wz - Z));
+      s.pass(30, () => mind.moved.act === 'leaps');
+      expect(s.beasts.stirs).toHaveLength(mind.isUnheard ? 0 : 1);
+      if (mind.isUnheard) unseen += 1;
+      else seen += 1;
+    }
+    expect(seen + unseen).toBe(12);
+  });
+});
+
+describe('two of them, and nobody else there', () => {
+  it('go for each other, the host hears of every blow and of the end of it once, and the dead one lies there for a while', () => {
+    const s = new Scene();
+    s.isHere = false;
+    // Two of a kind, whose homes are in the same spot: neither suffers that.
+    s.beasts.brings('jumping-spider', s.her);
+    s.beasts.brings('jumping-spider', s.her);
+    s.pass(0.1);
+    const both = s.beasts.about.map((m) => m.name);
+    expect(both.map((name) => insectParts(name)?.species)).toEqual(['jumping-spider', 'jumping-spider']);
+    // So that it doesn't take all day.
+    for (const name of both) s.beasts.prey(name)!.bite(s.beasts.prey(name)!.most * 0.8, 3, ME);
+    const preyed = (): Extract<Ask, { ask: 'preyed' }>[] => s.asked.flatMap((a) => (a.ask === 'preyed' ? [a] : []));
+    s.pass(240, () => preyed().length > 0);
+    expect(preyed()).toHaveLength(1);
+    const [{ by, prey }] = preyed();
+    expect([by, prey].sort()).toEqual([...both].sort());
+    const blows = s.asked.flatMap((a) => (a.ask === 'struck' ? [a] : []));
+    expect(blows.length).toBeGreaterThan(0);
+    for (const { by: striker, whom } of blows) expect([striker, whom].sort()).toEqual([...both].sort());
+    expect(s.struck).toEqual([]);
+    s.pass(10);
+    expect(s.beasts.about.find((m) => m.name === prey)?.act).toBe('lies');
+    s.pass(35);
+    expect(s.beasts.about.map((m) => m.name)).toEqual([by]);
+    expect(preyed()).toHaveLength(1);
   }, 60_000);
 });
 

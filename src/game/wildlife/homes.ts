@@ -64,23 +64,25 @@ export function groupOf([least, usual, most]: Span, roll: number, odd: number): 
 }
 export const meanOf = ([least, usual, most]: Span): number => (least + 2 * usual + most) / 4;
 
+/** Can one of this kind be there at all? Not in the water or where a wave gets to, not where it is too steep for it, and not on the mound of a nest. */
+export function canLive(kind: Pick<Kind, 'steepest'>, at: WorldPoint, { habitatAt, groundAt }: Pick<Land, 'habitatAt' | 'groundAt'>): boolean {
+  if (!(groundAt(at) > DRY) || nestAround(at.wx, at.wz, MOUND * 100) !== null) return false;
+  const land = habitatAt(at);
+  return land.kind !== 'sea' && land.lake <= POND && land.slopeDegrees <= kind.steepest;
+}
+
 /** All homes of a kind in a square, when so many of it are to live there (`Wildlife.expected`). */
-export function homesIn(kind: Kind, cell: ObjectCellId, expected: number, seed: number, { habitatAt, groundAt, suits }: Land): readonly Home[] {
+export function homesIn(kind: Kind, cell: ObjectCellId, expected: number, seed: number, land: Land): readonly Home[] {
   const { cx, cz } = cell, { wx, wz } = cellOrigin(cell), own = stableSeed(cx, cz, seed ^ (SALTS[kind.id] ?? wordOf(kind.id))), out: Home[] = [];
   if (!(expected > 0)) return out;
   const within = (from: number, w: number): number => Math.min(from + CELL_SPAN - 1e-6, Math.max(from, w)), spot = (x: number, z: number): WorldPoint => world(within(wx, x), within(wz, z));
-  const canLive = (at: WorldPoint): boolean => {
-    if (!(groundAt(at) > DRY) || nestAround(at.wx, at.wz, MOUND * 100) !== null) return false;
-    const land = habitatAt(at);
-    return land.kind !== 'sea' && land.lake <= POND && land.slopeDegrees <= kind.steepest;
-  };
-  const isGood = (at: WorldPoint): boolean => suits === undefined || suits(kind, at) >= GOOD, looksAbout = suits !== undefined && isChoosy(kind);
+  const { suits } = land, isGood = (at: WorldPoint): boolean => suits === undefined || suits(kind, at) >= GOOD, looksAbout = suits !== undefined && isChoosy(kind);
   /** That spot, or the first about it whose ground is more to its liking. */
   const settled = (at: WorldPoint, n: number): WorldPoint => {
-    if (!looksAbout || isGood(at) || !canLive(at)) return at;
+    if (!looksAbout || isGood(at) || !canLive(kind, at, land)) return at;
     for (let i = 0; i < TRIES; i += 1) {
       const there = spot(at.wx + (2 * stableHash(own, ASK.tryX, n * TRIES + i) - 1) * LOOKS, at.wz + (2 * stableHash(own, ASK.tryZ, n * TRIES + i) - 1) * LOOKS);
-      if (isGood(there) && canLive(there)) return there;
+      if (isGood(there) && canLive(kind, there, land)) return there;
     }
     return at;
   };
@@ -90,7 +92,7 @@ export function homesIn(kind: Kind, cell: ObjectCellId, expected: number, seed: 
     const first = n, middle = settled(spot(wx + stableHash(own, ASK.x, first) * CELL_SPAN, wz + stableHash(own, ASK.z, first) * CELL_SPAN), first);
     for (const last = first + groupOf(kind.together, stableHash(own, ASK.size, g), stableHash(own, ASK.odd, g)); n < last; n += 1) {
       const at = n === first ? middle : spot(middle.wx + (2 * stableHash(own, ASK.besideX, n) - 1) * apart, middle.wz + (2 * stableHash(own, ASK.besideZ, n) - 1) * apart);
-      if (canLive(at)) out.push({ n, at, beside: first });
+      if (canLive(kind, at, land)) out.push({ n, at, beside: first });
     }
   }
   return out;

@@ -1,13 +1,13 @@
 fight,antsWin,antsLose,letGo,tooLong,firstLives,seconds,wonIn10,wonIn,wonIn90,othersLost,signs,hits,bites,weakBites,animalLeft,fights
 "spider, one Worker goes straight at it",0,100,0,0,0,9,,,,0,3,3,13.4,2,78,100
-"spider, one Worker never stands still and minds no sign",100,0,0,0,100,247,240,247,256,0,22.9,0,78.5,0,0,100
-"spider, one middling Worker who holds on",7,93,0,0,7,98,163,191,205,0,14.6,5.6,45.8,19.4,24,100
-"spider, one good Worker who holds on",81,19,0,0,81,199,172,200,208,0,20.6,3,59.4,30.2,3,100
+"spider, one Worker never stands still and minds no sign",100,0,0,0,100,245,238,245,253,0,22.9,0,78.4,0,0,100
+"spider, one middling Worker who holds on",8,92,0,0,8,97,169,198,206,0,14.3,5.5,45.4,19.1,25,100
+"spider, one good Worker who holds on",81,19,0,0,81,198,173,200,212,0,20.4,3.1,58.9,30,4,100
 "spider, three middling Workers",100,0,0,0,100,14,13,14,15,0,2.4,1.4,55.5,29,0,100
 "spider, two Workers who mind no sign",11,89,0,0,6,25,21,22,28,1,5.9,5.9,52.4,7.4,17,100
 "spider, a Juvenile alone who stands there",0,100,0,0,0,5,,,,0,2,2,0,0,100,100
-"beetle, one Worker never stands still and minds no sign",0,100,0,0,0,21,,,,0,6.8,3.5,31.3,0,74,100
-"beetle, one good Worker who holds on",62,38,0,0,62,331,324,347,374,0,25.3,3.5,82.8,69,16,100
-"beetle, two middling Workers",47,53,0,0,38,53,36,54,81,0.6,9.1,5.2,72.1,54.8,19,100
-"beetle, three middling Workers who hold on",73,27,0,0,46,73,46,72,154,1.1,11.9,5.7,91.6,50.4,4,100
-"beetle, four middling Workers",97,3,0,0,87,18,17,18,22,0.4,5.1,4.1,87.2,62.9,0,100
+"beetle, one Worker never stands still and minds no sign",0,100,0,0,0,21,,,,0,7.7,3.5,34,0,72,100
+"beetle, one good Worker who holds on",61,39,0,0,61,331,327,352,380,0,32.6,4.2,84.3,62.3,17,100
+"beetle, two middling Workers",43,57,0,0,36,53,36,53,65,0.6,9.6,5.3,71.8,53.9,19,100
+"beetle, three middling Workers who hold on",70,30,0,0,48,71,46,69,131,1.1,12.7,5.9,91.4,48.7,5,100
+"beetle, four middling Workers",98,2,0,0,87,18,17,18,22,0.4,5.2,4.1,87.4,63,0,100

@@ -18,7 +18,7 @@ import { kindFor } from '../../wildlife/kinds';
 import type { Wildlife } from '../../wildlife/Wildlife';
 import { HUNTER_KEYS } from '../acts';
 import type { HunterKey } from '../contract';
-import type { HunterSeat } from './contract';
+import type { HunterSeat, SeatNow } from './contract';
 
 /** One place one of them lives at. */
 export interface Lair {
@@ -45,13 +45,15 @@ export interface SeatsOptions extends Land {
   /** The world's settings: the same object until one of them changes. */
   readonly settings: () => LevelSettings;
   readonly wildlife: Pick<Wildlife, 'expected'>;
+  /** Where one of them is and what it is at while nobody looks (`wildlife/clock.ts`): it goes on from there. Left out, or null: nobody knows, and it begins at its own place. */
+  readonly told?: (name: string) => SeatNow | null;
 }
 
 /** So many squares are remembered. */
 const KEPT = 64;
 
 /** Everybody who lives that near to a place and is about just now, as `Minds` wants it. Those of a square are worked out once, and anew when a setting has changed. */
-export function seatsBy({ seed, sitters, settings, wildlife, ...land }: SeatsOptions): (at: WorldPoint, within: number) => readonly HunterSeat[] {
+export function seatsBy({ seed, sitters, settings, wildlife, told, ...land }: SeatsOptions): (at: WorldPoint, within: number) => readonly HunterSeat[] {
   const squares = new Map<string, readonly Lair[]>();
   let by: LevelSettings | null = null;
   return (at, within) => {
@@ -71,7 +73,7 @@ export function seatsBy({ seed, sitters, settings, wildlife, ...land }: SeatsOpt
         const who = beingOf(seed, name, sitters.generationOf(name), now);
         if (who === null) continue;
         const { health = 1, stamina = 1, bite = 1 } = statsOf(who);
-        out.push({ name, species, size: who.size, at: home, stats: { health, stamina, bite } });
+        out.push({ name, species, size: who.size, at: home, stats: { health, stamina, bite }, now: told?.(name) ?? undefined });
       }
     }
     return out;

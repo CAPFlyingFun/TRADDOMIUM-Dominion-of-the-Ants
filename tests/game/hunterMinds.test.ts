@@ -8,6 +8,7 @@ import type { HunterKey } from '../../src/game/hunters/contract';
 import type { HunterSeat } from '../../src/game/hunters/mind/contract';
 import { lairsIn, seatsBy, type Lair } from '../../src/game/hunters/mind/lairs';
 import { Minds, type MindsOptions } from '../../src/game/hunters/mind/Minds';
+import { SPIDER as SPIDER_NUMBERS } from '../../src/game/hunters/mind/numbers';
 import { PLACES_ON, zoneOf } from '../../src/game/hunters/places';
 import { insectParts } from '../../src/game/life/names';
 import { DEFAULT_SETTINGS, FIGHT, HARVEST, type WorldSettings } from '../../src/game/settings';
@@ -16,7 +17,7 @@ import { perHectareAt } from '../../src/game/wildlife/density';
 import { kindFor } from '../../src/game/wildlife/kinds';
 import { HECTARES, Wildlife } from '../../src/game/wildlife/Wildlife';
 import { PLACES, testIsland } from './groundIsland';
-import { at, BEETLE, BOTH, counted, handMade, realGround, seatOf, somebody, SPIDER, type Counted, type Told } from './hunterMindRig';
+import { at, BEETLE, BOTH, counted, handMade, HUNGRY, lightFor, realGround, seatOf, somebody, SPIDER, type Counted, type Told } from './hunterMindRig';
 
 const DT = 1 / 60;
 
@@ -50,11 +51,32 @@ describe('all of them near her', () => {
     her.at = at(1400, 0);
     plays(0.1);
     expect(minds.moved.map((m) => m.name)).toEqual([seats[2].name]);
-    // Back again it is there once more, at its own place.
+    // Back again it is there once more.
     her.at = at(0, 0);
     plays(0.1);
     expect(minds.find(seats[0].name)).not.toBe(first);
     expect(minds.moved).toHaveLength(2);
+  });
+
+  it('go on from where they were when she comes back soon, and are at their own place again when she was away for long', () => {
+    for (const [away, isThere] of [[60, true], [700, false]] as const) {
+      const { minds, her, plays, seats: [{ name, at: home }] } = crowd([[SPIDER, 60, 0]]), where = (): WorldPoint => minds.moved.find((m) => m.name === name)!.at, off = (p: WorldPoint): number => Math.hypot(p.wx - where().wx, p.wz - where().wz);
+      plays(DT);
+      // Until it has gone off some way.
+      for (let i = 0; i < 60 && off(home) < 8; i += 1) plays(1);
+      const was = where(), { hunger } = minds.find(name)!;
+      expect(off(home)).toBeGreaterThan(8);
+      her.at = at(5000, 0);
+      plays(away);
+      expect(minds.moved).toHaveLength(0);
+      her.at = at(0, 0);
+      plays(DT);
+      expect(off(was) < 1, `${away} s`).toBe(isThere);
+      expect(off(home) < 1, `${away} s`).toBe(!isThere);
+      // As hungry as she was, and a little more for the time that has gone by. Or as whoever gave us the seat says.
+      if (isThere) expect(minds.find(name)?.hunger).toBeCloseTo(hunger + away / 60 / SPIDER_NUMBERS.habits.hunger.lasts, 4);
+      else expect(minds.find(name)?.hunger).toBeCloseTo(HUNGRY, 3);
+    }
   });
 
   it('are no more than there is room for: the nearest, one that thinks already before one that is as near, and never is one forgotten that is after somebody', () => {
@@ -169,6 +191,73 @@ describe('all of them near her', () => {
     health.set(name, 1);
     plays(6);
     expect(minds.moved[0].act).not.toBe('lies');
+  });
+});
+
+describe('they are there for each other', () => {
+  /** Two of a kind, one right before the other's home or right at its side, which neither suffers. Nobody else is there. */
+  function pair(species: HunterKey, temper: number): { readonly minds: Minds; readonly plays: (seconds: number, each?: () => boolean) => void; readonly one: string; readonly two: string } {
+    const one = seatOf(species, at(0, 0), 1), two = seatOf(species, at(species === BEETLE ? 1.3 : 3, 0), 2), minds = new Minds({ ground: handMade(), seats: () => [one, two] });
+    return {
+      minds, one: one.name, two: two.name,
+      plays: (seconds, each) => {
+        for (let i = Math.round(seconds / DT); i > 0; i -= 1) {
+          minds.update({ at: at(0, 0), all: [], light: lightFor(species), temper, dt: DT, left: () => 1 });
+          if (each?.() === true) return;
+        }
+      },
+    };
+  }
+
+  it('notice each other, and strike each other, and it hurts', () => {
+    for (const species of BOTH) {
+      const { minds, plays, one, two } = pair(species, 100);
+      let hit = '', had = 0, answers = false;
+      plays(90, () => {
+        for (const { by, on } of minds.blows) if (by === one) hit = on;
+        if (hit === '') had = minds.prey(two)?.health ?? 0;
+        return hit !== '';
+      });
+      expect(hit, species).toBe(two);
+      expect(minds.prey(two)?.health, species).toBeLessThan(had);
+      // It answers whoever has struck it.
+      plays(20, () => (answers ||= minds.find(two)?.after === one));
+      expect(answers, species).toBe(true);
+    }
+  });
+
+  it('but a spider lets a beetle be, which is nothing to eat for her, and the beetle whoever doesn’t stand before its jaws', () => {
+    const seats = [seatOf(SPIDER, at(0, 0), 1), seatOf(BEETLE, at(9, 0), 2)], minds = new Minds({ ground: handMade(), seats: () => seats });
+    for (let i = 0; i < 60 / DT; i += 1) {
+      minds.update({ at: at(0, 0), all: [], light: 1, temper: 100, dt: DT, left: () => 1 });
+      expect(minds.find(seats[0].name)?.after).toBeNull();
+    }
+  });
+
+  it('and one that has been brought down by another is told of once, and nobody goes for it any more', () => {
+    const { minds, plays, one, two } = pair(BEETLE, 0), told: string[] = [];
+    let after = 0;
+    plays(1);
+    minds.prey(two)?.bite(minds.prey(two)!.most * 0.9, 3, 'a1');
+    plays(120, () => {
+      if (told.length > 0 && minds.blows.some(({ on }) => on === two)) after += 1;
+      for (const { name, by } of minds.fallen) told.push(`${name === two} ${by === one}`);
+      return false;
+    });
+    expect(told).toEqual(['true true']);
+    expect(after).toBe(0);
+    expect(minds.moved.find((m) => m.name === two)?.act).toBe('lies');
+    expect(minds.find(one)?.after).toBeNull();
+  });
+
+  it('and small ones are in nobody’s way and nobody’s company: with a dozen worms about her, which she doesn’t eat, a spider does what she does without', () => {
+    const plays = (small: readonly Told[]): string => {
+      const minds = new Minds({ ground: handMade(), seats: () => [seatOf(SPIDER, at(0, 0), 5)] }), her = somebody('a1', at(9, 0));
+      for (let i = 0; i < 25 / DT; i += 1) minds.update({ at: her.at, all: [her, ...small], light: 1, temper: 100, dt: DT, left: () => 1 });
+      return JSON.stringify([minds.moved[0].at, minds.moved[0].act]);
+    };
+    const worms = Array.from({ length: 12 }, (_, i) => somebody(`i:earthworm:1.1.${i}`, at(Math.cos(i) * (1 + (i % 4)), Math.sin(i) * (1 + (i % 4))), { what: 'earthworm', counts: 0, length: 9 }));
+    expect(plays(worms)).toBe(plays([]));
   });
 });
 

@@ -39,8 +39,9 @@ What is not in here: how likely one is to begin a fight, how it hunts, what it l
 1. It needs a body and a mind, and a row in `data/creatures.json` (ARCHITECTURE, “To put another in”).
 2. A setting of its own, “How many …”, in `settings.ts`, and its name in `HowMany` (`kinds.ts`).
 3. A line under `kinds` in `wildlife-ours.json`: `"on": true`, which animal of the game’s it is (`game`), its setting, and how steep it may be where it lives (`steepest`, degrees).
-4. Whoever makes it asks for its homes (`homesIn`) and for how many of it may be awake (`Budget.room`), as `hunters/mind` does.
-5. Have a look: `npx vite-node scripts/wildlife-maps.ts <folder> <id>` paints a map of the island, and Settings → DEV → “Who lives here” says how many there are round her. Then `python3 -I scripts/wildlife.py --table` for the table below.
+4. A row in `data/habits.json`: how soon it is hungry again and what it eats how gladly. By that it lives where nobody is as well, and whoever eats it finds it there (ARCHITECTURE, “What they do where nobody is”). Then `npx vite-node balance/studies/wild-clock.ts`, to see whether it finds enough and whether anybody gets rare by it.
+5. Whoever makes it asks for its homes (`homesIn`) and for how many of it may be awake (`Budget.room`), as `hunters/mind` does.
+6. Have a look: `npx vite-node scripts/wildlife-maps.ts <folder> <id>` paints a map of the island, and Settings → DEV → “Who lives here” says how many there are round her, and “Show what animals are at” what each of them is doing. Then `python3 -I scripts/wildlife.py --table` for the table below.
 
 **Before the first wild ants come:** the workbook’s length of an ant goes from the smallest worker to a winged queen, in one row. Nobody may draw one length out of it, or there would be workers as long as queens. Each caste needs a range of its own first. Ants also live in nests, and those have to be there before them.
 
@@ -62,7 +63,7 @@ What the next steps can ask of this one, and what they can’t:
 
 - **Who lives in a square** without making anybody: `Wildlife.square(cell)`, how many of each kind on a hectare. Enough for who eats whom in a place nobody is at.
 - **Everybody in a square, by name and place**: `homesIn` for all kinds that aren’t the engine’s. The same in any order and on any phone. All 62 of them are 100 to 330 homes in a square and take 1 or 2 ms, so do a square at a time and keep it. `beside` says who lives together.
-- **Not in here: when somebody is about.** The workbook says by day, by night, at dusk or whenever it is damp (`about` in the data), and nothing goes by it yet.
+- **When somebody is about** the workbook says: by day, by night, at dusk or whenever it is damp (`about` in the data). By that and by how light it is (`isAbout` in `wildlife/habits.ts`) they rest or go about where nobody is.
 - **The budget counts those who think in full round her.** Animals farther off, in simple steps, need a budget of their own.
 - **On the server** all of it runs, for it is pure, and goes by the same seed and the world’s own settings. But the server doesn’t know the ground, so it can’t say which seats are empty because they would be in a pond, on a cliff or on a mound. A phone has to tell it, or it has to believe the phone nearest to there.
 - **In a room each phone has a budget of its own.** Who is awake near two players is awake for both, and only one phone may think for it.

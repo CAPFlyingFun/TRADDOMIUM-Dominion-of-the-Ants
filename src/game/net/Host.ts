@@ -98,7 +98,9 @@ import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
 import { LooseSeeds } from '../school/seeds';
 import type { Ask, Happened } from '../life/happenings';
+import { isHunter } from '../hunters/acts';
 import { hitOf } from '../hunters/blows';
+import { struckBy } from '../hunters/mind/numbers';
 import { hasPrey } from '../insects/wild';
 import { Ails } from '../life/ails';
 import { insectParts, oneOf } from '../life/names';
@@ -397,7 +399,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'preyed' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -656,6 +658,7 @@ export class Host {
       this.onFell(link.member, message.ask.prey, message.ask.generation ?? 0, nowMs);
     } else if (message.kind === 'ask' && message.ask.ask === 'lives') this.onLives(message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'struck') this.onStruck(link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'preyed') this.onPreyed(message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
@@ -1180,6 +1183,15 @@ export class Host {
     this.mustSave += 1;
   }
 
+  /** One animal has brought down another. Its seat is empty as after any other kill, and nobody gets anything for it. */
+  private onPreyed({ by, prey, generation = 0 }: Ask & { readonly ask: 'preyed' }, nowMs: number): void {
+    const worldMs = this.worldMs(nowMs);
+    if (!this.alone || !isHunter(insectParts(by)?.species ?? '') || !this.wild.isIn(by, worldMs) || generation !== this.wild.generationOf(prey) || !this.wild.isIn(prey, worldMs) || this.wild.who(prey, this.settings) === null) return;
+    this.referee.gone(prey);
+    this.tellSeats([this.wild.falls(prey, worldMs, this.settings)]);
+    this.mustSave += 1;
+  }
+
   // ---------------------------------------------------------------------------
   // Nestmates
   // ---------------------------------------------------------------------------
@@ -1386,10 +1398,14 @@ export class Host {
     if (guard !== null && this.byId(guard.owner)?.escort.hurt(guard.n, points) === true) this.mustSave += 1;
   }
 
-  /** An animal that fights back has struck her, or one of those who go with her. How strong that one is, and so what it comes to, the host works out for itself. A nestmate out of the nest is only thrown: nothing can kill her. */
+  /** An animal that fights back has struck her, one of those who go with her, or another animal. How strong that one is, and so what it comes to, the host works out for itself. A nestmate out of the nest is only thrown: nothing can kill her. */
   private onStruck(m: Member, { by, whom, attack }: Ask & { readonly ask: 'struck' }, nowMs: number): void {
-    const worldMs = this.worldMs(nowMs), who = this.alone && this.wild.isIn(by, worldMs) ? this.wild.who(by, this.settings) : null, hit = who === null ? null : hitOf(who, attack);
+    const worldMs = this.worldMs(nowMs), who = this.alone && this.wild.isIn(by, worldMs) ? this.wild.who(by, this.settings) : null, hit = who === null ? null : hitOf(who, attack), animal = insectParts(whom)?.species ?? '';
     if (hit === null) return;
+    if (animal !== '') {
+      if (isHunter(animal)) this.bittenOff(whom, struckBy(animal, hit.points), nowMs);
+      return;
+    }
     if (whom !== m.id) {
       if (guardPartsOf(whom)?.owner === m.id) this.struck(by, whom, hit.points, nowMs);
       return;

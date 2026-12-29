@@ -1,0 +1,33 @@
+land,region,squares,kind,livePerHectare,eatenPerHectareInADay,missingAtATimePercent
+grassland,easy,40,Housefly,10000,120.8,0.1
+grassland,easy,40,Aphid,12000,35.8,0
+grassland,middling,40,Jumping spider,120,1.6,0.2
+grassland,middling,40,Housefly,10000,194.7,0.2
+grassland,middling,40,Aphid,12000,57,0.1
+grassland,hard,40,Jumping spider,240,1.6,0.1
+grassland,hard,40,Housefly,9625,367.5,0.4
+grassland,hard,40,Aphid,12000,126.6,0.1
+shrubland,easy,40,Housefly,10000,155.9,0.2
+shrubland,easy,40,Aphid,16000,64.8,0
+shrubland,middling,40,Jumping spider,160,1.6,0.1
+shrubland,middling,40,Housefly,10000,284.8,0.3
+shrubland,middling,40,Aphid,16000,109.4,0.1
+shrubland,hard,40,Jumping spider,320,10.4,0.4
+shrubland,hard,40,Housefly,7875,520.2,0.7
+shrubland,hard,40,Aphid,16000,318.7,0.2
+forest,easy,40,Housefly,7500,106.4,0.2
+forest,easy,40,Aphid,9600,28,0
+forest,middling,40,Jumping spider,100,0.7,0.1
+forest,middling,40,Housefly,7500,189.8,0.3
+forest,middling,40,Aphid,9600,57.9,0.1
+forest,hard,40,Jumping spider,200,1.6,0.1
+forest,hard,40,Housefly,6563,317.4,0.5
+forest,hard,40,Aphid,9600,125,0.1
+wetland,easy,40,Housefly,20000,57.3,0
+wetland,easy,40,Aphid,6400,5.2,0
+wetland,middling,27,Housefly,20000,169.3,0.1
+wetland,hard,40,Housefly,13250,230.1,0.2
+wetland,hard,40,Aphid,6400,39.7,0.1
+rocky,easy,26,Housefly,1500,78.1,0.6
+ridge,hard,40,Housefly,800,23.8,0.3
+ridge,hard,40,Aphid,800,7.8,0.1

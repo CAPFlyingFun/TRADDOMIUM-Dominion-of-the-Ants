@@ -108,7 +108,7 @@ export class Obeying {
     if (!joins(this.mode, why)) return null;
     // Who waits somewhere sees to what comes near there, unless she is called.
     if (told?.duty === 'stay' && why !== 'called') return place() < ORDERS.stay.leash ? 'told' : null;
-    if (why === 'prowls' || why === 'ordered') return far < ORDERS.prowls * 2 && prey() < ORDERS.prowls * 1.5 ? 'told' : null;
+    if (why === 'prowls' || why === 'ordered' || why === 'struck') return far < ORDERS.prowls * 2 && prey() < ORDERS.prowls * 1.5 ? 'told' : null;
     return 'hers';
   }
 }

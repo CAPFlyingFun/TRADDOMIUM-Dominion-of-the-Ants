@@ -26,6 +26,7 @@ import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilitie
 import type { Tag } from '../aim/Highlight';
 import { SQUARE } from '../aim/style';
 import { RUSH, type PaceId } from '../ants/paces';
+import type { AnimalTag } from '../dev/AnimalWatch';
 import { isDeed, pageAfter } from '../hotbar/bar';
 import { SHOWN, type HotbarBox, type SlotUse } from '../hotbar/contract';
 import { Hotbar } from '../hotbar/Hotbar';
@@ -36,6 +37,7 @@ import { MineBox } from '../mine';
 import { ORDERS } from '../orders/contract';
 import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
 import { AimTag } from './AimTag';
+import { AnimalTags, type Box } from './AnimalTags';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
 import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
@@ -107,6 +109,8 @@ const STEER_FROM = 0.2;
 const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
+/** What is bigger than the piece of the screen it belongs to, or hangs out of it. */
+const HANGS_OUT = '.crosshair > span, .hud-aim, .hud-foe, .hud-queen, .hud-quests > *, .hud-side > *';
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
 /** Milliseconds a slot is held until it asks what is to go in it. */
@@ -189,6 +193,11 @@ export class Controls {
   private readonly wheel: Wheel;
   private readonly cross = new Crosshair();
   private readonly label = new AimTag();
+  /** What the animals near her are at, for whoever watches them. */
+  private readonly animals = new AnimalTags();
+  /** What of the glass was taken when that was looked at last, and when it is to be looked at again, `performance.now()`. */
+  private taken: Box[] = [];
+  private looksAgain = 0;
   /** The finger that landed beside the wheel while that was open. */
   private aside: { readonly finger: number; readonly x: number; readonly y: number; readonly at: number } | null = null;
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
@@ -422,6 +431,8 @@ export class Controls {
   private build(): void {
     const { layer, ring, off, layout, picker } = this;
     layer.className = 'thumbs';
+    // Under everything else there is.
+    layer.append(this.animals.element);
     ring.className = 'stick';
     this.nub.className = 'stick-nub';
     const face = document.createElement('div');
@@ -539,10 +550,24 @@ export class Controls {
     return rest.x < glass.wide / 2 ? x < glass.wide * STICK_SIDE : x > glass.wide * (1 - STICK_SIDE);
   }
 
-  /** Something to be said over a thing in the world, or null. When the camera is in its place. */
-  tag(tag: Tag | null): void {
-    const { crosshair, crossSize } = this.mine.now, { eyes, behind } = ORDERS.cross;
-    this.label.put(hushed() || cockpit.editing || cockpit.signals.isOpen ? null : tag, this.glass, crosshair === 'off' ? null : { at: cockpit.firstPerson ? eyes : behind, round: (SQUARE * crossSize) / 200 });
+  /** Something to be said over a thing in the world, or null, and over the animals near her. When the camera is in its place. */
+  tag(tag: Tag | null, animals: readonly AnimalTag[] | null = null): void {
+    const { crosshair, crossSize } = this.mine.now, { eyes, behind } = ORDERS.cross, isQuiet = hushed() || cockpit.editing || cockpit.signals.isOpen;
+    this.label.put(isQuiet ? null : tag, this.glass, crosshair === 'off' ? null : { at: cockpit.firstPerson ? eyes : behind, round: (SQUARE * crossSize) / 200 });
+    this.animals.put(isQuiet ? null : animals, this.glass, this.covered);
+  }
+
+  /** What of the glass is taken: the words over a thing, the buttons, the crosshair, and all that the screen has to say for itself. All but the first is read off the page, and so not more than twice a second. */
+  private readonly covered = (): readonly Box[] => {
+    const now = performance.now(), { label: { box } } = this;
+    if (now >= this.looksAgain) this.looks(now);
+    return box === null ? this.taken : [...this.taken, box];
+  };
+
+  private looks(now: number): void {
+    this.looksAgain = now + 500;
+    const parts = [...this.layout.items.map((i) => i.element), this.cross.element, ...document.querySelectorAll<HTMLElement>(HANGS_OUT)];
+    this.taken = parts.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((b) => b.width * b.height > 0);
   }
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */

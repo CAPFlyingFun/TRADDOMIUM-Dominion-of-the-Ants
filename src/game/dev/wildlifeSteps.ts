@@ -29,7 +29,7 @@ export interface FrameTook {
   readonly shade: number;
   readonly draws: number;
   /** How many of the animals are near enough to do anything, and how many are in the picture and big enough on it to be made out. */
-  readonly awake: number;
+  readonly active: number;
   readonly inView: number;
 }
 
@@ -44,9 +44,9 @@ export interface Step extends Omit<FrameTook, 'seconds'> {
   readonly longest: number;
 }
 
-const ADDED = ['code', 'draw', 'think', 'move', 'seen', 'shade', 'draws', 'awake', 'inView'] as const;
+const ADDED = ['code', 'draw', 'think', 'move', 'seen', 'shade', 'draws', 'active', 'inView'] as const;
 type Sums = Record<(typeof ADDED)[number], number>;
-const nothing = (): Sums => ({ code: 0, draw: 0, think: 0, move: 0, seen: 0, shade: 0, draws: 0, awake: 0, inView: 0 });
+const nothing = (): Sums => ({ code: 0, draw: 0, think: 0, move: 0, seen: 0, shade: 0, draws: 0, active: 0, inView: 0 });
 
 export class WildlifeSteps {
   /** One for each number of them that has been timed, and the last look without any. */

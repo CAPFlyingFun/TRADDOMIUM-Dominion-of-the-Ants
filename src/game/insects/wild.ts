@@ -18,14 +18,20 @@
  * nobody has to be told. What they do after that is up to them, and not the same on two phones yet: in a room with others
  * they are left out until the host passes their moves on.
  *
+ * WHAT THEY ARE AT AS THEY WAKE UP, when somebody comes near, is what they were at while nobody looked (`wildlife/clock.ts`, `beginningOf`), on the spot where they sit.
+ *
  * Pure.
  */
 import tuning from '../data/insects.json';
 import { CREATURE_SPECIES, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
+import type { Beginning, CreatureState } from '../../engine/creatures/state';
 import type { Disturbance } from '../../engine/creatures/world';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { isPrey } from '../fight/prey';
 import { insectName } from '../life/names';
+import type { Vec3 } from '../vec';
+import type { Told } from '../wildlife/clock';
+import { habitsFor } from '../wildlife/habits';
 import { kindFor, manyOf as manyOfKind, mostOf, type HowMany } from '../wildlife/kinds';
 
 export type { HowMany } from '../wildlife/kinds';
@@ -94,6 +100,22 @@ export function nameOf(id: string): string | null {
   return parts === null ? null : insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
 }
 
+/** s: one that has been asleep for no longer than this goes on with what it was at. Whoever walks to and fro finds it as it was. */
+const NAPS = 60;
+
+/**
+ * What one of them begins with, by what the clockwork says it was at. Null: it goes on from where it was left. How much longer it stays at that is by its own phase, so that they don't all get up together. Whoever is hungry by the clockwork is so by the
+ * engine too, though in there it takes them minutes and not hours. A worm is in the soil whatever it is at, and comes up as soon as it always has: whoever is out for one finds it by day as well.
+ */
+export function beginningOf({ doing, hunger }: Pick<Told, 'doing' | 'hunger'>, { species: id, phase }: Pick<CreatureState, 'species' | 'phase'>, sleptS: number): Beginning | null {
+  const { needs, flight, burrow } = WILD[id as WildCreatureId];
+  if (sleptS < NAPS || burrow !== null) return null;
+  const seeks = habitsFor(id as WildCreatureId)?.hunger.seeks ?? 1, tired = { hunger: Math.min(1, (hunger / seeks) * needs.feedAt), fatigue: doing === 'rests' ? needs.restAt : phase * needs.restAt };
+  if (doing === 'rests') return { behaviour: 'rest', untilS: phase * needs.restS[1], ...tired };
+  if (doing === 'eats') return { behaviour: 'feed', untilS: phase * needs.feedS[1], ...tired };
+  return { behaviour: 'idle', untilS: phase * (flight?.perchS[1] ?? 1), ...tired };
+}
+
 /** What an insect does while it sits, or stands. */
 export const SITTING: ReadonlySet<string> = new Set(['idle', 'feed', 'rest', 'wander']);
 
@@ -109,9 +131,22 @@ export interface Passer {
 /** At this speed somebody seems twice as big to a fly as she is, cm/s: what comes on fast is what it flees. */
 const LOOMS = 15;
 
+/** So big somebody seems to an insect, cm from her middle: bigger the faster she comes. */
+export const seemsTo = ({ length, speed }: Pick<Passer, 'length' | 'speed'>): number => (length / 2) * (1 + speed / LOOMS);
+
 /** What an ant is to an insect. */
-export const disturbanceOf = ({ at, height, length, speed }: Passer): Disturbance =>
-  ({ at, height: height + length * 0.25, radius: (length / 2) * (1 + speed / LOOMS), source: 'creature' });
+export const disturbanceOf = (who: Passer): Disturbance => ({ at: who.at, height: who.height + who.length * 0.25, radius: seemsTo(who), source: 'creature' });
+
+/** A dead one that an animal has in its jaws: where its feet would stand, and which way is up for it. It is drawn there, and that is all: nobody meets it any more. */
+export interface InJaws {
+  readonly id: string;
+  readonly species: WildCreatureId;
+  readonly lengthMm: number;
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly heading: number;
+  readonly up: Vec3;
+}
 
 /** Where nothing wild goes: the mound of a nest, with tunnels under it. */
 export interface Ground {

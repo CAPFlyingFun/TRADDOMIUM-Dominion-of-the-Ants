@@ -13,7 +13,7 @@ import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach
 import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { heardWords } from '../sound/heard';
-import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
+import { SETTING_SPECS, SHARPNESS_AUTO, WATCH, type SettingsBox } from '../settings';
 import { BUTTON_SETS, type Buttons } from './design';
 import { STICKS, type StickKind } from './thumbs';
 import { SCREENS, screenWords, type Screen } from './devices';
@@ -560,7 +560,12 @@ export class SettingsScreen {
     const { mine: own } = this.options, controller = new Switch('Controller', (on) => own.change({ controller: on }), 'Being prepared. The sticks walk and look, the buttons do what the keys do. The menus still need a finger or a mouse.');
     this.shows.push((s) => controller.show(s.controller));
     into.append(controller.element);
-    if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
+    if (trials !== undefined) {
+      this.shows.push(buildLifeTests(into, trials, onResume));
+      const animals = new Switch('Show what animals are at', (on) => own.change({ animalWords: on }), `A line over each animal near you: what it is, how hungry, and what it is doing with whom. Spiders and beetles up to ${WATCH.big / 100} m away, the nearest small ones up to ${WATCH.small / 100} m. On your screen only.`);
+      this.shows.push((s) => animals.show(s.animalWords));
+      into.append(animals.element);
+    }
     if (trials?.livesHere !== undefined) {
       const say = buildLivesHere(into, trials.livesHere), every = window.setInterval(() => {
         if (!this.element.hidden && !into.hidden) say();

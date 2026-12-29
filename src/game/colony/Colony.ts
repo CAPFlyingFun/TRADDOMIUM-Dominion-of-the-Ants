@@ -59,7 +59,7 @@ import type { PathWorld, Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
 import { CallState, goesFor } from './calls';
 import { isBlocked, isHole } from './clamber';
-import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
+import { aboutIn, folkOf, isMate, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
 import { ALERT, DAILY, URGENT } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
@@ -981,7 +981,7 @@ export class Colony implements Around, Grounds {
   // ---- Calls --------------------------------------------------------------------------------
 
   private readonly scene = ((colony: Colony) => ({
-    caller: (by: string): Body | null => (by === colony.options.link.me ? colony.f.her : colony.options.link.others().find((o) => o.id === by)?.pose ?? null),
+    caller: (by: string): Body | null => (by === colony.options.link.me ? colony.f.her : colony.options.link.others().find((o) => o.id === by)?.pose ?? colony.bodyOf(by)),
     get hunt(): Hunt | null {
       return colony.options.hunt();
     },
@@ -991,12 +991,32 @@ export class Colony implements Around, Grounds {
   /** Somebody has called. */
   private called(call: Call): void {
     if (this.f === undefined || this.calls.get(call.by)?.over === false) return;
-    const state = new CallState(call, this.scene), at: Place = { at: world(call.at.x, call.at.z), height: call.at.y };
+    this.musters(call, this.scene, this.walkers);
+  }
+
+  /** An animal (`by`) has struck one of the nest out there. Nobody has to call for that: its soldiers who are near enough go for it, and for nothing else. Never for one that only passes. */
+  struck(name: string, by: string): void {
+    const { scene } = this, at = this.bodyOf(name);
+    if (this.f === undefined || at === null || [...this.calls.values()].some(({ call, over }) => (call.about === by || call.by === name) && !over)) return;
+    const soldiers = this.walkers.filter((w) => w.kind === 'soldier' && w.name !== name);
+    if (soldiers.length === 0) return;
+    this.musters({ by: name, at: v3(at.at.wx, at.height, at.at.wz), about: by }, {
+      caller: scene.caller, wayOut: scene.wayOut,
+      get hunt() {
+        const { hunt } = scene;
+        return hunt?.prey === by ? hunt : null;
+      },
+    }, soldiers);
+  }
+
+  /** Those of these who can be there soon enough come. */
+  private musters(call: Call, scene: CallState['scene'], who: readonly Walker[]): void {
+    const state = new CallState(call, scene), at: Place = { at: world(call.at.x, call.at.z), height: call.at.y };
     this.calls.set(call.by, state);
     if (this.still !== null) return;
-    const seconds = new Map(this.walkers.map((w) => [w.name, w.hurries(this.wayTo(w, at))]));
+    const seconds = new Map(who.map((w) => [w.name, w.hurries(this.wayTo(w, at))]));
     // Whoever is to keep out of every fight does.
-    const come = answers(this.walkers.filter((w) => this.led.get(w)?.mode !== 'passive').map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
+    const come = answers(who.filter((w) => this.led.get(w)?.mode !== 'passive').map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
     for (const name of come) {
       const w = this.walkers.find((o) => o.name === name) as Walker, has = this.letGo(w);
       if (has !== null) w.left = has;
@@ -1037,7 +1057,7 @@ export class Colony implements Around, Grounds {
     for (const [by, state] of this.calls) {
       state.pass(dt);
       const last = this.told.get(by), { now } = state;
-      if (last === undefined || last.state !== now.state || last.coming !== now.coming || last.there !== now.there || Math.abs(last.seconds - now.seconds) >= 1) {
+      if (!isMate(by) && (last === undefined || last.state !== now.state || last.coming !== now.coming || last.there !== now.there || Math.abs(last.seconds - now.seconds) >= 1)) {
         this.told.set(by, now);
         mates.answer(by, now);
       }

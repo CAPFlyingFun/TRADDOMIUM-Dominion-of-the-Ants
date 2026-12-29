@@ -85,8 +85,12 @@ describe('a blow', () => {
   it('is told in words that can be checked', () => {
     const struck = { ask: 'struck', by: SPIDER, whom: 'a1', attack: 'bite' };
     expect(readAsk(struck)).toEqual(struck);
-    for (const whom of ['g:a1:2', 'c:n:0:1']) expect(readAsk({ ...struck, whom })).toMatchObject({ whom });
-    for (const wrong of [{ by: 'a2' }, { by: 7 }, { whom: SPIDER }, { whom: 'n:0' }, { attack: 'kick' }, { attack: undefined }]) expect(readAsk({ ...struck, ...wrong })).toBeNull();
+    for (const whom of ['g:a1:2', 'c:n:0:1', BEETLE]) expect(readAsk({ ...struck, whom })).toMatchObject({ whom });
+    const preyed = { ask: 'preyed', by: SPIDER, prey: BEETLE, generation: 2 };
+    expect(readAsk(preyed)).toEqual(preyed);
+    expect(readAsk({ ...preyed, generation: undefined })).toMatchObject({ generation: 0 });
+    for (const wrong of [{ by: 'a1' }, { prey: 'a1' }, { prey: SPIDER }, { generation: -1 }, { generation: 0.5 }]) expect(readAsk({ ...preyed, ...wrong })).toBeNull();
+    for (const wrong of [{ by: 'a2' }, { by: 7 }, { whom: SPIDER }, { whom: 'i:nobody' }, { whom: 'n:0' }, { attack: 'kick' }, { attack: undefined }]) expect(readAsk({ ...struck, ...wrong })).toBeNull();
     const heard = { what: 'struck', who: 'a1', by: SPIDER, attack: 'bite', points: 12.5, bite: 3 };
     expect(readHappened(heard)).toEqual(heard);
     expect(readHappened({ ...heard, points: 'many' })).toBeNull();
@@ -174,6 +178,35 @@ describe('the host', () => {
     const room = new One(undefined, 0, false), whole = room.points();
     room.struck();
     expect(room.points()).toBe(whole);
+  });
+
+  it('takes a blow between two animals off the one that was struck, and off nobody else', () => {
+    const w = new One(), had = w.points(), most = statsOf(being(BEETLE)).health!, hit = hitOf(being(SPIDER), 'bite')!;
+    w.struck(SPIDER, 'bite', BEETLE);
+    const left = w.wild.leftOf(BEETLE, w.host.worldMs(w.t));
+    expect(Math.abs((1 - left) * most - hit.points * HUNTERS['stag-beetle'].zones.middle)).toBeLessThan(most / 1e3);
+    expect([w.points(), w.told('struck'), w.member.foughtAt]).toEqual([had, [], -Infinity]);
+    // A worm has nothing a blow could come to.
+    w.struck(SPIDER, 'bite', WORM);
+    expect(w.wild.leftOf(WORM, w.host.worldMs(w.t))).toBe(1);
+  });
+
+  it('has a seat empty when another animal has brought down whoever sat there, and nobody learns anything from it', () => {
+    const w = new One(), FLY = 'i:housefly:9.-4.1', isIn = (name: string): boolean => w.wild.isIn(name, w.host.worldMs(w.t)), xp = w.member.life.xp;
+    // Not by a worm, not by one that isn't there, and not somebody who sat there once.
+    w.ask({ ask: 'preyed', by: WORM, prey: FLY }).ask({ ask: 'preyed', by: SPIDER, prey: FLY, generation: 3 });
+    expect(isIn(FLY)).toBe(true);
+    w.ask({ ask: 'preyed', by: SPIDER, prey: FLY }).ask({ ask: 'preyed', by: BEETLE, prey: SPIDER, generation: 0 }).ask({ ask: 'preyed', by: SPIDER, prey: BEETLE });
+    expect([FLY, SPIDER, BEETLE].map(isIn)).toEqual([false, false, true]);
+    expect([w.told('felled'), w.member.life.xp]).toEqual([[], xp]);
+    // After its time somebody new sits there.
+    expect(w.wild.generationOf(FLY)).toBe(0);
+    w.t += CREATURES.housefly.wait * 60_000;
+    w.pass(3);
+    expect([isIn(FLY), w.wild.generationOf(FLY)]).toEqual([true, 1]);
+    const room = new One(undefined, 0, false);
+    room.ask({ ask: 'preyed', by: SPIDER, prey: FLY });
+    expect(room.wild.isIn(FLY, room.host.worldMs(room.t))).toBe(true);
   });
 
   it('counts it as a fight: there is no getting out of it by travelling, and it keeps her from nothing for ever', () => {

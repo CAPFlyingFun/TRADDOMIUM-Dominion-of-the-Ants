@@ -1,5 +1,5 @@
 /**
- * THE JUMPING SPIDER HUNTS. She sees better than anything else of her size, best of all straight ahead, and she goes for whoever is smaller than she is or about as strong.
+ * THE JUMPING SPIDER HUNTS. She sees better than anything else of her size, best of all straight ahead. Whom she goes for and why is as with all who hunt (`HunterMind.ts`): flies before anything, when she is hungry. Here is how.
  *
  *   SHE STALKS      nearer and nearer, and close by low and in jerks. When somebody turns round to her or runs she keeps still for a while
  *   THE SIGN        near enough she crouches. A moment before she is off she settles where she will come down, which is where that somebody is just then, and from there on nothing turns her
@@ -7,10 +7,7 @@
  *   SHE HAS MISSED  and stands there for a moment with her soft end to whoever got out of the way: that is the time to get at her
  *   SHE IS OFF      again, aside or away, goes round and comes again. She never stays in reach. Every leap takes breath, and without any she staggers
  *
- * SHE DOESN'T GO FOR EVERYBODY. Whether she does is decided once for every meeting (`Mind.wills`), and mostly she doesn't. Then she turns to whoever that is, watches her, keeps a little out of her way and lets her pass.
- *
- * SHE KNOWS WHEN TO STOP. She goes for nobody who is much stronger, or in company, or too far from her own place, and gives up on whoever she can't get at. Badly hurt she springs away, once, and comes back when she has rested. With too many
- * round her she is off as well.
+ * SHE KNOWS WHEN TO STOP. She gives up on whoever she can't get at. Badly hurt she springs away, once, and comes back when she has rested. With too many round her she is off as well.
  *
  * WHAT SHE DOES NEXT goes by what is most urgent (`chooses`), and nothing below counts as long as something above it does.
  *
@@ -20,10 +17,11 @@ import { world } from '../../../engine/world/coords';
 import { clamp } from '../acts';
 import type { Act } from '../contract';
 import { LONG } from '../spider/plan';
-import type { HunterSeat, Somebody } from './contract';
+import type { Doing, HunterSeat } from './contract';
+import { HunterMind, paceOf } from './HunterMind';
 import { Leap } from './Leap';
-import { Mind, wideOf, type Known } from './Mind';
-import { attackOf, SPIDER, type SpiderNumbers } from './numbers';
+import { wideOf, type Known } from './Mind';
+import { SPIDER, type SpiderNumbers } from './numbers';
 
 /** At her mean size, cm: how far ahead of her middle her fangs go in (`JAWS` in `../places.ts`, as far as they get in `bites`), how high over her feet the middle of her body is, and how near to her middle somebody is right beside her. */
 const JAWS = 0.65, MIDDLE = 0.24, BESIDE = 1.35;
@@ -43,28 +41,15 @@ const TURNS_ALOFT = 9;
 const LOOKS = 0.6, GOES_ON = 1.6, MEETS = 2.5;
 /** s: a way she has found free is free for so long. And for so long she waits for one who stands in it, and then she takes that one. Meanwhile she keeps off by so much of the farthest she leaps: nearer there are more of them. */
 const GOOD = 0.35, WAITS = 1.4, KEEPS_OFF = 0.9;
-/** s: longer ago than this she has lost sight of somebody. Who has bitten her counts for most for so long, and for something for so long. And who falls so soon after her bite has fallen to it. */
-const LOST = 2.5, ANGRY = 3, MINDS = 8, FELL = 4;
-/** Somebody who is no prey she looks at from no farther than this, cm, for so long, and then for so long not, s. Once she looks, that one may be so many times as far off, and out of her sight for so long, s. */
-const GAZE = 14, GAZES = 3, LOOKS_AWAY = 7, KEEPS_AT = 1.3, BLINKS = 0.8;
-/** cm at her mean size: nearer than this she makes way for her. And so much of that goes straight away from her, against what goes to one side. */
-const CLEAR = 4.5, STRAIGHT = 0.6;
-/** cm at her mean size: so near she comes to where somebody has gone down a hole. And cm: when something is in her way no farther from there than this, it is the hole. */
-const BEFORE = 2.6, HOLES = 8;
 /** Once she walks toward somebody she does until she is so much nearer than where she would begin to creep, or she would change all the time behind one who walks away. */
 const WALKS_ON = 0.85;
 /** Questions to the ground in one moment for finding out whether a way is free, and at the very last. And so many it takes to try another way. */
 const ASKS = 4, LAST = 8, TRIES = 5;
 
-const paceOf = ({ going: { x, z } }: Somebody): number => Math.hypot(x, z);
-
-export class SpiderMind extends Mind<SpiderNumbers> {
-  /** Whom she hunts, for how long without a leap, s, and how often she has leapt at her. */
-  private prey: Known | null = null;
-  private hunting = 0;
+export class SpiderMind extends HunterMind<SpiderNumbers> {
+  /** How often she has leapt at whom she is after. */
   private leapt = 0;
-  /** s left until she comes to herself after a miss, until she may crouch again, and until she may spring aside again. */
-  private missed = 0;
+  /** s left until she may crouch again, and until she may spring aside again. */
   private ready = 0;
   private again = 0;
   /** s she has kept still for somebody, that she goes on all the same, that she has waited for somebody who runs, and that somebody has stood in her way. */
@@ -72,11 +57,10 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   private goesOn = 0;
   private waited = 0;
   private barred = 0;
-  /** Which way round she goes. */
-  private side: 1 | -1;
-  /** The leap she is at or about to make: whether it is at somebody, and not only to get clear, whether it is settled where to, whom she has come down on, and whether she has bitten her. */
+  /** The leap she is at or about to make: whether it is at somebody, and not only to get clear, whether that one hasn't noticed it in time, whether it is settled where to, whom she has come down on, and whether she has bitten her. */
   private readonly leap: Leap;
   private strikesOut = false;
+  private unheard = false;
   private settled = false;
   private caught: Known | null = null;
   private hasBitten = false;
@@ -94,16 +78,9 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   private rests = 0;
   private driven = 0;
   private beaten = false;
-  /** Whom she bit last, how long ago, s, and s left that she has had enough. */
-  private bitWhom = '';
-  private bitAgo = Infinity;
-  private fed = 0;
-  /** s she has looked at somebody who is no prey. Less than nothing: for so long she doesn't look. */
-  private gazes = 0;
 
   constructor(seat: HunterSeat) {
-    super(seat, SPIDER.mind, LONG);
-    this.side = this.roll() < 0.5 ? 1 : -1;
+    super(seat, SPIDER, LONG);
     this.leap = new Leap(this.tread, MIDDLE * this.size);
     this.line = new Leap(this.tread, MIDDLE * this.size);
   }
@@ -114,65 +91,28 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     this.ready -= dt;
     this.again -= dt;
     this.driven -= dt;
-    this.fed -= dt;
-    this.bitAgo += dt;
-    if (this.flees(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt)) return;
+    if (this.flees(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt) || this.eats(dt)) return;
     this.picks();
     if (this.prey !== null) this.goesFor(this.prey, dt);
-    else if (!this.follows(dt) && !this.watches(dt)) this.idles(dt, this.around.light >= this.n.hunts);
+    else if (!this.eats(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
   }
 
-  /** She stands there, and looks for whoever that was. */
-  private hasMissed(dt: number): boolean {
-    if (this.missed <= 0) return false;
-    this.missed -= dt;
-    this.eyes = null;
-    this.begins('stands');
-    this.stays(dt);
-    return true;
+  protected get quickest(): number {
+    return this.n.hurries;
   }
 
-  // ---- Whom she goes for ------------------------------------------------------------------------------
-
-  private picks(): void {
-    const { near, n, prey } = this;
-    if (prey !== null && !near.includes(prey)) {
-      // She isn't there any more. Whom the spider bit a moment ago she has brought down.
-      if (this.bitWhom === prey.who.name && this.bitAgo < FELL) this.fed = n.fed;
-      this.lets();
-      this.loses(prey);
-    }
-    let best: Known | null = null, least = Infinity;
-    for (const k of near) {
-      if (!this.isPrey(k)) continue;
-      const counts = k.far - (k === this.prey ? 3 : 0) - (k.bit < ANGRY ? 4 : 0);
-      if (counts >= least) continue;
-      least = counts;
-      best = k;
-    }
-    if (best === this.prey) return;
-    this.lets();
-    if (best === null) return;
-    this.stops();
-    this.prey = best;
+  override get isUnheard(): boolean {
+    return this.unheard && (this.act === 'leaps' || this.act === 'lands' || this.act === 'bites');
   }
 
-  /** Would she go for her? */
-  private isPrey(k: Known): boolean {
-    const { n, size, seat: { at: home, eager = false }, around: { light } } = this, { who, bit, high, unseen, bored } = k;
-    if (unseen > LOST || this.isOn(k) || (who.flies && high > 2 * size) || Math.hypot(who.at.wx - home.wx, who.at.wz - home.wz) > n.leash) return false;
-    // Whoever has bitten her, whatever she is.
-    if (bit < MINDS) return true;
-    if (bored > 0 || this.fed > 0 || (light < n.hunts && !eager)) return false;
-    // Once she is at it she goes on, though others come to help. She begins with nobody when she is short of breath, with nobody who is too strong or in company, and with others only if that is their lot.
-    return k === this.prey || eager || (this.breath > 0.5 && who.counts <= n.dares * this.counts && this.companyOf(k, n.beside) <= n.company * this.counts && this.wills(k));
+  protected override get doing(): Doing {
+    return this.flights > 0 || this.rests > 0 ? 'flees' : super.doing;
   }
 
-  /** She is after nobody any more. `bored`: she leaves that one alone for a while. */
-  private lets(bored = false): void {
-    if (bored && this.prey !== null) this.prey.bored = this.n.bored;
-    this.prey = this.after = this.gone = null;
-    this.hunting = this.leapt = this.still = this.goesOn = this.waited = this.barred = 0;
+  /** She is after nobody any more. */
+  protected override lets(bored = false): void {
+    super.lets(bored);
+    this.leapt = this.still = this.goesOn = this.waited = this.barred = 0;
     this.trying = -1;
     this.off = false;
     this.looksAnew();
@@ -211,16 +151,16 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     this.stays(dt);
     if (Math.abs(tread.turns(tread.heading + off, n.turns, dt)) > FACES) return;
     this.waited = 0;
-    if (!this.hasBreath(attackOf(this.species, 'bite').costs)) return;
+    if (!this.hasBreath(this.attack('bite').costs)) return;
     this.settled = false;
     this.begins('crouches');
   }
 
-  /** Is somebody at her side, where her fangs don't get her? The one she is after she can turn to, so for that one she isn't off as soon. */
+  /** Is somebody at her side, where her fangs don't get her? The one she is after she can turn to, so for that one she isn't off as soon, and never for a fly. */
   private isBeset(prey: Known): boolean {
     const beside = BESIDE * this.size;
     if (this.again > 0) return false;
-    if (prey.far < beside && Math.abs(prey.off) > ASIDE && this.again <= -this.n.again) return true;
+    if (prey.who.counts > 0 && prey.far < beside && Math.abs(prey.off) > ASIDE && this.again <= -this.n.again) return true;
     return this.near.some((k) => k !== prey && k.far < beside && !this.isOn(k));
   }
 
@@ -241,7 +181,7 @@ export class SpiderMind extends Mind<SpiderNumbers> {
       this.still = 0;
       this.goesOn = GOES_ON;
     }
-    this.comesUp(isFar);
+    this.comesUp(far);
     // To where somebody is going, and not to where she is, or the spider would always come too late.
     const soon = isFar ? Math.min(MEETS, far / (this.wants + paceOf(who) + 1)) : 0;
     if (!tread.walks(world(who.at.wx + who.going.x * soon, who.at.wz + who.going.z * soon), this.wants, n.turns, dt)) this.lets(true);
@@ -253,21 +193,10 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   }
 
   /** She is on her way to somebody, on her feet or creeping. */
-  private comesUp(isFar: boolean): void {
-    const { n, size } = this;
+  protected comesUp(far: number): void {
+    const { n, size } = this, isFar = this.isFar(far);
     this.begins(isFar ? 'walks' : 'creeps');
     this.wants = (isFar ? n.hurries : n.creeps) * size;
-  }
-
-  /** Whoever she was after has gone down a hole, or is no more. She goes up to where that was, waits there for a while and turns back. False: there is nobody like that. */
-  private follows(dt: number): boolean {
-    const { n, size, tread, gone } = this;
-    if (gone === null) return false;
-    const far = Math.hypot(gone.wx - tread.at.wx, gone.wz - tread.at.wz);
-    if (this.lingered > 0 || far < BEFORE * size || (far < HOLES && tread.goesRound)) return this.lingers(dt);
-    this.eyes = null;
-    this.comesUp(this.isFar(far));
-    return tread.walks(gone, this.wants, n.turns, dt) || this.lingers(dt);
   }
 
   /** Round her, sideways and always facing her, and not too near. */
@@ -343,7 +272,7 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   protected during(dt: number): void {
     if (this.act === 'crouches') this.crouches(dt);
     else if (this.act === 'leaps') this.leaps(dt);
-    else if (this.act === 'bites') this.bites(dt);
+    else if (this.act === 'bites') this.sinksIn(dt);
     else if (this.caught === null) this.stays(dt);
     else {
       this.getsAt(this.caught, dt);
@@ -354,7 +283,7 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   private crouches(dt: number): void {
     const { n, tread, size, prey, leap } = this;
     this.stays(dt);
-    if (prey === null || !this.near.includes(prey)) this.givesUp();
+    if (prey === null || !this.isThere(prey)) this.givesUp();
     else if (this.settled) {
       leap.feels(ASKS);
       if (leap.free === false) this.givesUp();
@@ -403,17 +332,15 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     if (Math.abs(by) < 0.02 * size || !tread.goes(k * Math.sin(tread.heading), k * Math.cos(tread.heading), Math.min(REACHES * size, Math.abs(by) / dt), dt, true)) this.stays(dt);
   }
 
-  private bites(dt: number): void {
+  /** Her fangs go in. */
+  private sinksIn(dt: number): void {
     const { caught, n, size } = this;
     if (caught === null || this.hasBitten) this.stays(dt);
     else this.getsAt(caught, dt);
     if (caught === null || this.hasBitten || this.since < n.bites * this.lasts) return;
     this.hasBitten = true;
     this.holds = null;
-    if (!this.near.includes(caught) || this.gapOf(caught) > n.grasp * size * 1.6) return;
-    this.bitWhom = caught.who.name;
-    this.bitAgo = 0;
-    this.strikes(caught, 'bite');
+    if (this.isThere(caught) && this.gapOf(caught) <= n.grasp * size * 1.6) this.bites(caught);
   }
 
   /** How far somebody is from her jaws, cm, from skin to skin. */
@@ -426,10 +353,11 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     const { n, leap } = this;
     if (act === 'crouches') {
       leap.feels(LAST);
-      if (leap.free !== true || !this.spends(attackOf(this.species, 'bite').costs)) this.givesUp();
+      if (leap.free !== true || !this.spends(this.attack('bite').costs)) this.givesUp();
       else {
         this.hunting = this.barred = 0;
         this.leapt += 1;
+        this.unheard = this.prey !== null && !this.isHeardBy(this.prey);
         this.takesOff(true);
       }
     } else if (act === 'leaps') {
@@ -449,7 +377,7 @@ export class SpiderMind extends Mind<SpiderNumbers> {
   /** Who is where she has come down? The nearest to her jaws. */
   private catches(): void {
     let least = this.n.grasp * this.size;
-    for (const k of this.near) {
+    for (const all of [this.near, this.small]) for (const k of all) {
       const gap = this.isInReach(k) ? this.gapOf(k) : Infinity;
       if (gap >= least) continue;
       least = gap;
@@ -515,11 +443,8 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     return false;
   }
 
-  /** Whoever of those she sees is nearest. */
-  private nearest(): Known | null {
-    let best: Known | null = null;
-    for (const k of this.near) if (k.unseen < LOST && !this.isOn(k) && (best === null || k.far < best.far)) best = k;
-    return best;
+  protected override clears(k: Known, dt: number): boolean {
+    return (this.trying >= 0 || (this.again <= 0 && k.far < BESIDE * this.size)) && this.springs(k, TO_THE_SIDE, this.n.springs[0], dt);
   }
 
   /** She has got away, and rests until she has some breath again. Whoever comes after her she gets away from once more. False: she has rested, and comes back. */
@@ -534,38 +459,5 @@ export class SpiderMind extends Mind<SpiderNumbers> {
     if (k !== null) tread.turns(tread.heading + k.off, n.turns, dt);
     this.stays(dt);
     return true;
-  }
-
-  // ---- Somebody who is no prey --------------------------------------------------------------------------------
-
-  /** She turns to look at whoever moves, for a while, and makes way for whoever comes near. False: there is nobody, or she has seen enough of her. */
-  private watches(dt: number): boolean {
-    const { n, size, tread } = this, k = this.nearest(), looks = this.gazes > 0, isThere = k !== null && k.far < GAZE * (looks ? KEEPS_AT : 1) && k.unseen <= (looks ? BLINKS : 0), isClose = k !== null && k.far < CLEAR * size;
-    if ((this.gazes < 0 && !isClose) || !isThere) {
-      this.gazes += this.gazes < 0 ? Math.min(dt, -this.gazes) : -Math.min(dt, this.gazes);
-      return false;
-    }
-    this.gazes = Math.max(0, this.gazes) + dt;
-    if (this.gazes > GAZES && !isClose) {
-      this.gazes = -LOOKS_AWAY;
-      return false;
-    }
-    this.stops();
-    this.eyes = k;
-    if ((this.trying >= 0 || (this.again <= 0 && k.far < BESIDE * size)) && this.springs(k, TO_THE_SIDE, n.springs[0], dt)) return true;
-    this.begins('watches');
-    tread.turns(tread.heading + k.off, n.turns, dt);
-    if (isClose) this.givesWay(k, dt);
-    else this.stays(dt);
-    return true;
-  }
-
-  /** Out of the line she walks along, to whichever side of it the spider is on already, or she would be driven along before her. Round one who stands there, and away from her. */
-  private givesWay({ who, far }: Known, dt: number): void {
-    const { n, size, tread, side } = this, { going: { x: gx, z: gz } } = who, x = (tread.at.wx - who.at.wx) / Math.max(0.01, far), z = (tread.at.wz - who.at.wz) / Math.max(0.01, far), pace = paceOf(who), walks = pace > 1;
-    const k = walks ? (x * gz - z * gx < 0 ? -1 : 1) / pace : side, wx = x * STRAIGHT + (walks ? gz : z) * k, wz = z * STRAIGHT - (walks ? gx : x) * k, long = Math.hypot(wx, wz);
-    if (long > 0.01 && tread.goes(wx / long, wz / long, n.backs * size, dt)) return;
-    this.side = side > 0 ? -1 : 1;
-    this.stays(dt);
   }
 }

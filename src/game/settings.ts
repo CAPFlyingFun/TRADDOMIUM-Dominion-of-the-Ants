@@ -111,7 +111,7 @@ export interface WorldSettings {
   readonly wildHighest: number;
   readonly wildSpread: number;
   readonly wildMany: number;
-  /** Three things a world can set, each by itself (Joshua, 2026-12-28): how many animals there are at all (`wildMany`), how many of those that hunt, and how likely any of them is to begin a fight (`aggression` in `data/hunters.json`). */
+  /** Three things a world can set, each by itself (Joshua, 2026-12-28): how many animals there are at all (`wildMany`), how many of those that hunt, and how likely any of them is to begin a fight (`aggression` in `data/habits.json`). What they eat that can't defend itself, flies and aphids, they take whatever that says. */
   readonly wildPredators: number;
   readonly wildAggression: number;
   readonly wildAphids: number;
@@ -498,6 +498,12 @@ export const WORM_THICKEST = WORM.thick / Math.sqrt(1 - WORM.squeeze);
  * `hunters/mind/Minds.ts`).
  */
 export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, least: 2, legs: 7, close: 40, shades: 14, stones: 50 });
+
+/**
+ * WATCHING THE ANIMALS (`dev/AnimalWatch.ts`): the lines over them say something about the nearest `smallMost` small ones no farther from her than `small`, cm, and about the nearest `bigMost` of those that fight back, no farther than `big`.
+ * What each of them is at is looked at `every` so many seconds.
+ */
+export const WATCH = Object.freeze({ small: 100, smallMost: 8, big: 500, bigMost: 6, every: 0.15 });
 
 /**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`

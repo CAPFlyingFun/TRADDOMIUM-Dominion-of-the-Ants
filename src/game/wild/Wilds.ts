@@ -86,6 +86,12 @@ export class Wilds {
     return seat === undefined || (seat.dead !== true && worldMs >= (seat.until ?? 0));
   }
 
+  /** Is there anything written down of whoever sits there? Of all others only the clockwork knows what has become of them (`wildlife/clock.ts`). */
+  knows(name: string, worldMs: number): boolean {
+    const seat = this.seats.get(name);
+    return seat !== undefined && isNews(asOf(seat, worldMs));
+  }
+
   /** How much of its health it has by now, 0..1. */
   leftOf(name: string, worldMs: number): number {
     const seat = this.seats.get(name);

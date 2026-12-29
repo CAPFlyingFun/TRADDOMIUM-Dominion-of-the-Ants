@@ -5,7 +5,7 @@
  * IF ONE OF THESE FAILS, don't write new numbers in here: something has moved every aphid, worm and fly there is.
  */
 import { describe, expect, it } from 'vitest';
-import { populateCreatures } from '../../src/engine/creatures/population';
+import { idsIn, populateCreatures } from '../../src/engine/creatures/population';
 import type { CreatureState } from '../../src/engine/creatures/state';
 import type { ObjectCellId } from '../../src/engine/world/objects/cells';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../src/engine/world/objects/plants';
@@ -95,6 +95,18 @@ describe('whoever sits in a seat', () => {
     expect(fewer).toBeGreaterThan(20);
     expect(more).toBeGreaterThan(40);
   }, 60_000);
+
+  it('has a number that can be known without laying anybody out, for whoever only wants to know who there is (`wildlife/clock.ts`)', () => {
+    let missing = 0;
+    for (const w of [world(), world({ wildMany: 0.3 })]) for (const { cx, cz } of THEN) for (const id of WILD_IDS) {
+      const all = seated(id, { cx, cz }, w), many = idsIn(id, WORLD_SEED, { cx, cz }, w.expected(kindFor(id), { cx, cz }));
+      for (const c of all) expect(Number(c.id.split(':')[2])).toBeLessThan(many);
+      // Of a few the engine finds that their spot is in the sea.
+      missing += many - all.length;
+      expect(many - all.length).toBeLessThanOrEqual(0.2 * many + 1);
+    }
+    expect(missing).toBeLessThan(200);
+  });
 
   it('is as many as ever where the workbook makes nothing of the region, and as many times as many as it says where it does', () => {
     // Kealia, where everybody begins, is one of the first sort. In the wet valleys there are twice as many worms, and on the dry side a quarter.
