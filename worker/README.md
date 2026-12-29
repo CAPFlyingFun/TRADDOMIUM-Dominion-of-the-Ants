@@ -33,6 +33,16 @@ You need the computer for this, once. It takes about five minutes.
 
 **No passwords or keys go in these files.** The repository is public. Signing in (step 2) keeps its key on your computer, outside this folder.
 
+## The test server
+
+The DEV page has a server of its own, **dominion-relay-dev**: `[env.dev]` in `wrangler.toml`. GitHub puts it up, with a Cloudflare token that is kept among the repository's secrets (`CLOUDFLARE_API_TOKEN`) and that nobody can read back. Only by hand, and only from `claude-work`:
+
+```
+gh workflow run "Build & Deploy" --ref claude-work -f relay=deploy
+```
+
+With `relay=look` it changes nothing and only tells what is there. Its secrets are kept by Cloudflare: `DISCORD_BOT_TOKEN` (Dominion Bot), `DISCORD_WORLD_WEBHOOK` and `DISCORD_ANNOUNCEMENTS_WEBHOOK`. Its address with `/discord` on the end says whether the bot is ready for the world chat, in yes and no.
+
 ## What the free plan gives you
 
 Every server on your Cloudflare account shares these, Micro Battle's included. They start again each day at midnight UTC, which is the evening in the US. Cloudflare can change them; the current ones are on [their pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/).
@@ -71,3 +81,4 @@ builds the game, runs the server on this computer, puts two players in a room in
 - `src/index.ts` checks who is asking and for which room, and passes them on.
 - `src/Room.ts` is one room: the sockets, a clock, and the host. Written down when people join, when settings change, once a minute, and when the last one leaves.
 - `src/origins.ts` is the list of who may connect.
+- `src/discord.ts` asks Discord what Dominion Bot can do.

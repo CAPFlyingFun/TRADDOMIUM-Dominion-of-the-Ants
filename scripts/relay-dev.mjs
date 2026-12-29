@@ -2,12 +2,16 @@
  * THE TEST SERVER ON CLOUDFLARE, seen from GitHub (Joshua, 2026-12-29): `dominion-relay-dev`, and this script knows no other. He has put a Cloudflare token among the repository's secrets; GitHub hands it to this script and to nobody else.
  *
  *   gh workflow run "Build & Deploy" --ref claude-work -f relay=look
+ *   gh workflow run "Build & Deploy" --ref claude-work -f relay=deploy
  *
- * `look` changes nothing: does the token work, is the server there, which pages may connect to it, and what are its secrets called.
+ * `look` changes nothing: does the token work, is the server there, which pages may connect to it, what are its secrets called, and what does Dominion Bot say. `deploy` puts up the server of this commit first (`[env.dev]` in worker/wrangler.toml).
  *
  * Everybody can read what is printed here, for the repository is public. So no ids, nobody's address, and no value of anything but the list of pages.
  */
-const SERVER = 'dominion-relay-dev', DEV_PAGE = 'https://claude-work.traddomium-dominion-of-the-ants.pages.dev';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const SERVER = 'dominion-relay-dev', ADDRESS = `https://${SERVER}.joshua-622.workers.dev`, DEV_PAGE = 'https://claude-work.traddomium-dominion-of-the-ants.pages.dev';
 const token = process.env.CLOUDFLARE_API_TOKEN ?? '', given = process.env.CLOUDFLARE_ACCOUNT_ID ?? '';
 
 const said = [];
@@ -46,7 +50,38 @@ async function accounts() {
   return list.map((a) => a.id);
 }
 
-async function look() {
+/** Puts up what is in this commit. */
+async function deploy(account) {
+  const { status, stdout, stderr } = spawnSync('npx', ['wrangler', 'deploy', '--config', 'worker/wrangler.toml', '--env', 'dev', '--keep-vars'], { encoding: 'utf8', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', NO_COLOR: '1' } });
+  console.log(clean(`${stdout}${stderr}`));
+  if (status !== 0) return bad(`it couldn’t be put up: ${clean(/ERROR\W*(.*)/.exec(`${stdout}${stderr}`)?.[1] ?? `wrangler ended with ${status}`)}`);
+  const protocol = Number(/export const PROTOCOL = (\d+)/.exec(readFileSync('src/game/net/protocol.ts', 'utf8'))?.[1]);
+  for (let i = 0; i < 30; i += 1) {
+    const health = await fetch(`${ADDRESS}/health`).then((r) => r.json(), () => null), there = await fetch(`${ADDRESS}/discord`).then((r) => r.status !== 404, () => false);
+    if (health?.protocol === protocol && there) return good(`the server of this commit is up, and it speaks protocol ${protocol}`);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return bad('it was put up, but it doesn’t answer the way it should');
+}
+
+/** What Dominion Bot can do, by the server's own word. */
+async function discord() {
+  const res = await fetch(`${ADDRESS}/discord`).catch(() => null);
+  if (res === null || res.status === 404) return also('it can’t say anything about Discord yet');
+  const { discord: d } = await res.json();
+  (d.bot ? good : bad)(d.bot ? `Discord knows Dominion Bot, and he is in ${d.servers} server${d.servers === 1 ? '' : 's'}` : 'Discord doesn’t know the bot’s token');
+  for (const [name, c] of [['world chat', d.world], ['announcements', d.announcements]]) {
+    const all = [[c.webhook, 'the webhook works'], [c.inServer, 'the bot is in its server'], [c.sees, 'he sees the channel'], [c.reads, 'he can read it']];
+    // He has no business in the announcements: the game only writes there.
+    const needed = name === 'announcements' ? all.slice(0, 1) : all;
+    (needed.every(([yes]) => yes) ? good : bad)(`${name}: ${all.map(([yes, words]) => `${words}: ${yes ? 'yes' : 'no'}`).join(', ')}`);
+  }
+  (d.words === false ? bad : good)(`he is given what people write: ${d.words === null ? 'Discord didn’t say' : d.words ? 'yes' : 'no, Message Content Intent is off'}`);
+  also(`what he may do in the server: ${d.may.join(', ') || 'nothing'}`);
+  if (d.trouble.length > 0) also(`what Discord turned down: ${d.trouble.join(', ')}`);
+}
+
+async function look(first) {
   if (token === '') return bad('there is no secret called CLOUDFLARE_API_TOKEN');
   good('the secret CLOUDFLARE_API_TOKEN is there');
   const verified = await ask('/user/tokens/verify');
@@ -64,6 +99,8 @@ async function look() {
       bad(`${SERVER} isn’t in this account`);
       continue;
     }
+    hide(id);
+    if (first !== undefined) await first(id);
     good(`${SERVER} is there, last changed ${here.modified_on}, by ${here.last_deployed_from ?? 'nobody knows what'}, its rooms at step ${here.migration_tag ?? 'none'}`);
 
     const settings = await ask(`/accounts/${id}/workers/scripts/${SERVER}/settings`);
@@ -76,11 +113,13 @@ async function look() {
 
     // What is deployed there may be more than what is in this repository, and would be gone after an update from here.
     const code = await ask(`/accounts/${id}/workers/scripts/${SERVER}/content/v2`);
-    also(`its code: ${Math.round(code.text.length / 1024)} KB, protocol ${/PROTOCOL\s*=\s*(\d+)/.exec(code.text)?.[1] ?? '?'}, and it ${/discord/i.test(code.text) ? 'does something with Discord already' : 'knows nothing of Discord yet'}`);
+    also(`its code: ${Math.round(code.text.length / 1024)} KB, protocol ${/PROTOCOL\s*=\s*(\d+)/.exec(code.text)?.[1] ?? '?'}, and it ${/discord/i.test(code.text) ? 'does something with Discord' : 'knows nothing of Discord yet'}`);
+    await discord();
   }
 }
 
-if ((process.argv[2] ?? 'look') !== 'look') throw new Error('all that this can do is look');
-await look();
+const what = process.argv[2] ?? 'look';
+if (what !== 'look' && what !== 'deploy') throw new Error('this can look, or deploy');
+await look(what === 'deploy' ? deploy : undefined);
 // A note at the top of the run, which can be read without opening the log.
 console.log(`::notice title=${SERVER}::${said.join('\n').replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);

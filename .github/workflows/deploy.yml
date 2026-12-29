@@ -12,7 +12,7 @@ on:
       relay:
         description: 'The test server on Cloudflare (dominion-relay-dev)'
         type: choice
-        options: [nothing, look]
+        options: [nothing, look, deploy]
         default: nothing
 
 permissions:
@@ -72,7 +72,7 @@ jobs:
   # The test server on Cloudflare. Only by hand and only from claude-work, so that no pull request and no other branch ever gets
   # to see the token. It is given to this one step and to nothing else.
   relay:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude-work' && inputs.relay == 'look'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude-work' && (inputs.relay == 'look' || inputs.relay == 'deploy')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,7 +81,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/relay-dev.mjs look
+      - if: inputs.relay == 'deploy'
+        run: npm ci && npm run relay:typecheck
+      - run: node scripts/relay-dev.mjs "$WHAT"
         env:
+          WHAT: ${{ inputs.relay }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

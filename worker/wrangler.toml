@@ -28,3 +28,15 @@ new_sqlite_classes = ["Room"]
 # Logs you can read on Cloudflare's site.
 [observability]
 enabled = true
+
+# THE TEST SERVER, for the DEV page. GitHub puts it up from claude-work, by hand (worker/README.md). Its secrets, Discord's
+# among them, are kept by Cloudflare and stay as they are.
+[env.dev]
+name = "dominion-relay-dev"
+
+[env.dev.vars]
+ALLOWED_ORIGINS = "https://claude-work.traddomium-dominion-of-the-ants.pages.dev https://traddomium-dominion-of-the-ants.pages.dev https://capflyingfun.github.io"
+
+[[env.dev.durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
