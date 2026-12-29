@@ -1,6 +1,6 @@
 {
   "groups": {
-    "fire": { "name": "Fire Ants", "says": "Small, quick and never alone. All of them carry a sting." }
+    "fire": { "name": "Fire Ants", "one": "Fire Ant", "says": "Small, quick and never alone. All of them carry a sting." }
   },
   "species": {
     "solenopsis-invicta": {

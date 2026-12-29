@@ -111,10 +111,10 @@ afterEach(() => {
 
 describe('the hotbar', () => {
   it('has five slots under a thumb with what she can do, and turns its page', () => {
-    expect(words('.hotbar .slot')).toEqual(['Bite', 'Grip', 'Help', '', '']);
+    expect(words('.hotbar .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', '']);
     expect(one('.hotbar-page span').textContent).toBe('Combat');
     tap('page');
-    expect([one('.hotbar-page span').textContent, words('.hotbar .slot')]).toEqual(['Survival', ['Reserve', 'Rest', 'Travel', '', '']]);
+    expect([one('.hotbar-page span').textContent, words('.hotbar .slot')]).toEqual(['Survival', ['Reserve', 'Rest', 'Travel', 'Sense', '']]);
     tap('page');
     tap('page');
     expect(one('.hotbar-page span').textContent).toBe('Combat');
@@ -173,26 +173,41 @@ describe('the hotbar', () => {
 
 describe('what goes in a slot', () => {
   it('is asked when one is held, and a tap puts it there', () => {
-    hold('slot-4', 300);
+    hold('slot-5', 300);
     expect(one('.chooser').hidden).toBe(true);
     clock += 400;
     controls.read();
     expect(one('.chooser').hidden).toBe(false);
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help', 'Reserve', 'Rest', 'Travel']);
+    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel']);
     touch(window, 'pointerup');
     expect(one('.chooser').hidden).toBe(false);
     tap('pick-rest');
-    expect([one('.chooser').hidden, words('.hotbar .slot')]).toEqual([true, ['Bite', 'Grip', 'Help', 'Rest', '']]);
+    expect([one('.chooser').hidden, words('.hotbar .slot')]).toEqual([true, ['Bite', 'Grip', 'Help', 'Sense', 'Rest']]);
+  });
+  it('is asked of one that is turned on and off as well: that begins only when the finger lifts', () => {
+    const pressed = vi.spyOn(cockpit.abilities, 'press');
+    cockpit.abilities.offer('sense', true, true);
+    hold('slot-4', 100);
+    expect(pressed).not.toHaveBeenCalled();
+    touch(window, 'pointerup');
+    controls.read();
+    expect([pressed.mock.calls, cockpit.abilities.now('sense').down]).toEqual([[['sense']], false]);
+    // Held for longer, it is asked what is to go there, and nothing begins.
+    hold('slot-4', 600);
+    expect([one('.chooser').hidden, words('.chooser .slot').at(-1)]).toEqual([false, 'Empty']);
+    touch(window, 'pointerup');
+    controls.read();
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
   it('or taken out again, or changed with another', () => {
     hold('slot-1', 600);
     touch(window, 'pointerup');
     tap('slot-3');
-    expect(words('.hotbar .slot')).toEqual(['Help', 'Grip', 'Bite', '', '']);
+    expect(words('.hotbar .slot')).toEqual(['Help', 'Grip', 'Bite', 'Sense', '']);
     hold('slot-2', 600);
     touch(window, 'pointerup');
     tap('pick-nothing');
-    expect(words('.hotbar .slot')).toEqual(['Help', '', 'Bite', '', '']);
+    expect(words('.hotbar .slot')).toEqual(['Help', '', 'Bite', 'Sense', '']);
   });
   it('is no question while holding it does something, and not in a fight', () => {
     cockpit.abilities.offer('grip', true, true);
@@ -211,7 +226,7 @@ describe('what goes in a slot', () => {
   it('the big button has a choice of its own, of what she can do', () => {
     hold('main', 600);
     touch(window, 'pointerup');
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help']);
+    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense']);
     tap('pick-grip');
     expect([bar.now.main, words('.thumb-main')]).toEqual(['grip', ['Grip']]);
   });

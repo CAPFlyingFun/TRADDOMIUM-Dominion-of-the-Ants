@@ -29,10 +29,12 @@ export const isPlenty = (look: number): boolean => look === LOOK.crumb || look =
 /** Where along a stick it is asked after, and how much of its length a flat scrap counts as going round its middle. */
 const ALONG = [0.25, 0.75] as const, FLAT = 0.3;
 
-/** All of it within `far` cm of a point, in no order. A twig comes several times, by the same name. */
-export function* looseAround(store: Pick<ThingStore, 'has' | 'square' | 'lying'>, { x, y, z }: Vec3, far: number): Generator<Loose> {
+const isSomething = (look: number): boolean => !isPlenty(look);
+
+/** All of it within `far` cm of a point, in no order. A twig comes several times, by the same name. `wants`: which sorts of it are asked for (`LOOK`). */
+export function* looseAround(store: Pick<ThingStore, 'has' | 'square' | 'lying'>, { x, y, z }: Vec3, far: number, wants: (look: number) => boolean = isSomething): Generator<Loose> {
   for (const { load, at } of store.lying.values()) {
-    if (isPlenty(load.look) || Math.hypot(at.wx - x, at.height - y, at.wz - z) - load.size > far) continue;
+    if (!wants(load.look) || Math.hypot(at.wx - x, at.height - y, at.wz - z) - load.size > far) continue;
     yield { name: load.name, look: load.look, at: { x: at.wx, y: at.height, z: at.wz }, round: load.form === STICK ? load.size * FLAT : load.size, load: () => ({ load, place: at }) };
   }
   for (const size of [CRUMBS, BITS]) {
@@ -43,7 +45,7 @@ export function* looseAround(store: Pick<ThingStore, 'has' | 'square' | 'lying'>
         const sq = store.square(size, ix, iz), d = sq.data, x0 = x - sq.x, y0 = y - sq.level, z0 = z - sq.z;
         for (let i = 0, o = 0; i < sq.count; i += 1, o += STRIDE) {
           const form = sq.form[i], look = d[o + AT_LOOK];
-          if (isPlenty(look) || !isPortable(form, look)) continue;
+          if (!wants(look) || !isPortable(form, look)) continue;
           const long = form === STICK, round = long || form === BALL ? Math.hypot(d[o], d[o + 1], d[o + 2]) : d[o + AT_EXTRA] * FLAT;
           for (const t of long ? ALONG : [0]) {
             const px = d[o + 9] + (long ? d[o + 3] * t : 0), py = d[o + 10] + (long ? d[o + 4] * t : 0), pz = d[o + 11] + (long ? d[o + 5] * t : 0);

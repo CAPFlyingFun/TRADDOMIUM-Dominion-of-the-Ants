@@ -16,13 +16,13 @@ const filled = (box: Hotbar, page: PageId): unknown[] => box.now.pages[page].fil
 describe('the hotbar', () => {
   it('begins with what is in the game, and with nothing that isn’t', () => {
     const { box } = bar();
-    expect(PAGE_IDS.map((page) => filled(box, page))).toEqual([['bite', 'grip', 'call'], ['reserve', 'rest', 'travel'], ['call', 'travel']]);
+    expect(PAGE_IDS.map((page) => filled(box, page))).toEqual([['bite', 'grip', 'call', 'sense'], ['reserve', 'rest', 'travel', 'sense'], ['call', 'travel']]);
     expect([box.now.page, box.now.main]).toEqual(['combat', 'bite']);
     for (const page of PAGE_IDS) {
       expect(box.now.pages[page]).toHaveLength(SLOTS);
       for (const use of box.now.pages[page]) if (use !== null && use in ABILITIES) expect(ABILITIES[use as keyof typeof ABILITIES].ready).toBe(true);
     }
-    expect(box.choices).toEqual(['bite', 'grip', 'call', ...DEED_IDS]);
+    expect(box.choices).toEqual(['bite', 'grip', 'call', 'sense', ...DEED_IDS]);
   });
 
   it('puts in, takes out and changes round, tells whoever listens, and is still so the next time', () => {
@@ -31,7 +31,7 @@ describe('the hotbar', () => {
     expect([box.put('combat', 4, 'rest'), box.put('combat', 2, null), box.swap('combat', 0, 1), box.setMain('grip')]).toEqual([null, null, null, null]);
     // It lies on a page only once: put somewhere else, it is gone from where it was.
     expect(box.put('combat', 9, 'grip')).toBeNull();
-    expect(box.now.pages.combat).toEqual([null, 'bite', null, null, 'rest', null, null, null, null, 'grip']);
+    expect(box.now.pages.combat).toEqual([null, 'bite', null, 'sense', 'rest', null, null, null, null, 'grip']);
     box.turn('survival');
     expect(heard).toHaveBeenCalledTimes(6);
     expect(bar({}, shelf).box.now).toEqual(box.now);
@@ -39,6 +39,31 @@ describe('the hotbar', () => {
     expect(bar().box.now).toEqual(FIRST_BAR);
     box.reset();
     expect(box.now).toEqual({ ...FIRST_BAR, page: 'survival' });
+  });
+
+  it('has the sense by itself on a bar nobody has arranged, and leaves every other as it is', () => {
+    /** What v3.0.81 wrote down as soon as a page was turned. */
+    const row = (...uses: string[]): (string | null)[] => Array.from({ length: SLOTS }, (_, i) => uses[i] ?? null);
+    const before = { page: 'survival', main: 'bite', pages: { combat: row('bite', 'grip', 'call'), survival: row('reserve', 'rest', 'travel'), colony: row('call', 'travel') } };
+    const from = (raw: unknown) => {
+      const shelf = looseShelf();
+      shelf.write('hotbar', raw);
+      return bar({}, shelf);
+    };
+    expect(from(before).box.now).toEqual({ ...FIRST_BAR, page: 'survival' });
+    // Anything at all that she has moved, and nothing is changed for her.
+    for (const [pages, main] of [[{ ...before.pages, colony: row('call') }, 'bite'], [{ ...before.pages, combat: row('grip', 'bite', 'call') }, 'bite'], [before.pages, 'grip']] as const) {
+      const { now } = from({ page: 'combat', main, pages }).box;
+      expect([now.main, now.pages]).toEqual([main, pages]);
+    }
+    // Taken out, it stays out, and she can have it back.
+    const { box, shelf } = bar();
+    box.put('combat', 3, null);
+    box.put('survival', 3, null);
+    expect(bar({}, shelf).box.now.pages).toEqual(before.pages);
+    box.reset();
+    expect(bar({}, shelf).box.now.pages).toEqual(FIRST_BAR.pages);
+    for (const since of [null, '1', {}, NaN]) expect(from({ ...before, since }).box.now.pages).toEqual(FIRST_BAR.pages);
   });
 
   it('can’t be moved about in a fight, nor for a while after, but its pages can be turned', () => {

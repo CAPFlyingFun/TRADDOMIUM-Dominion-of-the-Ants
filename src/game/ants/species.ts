@@ -51,7 +51,8 @@ export interface Species {
   readonly abilities: Readonly<Record<'natural' | 'fantasy', OwnAbilities>>;
 }
 
-export const GROUPS: Readonly<Record<GroupId, { readonly name: string; readonly says: string }>> = Object.freeze(data.groups);
+/** `one`: what a single one of them is called, whose species nobody has said. */
+export const GROUPS: Readonly<Record<GroupId, { readonly name: string; readonly one: string; readonly says: string }>> = Object.freeze(data.groups);
 export const GROUP_IDS = Object.freeze(Object.keys(GROUPS)) as readonly GroupId[];
 export const SPECIES = Object.freeze(data.species) as Readonly<Record<SpeciesId, Species>>;
 export const SPECIES_IDS = Object.freeze(Object.keys(SPECIES)) as readonly SpeciesId[];

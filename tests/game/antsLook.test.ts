@@ -32,7 +32,8 @@ beforeAll(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   for (const kind of ANT_KIND_IDS) models[kind] = await antModel(kind);
-});
+  // Three big files: on a busy machine that takes a while.
+}, 60_000);
 
 const rigOf = (view: AntView): AntRig => (view as unknown as { rig: AntRig }).rig;
 const boneAt = (view: AntView, name: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(rigOf(view).root.getObjectByName(name)!.matrixWorld);

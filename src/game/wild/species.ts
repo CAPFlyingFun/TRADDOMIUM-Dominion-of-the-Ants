@@ -14,6 +14,9 @@ import type { TorporSpec } from '../fight/torpor';
 import { STAT_IDS, type StatId } from '../life/points';
 
 export type CreatureKey = keyof typeof creatures.species;
+/** How a kind takes others: it leaves them alone, it stands up for itself, or it goes for them. What it is called on the screen is in the data (`WAYS`). */
+export type WaysId = keyof typeof creatures.ways;
+export const WAYS: Readonly<Record<WaysId, string>> = Object.freeze(creatures.ways);
 
 /** What a species has of a stat: one of level 1 as big as the mean, and how much more each point is, as a share of that. */
 export interface StatRow {
@@ -29,6 +32,9 @@ export interface Creature {
   /** In a word or two, for the screen. */
   readonly name: string;
   readonly latin?: string;
+  readonly ways: WaysId;
+  /** A line or two about the real animal, for whoever looks at one closely (`inspect/`). */
+  readonly says: string;
   /** False: there is none in the game yet. */
   readonly ready: boolean;
   /** What bringing one of level 1 down teaches. Null: it can't be, or nobody has said. */

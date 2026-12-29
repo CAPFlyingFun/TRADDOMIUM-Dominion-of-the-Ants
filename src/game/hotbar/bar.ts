@@ -18,7 +18,7 @@ const slots = (from: readonly unknown[]): Slots => Object.freeze(Array.from({ le
 
 export const FIRST_BAR: Bar = Object.freeze({
   page: 'combat',
-  pages: Object.freeze({ combat: slots(['bite', 'grip', 'call']), survival: slots(['reserve', 'rest', 'travel']), colony: slots(['call', 'travel']) }),
+  pages: Object.freeze({ combat: slots(['bite', 'grip', 'call', 'sense']), survival: slots(['reserve', 'rest', 'travel', 'sense']), colony: slots(['call', 'travel']) }),
   main: 'bite',
 } satisfies Bar);
 
@@ -35,6 +35,22 @@ export function readBar(raw: unknown): Bar {
     pages: Object.freeze({ combat: page('combat'), survival: page('survival'), colony: page('colony') }),
     main: isDone(main) ? main : FIRST_BAR.main,
   });
+}
+
+/** What there was to begin with up to v3.0.81, before there was Antenna Sense, and what is written with a bar since then (`kept`). */
+const BEFORE: Bar['pages'] = Object.freeze({ combat: slots(['bite', 'grip', 'call']), survival: slots(['reserve', 'rest', 'travel']), colony: slots(['call', 'travel']) }), SINCE = 1;
+
+/** As it is written down. */
+export const kept = (bar: Bar): Bar & { readonly since: number } => ({ ...bar, since: SINCE });
+
+/**
+ * As it was written down. WHAT SHE HAS ARRANGED STAYS AS IT IS. But a bar is on the phone as soon as a page of it was turned, and one from before in which everything still lies where it lay to begin with
+ * is nobody's arrangement: it is the one that bars begin with now, open on the same page. Whoever takes the sense out of that one has arranged it, and it stays out.
+ */
+export function fromKept(raw: unknown): Bar {
+  const bar = readBar(raw), { since } = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const isAsBefore = bar.main === FIRST_BAR.main && PAGE_IDS.every((id) => bar.pages[id].every((use, i) => use === BEFORE[id][i]));
+  return typeof since !== 'number' && isAsBefore ? Object.freeze({ ...FIRST_BAR, page: bar.page }) : bar;
 }
 
 /** One page with something in a slot. It lies on a page only once: where it was before is empty then. */

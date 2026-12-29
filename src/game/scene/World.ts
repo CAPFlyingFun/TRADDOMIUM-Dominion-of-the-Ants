@@ -107,6 +107,7 @@ import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
 import { GUIDE, INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import type { Buried } from '../senses/contract';
 import { Beds } from '../sound/Beds';
 import { insideAt, mixAt, nightAt } from '../sound/ambience';
 import { hears } from '../sound/heard';
@@ -135,8 +136,10 @@ import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
+import { Inspector } from './Inspector';
 import { Perils } from './Perils';
 import { Pointer } from './Pointer';
+import { Sensing } from './Sensing';
 import { SpeedBlur } from './SpeedBlur';
 import { screenHigh } from '../app/fullScreen';
 import type { Shelf } from '../app/shelf';
@@ -215,6 +218,7 @@ const NOT_IN_HERE = 'Not in the tutorial anthill';
 const NOWHERE: readonly Aim[] = [];
 const NO_WORDS: readonly string[] = [];
 const NO_OFFERS: readonly Offer[] = [];
+const NOBODY: readonly Buried[] = [];
 const NO_THREATS: readonly Threat[] = [];
 
 interface Other {
@@ -312,6 +316,10 @@ export class World {
   /** What she points at, and who hears her (`orders/`). */
   private readonly pointer: Pointer;
   private readonly highlight: Highlight;
+  /** Whom she looks at closely (`inspect/`). */
+  private readonly inspector: Inspector;
+  /** Her feelers down on the ground, and what they tell her (`senses/`). */
+  private readonly sensing: Sensing;
   /** What is said over the animals near her (Settings → DEV). Null: there are none in a room. */
   private readonly watch: AnimalWatch | null;
   private readonly offMine: () => void;
@@ -525,6 +533,12 @@ export class World {
     this.highlight = new Highlight(this.detail, this.scene);
     this.watch = insects === null ? null : new AnimalWatch({ link, insects, beasts, groundAt: (at) => this.detail.heightAt(at) });
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
+    const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
+    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, fight: () => this.fight });
+    this.sensing = new Sensing({
+      link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
+      lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
+    });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, look: options.look ?? 'natural', below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
@@ -864,6 +878,7 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
+    this.me.feels = this.sensing.head;
     this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.practice.work ?? this.fight?.work ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
@@ -889,6 +904,8 @@ export class World {
     this.stir(others, dt);
     const sees = !down && this.life.journey === null && !cockpit.testing;
     this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, sees, signals: sees && this.closed === null, under: this.under, far: this.mine.now.glowFar });
+    this.inspector.update(body, dt, sees && this.closed === null);
+    this.say(this.sensing.update({ her: body, length, not: !sees ? 'Not now' : this.closed !== null ? NOT_IN_HERE : '', within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, dt }));
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
@@ -1327,7 +1344,7 @@ export class World {
 
   /** The pace her breath lets her go at just now. Cruise control saves it for her, and says so. */
   private breathes(locked: boolean, dt: number, settings: WorldSettings): number {
-    const { body, cruise } = this, saved = cruise.eases, most = cruise.most(body, locked, settings, dt), chosen = levelOf(this.mine.now.pace), easy = easyPace(body, settings);
+    const { body, cruise } = this, saved = cruise.eases, easy = easyPace(body, settings), most = Math.min(cruise.most(body, locked, settings, dt), this.sensing.most(easy)), chosen = levelOf(this.mine.now.pace);
     if (locked && cruise.eases !== saved && chosen > easy) this.say(cruise.eases ? `Low on stamina. Cruising at ${PACES[easy - 1].name} for a while` : `Rested. Back to ${PACES[chosen - 1].name}`);
     return cockpit.most = most;
   }
@@ -1478,6 +1495,7 @@ export class World {
       { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'The beacon', without: gone(this.beacon.group) },
       { label: 'Quest marks and trails', without: gone(this.guideMarks.group, this.trailView.group) },
+      { label: 'Antenna Sense', without: gone(this.sensing.view.group) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
       { label: 'The panels at the top', without: () => {
@@ -1539,6 +1557,7 @@ export class World {
       if (this.home.parts.includes(p)) return 'nest';
       if (p === this.beacon.group) return 'beacon';
       if (p === this.guideMarks.group || p === this.trailView.group) return 'quest marks';
+      if (p === this.sensing.view.group) return 'antenna sense';
       if (p === this.forage.group) return 'dew and honeydew';
       if (p === this.insects?.group) return 'wild insects';
       if (p === this.perils?.beasts.group) return 'spiders and beetles';
@@ -1802,6 +1821,7 @@ export class World {
     this.offNo();
     this.offObeyed();
     this.pointer.dispose();
+    this.sensing.dispose();
     this.highlight.dispose();
     this.offFelled();
     this.helpers?.dispose();

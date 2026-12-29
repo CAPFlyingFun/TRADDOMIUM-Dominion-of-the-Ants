@@ -118,12 +118,12 @@ describe('the keys', () => {
 
   it('do what the player says they do, from the next press on', () => {
     const { keys, controls } = rig();
-    expect(keys.bind('ahead', 0, 'KeyI')).toBeNull();
+    expect(keys.bind('ahead', 0, 'KeyJ')).toBeNull();
     key('keydown', 'KeyW');
     expect(controls.read().moveY).toBe(0);
-    key('keydown', 'KeyI');
+    key('keydown', 'KeyJ');
     expect(controls.read().moveY).toBe(1);
-    key('keyup', 'KeyI');
+    key('keyup', 'KeyJ');
     keys.bind('view', 0, 'KeyG');
     tap('KeyG');
     expect(controls.read()).toMatchObject({ switchView: true, grab: false });

@@ -29,5 +29,12 @@
     "stop": null, "category": "communication", "nature": "natural", "press": "tap", "repeats": false, "hold": 0, "gripping": true,
     "stamina": 0, "drain": 0, "needs": 0, "cooldown": 0, "range": null, "least": 0, "damage": 0, "duration": 0,
     "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
+  },
+  "sense": {
+    "name": "Antenna Sense",
+    "says": "Lower your feelers and take in what is near: who is about, food, water and trails of scent. You go at an easy pace while you do.",
+    "stop": "Stop", "category": "antennae", "nature": "natural", "press": "toggle", "repeats": false, "hold": 0, "gripping": false,
+    "stamina": 0, "drain": 0, "needs": 0, "cooldown": 30, "range": null, "least": 25.4, "damage": 0, "duration": 20,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
   }
 }

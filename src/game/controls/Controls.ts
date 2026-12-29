@@ -23,6 +23,7 @@
  */
 import { putAway } from '../abilities/loadout';
 import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
+import type { Target } from '../aim/contract';
 import type { Tag } from '../aim/Highlight';
 import { SQUARE } from '../aim/style';
 import { RUSH, type PaceId } from '../ants/paces';
@@ -38,10 +39,12 @@ import { ORDERS } from '../orders/contract';
 import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
 import { AimTag } from './AimTag';
 import { AnimalTags, type Box } from './AnimalTags';
+import type { CardRoom } from './cardSpot';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
+import { CARD, CreatureCard, LOOK } from './CreatureCard';
 import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
-import { measureGlass, type Glass } from './glass';
+import { measureGlass, measureMissing, type Glass } from './glass';
 import { firstHands, handsOf, isTyping } from './hands';
 import { HotbarView } from './HotbarView';
 import { FACES, ICONS } from './icons';
@@ -50,11 +53,12 @@ import { DO, MoreMenu } from './MoreMenu';
 import { PacePicker } from './PacePicker';
 import { leadOf, Leading, NOTHING, type Chance, type Verb } from './interact';
 import { Pills, SAMPLE } from './Pills';
-import type { Room } from './room';
+import { holeSpots } from './places';
+import type { Room, Spot } from './room';
 import { TILT } from '../settings';
 import { motion } from './motion';
 import { Throttle } from './throttle';
-import { placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
+import { LOCK_ROUND, placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 import { INSIDE_BUTTON, UseButton } from './UseButton';
 import { NEXT, nowOf } from './uses';
@@ -110,12 +114,14 @@ const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
 /** What is bigger than the piece of the screen it belongs to, or hangs out of it. */
-const HANGS_OUT = '.crosshair > span, .hud-aim, .hud-foe, .hud-queen, .hud-quests > *, .hud-side > *';
+const HANGS_OUT = '.crosshair > span, .hud-aim, .hud-foe, .hud-queen, .hud-quests > *, .hud-side > *, .creature';
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
 /** Milliseconds a slot is held until it asks what is to go in it. */
 const HELD = 550;
 const SLOT = 'slot-';
+/** Pieces of the screen that are pressed, besides the buttons (`isButton`). All others only say something. */
+const PRESSED: ReadonlySet<string> = new Set(['hotbar', 'paces', 'view', 'menu', 'map']);
 /** A finger beside the open wheel that has moved less than this, points, and lifts within so long, ms, was a tap: it closes it. */
 const TAPS = { slips: 10, ms: 320 };
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
@@ -193,6 +199,9 @@ export class Controls {
   private readonly wheel: Wheel;
   private readonly cross = new Crosshair();
   private readonly label = new AimTag();
+  /** Whom she looks at closely (`inspect/`), and whom the crosshair was on as a finger landed on the words under it: she goes on walking, and by the time it lifts that may be somebody else. */
+  private readonly creature = new CreatureCard();
+  private looked: Target | null = null;
   /** What the animals near her are at, for whoever watches them. */
   private readonly animals = new AnimalTags();
   /** What of the glass was taken when that was looked at last, and when it is to be looked at again, `performance.now()`. */
@@ -492,7 +501,7 @@ export class Controls {
     // Last, so they lie over a stick that was put down close to them.
     layer.append(this.bar.element, picker.element);
     off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
-    layer.append(this.more.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
+    layer.append(this.creature.element, this.more.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
@@ -510,6 +519,7 @@ export class Controls {
     this.rest = placeStick(x, y, this.size, this.glass);
     this.drawStick();
     this.bar.dress(this.layout.look('hotbar'));
+    this.creature.look();
     if (this.layout.fit.buttons !== 'hotbar') return;
     const spots = this.layout.spots(this.layout.mode), act = this.layout.items.filter(isButton).findIndex((i) => i.id === 'act'), at = spots[act];
     if (at !== undefined) this.pills.place(at, spots.filter((o) => o !== at), { left: 0, top: 0, right: this.glass.wide, bottom: this.glass.high });
@@ -526,6 +536,20 @@ export class Controls {
   private pill(): Room | null {
     const box = this.picker.element.getBoundingClientRect();
     return box.width === 0 ? null : box;
+  }
+
+  /** What the card of a creature has to stand beside: all there is on the glass, and where a button comes and goes its place. A piece counts with whatever hangs out of it, and one whose box stays as it is (`spills`) only for what is in it. */
+  private cardRoom(): CardRoom {
+    const { glass, layout, rest, size } = this, { wide, high } = glass, round = 2 * STICK_RADIUS * size, boxesOf = (element: HTMLElement, spills: boolean): readonly DOMRect[] => {
+      const own = element.getBoundingClientRect(), inside = [...element.children].map((e) => e.getBoundingClientRect());
+      return spills ? inside : [own, ...inside.filter(({ left, top, right, bottom }) => left < own.left - 2 || top < own.top - 2 || right > own.right + 2 || bottom > own.bottom + 2)];
+    };
+    const spots = layout.items.filter((item) => !isButton(item) && item.id !== 'stick').flatMap(({ id, element, spills }) => boxesOf(element, spills === true).map((box) => ({ id, box }))).filter(({ box }) => box.width > 0 && box.height > 0);
+    const of = (pressed: boolean): Spot[] => spots.filter(({ id }) => PRESSED.has(id) === pressed).map(({ box }) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, w: box.width, h: box.height }));
+    return {
+      wide, high, presses: [...layout.spots(layout.mode), { x: rest.x, y: rest.y, w: round, h: round, shape: 'circle' }, ...of(true)], says: of(false),
+      lock: [{ x: rest.x, y: rest.y - rest.lockAt, w: round * LOCK_ROUND, h: round * LOCK_ROUND }], hole: holeSpots(measureMissing(glass, layout.fit.screen).hole),
+    };
   }
 
   /** Whatever something that has opened lies over fades and lets touches through, until that is put away. A list is what the wheel is made of: under that the slots make way too, and only the stick stays. */
@@ -553,7 +577,7 @@ export class Controls {
   /** Something to be said over a thing in the world, or null, and over the animals near her. When the camera is in its place. */
   tag(tag: Tag | null, animals: readonly AnimalTag[] | null = null): void {
     const { crosshair, crossSize } = this.mine.now, { eyes, behind } = ORDERS.cross, isQuiet = hushed() || cockpit.editing || cockpit.signals.isOpen;
-    this.label.put(isQuiet ? null : tag, this.glass, crosshair === 'off' ? null : { at: cockpit.firstPerson ? eyes : behind, round: (SQUARE * crossSize) / 200 });
+    this.label.put(isQuiet ? null : tag, this.glass, crosshair === 'off' ? null : { at: cockpit.firstPerson ? eyes : behind, round: (SQUARE * crossSize) / 200, said: this.cross.said });
     this.animals.put(isQuiet ? null : animals, this.glass, this.covered);
   }
 
@@ -589,7 +613,8 @@ export class Controls {
     const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
     this.wheel.show(!touch);
     // With a button for each thing there are no slots, and none for this: there the crosshair itself is what opens the wheel.
-    this.cross.show({ sees: cockpit.sees, signals: cockpit.signals, mine: own, firstPerson, still: panelOpen || editing, opens: touch && own.buttons === 'each' });
+    this.cross.show({ sees: cockpit.sees, signals: cockpit.signals, mine: own, firstPerson, still: panelOpen || editing, opens: touch && own.buttons === 'each', looks: cockpit.looks });
+    this.creature.show(cockpit.looks, panelOpen || editing || this.wheel.isOpen, () => this.cardRoom());
     layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen });
     const one = layout.fit.buttons === 'hotbar';
     this.layout.turn(air ? 'air' : 'ground');
@@ -725,7 +750,7 @@ export class Controls {
       thumbs.lockAt = this.mine.now.lock && isStick ? spot.lockAt : 0;
       // Locked, or as a throttle, it goes by how far the thumb moves from wherever it was put down.
       thumbs.middle = isFixed && isStick ? spot : null;
-      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
+      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE) || id === LOOK || id === CARD), id);
       if (job === null) return;
       this.newest = e.pointerId;
       Object.assign(this.newestAt, { x, y });
@@ -733,6 +758,7 @@ export class Controls {
       if (!id.startsWith(PACE)) this.picker.open(false);
       if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
       if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
+      if (id === LOOK) this.looked = cockpit.sees.on;
       this.aside = this.wheel.isOpen && job === 'look' ? { finger: e.pointerId, x, y, at: performance.now() } : null;
       // With the wheel open she can walk and look round. Any other button is for something else.
       if (id !== '' && id !== 'lock' && !id.startsWith(SIGNAL) && !this.isSignal(id)) this.wheel.close();
@@ -787,6 +813,8 @@ export class Controls {
       else if (tapped === 'more') this.openMore();
       else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
       else if (tapped === OPENS) this.signal();
+      else if (tapped === LOOK) cockpit.looks.press(this.looked);
+      else if (tapped === CARD) cockpit.looks.close();
       else if (tapped.startsWith(SIGNAL)) this.wheel.tap(tapped);
       else if (tapped.startsWith(DO)) this.does(tapped.slice(DO.length));
       else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.does(this.landed.use);
@@ -916,6 +944,7 @@ export class Controls {
         else this.tell('You can’t travel from here. Go to a beacon or to your own nest');
         return;
       case 'view': return void (this.view = true);
+      case 'inspect': return cockpit.looks.press(cockpit.sees.on);
       case 'faster': return mine.nextPace();
       case 'slower': return mine.nextPace(-1);
       case 'cruise': return this.turnLock();
@@ -1014,7 +1043,7 @@ export class Controls {
       return;
     }
     // These wait for the finger to lift: it may only be on its way.
-    if (id === 'more' || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
+    if (id === 'more' || id === LOOK || id === CARD || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
       if (id === `${DO}reserve`) this.use(id, 'reserve');
       return;
     }
@@ -1030,7 +1059,7 @@ export class Controls {
     this.show();
   }
 
-  /** An ability begins when the finger lands. What she lies down or travels with waits until it lifts, for held on the slot asks what is to go in it. */
+  /** An ability begins when the finger lands. One that is turned on and off, and what she lies down or travels with, waits until it lifts, for held on the slot asks what is to go in it. */
   private pressSlot(id: string, finger: number): void {
     const { chooser } = this, slot = id === 'main' ? 'main' : Number(id.slice(SLOT.length)) - 1, use = this.inSlot(slot);
     if (chooser.at !== null) {
@@ -1042,7 +1071,7 @@ export class Controls {
       this.signal(finger);
       return;
     }
-    const waits = use === 'rest' || use === 'travel', isBusy = use !== null && isAbilityId(use) && (cockpit.abilities.now(use).shown || nowOf(use).state !== 'far' && nowOf(use).state !== 'ready');
+    const isSwitch = use !== null && isAbilityId(use) && ABILITIES[use].press === 'toggle', waits = use === 'rest' || use === 'travel' || isSwitch, isBusy = use !== null && isAbilityId(use) && !isSwitch && (cockpit.abilities.now(use).shown || nowOf(use).state !== 'far' && nowOf(use).state !== 'ready');
     this.landed = { finger, button: id, at: performance.now(), use: waits ? use : null, opens: !isBusy && !(use === 'reserve' && cockpit.reserve !== null) };
     if (!waits) this.use(id, use);
   }
@@ -1062,8 +1091,13 @@ export class Controls {
     if (element !== null) this.chooser.open(at, (at === 'main' ? element : this.bar.element).getBoundingClientRect());
   }
 
-  /** One of what she does besides (`DEED_IDS`), once the finger has lifted. */
+  /** One of what she does besides (`DEED_IDS`), or an ability that has waited for it, once the finger has lifted. */
   private does(what: string | null): void {
+    if (isAbilityId(what)) {
+      this.use(what, what);
+      cockpit.abilities.letGo(what);
+      return;
+    }
     if (!isDeed(what)) return;
     this.more.open(false);
     if (what !== 'reserve') this.act(what);

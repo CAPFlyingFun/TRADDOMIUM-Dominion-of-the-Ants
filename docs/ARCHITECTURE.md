@@ -51,6 +51,8 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
 | `src/game/guard/` | the grown ants who go with a young one: who they are, whom they may go for, how they keep near her and stand in somebody's way | `Escort`, `Quarrels`, `Guards`, `Company`, `Wall` |
 | `src/game/aim/` | what the crosshair is on and what there is near her that she could use, for everybody who asks; the light round it, and how the crosshair looks | `Target`, `Seen`, `Sight`, `Highlight` |
+| `src/game/inspect/` | whom she looks at closely, what its card says of it, and how much of that she knows yet | `Looking`, `cardOf` |
+| `src/game/senses/` | what her feelers tell her for a little while, by what rules, and how it looks | `FEELERS`, `noticed`, `SenseView` |
 | `src/game/orders/` | what she can tell others to do: who hears it, what each makes of it | `Command`, `Told`, `Commander`, `Obeying`, `Signals` |
 | `src/game/school/` | the tutorial anthill: its rules, where everything in it is, what there is to learn on | `Schooling`, `isIn`, `roomIn`, `SchoolView`, `Practice` |
 | `src/game/harvest/` | what is left of a dead animal: eaten on the spot, or cut up and carried home | `Harvest`, `BodyView`, `Carcasses`, `Piece` |
@@ -537,6 +539,35 @@ Players can't hurt each other yet, and no animal attacks anybody. `Host.struck` 
 **The light** (`Highlight.ts`) has four strengths: near her, near her with the crosshair on it, in her reach, and in her reach with the crosshair on it. A thing has its shining rim (`MovedView.light`) and a ring, a mouthful a ring; a crumb of soil only its rim, and only where there is nothing better. **What is lit in her reach is what the button takes**, for a moment also when she has gone on a step since: she stretches for it. What her quest asks for is gold and pulses. The ring is a line of one thickness however big it is (`guide/AimRing.ts`), and gets fainter where the thing would fill the picture. Beside it stand its name and weight (`AimTag.ts`), but with the crosshair on it the crosshair says them.
 
 **Hers to choose** (Settings → Controls → Crosshair and highlights, `AimPage.ts`): five shapes, all of it drawn from numbers in one place (`style.ts`), for the game and for the preview. The crosshair takes the colour of what it is on: green for a friend, yellow for whoever does her nothing, red for what she fights, amber for what she can use, blue for water. Purple waits for the first that is knocked out. Other players are yellow in a room, until there are groups.
+
+## Looking closely at somebody
+**The words under the crosshair open a card** (`inspect/`, `controls/CreatureCard.ts`; Joshua, 2026-12-28: “Introduce creature inspection”). On somebody alive they have a small “i” and are a button, 42 points high to the touch; with a keyboard `I` does the same. Only the words are one, and only while somebody is there, and a finger that slides on them turns the view or has the stick as if they weren't. The card stands beside the picture and stays with that one while she goes on walking. All of it is one button that puts it away. By itself it goes 4 s after that one is out of sight or too far off.
+
+**How much she knows goes by how near she is**, and there is no luck in it: from afar what it is, its level and about how big; by her feelers (within 1.2 of her own lengths, for 1.5 s) all of it, for as long as the card is open. Three steps: `scene/Inspector.ts` gathers what this phone knows (`Facts`), `cards.ts` puts as much of that as she may know into words, and `Looking.ts`, in the cockpit, knows whose card is open and how far she has got. The numbers are `look` in `data/senses.json`. **What nobody has said is left out, never made up:** the host tells nobody how it is with another player, so of her there is neither level nor health, and of a nestmate whom another phone walks only what this one has been told.
+
+**A new animal** needs `says` and `ways` in its row of `data/creatures.json` and a place in `Pointer.alive`, and nothing here: it is asked after by its name (`wild/`).
+
+**Where the card stands** (`controls/cardSpot.ts`, pure) is worked out for the screen she has made for herself: under her portrait, or as near to that as there is room, and what it would give up there (its width, its last lines) counts against the way to somewhere else (`GIVES`). Never over anything to press, the stick or the middle. Now and then it looks whether anything has come up where it stands, as what a blow leaves with her will, and makes room for that.
+
+## Her feelers
+**Antenna Sense** (`senses/`, the ability `sense`; Joshua, 2026-12-28) is the first of [SENSES.md](SENSES.md) that is in the game. For up to 20 s she takes in what is within 25.4 cm; after 10 it begins to fade, and 30 s after it is over she can do it again. That stands with the ability in `data/abilities.json`, everything else in `data/senses.json`. `Feelers.ts` says whether she is at it, `notice.ts` what she notices of somebody, `scene/Sensing.ts` gathers what there is, `SenseView.ts` draws it.
+
+| | In the open | Under the ground, or behind something |
+|---|---|---|
+| Animals, nestmates, guardians, the queen | a ring of scent with a sign over it: closed and green round a friend, in three pieces and yellow round a stranger, jagged and red round an enemy | a ripple in what she stands on, right beside her, from about that side (up to 18° off, by as much for as long as she is at it), the stronger the nearer. Of whoever keeps still nothing. Of nestmates one at a time, and faint |
+| Other players, and who goes with them | the same ring | nothing at all |
+| Food and water | mist, a few lights that drift toward her, and a sign | only mist and lights, and only about where: up to 3 cm beside it |
+| Trails | lights with a wave that runs the way they lead, the more of them the fresher: where nestmates have carried food, her own way home from up to 30 m, the way a worm went from its hole. Where somebody called for help it is red for a minute | |
+
+**The rule above all others stands in one place** (`noticed`): whoever plays and is hidden isn't noticed. The mark of another player only ever goes to where she has just been seen, so once she steps behind something it fades where she was last. A ripple says a direction and never a place, and carries no name to the screen. Animals that notice her one day go by the same function.
+
+**It knows no kind of animal.** Who is in `Pointer.alive` is in it, and who is under the ground comes from whoever has such (`Insects.buried`). All of it is this phone's own: the host isn't asked, and nobody else is told that she is at it.
+
+**What it takes of her:** she goes no faster than at the easy pace, her head is down and her feelers sweep the ground (`slows`, `head`; `false` and 0, and it takes nothing). In the tutorial anthill, on the wing, in water and lying down there is none, and a button that is pressed says why.
+
+**What it costs:** nothing while she isn't at it, and one or two draws and about 0.1 ms a frame while she is. A look round is a chain of small steps, two in a frame, begun anew every 0.3 s; what lies still is felt for once and not again until she has gone 2 cm; a ripple is laid a ring a frame, and the way home takes 0.12 ms of a frame until it lies.
+
+**In the first bar** it is the fourth of Combat and of Survival. A bar on somebody's shelf in which everything still lies where it lay to begin with becomes that one, and one she has arranged stays as it is (`fromKept` in `hotbar/bar.ts`). A slot with something that is turned on and off acts when the finger lifts, for held it asks what is to go in it.
 
 ## Orders
 **A wheel of round buttons, and a crosshair** (`orders/`, numbers and words in `data/orders.json`; Joshua, 2026-12-28, after the whistles of ARK: Survival Ascended, in our own look). Out in the world the slot that calls for help opens it; in the tutorial anthill that is still the plain call.

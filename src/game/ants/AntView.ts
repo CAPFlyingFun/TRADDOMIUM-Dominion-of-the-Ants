@@ -80,6 +80,9 @@ const NEAR_BY = 2.4;
 /** Her head reaching for something, or lifting it: how far it turns either way, up and down, rad (Thronemound's numbers), how far up it is held under a load, and how quickly, s. */
 const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease: 0.05 });
 
+/** Her feelers down on the ground (`senses/`): how far they sweep to either side besides what they always do, rad, how often a second each of them, for no two go alike, and how quickly she puts them down, s. */
+const SWEEPS = Object.freeze({ wide: 0.42, rates: [1.35, 1.05] as const, ease: 0.22 });
+
 /** What her jaws are busy with. */
 export interface JawWork {
   /** What her head goes down to, where it is drawn (local, cm), or null: she has it. */
@@ -208,6 +211,9 @@ export class AntView implements Living<AntLookId> {
   growth = 1;
   /** Set before `update`: what she is taking hold of or carrying. */
   work: JawWork | null = null;
+  /** Set before `update`: she has her feelers down on the ground, and her head so far down over it, rad. 0: she hasn't. */
+  feels = 0;
+  private feeling = 0;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
@@ -390,8 +396,10 @@ export class AntView implements Living<AntLookId> {
     if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
     stepLegs(rig.legs, s, grip, rise);
     grip?.end(dt);
-    this.useJaws(rise, lies.nod, dt);
+    this.feeling = ease(this.feeling, this.feels > 0 ? 1 : 0, SWEEPS.ease, dt);
+    this.useJaws(rise, lies.nod + this.feels, dt);
     poseAntennae(rig.antennae, m, this.phase);
+    if (this.feeling > 0.01) for (const { bone, spec: { side, up: axis } } of rig.antennae) bone.quaternion.premultiply(turn.setFromAxisAngle(axis, side * SWEEPS.wide * this.feeling * Math.sin((m.alive * SWEEPS.rates[side > 0 ? 0 : 1] + this.phase) * Math.PI * 2)));
     poseJaws(rig.jaws, m, this.phase, dt);
     poseHead(rig.head, m, this.phase);
     poseGaster(rig.gaster, m, unit, this.phase);

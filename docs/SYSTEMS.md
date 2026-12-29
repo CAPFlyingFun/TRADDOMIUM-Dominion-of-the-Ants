@@ -73,6 +73,8 @@ what she has = caste at her stage × species × points
 - Something new that can be pointed at is one more list of `Target`s in the Pointer, with a `stance`, and the crosshair’s colour, the light, the words and the wheel all follow from that.
 - A wild animal is called by `calledOf` (`wild/numbers.ts`), its kind and its level, whether it can be fought or not. That it can’t is said by `foe`, in words.
 - What is lit in her reach is what the button takes. Whoever makes a new button marks what it is for through `aim/Highlight.ts`.
+- Whoever is alive and in that list can be looked at closely (`inspect/`) and is in her sense (`senses/`) as well. What an animal does under the ground is told by whoever has it, as `Buried`, and only for being felt.
+- What one notices of another goes by `noticed` in `senses/notice.ts`, today for her own feelers and later for the animals that notice her. A player who is hidden isn't noticed.
 
 ## Orders and threats
 

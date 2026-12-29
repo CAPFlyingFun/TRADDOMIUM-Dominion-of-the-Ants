@@ -205,7 +205,7 @@ Every step ends with something you can play, plus an online check. A computer te
 
 **Later:** raids, territory control, alliances, seasons, more species, playable insects, the zombie event, VR.
 
-**Hiding and senses** (concealment, what AI can see, smell and feel, fading trails, Antenna Sense) is written up in [SENSES.md](SENSES.md). Planned for steps 3, 4 and 6. Not in the game yet.
+**Hiding and senses** (concealment, what AI can see, smell and feel, fading trails, Antenna Sense) is written up in [SENSES.md](SENSES.md). Planned for steps 3, 4 and 6. Of all that only Antenna Sense is in the game.
 
 # Who builds what
 

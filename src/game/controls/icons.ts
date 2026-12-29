@@ -91,6 +91,12 @@ export const ICONS = Object.freeze({
   /** A seed, and a blade of grass to climb. Water and food are as on their bars. */
   seed: svg('<path d="M12 2.6c4.4 3.4 6.4 7.2 6.4 11.2 0 4.4-2.8 7.6-6.4 7.6s-6.4-3.2-6.4-7.6c0-4 2-7.8 6.4-11.2Z" fill="currentColor"/><path d="M12 6.4c-1.6 4-1.8 8-.6 12.2" fill="none" stroke="#1e140c" stroke-opacity=".6" stroke-width="1.7" stroke-linecap="round"/>'),
   climb: svg('<path d="M8.2 21.8C7.4 13.6 9 7 14.8 1.8c1 7-.2 13.8-2.4 20Z" fill="currentColor"/><path d="M19.4 20V9.4M16.4 12.4l3-3.2 3 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  /** Her feelers out before her, down on the ground, and what they smell there. */
+  sense: svg(`<ellipse cx="12" cy="4.900" rx="4.400" ry="3.700" fill="currentColor"/>${line('M9.200 7.700 5 9.800C3.800 12.600 3.400 15.400 3.800 18.600M14.800 7.700 19 9.800C20.200 12.600 20.600 15.400 20.200 18.600', 1.9)}<g fill="currentColor"><circle cx="12" cy="13" r="1.500"/><circle cx="8.600" cy="16.600" r="1.350"/><circle cx="15.400" cy="16.600" r="1.350"/><circle cx="12" cy="19.900" r="1.700"/><circle cx="7.200" cy="21.200" r="1.100"/><circle cx="16.800" cy="21.200" r="1.100"/></g>`),
+  /** On the card of a creature: how long it is, what its points are in, and that it can be won over. */
+  ruler: svg(line('M2.600 8.200h18.800v7.600H2.600ZM7.300 8.200v3.400M12 8.200v4.400M16.700 8.200v3.400', 1.9)),
+  points: svg('<path d="M12 2.200l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.400l-6.100 3.400 1.400-6.800L2.200 9.300l6.900-.8Z" fill="currentColor"/>'),
+  bond: svg(`${line('M12 20.400C5.600 16 2.900 12.400 2.900 8.700 2.900 5.900 5 4 7.500 4 9.400 4 11 5 12 6.700 13 5 14.600 4 16.500 4 19 4 21.100 5.900 21.100 8.700c0 3.700-2.700 7.300-9.100 11.700Z', 2)}`),
   /** On the screen, and done. */
   pin: svg(`<path d="M8.4 2.8h7.2l-.9 6.4 3.3 3.6v1.8H6v-1.8l3.3-3.6-.9-6.4Z" fill="currentColor"/>${line('M12 14.6v6.6', 2)}`),
   check: svg(line('M4.6 12.8 9.8 18 19.6 6.8', 2.6)),

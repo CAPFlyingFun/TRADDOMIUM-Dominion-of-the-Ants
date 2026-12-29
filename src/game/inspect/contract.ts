@@ -1,0 +1,93 @@
+/**
+ * LOOKING AT A CREATURE (`docs/SENSES.md`): what a player is told about somebody she looks at closely, and what everybody who builds on it agrees on.
+ *
+ * WHOM is what the crosshair is on (`aim/contract.ts`), and nobody casts a line of his own for it. A tap on the words under it, or a key, opens a card beside the picture. It stays with that one until it is
+ * put away or she is too far off, whatever the crosshair is on meanwhile.
+ *
+ * HOW MUCH SHE KNOWS GOES BY HOW NEAR SHE IS, and by nothing else. Ants tell one another apart by touch and smell, and so does she:
+ *
+ *   from afar        what it is, its level, and about how big
+ *   by her feelers   all of it, once she has been about a body length from it for a moment. It stays known as long as the card is open
+ *
+ * THREE STEPS, each in a place of its own:
+ *
+ *   Facts     what this phone knows of somebody. The world gathers it (`scene/Inspector.ts`)
+ *   Card      as much of that as she may know, in words (`cards.ts`)
+ *   Looking   whose card is open, and how far she has got with her feelers (`Looking.ts`). It lies in the cockpit: the screen shows it (`controls/CreatureCard.ts`) and says when it is put away
+ *
+ * WHAT NOBODY HAS SAID IS LEFT OUT, never made up. How it is with another player the host tells nobody, so of her there is neither health nor level, and of a nestmate whom another phone walks neither.
+ *
+ * A NEW SPECIES needs nothing here: what is written about it stands with its numbers (`data/creatures.json`, `data/species.json`), and an animal is asked after by its name (`wild/`), whatever part of the game it lives in.
+ *
+ * Pure.
+ */
+import type { AntKindId } from '../ants/kinds';
+import type { SpeciesId } from '../ants/species';
+import type { Activity } from '../colony/contract';
+import data from '../data/senses.json';
+import type { Told } from '../orders/contract';
+import type { Being } from '../wild/contract';
+
+/** `touch`: how near is near enough for her feelers, in her own lengths. `feels`: seconds it takes. `every`: seconds from one look at the facts to the next. `stays`: seconds a card stays open when its one is gone. */
+export const LOOK_CLOSE = Object.freeze(data.look);
+
+/** Whom a card is about: an animal, an ant that lives in a nest or goes with somebody, or another player. */
+export interface Whom {
+  readonly sort: 'insect' | 'ant' | 'player';
+  /** Its own name in the world, and what it is called on the screen. */
+  readonly name: string;
+  readonly title: string;
+}
+
+/** Points: what it has left, and the most it can have. */
+export interface Health {
+  readonly left: number;
+  readonly most: number;
+}
+
+export interface WildFacts {
+  readonly sort: 'insect';
+  readonly who: Being;
+  /** Null: the game can't hurt one of these yet. */
+  readonly health: Health | null;
+}
+
+export interface AntFacts {
+  readonly sort: 'ant' | 'player';
+  readonly title: string;
+  readonly kind: AntKindId;
+  readonly growth: number;
+  /** Left out: nobody has said of what species she is. */
+  readonly speciesId?: SpeciesId;
+  readonly mm: number;
+  /** These four only as far as this phone has been told. */
+  readonly level?: number;
+  readonly health?: Health;
+  readonly doing?: Activity;
+  readonly told?: Told | null;
+  /** The other player she goes with. */
+  readonly goesWith?: string;
+}
+export type Facts = WildFacts | AntFacts;
+
+/** What a line of the card is about: its small picture. */
+export type RowIcon = 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';
+export interface Row {
+  readonly icon: RowIcon;
+  readonly words: string;
+}
+
+/** All that stands on it. An empty word is nothing at all. */
+export interface Card {
+  readonly name: string;
+  /** Beside the name: what science calls it (`latin`), or her caste. */
+  readonly beside: string;
+  readonly latin: boolean;
+  readonly level: string;
+  /** Behind the level: how grown she is, and of what species. */
+  readonly what: string;
+  readonly health: Health | null;
+  readonly rows: readonly Row[];
+  /** A line or two about its kind. */
+  readonly says: string;
+}

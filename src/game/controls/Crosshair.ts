@@ -3,13 +3,19 @@
  * middle; out of her own eyes it is in the middle. How it looks is hers to choose (`aim/style.ts`), and so is whether it takes the colour of what it is on.
  *
  * On somebody or something it lights up and says who or what that is: of her own what they have been told, of a thing what it weighs.
+ *
+ * SOMEBODY ALIVE CAN BE LOOKED AT CLOSELY (`inspect/`): the words then have a small "i" and are a button. Only the words are, and only for as long as somebody is there, for the middle of the screen is where the
+ * view is turned.
  */
 import type { Seen, Target } from '../aim/contract';
 import { clearness, crossSvg, SQUARE, toneOf } from '../aim/style';
 import { tagWords } from '../aim/words';
+import { isSomebody, type Looking } from '../inspect/Looking';
 import type { MySettings } from '../mine';
-import { ORDERS, type Told } from '../orders/contract';
+import { ORDERS } from '../orders/contract';
+import { toldWords } from '../orders/rules';
 import type { Signals } from '../orders/Signals';
+import { LOOK } from './CreatureCard';
 import { ICONS } from './icons';
 import { SIGNAL } from './Wheel';
 
@@ -17,15 +23,8 @@ import { SIGNAL } from './Wheel';
 export const OPENS = `${SIGNAL}open`;
 /** Milliseconds it has to rest on a thing before it says what that is: she passes over many. */
 const RESTS = 260;
-
-/** What one of hers is at by order, in a word or two, or ''. */
-export function toldWords(told: Told | null): string {
-  if (told === null) return '';
-  const { task, duty, mode } = told, does = task !== undefined ? ORDERS.orders[task.order].name : duty === 'stay' ? ORDERS.orders.stay.name : duty === 'follow' ? ORDERS.orders.follow.name : '';
-  return [does, ORDERS.modes[mode].name].filter((w) => w !== '').join(' · ');
-}
-
-const isAlive = ({ sort }: Target): boolean => sort === 'insect' || sort === 'ant' || sort === 'player';
+/** Points, about: a letter of its words, what is round them, and the small "i". */
+const LETTER = 7.2, ROUND = 18, CLOSER = 19;
 
 export interface CrosshairFrame {
   readonly sees: Seen;
@@ -36,12 +35,16 @@ export interface CrosshairFrame {
   readonly still: boolean;
   /** It is the button for the wheel as well, and then it is there whatever she wants to see of it. */
   readonly opens?: boolean;
+  /** Whose card is open, and whether there can be one just now. */
+  readonly looks?: Pick<Looking, 'isOn' | 'whom'>;
 }
 
 export class Crosshair {
   readonly element = document.createElement('div');
   private readonly strokes = document.createElement('b');
   private readonly words = document.createElement('span');
+  /** The words beside it, for whoever has something to say near by (`AimTag.ts`): how wide they are, points, and whether they stand over it. Null: there are none. */
+  said: { readonly wide: number; readonly over: boolean } | null = null;
   private shown = '';
   private drawn = '';
   private about = '';
@@ -56,9 +59,10 @@ export class Crosshair {
   }
 
   /** Once a frame. */
-  show({ sees, signals, mine, firstPerson, still, opens: button = false }: CrosshairFrame): void {
+  show({ sees, signals, mine, firstPerson, still, opens: button = false, looks }: CrosshairFrame): void {
     const { on } = sees, isOn = on !== null && on.sort !== 'spot', opens = button && signals.isOn, strokes = mine.crosshair === 'on' || (mine.crosshair === 'target' && isOn), there = sees.isOn && !signals.isOpen && !still && (strokes || opens);
-    const words = strokes && isOn ? this.wordsFor(on, sees, signals, mine) : '', tone = toneOf(mine, isOn ? on.stance : undefined), shown = `${there} ${strokes} ${isOn} ${firstPerson} ${opens} ${tone} ${words}`;
+    const words = strokes && isOn ? this.wordsFor(on, sees, signals, mine) : '', tone = toneOf(mine, isOn ? on.stance : undefined), closer = words !== '' && looks?.isOn === true && isSomebody(on), isOpen = closer && looks.whom?.name === on.name;
+    const shown = `${there} ${strokes} ${isOn} ${firstPerson} ${opens} ${tone} ${closer} ${isOpen} ${words}`;
     this.draw(mine);
     if (shown === this.shown) return;
     this.shown = shown;
@@ -72,7 +76,12 @@ export class Crosshair {
     this.strokes.style.opacity = clearness(mine.crossOpacity, isOn).toFixed(2);
     if (opens) this.element.dataset.button = OPENS;
     else delete this.element.dataset.button;
+    this.said = there && words !== '' ? { wide: words.length * LETTER + ROUND + (closer ? CLOSER : 0), over: firstPerson && !opens } : null;
     this.words.textContent = words;
+    this.words.classList.toggle('is-look', closer);
+    this.words.classList.toggle('is-open', isOpen);
+    if (closer) this.words.dataset.button = LOOK;
+    else delete this.words.dataset.button;
   }
 
   /** What it is on, in words. Who is alive is named at once, and a thing when it has rested on it for a moment. */
@@ -82,7 +91,7 @@ export class Crosshair {
       this.about = on.name;
       this.since = now;
     }
-    if (!isAlive(on)) return now - this.since < RESTS ? '' : tagWords(on, far, mine);
+    if (!isSomebody(on)) return now - this.since < RESTS ? '' : tagWords(on, far, mine);
     const hers = on.sort === 'ant' ? near.find(({ name }) => name === on.name) : undefined;
     return [on.title, hers === undefined ? '' : toldWords(hers.told)].filter((w) => w !== '').join(' · ');
   }

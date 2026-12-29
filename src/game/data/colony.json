@@ -16,6 +16,10 @@
   "needs": { "enough": 0.4, "least": 0.25 },
   "takes": { "leaves": 0.5, "worth": 0.7, "seeds": 8, "seedFrom": 55, "fromHer": 18, "sweetWithin": 260, "low": 3.2 },
   "ranges": { "near": 48, "far": 165, "patrol": [36, 95], "meatWithin": 600 },
+  "doings": {
+    "tends": "Looking after the nest", "explores": "Exploring", "seeks": "Looking for food", "hauls": "Bringing something home", "fills": "Filling up, to share it at home", "stores": "Putting food in the store",
+    "rests": "Resting", "patrols": "On patrol", "guards": "Keeping watch", "escorts": "Walking with somebody", "answers": "Coming to help", "fights": "Fighting", "returns": "On her way back", "wards": "Shielding you"
+  },
   "stays": { "tends": [4, 10], "explores": [2, 5], "patrols": [2.5, 6], "guards": [4, 11], "sleepsAfter": 14 },
   "call": { "within": 45, "most": 5, "soldiersFirst": 14, "resting": 3, "hauling": 5, "guarding": 4, "there": 7, "waits": 45, "stays": 8, "tells": 5, "sees": 45 }
 }

@@ -121,7 +121,8 @@ export class Abilities {
     this.world = world;
     for (const id of ABILITY_IDS) {
       const one = this.all[id];
-      one.wait = Math.max(0, one.wait - dt);
+      // Of one that goes on the wait begins when it is over.
+      if (!one.active) one.wait = Math.max(0, one.wait - dt);
       if (one.held === null) continue;
       if (one.near) one.held += dt;
       one.slips = one.near ? 0 : one.slips + dt;

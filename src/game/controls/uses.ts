@@ -12,8 +12,8 @@ import { ICONS } from './icons';
 export const NEXT = { up: 'Rest', rest: 'Sleep', sleep: 'Get up' } as const;
 
 /** A slot has room for one short word. Left out: the ability's own name. */
-const SHORT: Partial<Record<AbilityId, string>> = { call: 'Help' };
-const PICTURES: Partial<Record<SlotUse, string>> = { bite: ICONS.bite, grip: ICONS.grip, call: ICONS.signal, reserve: ICONS.crop, rest: ICONS.rest, travel: ICONS.travel };
+const SHORT: Partial<Record<AbilityId, string>> = { call: 'Help', sense: 'Sense' };
+const PICTURES: Partial<Record<SlotUse, string>> = { bite: ICONS.bite, grip: ICONS.grip, call: ICONS.signal, sense: ICONS.sense, reserve: ICONS.crop, rest: ICONS.rest, travel: ICONS.travel };
 const DEEDS: Readonly<Record<DeedId, string>> = { reserve: 'Reserve', rest: 'Rest', travel: 'Travel' };
 
 export const pictureOfUse = (use: SlotUse): string => PICTURES[use] ?? ICONS.hexagon;

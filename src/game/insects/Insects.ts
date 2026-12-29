@@ -31,7 +31,9 @@ import type { ObjectCellId } from '../../engine/world/objects/cells';
 import { litLikeGround } from '../ants/antModel';
 import { SolidList } from '../ground/solidBox';
 import { newHit, type IsLaidOut, type SurfaceWorld } from '../ground/surface';
-import { INSECT_DETAIL } from '../settings';
+import type { Buried } from '../senses/contract';
+import { INSECT_DETAIL, WORM } from '../settings';
+import { v3, type Vec3 } from '../vec';
 import type { Budget } from '../wildlife/budget';
 import type { Told } from '../wildlife/clock';
 import { kindFor } from '../wildlife/kinds';
@@ -285,6 +287,23 @@ export class Insects {
       names.set(id, name = nameOf(id) ?? '');
     }
     return name;
+  }
+
+  /** Those that are alive and under the ground just now, so that nobody sees them: which part of each is nearest to there. For what can be felt of them and not for showing them (`senses/`). */
+  *buried({ x, y, z }: Vec3): Generator<Buried> {
+    for (const { id, species, at, height, lengthMm } of this.all) {
+      const worm = species === 'earthworm' ? this.worms.jointsOf(id) : null;
+      if (species !== 'earthworm' || (worm !== null && worm.shown >= 0.5) || this.worms.led.get(id)?.limp === true) continue;
+      let nearest = v3(at.wx, height, at.wz), least = Math.hypot(at.wx - x, height - y, at.wz - z), round = (WORM.thick * unitsOfMm(lengthMm)) / WORM.long;
+      for (let i = 1; worm !== null && i < worm.x.length - 1; i += 3) {
+        const far = Math.hypot(worm.x[i] - x, worm.y[i] - y, worm.z[i] - z);
+        if (far >= least) continue;
+        least = far;
+        nearest = v3(worm.x[i], worm.y[i], worm.z[i]);
+        round = worm.r[i];
+      }
+      yield { name: this.nameOf(id), at: nearest, round, own: v3(at.wx, height, at.wz) };
+    }
   }
 
   // ---- In a fight (`fight/Fight.ts`) -------------------------------------------------

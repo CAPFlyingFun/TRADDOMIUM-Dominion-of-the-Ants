@@ -240,6 +240,12 @@ export class Fight {
     return this.shown;
   }
 
+  /** The hole of a worm, for whoever smells it (`senses/`): the way in along its floor, how far that is dug, cm, and how fresh it is, 0..1. Null: there is none. */
+  get hole(): { readonly into: TrailPath; readonly dug: number; readonly fresh: number } | null {
+    const { burrow, paths, quiet } = this;
+    return paths === null || !burrow.open ? null : { into: paths.into, dug: burrow.dug, fresh: Math.max(0, 1 - quiet / BURROW.falls) };
+  }
+
   /** She is at it, or after it: nothing else is worth showing her. */
   get busy(): boolean {
     const { foe } = this;

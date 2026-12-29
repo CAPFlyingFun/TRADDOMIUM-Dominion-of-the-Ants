@@ -8,20 +8,24 @@
     { "upTo": 150, "easy":  2, "middling":  5, "hard": 10 }
   ],
   "perLevel": { "xp": 0.01, "torpor": 0.01 },
+  "ways": { "keeps": "Keeps to itself", "defends": "Defends itself", "hunts": "Hunts others" },
   "species": {
     "aphid": {
       "name": "Aphid", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.15,
       "stats": { "health": { "base": 110, "each": 0.01, "bySize": true, "ready": false } },
+      "ways": "keeps", "says": "Sips plant sap and gives off sweet honeydew. Real ants guard aphids to get it.",
       "torpor": { "capacity": 150, "recovers": 1.5, "tameable": true }
     },
     "earthworm": {
       "name": "Earthworm", "ready": true, "xp": 80, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.6, "meat": { "name": "Worm meat", "holds": 900 },
       "stats": { "health": { "base": 150, "each": 0.01, "bySize": true } },
+      "ways": "keeps", "says": "Has no eyes, but its skin feels light. Eats dead leaves and breathes through its skin.",
       "torpor": { "capacity": 800, "recovers": 4.8, "tameable": false }
     },
     "housefly": {
       "name": "Housefly", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.45,
       "stats": { "health": { "base": 275, "each": 0.01, "bySize": true, "ready": false } },
+      "ways": "keeps", "says": "Tastes with its feet. It can only drink, so it wets hard food with spit first.",
       "torpor": { "capacity": 650, "recovers": 7.8, "tameable": true }
     },
     "jumping-spider": {
@@ -32,6 +36,7 @@
         "stamina": { "base": 120, "each": 0.02 },
         "bite": { "base": 15.8, "each": 0.03 }
       },
+      "ways": "hunts", "says": "Hunts alone by day with very sharp eyes. Sneaks up, then pounces on a line of silk.",
       "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
     },
     "stag-beetle": {
@@ -42,6 +47,7 @@
         "stamina": { "base": 100, "each": 0.01 },
         "bite": { "base": 18, "each": 0.03 }
       },
+      "ways": "defends", "says": "Lives on Kauaʻi and nowhere else, and can’t fly. Its grubs eat rotting koa logs.",
       "torpor": { "capacity": 2160, "recovers": 10.8, "tameable": true }
     }
   }

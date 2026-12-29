@@ -9,7 +9,7 @@ import { isEquipped, isUnlocked, usableBy, type Equipped } from '../abilities/lo
 import { isPressed, type AbilityId } from '../abilities/table';
 import { looseShelf, type Shelf } from '../app/shelf';
 import { FIGHT, type WorldSettings } from '../settings';
-import { isDeed, readBar, swapped, withUse } from './bar';
+import { fromKept, isDeed, kept, readBar, swapped, withUse } from './bar';
 import { DEED_IDS, SLOTS, type Bar, type HotbarBox, type NoChange, type PageId, type SlotUse } from './contract';
 
 export interface HotbarOptions {
@@ -32,7 +32,7 @@ export class Hotbar implements HotbarBox {
 
   constructor(private readonly options: HotbarOptions) {
     this.shelf = options.shelf ?? looseShelf();
-    this.value = readBar(this.shelf.read(KEPT));
+    this.value = fromKept(this.shelf.read(KEPT));
   }
 
   get now(): Bar {
@@ -94,7 +94,7 @@ export class Hotbar implements HotbarBox {
 
   private keep(next: Bar): void {
     this.value = readBar(next);
-    this.shelf.write(KEPT, this.value);
+    this.shelf.write(KEPT, kept(this.value));
     for (const cb of [...this.listeners]) cb();
   }
 }

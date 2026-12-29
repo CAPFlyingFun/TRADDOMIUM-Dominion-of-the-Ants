@@ -14,6 +14,7 @@
   "travel": ["KeyT"],
   "more": ["KeyX"],
   "view": ["KeyV"],
+  "inspect": ["KeyI"],
   "faster": ["KeyC"],
   "slower": ["KeyZ"],
   "cruise": ["KeyL"],

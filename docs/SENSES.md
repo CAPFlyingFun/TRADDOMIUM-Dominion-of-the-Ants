@@ -1,6 +1,6 @@
 # Hiding and senses
 
-**Planned. None of this is in the game.** Joshua's list, December 22, 2026, with suggestions on how to build it. What he asked for is under "Asked for". Everything under "Suggested" is open to change, and no numbers have been chosen.
+**Planned, but for Antenna Sense, which is in the game** ([Her feelers](ARCHITECTURE.md#her-feelers)). Joshua's list, December 22, 2026, with suggestions on how to build it. What he asked for is under "Asked for". Everything under "Suggested" is open to change, and no numbers have been chosen.
 
 ## The rule above all the others
 
@@ -73,6 +73,8 @@ These follow how the real animals mostly live. Check each species properly befor
 - Show it in the animal: antennae up, body turning, legs set. The player should be able to tell without a meter over its head.
 
 ## Antenna Sense
+
+**In the game,** as its first part: 25.4 cm round her, up to 20 seconds, fading after 10, then 30 seconds to wait. [Her feelers](ARCHITECTURE.md#her-feelers) says what it shows and by which rules. It reads the trails there are: food trails nestmates have trodden, calls for help, a worm's hole, her own way home. Still to come with the rest of this page: the faint scent every walking ant leaves, trails of rivals, and animals that notice her by the same rules (`noticed` in `senses/notice.ts`).
 
 **Asked for:** these systems join up with the future Antenna Sense ability.
 

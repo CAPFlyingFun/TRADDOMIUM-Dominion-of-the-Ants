@@ -24,7 +24,7 @@ const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
 
 describe('the table', () => {
   it('says all there is to say of each, and nothing it leaves open is ready', () => {
-    expect(ABILITY_IDS).toEqual(['bite', 'grip', 'sting', 'fireball', 'call']);
+    expect(ABILITY_IDS).toEqual(['bite', 'grip', 'sting', 'fireball', 'call', 'sense']);
     for (const id of ABILITY_IDS) {
       const a = ABILITIES[id];
       expect(CATEGORIES).toContain(a.category);
@@ -34,13 +34,13 @@ describe('the table', () => {
       if (a.ready) expect([a.stamina, a.needs, a.cooldown, a.damage, a.duration]).not.toContain(null);
       if (a.press === 'hold') expect(a.hold).toBeGreaterThan(0);
     }
-    expect(['bite', 'grip', 'call'].every((id) => ABILITIES[id as 'bite'].ready)).toBe(true);
+    expect(['bite', 'grip', 'call', 'sense'].every((id) => ABILITIES[id as 'bite'].ready)).toBe(true);
     expect([ABILITIES.grip.hold, ABILITIES.grip.drain, ABILITIES.fireball.cooldown, ABILITIES.fireball.duration]).toEqual([1.5, 0.02, 45, 5]);
     expect([isAbilityId('bite'), isAbilityId('toString'), isAbilityId(3)]).toEqual([true, false, false]);
   });
 
   it('gives nobody what the game can’t do yet, or what has to be learned first', () => {
-    for (const kind of ANT_KIND_IDS) expect(ABILITY_IDS.filter((id) => isHers({ kind, growth: 0 }, id))).toEqual(['bite', 'grip', 'call']);
+    for (const kind of ANT_KIND_IDS) expect(ABILITY_IDS.filter((id) => isHers({ kind, growth: 0 }, id))).toEqual(['bite', 'grip', 'call', 'sense']);
     expect(isHers(FIT, 'fireball') || isHers(FIT, 'sting')).toBe(false);
   });
 

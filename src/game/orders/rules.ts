@@ -102,6 +102,13 @@ export function wordsOf({ order, mode, far, guardians, colony, creatures, one, t
   return `${who} ${does}${about}`;
 }
 
+/** What one of hers is at by order, in a word or two, or ''. */
+export function toldWords(told: Told | null): string {
+  if (told === null) return '';
+  const { task, duty, mode } = told, does = task !== undefined ? ORDERS.orders[task.order].name : duty === 'stay' ? ORDERS.orders.stay.name : duty === 'follow' ? ORDERS.orders.follow.name : '';
+  return [does, ORDERS.modes[mode].name].filter((w) => w !== '').join(' · ');
+}
+
 /** Is that near enough for her to point at, for the host: `slack` more than her phone lets her. */
 export function reaches(from: Vec3, { sort, at }: AimAt): boolean {
   return Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z) <= ORDERS.aim[sort] + ORDERS.aim.slack;

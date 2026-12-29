@@ -86,6 +86,11 @@ export class MateLine {
     return grownLife(who, parts?.kind ?? 'worker', null, parts?.nest ?? null);
   }
 
+  /** The same, or null: the host has told this phone nothing of her. For whoever says how it is with her, and mustn't make it up. */
+  knownOf(who: string): Life | null {
+    return this.lives.get(who) ?? null;
+  }
+
   /** What a player has told one of those this phone walks, or null. */
   toldOf(who: string): Told | null {
     return this.orders.get(who) ?? null;

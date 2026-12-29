@@ -1,0 +1,96 @@
+/**
+ * WHAT STANDS ON THE CARD: what is known of somebody, in plain words, and only as much of it as she may know from where she is (`contract.ts`). Words first, and the number behind them.
+ *
+ * Pure.
+ */
+import { ANT_KINDS } from '../ants/kinds';
+import { GROUPS, SPECIES } from '../ants/species';
+import { COLONY_NUMBERS } from '../colony/mind';
+import { CREATURE_SPECIES, isCreatureId } from '../../engine/creatures/species';
+import { stageOf } from '../life/growth';
+import { STAT_IDS, type Points, type StatId } from '../life/points';
+import { toldWords } from '../orders/rules';
+import { CREATURES, WAYS, type CreatureKey } from '../wild/species';
+import type { AntFacts, Card, Facts, Row, WildFacts } from './contract';
+
+/** What a point is in, inside a sentence. */
+const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite' };
+
+/** How long the ones of a kind are, mm: the mean, the shortest and the longest. */
+interface Lengths {
+  readonly mean: number;
+  readonly from: number;
+  readonly to: number;
+}
+export function lengthsOf(species: CreatureKey): Lengths {
+  const { lengthMm: mean = 1, lengthRangeMm: [from, to] = [1, 1] } = isCreatureId(species) ? CREATURE_SPECIES[species] : CREATURES[species];
+  return { mean, from, to };
+}
+
+/** How many of its kind are smaller than one of this length, 0..1: the engine's own draw (`drawLengthMm`), the other way round. */
+export function rankOf(mm: number, { mean, from, to }: Lengths): number {
+  const curve = mean > from && to > from ? (to - from) / (mean - from) - 1 : 0;
+  return curve <= 0 ? 0.5 : Math.min(1, Math.max(0, (mm - from) / (to - from))) ** (1 / curve);
+}
+
+/** Against others of its kind. */
+export function rankWords(rank: number): string {
+  if (rank < 0.07) return 'one of the smallest';
+  if (rank < 0.36) return 'smaller than most';
+  if (rank <= 0.64) return 'about as big as most';
+  return rank <= 0.93 ? 'bigger than most' : 'one of the biggest';
+}
+
+/** `1.4 mm`, `153 mm`. */
+export const mmWords = (mm: number): string => `${mm < 9.95 ? mm.toFixed(1) : mm.toFixed(0)} mm`;
+/** As good as it can be told from afar: `about 150 mm`. */
+export function aboutMm(mm: number): string {
+  const step = mm >= 100 ? 10 : mm >= 20 ? 5 : mm >= 3 ? 1 : 0.5;
+  return `about ${+(Math.max(step, Math.round(mm / step) * step)).toFixed(1)} mm`;
+}
+
+/** What its points went into, or '': it has none. */
+export function pointsWords(points: Points): string {
+  const all = STAT_IDS.filter((id) => (points[id] ?? 0) > 0).sort((a, b) => (points[b] ?? 0) - (points[a] ?? 0)), of = (id: StatId): string => `${STATS[id]} (${points[id]})`, sum = all.reduce((n, id) => n + (points[id] ?? 0), 0);
+  if (all.length === 0) return '';
+  if (all.length === 1) return sum === 1 ? `Its one point is in ${STATS[all[0]]}` : `All its points are in ${of(all[0])}`;
+  // More than half of them in one thing is what it is good at.
+  return (points[all[0]] ?? 0) > sum / 2 ? `Mostly ${of(all[0])}, then ${all.slice(1).map(of).join(' and ')}` : `Points in ${all.map(of).join(', ')}`;
+}
+
+const NOTHING = { beside: '', latin: false, level: '', what: '', health: null, says: '' } as const;
+const row = (icon: Row['icon'], words: string): readonly Row[] => (words === '' ? [] : [{ icon, words }]);
+
+function wildCard({ who, health }: WildFacts, known: boolean): Card {
+  const { species, level, wild, size } = who, { name, latin, ways, says, ready, xp, torpor: { tameable } } = CREATURES[species], lengths = lengthsOf(species), mm = size * lengths.mean;
+  const about = { ...NOTHING, name, beside: latin ?? (isCreatureId(species) ? CREATURE_SPECIES[species].scientificName : ''), latin: true, level: `Level ${level}` };
+  if (!known) return { ...about, rows: row('size', `${capital(aboutMm(mm))} long`) };
+  return {
+    ...about, health, says,
+    rows: [
+      ...row('size', `${mmWords(mm)} long, ${rankWords(rankOf(mm, lengths))}`), ...row('points', pointsWords(wild)), ...row(ways, WAYS[ways]),
+      // Bringing one down teaches something as soon as the game can do it.
+      ...row('can', ready && xp !== null ? 'Can be fought, then eaten or carried' : 'Can’t be fought, eaten or carried yet'),
+      ...(tameable ? row('later', 'Can be won over later') : []),
+    ],
+  };
+}
+
+function antCard({ sort, title, kind, growth, speciesId, mm, level, health, doing, told, goesWith }: AntFacts, known: boolean): Card {
+  const { name: caste, blurb } = ANT_KINDS[kind], own = speciesId === undefined ? null : SPECIES[speciesId];
+  const about = { ...NOTHING, name: title, beside: caste, level: level === undefined ? '' : `Level ${level}` };
+  if (!known) return { ...about, rows: row('size', `${capital(aboutMm(mm))} long`) };
+  return {
+    // Those who live in a nest are of no species in particular yet, and only what all of them are can be said.
+    ...about, what: [stageOf(growth).name, own?.name ?? GROUPS.fire.one].join(' · '), health: health ?? null, says: sort === 'player' && own !== null ? own.says : blurb,
+    rows: [
+      ...row('size', `${mmWords(mm)} long`), ...row('doing', doing === undefined ? '' : COLONY_NUMBERS.doings[doing]), ...row('told', told === undefined ? '' : toldWords(told) === '' ? '' : `Told: ${toldWords(told)}`),
+      ...row('doing', goesWith === undefined ? '' : `Goes along with ${goesWith}`),
+    ],
+  };
+}
+
+const capital = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+
+/** `known`: she has touched it with her feelers. */
+export const cardOf = (facts: Facts, known: boolean): Card => (facts.sort === 'insect' ? wildCard(facts, known) : antCard(facts, known));

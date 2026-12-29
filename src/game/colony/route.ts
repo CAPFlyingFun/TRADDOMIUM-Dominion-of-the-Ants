@@ -48,6 +48,11 @@ export class Trodden {
     if (this.ways.length > REMEMBERED) this.ways.shift();
   }
 
+  /** All of them, for whoever smells them (`senses/`). Read it now, don't keep it. */
+  get all(): readonly TrailPath[] {
+    return this.ways;
+  }
+
   clear(): void {
     this.ways.length = 0;
   }

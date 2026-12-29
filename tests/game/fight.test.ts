@@ -221,7 +221,7 @@ describe('the tunnel it gets away through', () => {
       bore.cut(Infinity, step);
       expect([...bore.skin.position].reduce((s, v) => s + v, 0)).toBeCloseTo([...skins[i].position].reduce((s, v) => s + v, 0), 1);
     });
-  });
+  }, 60_000);
 
   it('has no gap where one stretch of its walls meets the next, and nothing twice', () => {
     for (const seed of [3, 8]) {

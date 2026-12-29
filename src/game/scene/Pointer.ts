@@ -201,7 +201,8 @@ export class Pointer {
     for (const list of [forage.offers(), dead()]) for (const offer of list) if (Math.hypot(offer.at.x - her.at.wx, offer.at.z - her.at.wz) <= REACH.food) yield this.foodOf(offer);
   }
 
-  private *alive(): Generator<Target> {
+  /** Everybody alive round her who can be seen: of a worm that is out of the ground many places, all by its one name. For whoever else asks who there is (`Inspector.ts`, `Sensing.ts`). */
+  *alive(): Generator<Target> {
     const { link, insects, beasts, guards, colony } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '';
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
@@ -294,6 +295,18 @@ export class Pointer {
       best = one;
     }
     return best;
+  }
+
+  /** From her to the nearest part of somebody, cm, or null: she can't be seen, or she is gone. */
+  gapTo({ sort, name }: Pick<Target, 'sort' | 'name'>): number | null {
+    const { at, height } = this.her;
+    let least: number | null = null;
+    for (const one of this.alive()) {
+      if (one.name !== name || one.sort !== sort) continue;
+      const gap = Math.hypot(one.at.x - at.wx, one.at.y - height, one.at.z - at.wz) - one.round;
+      if (least === null || gap < least) least = gap;
+    }
+    return least;
   }
 
   private whyNoFight(species: string, name: string, title: string): string {

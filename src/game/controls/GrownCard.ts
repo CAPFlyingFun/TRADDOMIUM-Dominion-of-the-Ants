@@ -9,7 +9,7 @@ import { ICONS } from './icons';
 
 /** Seconds it stays, longer when there is more to read, and how long it takes to go. */
 const STAYS = 6, STAYS_WITH_GIFT = 9, GOING = 0.3;
-const PICTURES: Readonly<Record<Gift['what'], string>> = { bite: ICONS.bite, grip: ICONS.grip, call: ICONS.ant, helpers: ICONS.ant, fly: ICONS.fly, sting: ICONS.bolt, fireball: ICONS.bolt };
+const PICTURES: Readonly<Record<Gift['what'], string>> = { bite: ICONS.bite, grip: ICONS.grip, call: ICONS.ant, helpers: ICONS.ant, fly: ICONS.fly, sense: ICONS.sense, sting: ICONS.bolt, fireball: ICONS.bolt };
 
 export class GrownCard {
   readonly element = document.createElement('button');

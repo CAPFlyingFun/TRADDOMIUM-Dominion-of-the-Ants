@@ -266,6 +266,14 @@
 /* Out of her own eyes what she looks at lies right under it. */
 .crosshair.is-eyes:not(.is-button) > span { top: auto; bottom: calc(50% + var(--across) / 2 + 3px); }
 .crosshair.is-bare > b { visibility: hidden; }
+/* On somebody alive the words are a button (`CreatureCard.ts`): a small "i" says so, and lit it says that her card is open. To the touch it is 42 points high, and most of that away from the crosshair. */
+.crosshair > span.is-look { z-index: 1; display: flex; align-items: center; gap: 5px; padding-right: 3px; pointer-events: auto; touch-action: none; }
+.crosshair > span.is-look::before { content: 'i'; order: 1; box-sizing: border-box; width: 14px; height: 14px; border: 1.2px solid var(--amber); border-radius: 50%; color: var(--gold); font: italic 700 10.5px/11.5px Georgia, serif; text-align: center; text-shadow: none; }
+.crosshair > span.is-look::after { content: ''; position: absolute; inset: -5px -12px -18px; }
+.crosshair.is-eyes:not(.is-button) > span.is-look::after { inset: -18px -12px -5px; }
+.crosshair > span.is-open::before { border-color: var(--gold); background: var(--gold); color: #24150a; }
+.crosshair > span.is-look.is-down { background: var(--ember); color: #24150a; text-shadow: none; }
+.crosshair > span.is-look.is-down::before { border-color: #24150a; background: none; color: #24150a; }
 /* Over a thing near her that she could use (`AimTag.ts`): quiet, until she can reach it. */
 .aim-tag { position: absolute; left: 0; top: 0; opacity: 0.74; will-change: transform; transition: opacity 0.12s; animation: tag-comes 0.16s; }
 .aim-tag.is-strong { opacity: 1; background: rgba(28, 18, 10, 0.84); }
@@ -283,6 +291,38 @@
 .crosshair.is-button > i { display: grid; place-items: center; border: 1.3px solid var(--amber); border-radius: 15px; background: var(--brown); color: #f6dfb8; }
 .crosshair.is-button > i svg { width: 22px; height: 22px; }
 .crosshair.is-button.is-down > i { background: var(--ember); color: #24150a; }
+
+/* Somebody she looks at closely (`CreatureCard.ts`). Where it stands and how wide it is is worked out for this very screen (`cardSpot.ts`). */
+.creature { position: absolute; box-sizing: border-box; padding: 5px 9px 7px; border: 1.3px solid var(--amber); border-radius: 10px; background: linear-gradient(to bottom, rgba(50, 32, 19, 0.88), rgba(26, 16, 9, 0.88)); pointer-events: auto; touch-action: none; font-size: 12px; line-height: 15px; font-weight: 550; text-shadow: var(--shade); animation: thumb-comes 0.16s; }
+.creature p { margin: 0; }
+.creature-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding-right: 20px; white-space: nowrap; }
+.creature-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 19px; font-weight: 700; }
+/* Beside the name if there is room, and else on a line of its own: a name is never cut for what science calls it. */
+.creature-beside { flex: none; font-size: 11.5px; line-height: 14px; font-style: normal; font-weight: 600; color: var(--dim); }
+.creature-beside.is-latin { font-style: italic; font-weight: 500; }
+.creature-head em { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; display: grid; place-items: center; }
+.creature-head em svg { width: 12px; height: 12px; color: #e6d3b0; }
+.creature-under { display: flex; flex-wrap: wrap; column-gap: 7px; white-space: nowrap; }
+.creature-level { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.creature-what { overflow: hidden; text-overflow: ellipsis; }
+.creature-health, .creature-rows p, .creature-last { position: relative; display: flex; align-items: flex-start; gap: 6px; }
+.creature-health { flex: 1 1 120px; align-items: center; }
+.creature-health svg, .creature-rows svg, .creature-last svg { flex: none; width: 13px; height: 13px; margin-top: 1px; color: var(--tint); }
+.creature-health svg { margin-top: 0; color: #e8604f; }
+.creature-health i { flex: 1; min-width: 0; height: 7px; border-radius: 3px; background: rgba(13, 8, 3, 0.72); box-shadow: 0 0 0 1px rgba(205, 138, 66, 0.55); overflow: hidden; }
+.creature-health u { display: block; height: 100%; border-radius: 2px; background: linear-gradient(#f2806a, #cf4736); transform-origin: left; transition: transform 0.2s ease-out; }
+.creature-health span { flex: none; font-size: 11px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.creature.is-known :is(.creature-health, .creature-rows, .creature-says) { animation: tag-comes 0.3s; }
+.creature-says { margin-top: 4px !important; padding-top: 4px; border-top: 1px solid rgba(205, 138, 66, 0.4); font-size: 11.5px; line-height: 14px; font-weight: 500; color: #dfcba6; }
+.creature.is-short .creature-says { display: none; }
+/* What there is still to be learned: it fills while her feelers are on it. */
+.creature-last { margin-top: 3px !important; padding-bottom: 5px; color: var(--gold); font-weight: 600; }
+.creature-last svg { color: var(--gold); }
+.creature-last i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px; background: rgba(13, 8, 3, 0.6); overflow: hidden; }
+.creature-last u { display: block; height: 100%; border-radius: 2px; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform 0.16s linear; }
+.creature-last.is-gone { padding-bottom: 0; }
+.creature-last.is-gone i { display: none; }
+.creature.is-down { border-color: #ffd29a; }
 
 /* The wheel (`Wheel.ts`). All of it is measured from its middle, and `--k` makes it as big as the glass allows. */
 .wheel { position: absolute; left: 50%; top: 54.5%; width: 0; height: 0; transform: scale(var(--k, 1)); z-index: 2; animation: thumb-comes 0.12s; }

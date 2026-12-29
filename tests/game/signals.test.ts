@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldPoint } from '../../src/engine/world/coords';
 import type { Target } from '../../src/game/aim/contract';
 import { meets, Sight } from '../../src/game/aim/Sight';
-import { toldWords } from '../../src/game/controls/Crosshair';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { LayoutBox } from '../../src/game/controls/layout';
@@ -14,6 +13,7 @@ import { Hotbar } from '../../src/game/hotbar/Hotbar';
 import { PlayerKeys } from '../../src/game/keys/keys';
 import { MineBox, readMine } from '../../src/game/mine';
 import { ORDERS, type Told } from '../../src/game/orders/contract';
+import { toldWords } from '../../src/game/orders/rules';
 import { RING, Signals, type Aimed, type Near } from '../../src/game/orders/Signals';
 import { v3, type Vec3 } from '../../src/game/vec';
 
