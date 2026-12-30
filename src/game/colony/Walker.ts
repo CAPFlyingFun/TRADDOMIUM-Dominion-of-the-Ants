@@ -272,6 +272,8 @@ export class Walker {
     for (;;) {
       if (this.isAt(to, near)) {
         this.route = null;
+        // There already as she set out: that takes her a tick all the same. Whoever sends her there again and again would otherwise never come to an end, and the phone with her.
+        if (best === Infinity && tries === 0) yield* this.rests();
         return true;
       }
       const now = pace(), went = this.onward(now), patience = PATIENCE * Math.max(1, BRISK / this.speed(now));

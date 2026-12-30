@@ -1046,7 +1046,9 @@ export class Colony implements Around, Grounds {
   private *waitsAt(w: Walker, place: Place): Generator<undefined, void> {
     if (w.farFrom(place) > ORDERS.stay.near) {
       w.doing = 'escorts';
-      if (yield* w.goes(place, ORDERS.stay.near * 0.6, () => w.hastens(w.farFrom(place)))) return;
+      // As near as she gets, and there she stands. At the mouth of the nest or on a stone she may be right over the place or under it and never any nearer: asked anew at once, she would be sent there for good within one tick
+      // (Joshua, 2026-12-29: the game stood still).
+      yield* w.goes(place, ORDERS.stay.near * 0.6, () => w.hastens(w.farFrom(place)));
     }
     w.doing = 'guards';
     yield* w.stays(1.5 + (w.n % 3) * 0.5);

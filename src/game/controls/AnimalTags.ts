@@ -30,7 +30,9 @@ const ITS = 3, BETWEEN = 2, EDGE = 4, FAR = 72, SHORT = 4;
 /** One that fills the picture takes no more of it than so many points to either side and down, or there would be no room for anything. */
 const MOST = 70;
 
-const meet = (a: Box, b: Box): boolean => a.left < b.right + BETWEEN && b.left < a.right + BETWEEN && a.top < b.bottom + BETWEEN && b.top < a.bottom + BETWEEN;
+/** Two that are just so far apart as they are to be don't meet, whatever the last digit says: a line would be put to where it is already, for good. */
+const HAIR = 1e-6, APART = BETWEEN - HAIR;
+const meet = (a: Box, b: Box): boolean => a.left < b.right + APART && b.left < a.right + APART && a.top < b.bottom + APART && b.top < a.bottom + APART;
 const NOBODY = { has: (): boolean => false };
 
 /**

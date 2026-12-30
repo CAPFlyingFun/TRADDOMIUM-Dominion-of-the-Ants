@@ -188,6 +188,13 @@ const tag = (name: string, x: number, y: number, words = 'Aphid · level 3 · ea
 const meet = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe('where they stand', () => {
+  it('comes to an end wherever somebody is, and however small her name is: two that are exactly far enough apart once pushed each other for good', () => {
+    for (let i = 0; i < 40_000; i += 1) {
+      const player = { color: '#fff', size: 0.6 + ((i * 0.6180339887) % 1) * 0.4, much: 1 };
+      expect(spread([{ ...tag('a', 0.5, (i * 0.7548776662) % 1), player }], GLASS).length).toBeLessThan(2);
+    }
+  });
+
   it('is right over their animals, all within the picture, never on each other and never on what is there already', () => {
     const [one] = spread([tag('a', 0.3, 0.6)], GLASS, COVERED);
     expect([(one.left + one.right) / 2, one.bottom, one.stem, one.aside, one.under]).toEqual([0.3 * 667, 0.6 * 375 - 5, 0, 0, false]);

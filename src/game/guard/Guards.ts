@@ -635,8 +635,9 @@ export class Guards {
     for (let fails = 0;;) {
       if (w.farFrom(place) > near) {
         w.doing = 'escorts';
-        // As near as she gets.
-        if (!(yield* w.goes(place, near * 0.6, () => w.hastens(w.farFrom(place)))) && (fails += 1) > 1) place = { at: w.body.at, height: w.body.height };
+        // As near as she gets. She may be there, and right over the place or under it: at the mouth of a nest, or on a stone. Then where she stands is the place.
+        const there = yield* w.goes(place, near * 0.6, () => w.hastens(w.farFrom(place)));
+        if (there ? w.farFrom(place) > near : (fails += 1) > 1) place = { at: w.body.at, height: w.body.height };
         continue;
       }
       fails = 0;
