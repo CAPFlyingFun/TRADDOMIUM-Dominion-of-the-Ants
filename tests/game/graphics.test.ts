@@ -15,9 +15,10 @@ import { GroundLook } from '../../src/game/ground/look';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { isLoose } from '../../src/game/ground/thingStore';
 import { AT_EXTRA, AT_LOOK, BALL, STRIDE } from '../../src/game/ground/things';
-import { LEVELS, presetOf, PRESETS, SHADOWS, waterWords, type Level } from '../../src/game/graphics';
+import { LEVELS, presetOf, PRESETS, REFLECTION_WORDS, REFLECTIONS, SHADOWS, waterWords, type Level } from '../../src/game/graphics';
 import { CANDIDATES, MineBox, MY_DEFAULTS, readMine } from '../../src/game/mine';
 import { HoldFps } from '../../src/game/scene/holdFps';
+import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
 describe('a preset', () => {
@@ -71,6 +72,41 @@ describe('what was chosen before there were these settings', () => {
 
   it('and rubbish is left out', () => {
     expect(readMine({ shadows: 'huge', foliage: 3, view: 'off', water: 'high', maxFps: '30', leastSharp: 9, myAnt: 'giant', otherAnts: 'low' })).toMatchObject({ myAnt: 'full', otherAnts: 'low', shadows: 'medium', foliage: 'medium', view: 'medium', water: 'high', maxFps: '30', leastSharp: 2.5 });
+  });
+});
+
+describe('what the sea mirrors', () => {
+  it('is a setting by itself: Off, Sky, or Sky and land, and no part of a preset', () => {
+    expect(REFLECTIONS.map((r) => [r.id, r.label])).toEqual([['off', 'Off'], ['sky', 'Sky'], ['land', 'Sky and land']]);
+    for (const { id } of REFLECTIONS) expect(REFLECTION_WORDS[id].length).toBeGreaterThan(20);
+    for (const { id } of LEVELS) expect('reflections' in PRESETS[id]).toBe(false);
+    for (const { id } of REFLECTIONS) expect(presetOf({ ...MY_DEFAULTS, reflections: id } as typeof MY_DEFAULTS)).toBe('medium');
+    // The sky costs next to nothing and everybody has it; the land is the island drawn again, and is for her to turn on.
+    expect(MY_DEFAULTS.reflections).toBe('sky');
+  });
+
+  it('is read like the others, and settings kept before there was a mirror load as they were', () => {
+    expect([readMine({ reflections: 'land' }).reflections, readMine({ reflections: 'off' }).reflections]).toEqual(['land', 'off']);
+    for (const rubbish of ['mirror', 3, null, true, ['land']]) expect(readMine({ reflections: rubbish }).reflections).toBe('sky');
+    // What a phone kept at v3.0.90: only what she had changed.
+    const kept = { pace: 'march', shadows: 'low', foliage: 'low', view: 'medium', water: 'high', textures: 'low', depth: false, sharpness: '1.5x', maxFps: '30', fov: 72, myAnt: 'high' };
+    localStorage.clear();
+    localStorage.setItem('dominion.mine', JSON.stringify(kept));
+    const box = new MineBox();
+    expect(box.now).toMatchObject({ ...kept, reflections: 'sky' });
+    expect(box.now).toEqual({ ...readMine(kept), reflections: 'sky' });
+    // And one of hers that she wrote out then comes in the same way.
+    const file = JSON.stringify({ dominionSettings: 1, game: '3.0.90', ...kept });
+    expect(parseSettings(file, MY_DEFAULTS)).toEqual({ ...readMine({ ...kept, pace: MY_DEFAULTS.pace }), reflections: 'sky' });
+    // Once chosen it is kept, and goes out and comes in with the rest.
+    box.change({ reflections: 'land' });
+    expect(JSON.parse(localStorage.getItem('dominion.mine') ?? '{}')).toMatchObject({ reflections: 'land', water: 'high' });
+    expect(new MineBox().now.reflections).toBe('land');
+    expect(parseSettings(settingsText(box.now, '3.0.91'), MY_DEFAULTS)?.reflections).toBe('land');
+    // A preset leaves it alone.
+    box.change(PRESETS.low);
+    expect([presetOf(box.now), box.now.reflections]).toEqual(['low', 'land']);
+    localStorage.clear();
   });
 });
 

@@ -28,7 +28,7 @@ import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
 import { DEFAULT_SETTINGS, SHEETS } from '../settings';
 import type { Vec3 } from '../vec';
-import { GroundPaint, type GroundStyle, type PaintWay } from './paint';
+import { GroundPaint, type GroundStyle, type PaintWay, type ShoreSea } from './paint';
 import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
 import { CombinedSurface, type IsLaidOut, type Solid, type SolidSource, type SurfaceKind } from './surface';
@@ -54,6 +54,8 @@ export interface GroundDetailOptions {
   readonly look: GroundLook;
   /** The island's pictures (`Pictures.ts`). Left out, everything is painted without. */
   readonly pictures?: PictureUniforms;
+  /** The sea's swell, for the film behind the water's edge. Left out, there is none. */
+  readonly sea?: ShoreSea;
   /** The scene's sun. Left out, it is looked for beside this group. */
   readonly sun?: THREE.DirectionalLight;
 }
@@ -130,7 +132,7 @@ export class GroundDetail implements SolidSource {
   constructor(private readonly options: GroundDetailOptions) {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
-    this.paint = new GroundPaint(this.shape, options.pictures);
+    this.paint = new GroundPaint(this.shape, options.pictures, options.sea ?? null);
     this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this.still), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;

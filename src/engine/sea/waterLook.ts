@@ -105,9 +105,49 @@
  * read where three declares them — file scope, from `lights_pars_begin`
  * — so the sheet needs no new uniform from the sky; it only needs the
  * scene to write its lights, which `SkyView` already does every frame.
+ *
+ * ─────────────────────────────────────────────────────────────────────
+ * THE MIRROR (Joshua, 2026-12-29), AND WHAT IT LEAVES AS IT WAS
+ *
+ * He sent pictures of another game's water, with the hills and the sky
+ * standing in it, and wrote: "our ocean doesn't look as good as this
+ * water with reflections…, so the ocean can look better… go ahead and
+ * add what were missing or can be improved". So the look is his to have
+ * added to, and this is the addition: `mirror` in the options
+ * (`WaterMirror`, `mirrorChunk`).
+ *
+ * WHAT HE ACCEPTED BEFORE STILL STANDS. The colours, the size of the
+ * waves, the foam and every distance in `SeaLevels` are what they were;
+ * waves are still not made smaller to mend anything. The mirror is laid
+ * over all of it by how flat one looks along the water: straight down
+ * the sea is its own colour as it always was, along it most of what is
+ * seen is what stands over it.
+ *
+ *  1. THE SKY IS THE SKY'S OWN PICTURE. The sheen is one colour for the
+ *     whole sky. The mirror looks up, for each dot, where the line from
+ *     the eye goes once the water has thrown it back, in a flat picture
+ *     of the very sky the dome shows (`sky/flatSky.ts`): its blue, its
+ *     clouds, the glow round the sun. One more picture read for a dot.
+ *  2. THE LAND IS A SECOND, SMALL PICTURE of the island from under the
+ *     water (`LandMirror.ts`), read where the level sea would show it and
+ *     pushed up and down by the waves. It is see-through where it holds
+ *     only sky, so the two are one mirror.
+ *  3. THE SHEEN GIVES WAY TO IT, share for share, and so does the water's
+ *     own light: mirror and sheen never add up to more than there is to
+ *     see. Foam mirrors nothing. From below the sheet is a window.
+ *
+ * WITH NO MIRROR ASKED FOR THE SOURCE IS TO THE LETTER WHAT IT WAS, which
+ * `tests/engine/seaMirror.test.ts` holds: it is a choice of the player's
+ * (Off, Sky, Sky and land), and Off is the sea of 2026-12-28.
+ *
+ * WHICH WATER. Both of the sea's sheets wear it. Inland water
+ * (`water/inlandLook.ts`) asks for none yet; it can be handed the sky's
+ * picture as it is, but the land's is the mirror of ONE level, the
+ * sea's, and a pond up a hill would need its own.
  * ─────────────────────────────────────────────────────────────────────
  */
 import * as THREE from 'three';
+import { TO_FLAT_SKY_GLSL } from '../sky/flatSky';
 import { HORIZON_CLEAR } from '../sky/skyLook';
 import { KEEL, type SeaSwell } from '../world/sea/swell';
 import type { DetailTier } from '../assets/detailQuality';
@@ -390,6 +430,47 @@ export interface WaterLookOpts {
   readonly levels?: SeaLevels;
   /** Given when a frame is made of a near picture and a far one. See `Seam`. */
   readonly seam?: Seam;
+  /** What the water mirrors. Without it there is the sheen alone, to the letter as it was. See `WaterMirror`. */
+  readonly mirror?: WaterMirror;
+}
+
+/**
+ * WATER IS A MIRROR, the more so the flatter one looks along it (Joshua,
+ * 2026-12-29: "our ocean doesn't look as good as this water with
+ * reflections"). The sheen says "sky" with one colour. This is the sky itself,
+ * and the land if it is given: looked up where the line from the eye goes on to
+ * once the water has thrown it back, bent by the same ripples and waves that
+ * tilt the light, and weighed by how flat the look is (Fresnel).
+ *
+ * It is laid over what was there. Looking straight down nearly all of it is the
+ * water's own colour, as accepted; along the water most of it is what stands
+ * over it. Foam mirrors nothing, and neither does the sheet seen from below.
+ */
+export interface WaterMirror {
+  /** The sky laid out flat (`sky/flatSky.ts`, `sky/SkyMirror.ts`). */
+  readonly sky: { value: THREE.Texture | null };
+  /**
+   * The land as still water at the sea's level would show it, drawn from the eye's twin under the water
+   * (`sea/LandMirror.ts`): its picture, see-through where there is only sky, and what takes a point of the frame the
+   * world is drawn in to its place in that picture. Without it the sky alone is mirrored.
+   */
+  readonly land?: { readonly picture: { value: THREE.Texture | null }; readonly place: { value: THREE.Matrix4 } };
+  readonly look: MirrorLook;
+}
+
+/** How much of a mirror it is. The game's numbers are `SEA_MIRROR` in its settings. */
+export interface MirrorLook {
+  /** The share that is mirror looking straight down, and the most it ever is. Real water has 0.02 and 1; a sea that is all sky at its far edge has no far edge. */
+  readonly straight: number;
+  readonly most: number;
+  /** How much ripples and waves bend it, as a share of how much they tilt the light. */
+  readonly bend: number;
+  /** Far off the sea is never flat, and what it throws back comes from higher up than a flat one's would: this much is added to the height of the way that is looked up, of a length of one. */
+  readonly lift: number;
+  /** How far up or down the land's picture is pushed by a slope of one toward the eye, as a share of that picture's height. */
+  readonly smear: number;
+  /** How soft the land's picture is read: so many halvings of its dots. */
+  readonly soft: number;
 }
 
 /**
@@ -519,6 +600,53 @@ ${used.map((o, i) => `${tap('rn0', o, i)}\n${tap('rn1', o, i)}`).join('\n')}
         gRn = mix(rn0, rn1, xf);`;
 }
 
+/**
+ * The mirror, as GLSL, for the end of the lighting: by then the water's own colour is lit and `fres`, `skyLit`, the ripples
+ * (`gRn`, `gBody`), the waves (`vSwell`) and the foam (`gFoam`) are all there.
+ *
+ * It is worked out in the world's own directions, y up, since the sea is level: the water's tilt is the ripples and the
+ * wave's slope laid on a normal that points straight up. Whatever share is mirror is taken off the water's own light and
+ * off the sheen, so the two never add up to more than there is to see.
+ */
+export function mirrorChunk({ land, look }: WaterMirror, waves: boolean, shore: boolean): string {
+  const f = (n: number): string => n.toFixed(3);
+  return `// From the water to the eye, and how the water is tilted there.
+          vec3 toEye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
+          float mirrored = 0.0;
+          vec3 thrown = vec3(0.0);
+          // From below it is a window, not a mirror.
+          if (toEye.y > 0.0) {
+            vec2 tilt = gRn.xy * ${f(0.75 * look.bend)} * gBody${waves ? ` - vSwell * ${f(1.5 * look.bend)}` : ''};
+            vec3 up = normalize(vec3(tilt.x, 1.0, tilt.y));
+            vec3 way = reflect(-toEye, up);
+            // Nothing is mirrored from under the horizon: a way that a ripple has turned down there meets more water, which shows the sky again.
+            way.y = abs(way.y) + ${f(look.lift)};
+            thrown = texture2D(uSkyMirror, toFlatSky(normalize(way))).rgb;${land === undefined ? '' : `
+            // The land, where the level sea shows any: its picture is see-through where there is only sky. A slope toward the
+            // eye or away from it moves what is mirrored up and down a long way, and one to the side only a little to the side,
+            // which is why what stands in water is drawn out into streaks. The picture is read soft, from its halved copies and
+            // always the same one, whatever the screen has: far water is rough with waves too small to draw, and a ridge in
+            // a small picture is a flight of steps, which reading it between its dots only rounds off.
+            vec3 lean = (viewMatrix * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz;
+            vec2 at = vLandPlace.xy / vLandPlace.w + clamp(vec2(lean.x * 0.35, lean.z) * ${f(look.smear)}, -${f(look.smear * 0.6)}, ${f(look.smear * 0.6)});
+            vec4 land = textureLod(uLandMirror, clamp(at, 0.004, 0.996), ${f(look.soft)});
+            // Toward the picture's edge it gives way to the sky, so that where it ends there is no line. Behind the twin there is none of it.
+            float within = min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y));
+            // Its colours are kept the way a screen shows them (LandMirror.ts says why).
+            thrown = mix(thrown, sRGBTransferEOTF(land).rgb, land.a * smoothstep(0.0, 0.03, within) * step(0.0, vLandPlace.w));`}
+            // Fresnel, nearly as Schlick wrote it: a power of how far the look is from straight down on the water. His is the
+            // fifth; the fourth shows a hill in the sea from a Flyer's height as well, where the fifth has next to nothing yet.
+            float along = 1.0 - clamp(dot(toEye, up), 0.0, 1.0);
+            float along2 = along * along;
+            mirrored = min(${f(look.most)}, mix(${f(look.straight)}, 1.0, along2 * along2)) * (1.0 - gFoam);
+          }
+          reflectedLight.directDiffuse *= 1.0 - mirrored;
+          reflectedLight.indirectDiffuse *= 1.0 - mirrored;
+          totalEmissiveRadiance += skyLit * min(fres, 0.85) * 0.5 * (1.0 - mirrored) + thrown * mirrored;${shore ? `
+          // And where it mirrors it hides what is under it, as far as there is water at all.
+          diffuseColor.a = mix(diffuseColor.a, gCover, mirrored);` : ''}`;
+}
+
 export function makeWaterLook(opts: WaterLookOpts): WaterLook {
   const clock = { value: 0 };
   const centre = { value: new THREE.Vector2() };
@@ -613,8 +741,10 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
   };
   const isSea = opts.ocean !== false;
   const shore = opts.shore === true;
-  const { levels } = opts;
+  const { levels, mirror } = opts;
   const swell = opts.swellRim;
+  /** Foam is told to the later stages for the shore's own light, and for the mirror, which it covers. */
+  const tellsFoam = shore || mirror !== undefined;
 
   /**
    * THE FOAM OF A SHORE SEEN FROM THE SAND. The same makings as other water's
@@ -730,6 +860,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     opts.green, opts.surf, opts.edgeLo, opts.edgeHi,
     opts.midAt, opts.deepAt, opts.texAmp, opts.sink, shore ? 'shore' : '-',
     levels === undefined ? '-' : JSON.stringify(levels), opts.seam === undefined ? '-' : 'seam',
+    mirror === undefined ? '-' : `mirror ${mirror.land === undefined ? 'sky' : 'land'} ${JSON.stringify(mirror.look)}`,
   ].join(':');
 
   // A ratio, not a colour: a Vector3 so nobody converts it.
@@ -751,6 +882,13 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     shader.uniforms.uHoleLocal = holeLocal;
     shader.uniforms.uEye = eyeLocal;
     if (opts.seam !== undefined) shader.uniforms.uSeam = opts.seam as { value: THREE.Vector2 };
+    if (mirror !== undefined) {
+      shader.uniforms.uSkyMirror = mirror.sky;
+      if (mirror.land !== undefined) {
+        shader.uniforms.uLandMirror = mirror.land.picture;
+        shader.uniforms.uLandPlace = mirror.land.place;
+      }
+    }
     shader.uniforms.uFoamNear = foamNear;
     shader.uniforms.uFoamFar = foamFar;
     // The sea's live amplitudes — where wave groups live. Shared by both
@@ -766,9 +904,12 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
       .replace('#include <common>',
         '#include <common>\n attribute float depth;\n attribute vec2 flow;\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uEye;'
         + (opts.seam ? '\n varying float vFarPicture;' : '')
+        + (mirror?.land ? '\n varying vec4 vLandPlace;\n uniform mat4 uLandPlace;' : '')
         + (swell ? `\n varying vec2 vSwell;\n varying float vSheet;\n uniform float uTime;\n ${opts.swell.swellUniformChunk()}` : ''))
       .replace('#include <begin_vertex>',
         '#include <begin_vertex>\n vDepth = depth;\n vFlow = flow;\n vLocal = vec2(position.x, position.z);'
+        // Where the level sea would be, not where a wave has lifted it to: a mirror's picture is of a level one, and the waves bend it after.
+        + (mirror?.land ? '\n vLandPlace = uLandPlace * modelMatrix * vec4(position, 1.0);' : '')
         // The far picture is the one whose nearest is far off.
         + (opts.seam ? '\n vFarPicture = projectionMatrix[3][2] < -20.0 ? 1.0 : 0.0;' : '')
         + (swell ? `
@@ -808,7 +949,10 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
       + (isSea ? opts.swell.swellUniformChunk() : '') + '\n' + shader.fragmentShader
     )
       .replace('#include <common>', '#include <common>\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uHoleLocal;\n uniform vec2 uOct[' + octaves + '];\n vec2 tiled(float T) { return (vLocal + mod(uCentre, vec2(T))) / T; }\n mat2 rrot(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }\n vec3 gRn = vec3(0.0);\n float gBody = 0.0;'
-        + (shore ? '\n float gCover = 0.0;\n float gFoam = 0.0;\n uniform vec2 uFrontAt;' : '')
+        + (shore ? '\n float gCover = 0.0;\n uniform vec2 uFrontAt;' : '')
+        + (tellsFoam ? '\n float gFoam = 0.0;' : '')
+        + (mirror ? `\n uniform sampler2D uSkyMirror;\n ${TO_FLAT_SKY_GLSL}` : '')
+        + (mirror?.land ? '\n uniform sampler2D uLandMirror;\n varying vec4 vLandPlace;' : '')
         + (swell ? '\n varying vec2 vSwell;\n varying float vSheet;' : '')
         + (opts.seam ? '\n varying float vFarPicture;\n uniform vec2 uSeam;' : '')
         + (opts.hole ? '\n uniform vec2 uHole;' : ''))
@@ -1007,7 +1151,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           // take it down like everything else. Do not add a light term
           // here — the one that was missing is on the OPACITY below.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.95, 0.97), foam);
-          ${shore ? 'gFoam = foam;' : ''}
+          ${tellsFoam ? 'gFoam = foam;' : ''}
 
           // HOW LIT THIS WATER IS, from the scene's own lights: the sky
           // light and the sun together, as luminance. three folds each
@@ -1083,7 +1227,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           #else
           vec3 skyLit = uSky;
           #endif
-          totalEmissiveRadiance += skyLit * min(fres, 0.85) * 0.5;${shore ? `
+          ${mirror === undefined ? 'totalEmissiveRadiance += skyLit * min(fres, 0.85) * 0.5;' : mirrorChunk(mirror, swell !== undefined, shore)}${shore ? `
           // And as solid as it is bright: at a glancing angle one sees the sky in it, not the sand under it.
           diffuseColor.a = mix(diffuseColor.a, gCover, min(fres * 1.4, 0.95));
           #if NUM_HEMI_LIGHTS > 0 && NUM_DIR_LIGHTS > 0

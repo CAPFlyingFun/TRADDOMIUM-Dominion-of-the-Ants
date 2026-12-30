@@ -19,7 +19,8 @@ import { bindLegs, planLeg, type Leg, type LegPlan } from './antLegs';
 import { ANT_LOOKS, type AntLookId } from './kinds';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
 import { lightInNest } from '../nest/nestLight';
-import { CAVE, INSECT_DETAIL } from '../settings';
+import { CAVE, INSECT_DETAIL, WET } from '../settings';
+import { shinesAsSkin } from '../ground/shine';
 
 export interface AntModel {
   readonly root: THREE.Object3D;
@@ -138,9 +139,12 @@ function findMouth(root: THREE.Object3D, skin: Skin, jaws: readonly JawSpec[], h
   };
 }
 
-/** Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. */
-export function lightLikeGround(material: THREE.Material): void {
-  material.customProgramCacheKey = () => 'dominion:ant:2';
+/**
+ * Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. `shell`: it is an insect's, hard and
+ * smooth, and with "Wet and shiny" a little smoother than its model says and with the sky on it (`ground/shine.ts`). Its colours stay as they are.
+ */
+export function lightLikeGround(material: THREE.Material, shell = false): void {
+  material.customProgramCacheKey = () => (shell ? 'dominion:ant:4:shell' : 'dominion:ant:2');
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= ${SKIN_GAIN.toFixed(2)};`)
@@ -148,8 +152,12 @@ export function lightLikeGround(material: THREE.Material): void {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
     // Dark red on brown earth: in there she needs more of it than the walls do.
     lightInNest(shader, CAVE.ants);
+    if (shell) shinesAsSkin(shader, WET.rough.shell);
   };
 }
+
+/** The same for an insect's shell. */
+export const shellLight = (material: THREE.Material): void => lightLikeGround(material, true);
 
 /** The view copies a model's skins for every insect, and a copy forgets how it is lit. These remember. */
 const lit = new WeakSet<THREE.Material>();
@@ -165,7 +173,7 @@ export function litLikeGround(model: THREE.Object3D): THREE.Object3D {
       const plain = m.clone.bind(m);
       m.clone = () => {
         const copy = plain();
-        lightLikeGround(copy);
+        shellLight(copy);
         return copy;
       };
     }
@@ -181,7 +189,7 @@ export function measureAnt(root: THREE.Object3D): AntModel {
     if (!isMesh(o)) return;
     // three skins with four bones a point; the files carry up to twelve. The rest is only memory.
     for (const name of Object.keys(o.geometry.attributes)) if (/^(joints|weights)_\d/.test(name)) o.geometry.deleteAttribute(name);
-    for (const material of Array.isArray(o.material) ? o.material : [o.material]) lightLikeGround(material);
+    for (const material of Array.isArray(o.material) ? o.material : [o.material]) shellLight(material);
     o.receiveShadow = true;
   });
   const bones = bonesOf(root);

@@ -24,7 +24,7 @@ import { detailLevel } from '../../engine/fauna/detailLevel';
 import { clearSkin, closeFrom, closeSkin, fadingSkin } from './antFade';
 import { stillAnt, type FarAnt } from './antFar';
 import { stepLegs, type Stride } from './antLegs';
-import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntRig } from './antModel';
+import { antModel, copyAnt, isSkinned, shellLight, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
@@ -128,7 +128,7 @@ function dyed(skin: THREE.Material, look: LookId, pale: number): THREE.Material 
     const [r, g, b] = tintOf(look, pale / SHADES), c = (own as THREE.MeshStandardMaterial).color;
     c.setRGB(c.r * r, c.g * g, c.b * b);
     // A copy forgets how it is lit.
-    lightLikeGround(own);
+    shellLight(own);
     made.set(skin, own);
   }
   return own;
@@ -150,7 +150,7 @@ function farAnt(kind: AntLookId, model: AntModel, flying: boolean): FarAnt {
     if (stand.wings.length > 0) poseWings(stand.wings, still, 0, 0);
     far = stillAnt(stand.root, STILL);
     // Lit as the whole one is, or she turns from red to black on the way.
-    lightLikeGround(far.material);
+    shellLight(far.material);
     freeBones(stand);
     farAnts.set(key, far);
   }
@@ -496,9 +496,9 @@ export class AntView implements Living<AntLookId> {
     this.level = STILL;
     this.fades = false;
     this.wear();
-    const both = (skin: THREE.Material, long: number): THREE.Material[] => [skin, fadingSkin(skin, long, lightLikeGround)];
+    const both = (skin: THREE.Material, long: number): THREE.Material[] => [skin, fadingSkin(skin, long, shellLight)];
     this.far!.material = both(this.far!.material as THREE.Material, this.longIn(this.far!));
-    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s, this.longIn(mesh)), ...both(plainSkin(s, lightLikeGround), this.longIn(mesh)), closeSkin(s, lightLikeGround), clearSkin(s, this.longIn(mesh), lightLikeGround), clearSkin(plainSkin(s, lightLikeGround), this.longIn(mesh), lightLikeGround)]);
+    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s, this.longIn(mesh)), ...both(plainSkin(s, shellLight), this.longIn(mesh)), closeSkin(s, shellLight), clearSkin(s, this.longIn(mesh), shellLight), clearSkin(plainSkin(s, shellLight), this.longIn(mesh), shellLight)]);
     this.rig.root.visible = true;
   }
 
@@ -521,15 +521,15 @@ export class AntView implements Living<AntLookId> {
     if (this.far !== null) {
       this.far.visible = cheap;
       const material = dyed(farAnt(kind, this.model!, false).material, this.look, this.pale);
-      this.far.material = fades ? fadingSkin(material, this.longIn(this.far), lightLikeGround) : material;
+      this.far.material = fades ? fadingSkin(material, this.longIn(this.far), shellLight) : material;
     }
     this.rig!.root.visible = !cheap;
     for (const { mesh, geometry, skin } of this.whole) {
       mesh.geometry = shapeAt(geometry, this.level);
       const plain = isPlain(geometry, this.level);
       const skinned = (own: THREE.Material): THREE.Material => {
-        const worn = plain ? plainSkin(own, lightLikeGround) : own;
-        return fades ? fadingSkin(worn, this.longIn(mesh), lightLikeGround) : this.isClose ? closeSkin(worn, lightLikeGround) : this.clears ? clearSkin(worn, this.longIn(mesh), lightLikeGround) : worn;
+        const worn = plain ? plainSkin(own, shellLight) : own;
+        return fades ? fadingSkin(worn, this.longIn(mesh), shellLight) : this.isClose ? closeSkin(worn, shellLight) : this.clears ? clearSkin(worn, this.longIn(mesh), shellLight) : worn;
       };
       const own = this.inColour(skin);
       mesh.material = Array.isArray(own) ? own.map(skinned) : skinned(own);

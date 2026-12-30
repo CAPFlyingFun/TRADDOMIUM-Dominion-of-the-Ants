@@ -42,6 +42,27 @@ describe('the sea in pieces', () => {
     }
   });
 
+
+  it('says whether any of its pieces is in a picture, which is where asking whether any sea is seen begins', () => {
+    const eye = new THREE.PerspectiveCamera(60, 932 / 430, 1, 6_000_000), sight = new THREE.Frustum(), { lx, lz } = (setOrigin(HERE), toLocal(HERE));
+    const looking = (o: OceanView, x: number, y: number, z: number): boolean => {
+      eye.position.set(lx, 3, lz);
+      eye.lookAt(lx + x, 3 + y, lz + z);
+      eye.updateMatrixWorld(true);
+      return o.seenIn(sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)));
+    };
+    const o = sea(beach);
+    o.update(HERE, 0);
+    o.place();
+    // Its pieces are wide, so near the sea it says yes whichever way she looks: never no where there is sea.
+    expect([looking(o, 1, 0, 0), looking(o, 0.3, -0.1, 1)]).toEqual([true, true]);
+    // Over an island with no sea anywhere, never.
+    const dry = sea(() => 500);
+    dry.update(HERE, 0);
+    dry.place();
+    expect([looking(dry, 1, 0, 0), looking(dry, -1, 0, 0), looking(dry, 0, -1, 0.01)]).toEqual([false, false, false]);
+  });
+
   it('has every piece inside the ball it is judged by, also after the far sheet has grown', () => {
     const o = sea(() => -400), at = new THREE.Vector3();
     for (const reach of [0, 3_000_000]) {

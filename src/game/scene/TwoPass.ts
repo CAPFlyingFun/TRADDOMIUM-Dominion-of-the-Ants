@@ -49,7 +49,7 @@ export function lap(ofHerEyes: boolean, height: number): { readonly changes: num
  * unmarked is taken to end inside the split and is drawn once, not twice: every
  * pebble, blade and ant.
  */
-const FAR_LAYER = 2;
+export const FAR_LAYER = 2;
 
 /** Mark a thing, and everything under it, as visible past the split. Lights always are, or the two pictures would be lit differently. */
 export function reachesFar(root: THREE.Object3D, reaches: (o: THREE.Object3D) => boolean = () => true): void {
@@ -118,13 +118,18 @@ export class TwoPass {
     this.far.updateMatrixWorld();
   }
 
-  /** `partOf`: count its triangles by what they belong to as well (`triangles.parts`). */
-  render(scene: THREE.Scene, background: THREE.Color, partOf: ((o: THREE.Object3D) => string) | null = null): void {
+  /**
+   * `partOf`: count its triangles by what they belong to as well (`triangles.parts`). `first`: pictures that this one is
+   * made with, such as what the sea mirrors. They are drawn before it is begun, for the same reason as the shadow maps,
+   * and their triangles count with its own.
+   */
+  render(scene: THREE.Scene, background: THREE.Color, partOf: ((o: THREE.Object3D) => string) | null = null, first: (() => void) | null = null): void {
     this.sync();
     this.triangles.begin(partOf);
     this.gl.setClearColor(background, 1);
     // three draws the shadow maps, then wipes the screen, then draws on it.
     this.gl.shadowMap.needsUpdate = this.shades;
+    first?.();
     this.gl.autoClear = true;
     this.gl.render(scene, this.far);
     this.gl.autoClear = false;

@@ -24,6 +24,8 @@ import { MATERIALS, type MaterialName, type MaterialSpec } from './materials';
 import type { GroundPaint } from './paint';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from './Pictures';
+import { WET } from '../settings';
+import { byTheSea, shines, type Shines } from './shine';
 import { LAYER } from './tiles';
 import { unrolled } from './unrolled';
 
@@ -79,7 +81,7 @@ export class PropDress {
     if (known !== undefined) return known;
     const material = plain.clone();
     if (thins) material.defines = { ...SEE_THROUGH_DEFINES };
-    material.customProgramCacheKey = () => `dominion:prop:13:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:14:${key}`;
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal', ...REACH_UNIFORMS]) shader.uniforms[u] = this.paint.uniforms[u];
       if (thins) Object.assign(shader.uniforms, this.see);
@@ -119,6 +121,7 @@ export class PropDress {
           if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, rise * uPhoto);`)
         .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}\n${leafy(kind) || kind === 'blade' ? THROUGH : kind === 'wood' || kind === 'palm' ? `if (vColor.r <= vColor.g) {${THROUGH}\n    }` : ''}`);
+      shines(shader, WET_PLANTS[kind]);
     };
     this.made.set(key, material);
     return material;
@@ -128,6 +131,29 @@ export class PropDress {
     for (const m of this.made.values()) m.dispose();
   }
 }
+
+/** Is this dot of a plant green and alive, 1, or its wood, 0: by its colour, as the sun that comes through a leaf goes by it. */
+const GREEN = `float green = 1.0;
+      #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+        green = vColor.r <= vColor.g ? 1.0 : 0.0;
+      #endif`;
+const leaf = (dew: number): Shines => ({ takes: '1.0', dew, soaked: byTheSea, rough: WET.rough.leaf, darkens: 0.2, own: WET.leaf.toFixed(3), ownRough: WET.rough.dryLeaf });
+/** A plant with wood and leaves in one: the leaves as `leaf`, the wood as bark. */
+const woody = (dew: number): Shines => ({
+  first: GREEN, takes: 'mix( 0.2, 1.0, green )', dew, soaked: byTheSea, rough: `mix( 0.65, ${WET.rough.leaf.toFixed(3)}, green )`, darkens: 'mix( 0.9, 0.2, green )',
+  own: `${WET.leaf.toFixed(3)} * green`, ownRough: WET.rough.dryLeaf,
+});
+/**
+ * How each takes water (`shine.ts`). A green leaf has a little shine of its own, from its wax, and a strong one when rain or dew lies on it. Bark, twigs
+ * and fallen leaves drink the rain: they get darker and stay dull. A rock is a big pebble.
+ */
+const WET_PLANTS: Readonly<Record<Kind, Shines>> = Object.freeze({
+  wood: woody(0.6), palm: woody(0.6), shrub: woody(0.9), coastal: woody(0.9),
+  leaf: leaf(1), flower: leaf(0.8), blade: leaf(1),
+  twig: { takes: '0.2', soaked: byTheSea, rough: 0.65, darkens: 0.9 },
+  litter: { takes: '0.3', soaked: byTheSea, rough: 0.55, darkens: 0.9 },
+  stone: { takes: '1.0', soaked: byTheSea, rough: WET.rough.pebble, darkens: 0.9 },
+});
 
 /** Sun coming through a leaf from behind it. */
 const THROUGH = `

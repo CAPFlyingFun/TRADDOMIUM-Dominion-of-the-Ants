@@ -39,6 +39,20 @@ export interface MyGraphics {
   readonly water: Level;
 }
 
+/**
+ * What the sea mirrors: nothing (the sheen it had), the sky, or the sky and the land. No part of a preset, so a preset is
+ * what it was and settings kept before there was a mirror are what they were.
+ */
+export type Reflections = 'off' | 'sky' | 'land';
+export const REFLECTIONS: readonly { readonly id: Reflections; readonly label: string }[] = Object.freeze([
+  { id: 'off', label: 'Off' }, { id: 'sky', label: 'Sky' }, { id: 'land', label: 'Sky and land' },
+]);
+export const isReflections = (v: unknown): v is Reflections => REFLECTIONS.some((r) => r.id === v);
+/** What is drawn of the island: the preset's part and what goes by itself. */
+export interface Drawn extends MyGraphics {
+  readonly reflections: Reflections;
+}
+
 export const LEVELS: readonly { readonly id: Level; readonly label: string }[] = Object.freeze([
   { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' },
 ]);
@@ -84,6 +98,13 @@ const LOW_SEA: SeaLevels = Object.freeze({ ...SEA_LEVELS, ripples: SEA_LEVELS.ri
 export const seaLevels = (water: Level): SeaLevels => (water === 'low' ? LOW_SEA : SEA_LEVELS);
 
 const metres = (cm: number): string => `${Number((cm / 100).toFixed(1))} m`;
+/** What a choice of mirror shows, for the settings. */
+export const REFLECTION_WORDS: Readonly<Record<Reflections, string>> = Object.freeze({
+  off: 'The sea has a sheen of the sky’s colour.',
+  sky: 'The sky stands in the sea: its colours, its clouds and the sun, bent by the waves. Costs next to nothing.',
+  land: 'The shore, the plants and the hills stand in it too. The island is drawn a second time for it, small: the heaviest of the three.',
+});
+
 /** Where what is on the water ends. */
 export function waterWords(water: Level): string {
   const { ripples, shoreFoam, openFoam, waves } = seaLevels(water);

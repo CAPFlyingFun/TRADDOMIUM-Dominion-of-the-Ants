@@ -10,7 +10,8 @@ import { toLocal } from '../../engine/world/origin';
 import type { View } from '../../engine/view/View';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
 import { lightInNest } from '../nest/nestLight';
-import { CAVE, DROPS } from '../settings';
+import { CAVE, DROPS, WET } from '../settings';
+import { skyFor } from '../ground/shine';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { FoodId } from './foods';
 import { levelOf, type Offer } from './offers';
@@ -34,7 +35,7 @@ export class DropsView {
   constructor() {
     const shape = new THREE.SphereGeometry(1, 24, 12), skin = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: 140, transparent: true });
     shape.setAttribute('aThick', this.thick);
-    skin.customProgramCacheKey = () => 'dominion:drop:1';
+    skin.customProgramCacheKey = () => 'dominion:drop:2';
     skin.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aThick;\nvarying float vThick;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvThick = aThick;');
       shader.fragmentShader = shader.fragmentShader
@@ -51,8 +52,16 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), dropRim * 0.6 ) * ( 0.8 +
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}
 float dropGlint = pow( saturate( dot( normal, normalize( normalize( vViewPosition ) + 1.1 * viewMatrix[ 1 ].xyz ) ) ), 90.0 );
 diffuseColor.a = max( diffuseColor.a, dropGlint );
-reflectedLight.indirectSpecular += vec3( dropGlint * 0.75 );`);
+reflectedLight.indirectSpecular += vec3( dropGlint * 0.75 );
+// With "Wet and shiny" the sky lies on it too, most round its rim.
+if ( uWetShine.z > 0.0 ) {
+  vec3 dropEye = normalize( vViewPosition );
+  vec3 dropSky = skyIn( ( vec4( reflect( - dropEye, normal ), 0.0 ) * viewMatrix ).xyz, ${WET.rough.drop.toFixed(3)} ) * thrownBack( saturate( dot( normal, dropEye ) ), ${WET.rough.drop.toFixed(3)}, 0.02 ) * nest.y;
+  diffuseColor.a = max( diffuseColor.a, dot( dropSky, vec3( 0.34 ) ) );
+  reflectedLight.indirectSpecular += dropSky;
+}`);
       lightInNest(shader, CAVE.ants);
+      skyFor(shader);
     };
     this.mesh = new THREE.InstancedMesh(shape, skin, DROPS.most);
     this.mesh.name = 'drops';

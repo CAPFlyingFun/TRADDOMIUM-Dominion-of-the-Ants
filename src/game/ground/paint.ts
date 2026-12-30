@@ -13,10 +13,12 @@
 import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
+import { RAIN_DARKEN, WET_DARKEN } from '../../engine/terrain/TerrainView';
+import { folded, FRONT_GLSL } from '../../engine/sea/front';
 import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, type GroundShape, type Laying } from './shape';
-import { DEPTH_LENGTHS, SPOT } from '../settings';
+import { DEPTH_LENGTHS, SPOT, WET } from '../settings';
 import type { Vec3 } from '../vec';
 import { BOTH_GLSL, CORNER, CORNER_AGAIN, CORNER_HEAD, FAR_GLSL, NEAR_GLSL, SHEETS_GLSL, type GroundPiece } from './paintFast';
 import { f, ORDER, PHOTO_NAMES, PHOTOS } from './paintNumbers';
@@ -24,6 +26,7 @@ import { ORIGINAL_GLSL } from './paintOriginal';
 import { LEVELS_GLSL, noPictures, type PictureUniforms } from './Pictures';
 import { Sheets } from './Sheets';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
+import { dampGlsl, filmGlsl, FILM_CEILING } from './wet';
 
 /** How the ground is painted: round her once, onto sheets (`new`); all of it anew for every dot of every picture (`each`); or as it was up to v3.0.33. */
 export type PaintWay = 'new' | 'each' | 'original';
@@ -44,6 +47,19 @@ export interface Hole {
   readonly along: Vec3;
   readonly radius: number;
 }
+/**
+ * What the ground has to know of the sea to say where its water ends just now: the swell's own table of waves, as the sea's
+ * shader and her feet have it (`engine/world/sea/swell.ts`, `engine/sea/front.ts`).
+ */
+export interface ShoreSea {
+  swellChunk(): string;
+  swellUniformChunk(): string;
+  reach(): number;
+  now(): number;
+  centrePhases(wx: number, wz: number): number[];
+  readonly ampUniform: { value: number[] };
+}
+
 /** The two mouths a nest can have, and a worm's. */
 const HOLES_MOST = 3;
 
@@ -75,8 +91,11 @@ export class GroundPaint {
   private less: GroundPiece | null = null;
   private uploaded = -1;
   private sinceUpload = 0;
+  /** Her place folded into one stretch of the water's front, and the sea's clock. */
+  private readonly seaAt = new THREE.Vector3();
+  private readonly seaPhase: { value: number[] } = { value: [] };
 
-  constructor(private readonly shape: GroundShape, photos: PictureUniforms = noPictures()) {
+  constructor(private readonly shape: GroundShape, photos: PictureUniforms = noPictures(), private readonly sea: ShoreSea | null = null) {
     this.pictures = new THREE.DataArrayTexture(tiles().data, TILE_SIDE, TILE_SIDE, LAYER_COUNT);
     this.pictures.wrapS = this.pictures.wrapT = THREE.RepeatWrapping;
     this.pictures.magFilter = THREE.LinearFilter;
@@ -107,6 +126,10 @@ export class GroundPaint {
     this.uniforms.uHeap = { value: this.heap };
     this.sheets = new Sheets({ ...this.uniforms });
     Object.assign(this.uniforms, this.sheets.uniforms);
+    if (sea !== null) {
+      this.seaPhase.value = sea.centrePhases(0, 0);
+      Object.assign(this.uniforms, { uSeaAmp: sea.ampUniform, uSeaPhase: this.seaPhase, uSeaAt: { value: this.seaAt } });
+    }
   }
 
   /**
@@ -212,6 +235,51 @@ export class GroundPaint {
     if (this.way === 'new') this.sheets.draw(gl, this.at, eye.x - this.her.x, eye.z - this.her.z);
   }
 
+  /** Before the picture is taken: where the sea's waves are just now, for the film behind the water's edge. */
+  seaNow(): void {
+    const { sea, at } = this;
+    if (sea === null) return;
+    this.seaPhase.value = sea.centrePhases(at.wx, at.wz);
+    this.seaAt.set(folded(at.wx), folded(at.wz), sea.now());
+  }
+
+  /**
+   * How wet a dot of the fine ground is (`wet.ts`), for whoever knows its height as `vWorldY`: goes in place of the line that
+   * hands the ground's colour on. Below the tide line it is darker, as it always was. With "Wet and shiny" rain darkens it
+   * too, and right behind the water's edge there is a film, which smooths the grains under it.
+   */
+  get wetGround(): string {
+    const { sea } = this, vec = ({ r, g, b }: { readonly r: number; readonly g: number; readonly b: number }): string => `vec3(${r}, ${g}, ${b})`, dark = vec(WET_DARKEN), rained = vec(RAIN_DARKEN);
+    return /* glsl */ `
+        float wetDamp = ${dampGlsl('vWorldY')}, wetFilm = 0.0, wetRough = ${WET.rough.damp.toFixed(3)}, wetNear = 0.0;
+        vec3 wetDark = mix(vec3(1.0), ${dark}, wetDamp);
+        if (uWetShine.x > 0.0) {
+          // The island's sheet beyond has no mirror, so the fine ground's fades out before it ends.
+          wetNear = 1.0 - smoothstep(${WET.ends[0].toFixed(3)} * uCut, ${WET.ends[1].toFixed(3)} * uCut, length(vGroundXZ));
+          ${sea === null ? '' : `if (wetNear > 0.0 && vWorldY < ${FILM_CEILING.toFixed(3)} && vWorldY > ${(-WET.film.drowned[1]).toFixed(3)}) {
+            // Where the water ends just now: the sea's own sum (engine/sea/front.ts).
+            float sw = 0.0;
+            vec2 swSlope = vec2(0.0), localXZ = vGroundXZ;
+            ${seaNames(sea.swellChunk())}
+            float crest = clamp(sw / ${(sea.reach() / 2).toFixed(2)}, -1.0, 1.0);
+            vec2 frontXZ = vGroundXZ + uSeaAt.xy;
+            ${FRONT_GLSL}
+            wetFilm = ${filmGlsl('(vWorldY + front)', 'vWorldY')} * wetNear;
+          }`}
+          wetRough = mix(mix(${WET.rough.rain.toFixed(3)}, ${WET.rough.damp.toFixed(3)}, wetDamp), ${WET.rough.film.toFixed(3)}, wetFilm);
+          wetDark = mix(mix(vec3(1.0), ${rained}, uWetShine.y * ${WET.rainMost.toFixed(3)}), ${dark} * ${WET.deepens.toFixed(3)}, wetDamp) * mix(1.0, ${WET.film.darker.toFixed(3)}, wetFilm);
+          // Under the film the grains are under water.
+          ground.slope *= 1.0 - ${WET.film.smooths.toFixed(3)} * wetFilm;
+          ground.rise *= 1.0 - ${WET.film.smooths.toFixed(3)} * wetFilm;
+        }
+        diffuseColor.rgb = ground.colour * wetDark;`;
+  }
+
+  /** What goes before a shader's `main` for `wetGround`. */
+  get wetHead(): string {
+    return this.sea === null ? '' : `${seaNames(this.sea.swellUniformChunk())}\nuniform vec3 uSeaAt;`;
+  }
+
   /** Paint the fine ground without one of its pieces, or with twice the work at its corners, to see what that takes. Whoever wears the paint has to be told. */
   leaveOut(piece: GroundPiece | null): void {
     this.less = piece;
@@ -262,6 +330,9 @@ export class GroundPaint {
     this.contact.dispose();
   }
 }
+
+/** The sea's shader calls them by other names, which the ground's may have a use for. */
+const seaNames = (glsl: string): string => glsl.replace(/uWaveAmp/g, 'uSeaAmp').replace(/uWavePhase/g, 'uSeaPhase').replace(/uTime/g, 'uSeaAt.z');
 
 /** So far out from the edge of a hole the ground crumbles away: this many cm, and no more than such a share of half the hole's width. The wall of what was dug lies right under it there (`UNDER` in `nest/skin.ts`). */
 const CRUMBLES = 0.38, NARROW = 0.13;

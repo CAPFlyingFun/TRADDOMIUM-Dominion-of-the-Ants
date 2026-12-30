@@ -13,6 +13,8 @@
  * It is only the sky. What lights the ground is `engine/sky/skyLook.ts`, as before.
  */
 import * as THREE from 'three';
+import { FROM_FLAT_SKY_GLSL } from '../../engine/sky/flatSky';
+import { FLAT_SKY_VERTEX } from '../../engine/sky/SkyMirror';
 import { sunVector, type OwnDome } from '../../engine/sky/SkyView';
 import type { SunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
@@ -88,8 +90,14 @@ void main() {
 const FRAGMENT = /* glsl */ `
 #include <common>
 uniform vec3 uZenith, uHorizon, uRim, uGlow, uSun, uSunDir, uMoonDir, uCloudLit, uCloudShade;
-uniform float uGlowAmount, uStars, uMoon, uCloud, uStorm, uTime;
+uniform float uGlowAmount, uStars, uMoon, uCloud, uStorm, uTime, uWhole;
+#ifdef FLAT
+// The same sky laid out flat, for water to mirror (engine/sky/flatSky.ts).
+varying vec2 vUv;
+${FROM_FLAT_SKY_GLSL}
+#else
 varying vec3 vDirection;
+#endif
 
 float h3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float h2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -101,7 +109,11 @@ float n2(vec2 p) {
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.02 + 13.1; a *= 0.5; } return s / 0.9375; }
 
 void main() {
+  #ifdef FLAT
+  vec3 d = fromFlatSky(vUv);
+  #else
   vec3 d = normalize(vDirection);
+  #endif
   float y = d.y;
   vec3 col = mix(uHorizon, uZenith, pow(clamp(y, 0.0, 1.0), 0.55));
   // The sun's glow, round it and along the horizon on its side.
@@ -111,8 +123,10 @@ void main() {
   vec2 flatD = normalize(d.xz + 1e-5), flatSun = normalize(uSunDir.xz + 1e-5);
   col += uGlow * pow(max(dot(flatD, flatSun), 0.0), 3.0) * exp(-max(y, 0.0) * 6.0) * smoothstep(-0.15, 0.0, y) * uGlowAmount * 0.55;
   col *= 1.0 - 0.25 * uStorm;
-  // Stars: about one cell of the sky in forty holds one, each with its own brightness.
-  if (uStars > 0.01 && y > 0.0) {
+  // Stars: about one cell of the sky in forty holds one, each with its own brightness. A dot of the flat sky is wider than a
+  // star, so there they would come and go as it is painted; rippled water wouldn't show them anyway.
+  #ifndef FLAT
+  if (uStars * uWhole > 0.01 && y > 0.0) {
     vec3 p = d * 260.0;
     vec3 cell = floor(p);
     float r = h3(cell);
@@ -123,8 +137,9 @@ void main() {
       col += vec3(0.85, 0.9, 1.0) * smoothstep(0.3, 0.0, dist) * (0.6 + 1.2 * (r - 0.975) / 0.025) * twinkle * uStars * smoothstep(0.0, 0.2, y);
     }
   }
+  #endif
   // The moon: a pale disc with darker seas, and a soft glow round it.
-  if (uMoon > 0.01) {
+  if (uMoon * uWhole > 0.01) {
     float m = dot(d, uMoonDir);
     float disc = smoothstep(0.99955, 0.99968, m);
     vec3 side = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)) + 1e-5);
@@ -135,7 +150,7 @@ void main() {
     col += vec3(0.45, 0.55, 0.85) * pow(max(m, 0.0), 600.0) * 0.22 * uMoon;
   }
   float disc = smoothstep(0.99962, 0.99978, toSun);
-  col = mix(col, uSun * 1.6, disc * smoothstep(-0.03, 0.02, uSunDir.y) * (1.0 - 0.85 * uStorm));
+  col = mix(col, uSun * 1.6, disc * smoothstep(-0.03, 0.02, uSunDir.y) * (1.0 - 0.85 * uStorm) * uWhole);
   // Clouds: noise laid on a ceiling overhead, drifting, lit toward the sun and darker in the thick of them.
   if (uCloud > 0.01 && y > 0.0) {
     vec2 uv = d.xz / (y + 0.12) * 0.9 + uTime * vec2(0.006, 0.002);
@@ -160,8 +175,12 @@ export class DrawnSky implements OwnDome {
     uZenith: col(), uHorizon: col(), uRim: col(), uGlow: col(), uSun: col(), uCloudLit: col(), uCloudShade: col(),
     uSunDir: vec(), uMoonDir: vec(),
     uGlowAmount: num(), uStars: num(), uMoon: num(), uCloud: num(), uStorm: num(), uTime: num(),
+    /** 1: all of it. 0: without the sun's disc, the moon and the stars, for a small picture of it that couldn't hold them (`shineSky.ts`). */
+    uWhole: { value: 1 },
   };
   private readonly material: THREE.ShaderMaterial;
+  /** The same sky painted flat (`engine/sky/SkyMirror.ts`): one shader and one set of numbers, so what water mirrors is what stands overhead. */
+  readonly flat: THREE.ShaderMaterial;
   private readonly fog = new THREE.Color();
   private readonly a = new THREE.Color();
   private readonly b = new THREE.Color();
@@ -171,6 +190,10 @@ export class DrawnSky implements OwnDome {
     this.material = new THREE.ShaderMaterial({
       name: 'drawn-sky', uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
+    });
+    this.flat = new THREE.ShaderMaterial({
+      name: 'drawn-sky-flat', uniforms: this.uniforms, vertexShader: FLAT_SKY_VERTEX, fragmentShader: FRAGMENT, defines: { FLAT: '' },
+      depthTest: false, depthWrite: false, fog: false, toneMapped: false,
     });
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.material);
     this.mesh.name = 'drawn-sky';
@@ -219,5 +242,6 @@ export class DrawnSky implements OwnDome {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.material.dispose();
+    this.flat.dispose();
   }
 }

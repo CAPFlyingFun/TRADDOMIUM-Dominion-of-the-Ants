@@ -15,10 +15,11 @@ import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
 import { lightInNest } from '../nest/nestLight';
 import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
+import { byTheSea, shines, type Shines } from './shine';
 import type { GroundPaint } from './paint';
 import { LIGHT_GAIN } from './paintNumbers';
 import { SCRAPS, SCRAP_THICK } from './scraps';
-import { LOOSE_LENGTHS } from '../settings';
+import { LOOSE_LENGTHS, WET } from '../settings';
 import { isLoose, type ThingStore } from './thingStore';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { AT_SEEN, BALL, BITS, CLASSES, GONE, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
@@ -330,6 +331,17 @@ export class ThingsView {
 
 export type ThingShape = 'ball' | 'stick' | 'scrap' | 'tuft';
 
+/**
+ * How each takes water (`shine.ts`): a grain of sand and a pebble are smooth and shine wet; a crumb of soil, moss, a bit of twig and a scrap of dead leaf
+ * only get darker, with next to no light on them; a tuft is green and takes the dew as well.
+ */
+const WET_THINGS: Readonly<Record<ThingShape, Shines>> = Object.freeze({
+  ball: { takes: '( what == 1 || what == 2 ? 1.0 : 0.25 )', soaked: byTheSea, rough: `( what == 1 || what == 2 ? ${WET.rough.pebble.toFixed(3)} : 0.6 )`, darkens: 0.9 },
+  stick: { takes: '0.25', soaked: byTheSea, rough: 0.6, darkens: 0.9 },
+  scrap: { takes: '0.3', soaked: byTheSea, rough: 0.55, darkens: 0.9 },
+  tuft: { takes: '0.9', dew: 0.9, soaked: byTheSea, rough: WET.rough.leaf, darkens: 0.25 },
+});
+
 /** Her place and the eye's, from where the lists are written from. */
 export interface ThingUniforms {
   readonly ant: { value: THREE.Vector3 };
@@ -363,7 +375,7 @@ const TURN_FRAGMENT = `
 export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUniforms, see?: SeeThrough['uniforms'] | null, turned = false): THREE.MeshLambertMaterial {
   const thins = see !== undefined;
   const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-  material.customProgramCacheKey = () => `dominion:things:16:${kind}`;
+  material.customProgramCacheKey = () => `dominion:things:17:${kind}`;
   material.defines = { ...(thins ? SEE_THROUGH_DEFINES : {}), ...(turned ? { TURNED: '' } : {}) };
   material.onBeforeCompile = (shader) => {
     for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief', ...REACH_UNIFORMS]) shader.uniforms[u] = paint.uniforms[u];
@@ -433,6 +445,7 @@ export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUn
       .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
     lightInNest(shader);
+    shines(shader, WET_THINGS[kind]);
   };
   material.shadowSide = THREE.FrontSide;
   return material;

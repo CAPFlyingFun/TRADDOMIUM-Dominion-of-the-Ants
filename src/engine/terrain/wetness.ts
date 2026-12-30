@@ -42,6 +42,8 @@ export interface WetnessSignals {
   readonly shoreFade: number;
   /** How wet the ground is from rain, 0 dry to 1 soaked. */
   readonly rain: number;
+  /** How much of its colour what the sea has soaked keeps beyond `WET_DARKEN`. Left out: all of it. */
+  readonly deepens?: number;
 }
 
 /**

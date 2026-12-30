@@ -11,7 +11,7 @@ import { LayoutBox } from '../../src/game/controls/layout';
 import { motion } from '../../src/game/controls/motion';
 import { shareOfPush } from '../../src/game/controls/thumbs';
 import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
-import { type AntDetail, PRESETS } from '../../src/game/graphics';
+import { type AntDetail, PRESETS, REFLECTION_WORDS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
 import { MineBox, MY_DEFAULTS, MY_DIALS, readMine } from '../../src/game/mine';
@@ -1228,6 +1228,28 @@ describe('the menu panel', () => {
     pickOne('Max FPS', '30');
     expect(mine.now.maxFps).toBe('30');
     expect(words('Water distance')).toContain('Waves to 6.3 m');
+  });
+
+  it('has what the sea mirrors under the water distance, by itself, and Reset puts both back', () => {
+    localStorage.clear();
+    const mine = new MineBox();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    tab('water').click();
+    // Added below what was there, with nothing moved.
+    expect([...(ui.querySelector('#page-water') as HTMLElement).querySelectorAll('.set-pick')].map((line) => line.querySelector('[role="radiogroup"]')?.getAttribute('aria-label'))).toEqual(['Water distance', 'Reflections']);
+    expect(choices('Reflections').map((b) => b.textContent)).toEqual(['Off', 'Sky', 'Sky and land']);
+    expect([on('Reflections'), words('Reflections')]).toEqual([['Sky'], REFLECTION_WORDS.sky]);
+    pickOne('Reflections', 'Sky and land');
+    expect([mine.now.reflections, on('Reflections'), words('Reflections'), on('Preset')]).toEqual(['land', ['Sky and land'], REFLECTION_WORDS.land, ['Medium']]);
+    pickOne('Water distance', 'High');
+    pickOne('Reflections', 'Off');
+    expect([mine.now.reflections, new MineBox().now.reflections, words('Reflections')]).toEqual(['off', 'off', REFLECTION_WORDS.off]);
+    part('set-reset').click();
+    expect([mine.now.water, mine.now.reflections, on('Reflections')]).toEqual(['medium', 'sky', ['Sky']]);
   });
 
   it('has how fine the ants are, hers and the others by themselves, with the triangles that come to', () => {

@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { lightLikeGround } from '../ants/antModel';
+import { skyFor } from '../ground/shine';
 import { PARTS } from '../harvest/parts';
 import type { SkinDots } from './dots';
 
@@ -91,7 +92,7 @@ export class Skins {
     };
     lightLikeGround(skin);
     const lit = skin.onBeforeCompile;
-    skin.customProgramCacheKey = () => 'dominion:hunter:6';
+    skin.customProgramCacheKey = () => 'dominion:hunter:7';
     skin.onBeforeCompile = (shader, gl) => {
       lit.call(skin, shader, gl);
       Object.assign(shader.uniforms, uniforms);
@@ -102,6 +103,7 @@ export class Skins {
       code = swap(code, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${LEAN}`);
       code = swap(code, '#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${SHINE}`);
       shader.fragmentShader = swap(code, '#include <aomap_fragment>', `${SKY}\n#include <aomap_fragment>`);
+      skyFor(shader);
     };
     return skin;
   }
@@ -234,6 +236,11 @@ const SKY = /* glsl */ `
       vec3 mirrored = reflect( - geometryViewDir, geometryNormal );
       // The light under trees is not as blue as the open sky, for this as for the ground (NearShadow.ts).
       vec3 above = getHemisphereLightIrradiance( hemisphereLights[ 0 ], mirrored ) * vec3( 1.14, 1.0, 0.76 );
+      // With "Wet and shiny" it is the sky itself that lies on its back, brighter toward the sun and under a cloud, and not only its one colour (ground/shine.ts).
+      if ( uWetShine.z > 0.0 ) {
+        vec3 skyward = ( vec4( mirrored, 0.0 ) * viewMatrix ).xyz;
+        above *= mix( vec3( 1.0 ), clamp( skyAt( skyward, max( material.roughness, 0.35 ) ) / max( skyAt( vec3( 0.0, 1.0, 0.0 ), 1.0 ), vec3( 0.004 ) ), 0.75, 1.8 ), smoothstep( -0.05, 0.25, skyward.y ) );
+      }
       reflectedLight.indirectSpecular += above * ( uShine + max( vec3( polish ) - uShine, vec3( 0.0 ) ) * pow( slant, 5.0 ) ) * uHow.w * polish * mix( 0.5, 1.0, dip ) * nest.y;
       reflectedLight.indirectSpecular += hemisphereLights[ 0 ].skyColor * wet * smoothstep( 0.2, 0.8, dot( mirrored, hemisphereLights[ 0 ].direction ) ) * ( 0.075 + 0.6 * pow( slant, 3.0 ) ) * nest.y;
       reflectedLight.indirectDiffuse += above * uRough.z * pow( slant, 2.5 ) * ( 1.0 - wet ) * ( diffuseColor.rgb + 0.01 ) * nest.y;

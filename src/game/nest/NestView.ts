@@ -17,6 +17,8 @@ import { SPARING_GLSL } from '../ground/paintFast';
 import { LIGHT_GAIN } from '../ground/paintNumbers';
 import { MATERIALS } from '../ground/materials';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
+import { shines } from '../ground/shine';
+import { WET } from '../settings';
 import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from '../ground/Pictures';
 import { LAYER } from '../ground/tiles';
 import type { Nest } from './Nest';
@@ -198,7 +200,7 @@ function moundOf(nest: Nest, coat: THREE.Material, baseAt: (wx: number, wz: numb
 
 function moundMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ color: 0x6d5338 });
-  material.customProgramCacheKey = () => `dominion:mound:2:${paint.shader}`;
+  material.customProgramCacheKey = () => `dominion:mound:3:${paint.shader}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uCentre;\nattribute float aDark;\nvarying vec2 vGroundXZ;\nvarying float vDark;')
@@ -207,6 +209,8 @@ function moundMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vDark;')
       .replace('diffuseColor.rgb = ground.colour;', 'diffuseColor.rgb = ground.colour * (1.0 - 0.9 * smoothstep(0.1, 0.5, vDark));');
+    // Rain darkens it as it darkens the ground it stands on; like the big sheet, it is too far off for the sky to show in it.
+    shines(shader, { takes: '1.0', rough: WET.rough.rain, darkens: 1, sky: '0.0' });
   };
   return material;
 }

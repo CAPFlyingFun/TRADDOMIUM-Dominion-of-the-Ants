@@ -9,7 +9,7 @@
 import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { AMBER, CROSS_STYLES, PALE_GOLD, readColor, type CrossStyle } from './aim/style';
 import candidates from './data/candidates.json';
-import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
+import { isAntDetail, isFpsLimit, isLevel, isReflections, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics, type Reflections } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
 import { BUTTON_SETS, type Buttons } from './controls/design';
@@ -88,6 +88,10 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
   readonly maxFps: FpsLimit;
+  /** What the sea mirrors (`graphics.ts`). */
+  readonly reflections: Reflections;
+  /** Wet ground by the sea and in the rain, and the sun and the sky on what is wet or polished (`ground/shine.ts`). No part of a preset. */
+  readonly wetShine: boolean;
   /** How fine her own ant is drawn close up, and everybody else's (`graphics.ts`). */
   readonly myAnt: AntDetail;
   readonly otherAnts: AntDetail;
@@ -235,7 +239,7 @@ const FILM_ON = false, SHAFTS_ON = false;
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, film: FILM_ON, shafts: SHAFTS_ON, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, animalWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
+  ...PRESETS.medium, reflections: 'sky', sharpness: 'auto', maxFps: 'none', wetShine: true, myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, animalWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, footsteps: true, othersNear: true, foeSign: true, crosshair: 'on', followFar: 'normal',
   chatButton: true, chatTimes: true, chatNotice: 'off', chatComings: true,
   crossStyle: 'cross', crossColor: AMBER, crossTones: true, glow: 'near', glowColor: PALE_GOLD, tagName: true, tagWeight: true, tagFar: false, carryLimit: true, playerNames: true,
@@ -253,8 +257,10 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isTextureChoice(from.textures)) out.textures = from.textures;
   if (isSharpness(from.sharpness)) out.sharpness = from.sharpness;
   if (typeof from.depth === 'boolean') out.depth = from.depth;
+  if (typeof from.wetShine === 'boolean') out.wetShine = from.wetShine;
   if (isShadowChoice(from.shadows)) out.shadows = from.shadows;
   for (const id of ['foliage', 'view', 'water'] as const) if (isLevel(from[id])) out[id] = from[id];
+  if (isReflections(from.reflections)) out.reflections = from.reflections;
   if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
   for (const id of ['myAnt', 'otherAnts'] as const) if (isAntDetail(from[id])) out[id] = from[id];
   if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;

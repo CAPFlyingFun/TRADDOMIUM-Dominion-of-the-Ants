@@ -18,8 +18,9 @@ import { toLocal } from '../../engine/world/origin';
 import { FINEST_QUAD } from '../../engine/terrain/TerrainView';
 import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../../engine/view/blocks';
 import type { View } from '../../engine/view/View';
-import { WET_SAND } from '../settings';
 import { HOLES, HOLES_HEAD, type GroundPaint, type GroundStyle } from './paint';
+import { WET } from '../settings';
+import { GROUND_GLINT, shines } from './shine';
 
 export interface MeshSize {
   /** Steps across each square. A multiple of 4. */
@@ -156,7 +157,7 @@ export class GroundMesh {
     // Some way off, where its lines are longer, the ground lies a few millimetres over the wall beside a mouth, and out of a nest one looks in under its
     // edge: without an underside she looked right through it (Joshua, 2026-12-25: "I can see through the terrain a little bit").
     const both = cuts === 'mouths', material = new THREE.MeshLambertMaterial({ fog: true, side: both ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:ground:8:${this.size.steps}:${cuts}:${this.paint.keyOf(style)}`;
+    material.customProgramCacheKey = () => `dominion:ground:10:${this.size.steps}:${cuts}:${this.paint.keyOf(style)}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -181,7 +182,7 @@ export class GroundMesh {
           float gBend = clamp((max(gFrom.x, gFrom.y) - ${(reach * 0.72).toFixed(3)}) / ${(reach * 0.27).toFixed(3)}, 0.0, 1.0);`}
           vec3 transformed = vec3(position.x, mix(aHeight.x, aHeight.y, gBend), position.z);
           vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}\n${this.paint.wetHead}`);
       this.paint.patch(shader, style, last);
       shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${cuts === 'none' ? '' : `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n`}        vec3 toEye = inverseTransformDirection(`);
       if (both) {
@@ -190,8 +191,19 @@ export class GroundMesh {
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) normal = -normal;')
           .replace('bool looks = true;', 'if (!gl_FrontFacing) {\n normal = -normal;\n ground.sun = 0.0;\n }\n    bool looks = true;');
       }
-      // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
-      shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
+      // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`), and what "Wet and shiny" adds to it.
+      shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', this.paint.wetGround);
+      shines(shader, {
+        takes: '1.0', soaked: 'max(wetDamp, wetFilm)', rough: 'wetRough', sky: `wetNear * mix( ${WET.soilSky.toFixed(3)}, 1.0, wetFilm )`,
+        // The sun's glint on what is only damp is the big sheet's own, so no ring shows where the two meet. The film has its own, small and bright.
+        sun: 'wetFilm / shineAll',
+        first: `#if NUM_DIR_LIGHTS > 0
+          {
+            vec3 toSun = directionalLights[ 0 ].direction;
+            reflectedLight.indirectDiffuse += directionalLights[ 0 ].color * ( sunShade * ${GROUND_GLINT.spec.toFixed(2)} * max( wetDamp, uWetShine.y * ${WET.rainMost.toFixed(2)} ) * saturate( dot( normal, toSun ) ) * pow( saturate( dot( normal, normalize( toSun + normalize( vViewPosition ) ) ) ), ${GROUND_GLINT.shine.toFixed(1)} ) );
+          }
+        #endif`,
+      });
     };
     this.materials.set(name, material);
     return material;

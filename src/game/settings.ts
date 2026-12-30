@@ -302,11 +302,63 @@ export const SEA_LEVELS = Object.freeze({
   waves: Object.freeze({ low: [250, 625], medium: [500, 1250], high: [1250, 3000] } as const),
 });
 
+/**
+ * THE SEA AS A MIRROR (Joshua, 2026-12-29: "our ocean doesn't look as good as this water with reflections"; `mirror` in
+ * `engine/sea/waterLook.ts`). `straight`: the share that is mirror looking straight down on it, and `most` the share
+ * looking along it: less than all, or the far sea is the sky's own colour and there is no horizon. `bend`: how much
+ * ripples and waves bend it, as a share of how much they tilt the light. `lift`: far water is never flat, so it throws
+ * back the sky from higher up than the glow on the horizon, by this much of a length of one. With `most` at 0.62 and
+ * `lift` at 0.1 a sea at sunrise was all pale sky and no longer blue: half, and from higher up, keeps it the sea's colour. `smear`: how far a slope of one toward the eye
+ * pushes the land's picture up or down, as a share of its height. `soft`: how soft that picture is read, in halvings.
+ *
+ * The land's picture (`engine/sea/LandMirror.ts`) is `wide` dots across at the most and drawn for every `every`th
+ * frame; the eye's twin keeps `least` cm under the water, and sees `room` more to every side than the eye, as a share,
+ * for what a wave bends in from past the edge and for what she has turned to since it was drawn. While some sea is in
+ * sight that is asked anew every `asked` frames, and every `askedDry` while none is.
+ */
+export const SEA_MIRROR = Object.freeze({ straight: 0.08, most: 0.5, bend: 0.6, lift: 0.25, smear: 0.12, soft: 1.5, wide: 480, every: 2, asked: 10, askedDry: 3, least: 2, room: 0.12 });
+/** The sky is painted flat for it every so many frames: clouds drift slowly. */
+export const SKY_MIRROR_EVERY = 6;
+
 /** Grains and crumbs too low to climb are drawn to this many of her own lengths, or less with less foliage (`graphics.ts`). Joshua's idea. What she can climb is drawn as far as ever. */
 export const LOOSE_LENGTHS = 20;
 
 /** THE WET SAND ALONG THE SEA, cm above its level: soaked and dark up to `top`, and dry `fade` higher. On the first beach a centimetre up is a dozen along. */
 export const WET_SAND = Object.freeze({ top: 1.4, fade: 1.8 });
+
+/**
+ * WET AND SHINY (Settings → Graphics; `ground/wet.ts`, `ground/shine.ts`). Water makes what it lies on darker and smoother, and what is smooth
+ * throws the sun back and shows a little of the sky. Heights are cm, against the sea's level or against where the water ends just now.
+ *
+ * `film`: right behind the water's edge the sand is a mirror: up to `high` over where the water ends, fading over `fade` more, and never higher
+ * over the sea than `top` (with `topFade`), which is as far as the tongues of a crest ever get. Seaward it goes on under
+ * the water to where the bed is `drowned` deep, since the drawn water sinks below its edge in a trough. `smooths`: so much of the grains' own bumps is under water there, and `darker`: so much of the sand's own colour is left under it.
+ * `deepens`: so much of its colour is left to soaked sand beyond what it always had, so that the band along the water is plain to see.
+ * `rain`: mm an hour at which the ground is as wet as rain makes it; `rainMost`: how wet that is against wave-wet sand, 0..1, the same as on the
+ * island's big sheet (`RAIN_WET_MAX` in `engine/terrain/TerrainView.ts`), or a ring would show where one gives way to the other.
+ * `rough`: how dull each is, 0 a mirror and 1 chalk: the film, sand that is only damp, ground the rain has wet, a wet pebble, a wet leaf, a leaf
+ * by itself, an insect's shell against what its model says, and a drop of dew.
+ * `sky`: how much of the mirrored sky is taken, and `sun`: of the sun's own glint. `leaf`: how much of that a dry green leaf has by itself.
+ * `soilSky`: how much of the sky what is only damp or rained on shows, against the film: with all of it brown soil turned purple.
+ * `shell`: how much of the sky an insect's shell takes, and how much of that light has the shell's own colour: the sky's blue turned a red ant purple, and an ant's colour says whose she is.
+ * `ends`: the mirror on the fine ground fades out over this share of its reach, since the island's sheet beyond has none.
+ * `side` and `every`: the sky is kept as a small blurred picture all round, so many dots to a face, painted anew at most every so many seconds.
+ */
+export const WET = Object.freeze({
+  film: Object.freeze({ high: 0.3, fade: 0.8, top: 0.05, topFade: 0.35, drowned: Object.freeze([3, 6] as const), smooths: 0.55, darker: 0.82 }),
+  deepens: 0.68,
+  rain: 2.5,
+  rainMost: 0.7,
+  rough: Object.freeze({ film: 0.22, damp: 0.75, rain: 0.64, pebble: 0.3, leaf: 0.3, dryLeaf: 0.55, shell: 0.7, drop: 0.06 }),
+  shell: Object.freeze({ sky: 0.6, own: 0.8 }),
+  sky: 1,
+  soilSky: 0.12,
+  sun: 0.5,
+  leaf: 0.3,
+  ends: Object.freeze([0.55, 0.92] as const),
+  side: 64,
+  every: 3,
+});
 
 /**
  * HOW FAR ROUND HER THE PICTURES HAVE DEPTH, in her own body lengths. Joshua's number: to `whole` they stand up and lean,

@@ -159,6 +159,15 @@ Joshua, 2026-12-29: “more custom sounds, and SFX for the ants and underground 
 
 Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effects and Ambient sounds both at nothing the game claims no sound at all, and her music goes on.
 
+## Wet and shiny
+
+- **Only for the eye.** How wet a spot is (`ground/wet.ts`, pure) changes nothing anybody stands on, slips on or drinks, so no two phones have to agree on it and the host never hears of it. Whatever comes to depend on wet ground one day (a scent washed away, slower going in mud) asks the host for the rain and not this.
+- **One sum for a spot**: `wetAt({ height, over, rain })` says how wet and how dull. `height` is cm over the sea, `over` cm above where the water ends just now (`engine/sea/front.ts`), `rain` what `Wetness` has come to. The shaders have the same sum in GLSL, written out of the same numbers (`dampGlsl`, `filmGlsl`).
+- **What a thing does with water is said where it is drawn**, in one `Shines`: how much of a shine water gives it (`takes`), how dull it stays, how much darker it gets, and what it throws back dry (`own`). Dry soil, bark and dead leaves: nothing.
+- **Colours belong to whoever made them.** The shine is added light, after the material's own. It never multiplies a colour but to darken what rain has wet.
+- **The mirrored sky is one small picture for everybody** (`shineUniforms.uShineSky`), and whoever shines asks it with `skyIn(way, rough)`. Nobody draws the world a second time for a reflection.
+- **One switch, live** (`setShine` once a frame from `World.wets`): off is one number, and every shader skips its lines.
+
 ## Talking to each other
 
 - **What is said in a room is a line** (`chat/contract.ts`; v3.0.90): a number that goes up, the time of day, who, in the colour the others see, the words, and where it is from: a player, Discord, or the room itself. Whatever else everybody should be told one day is a line of the room’s own (`Host.roomSays`) and no message of its own.
@@ -203,6 +212,7 @@ Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effec
 | All webs that are awake, with everybody who is near them | 0.1 ms, without drawing them. Sixteen ants round three webs took 0.05 on the test machine; a tangle, a wheel and a loose web with their three spiders and fifteen ants 0.03 to 0.06 |
 | Looking for a web’s place and building it (`webs/Spinners.ts`) | 1.2 ms in a frame, and only while there is one to be made |
 | Drawing the webs near her | next to nothing while nothing moves in them, up to 1.4 ms while somebody hangs in one. 5,000 to 25,000 triangles each |
+| What the sea mirrors (Settings → Water → Reflections; `engine/sea/waterLook.ts`, `Island.drawMirrors`) | **Sky**: a picture of 256 dots painted every sixth frame, and one more picture read for a dot of water: 1 to 3 % of a frame on the test machine, which draws without a graphics chip. **Sky and land**: the island and its plants drawn once more, 480 dots wide, in every second frame: 49,000 to 61,000 triangles and 13 to 37 draws more in those frames, a fifth to two fifths on top of the picture's own, and 3 to 10 % of a frame there. No shader is built for it but the sea's two. Nothing of either while no sea is in sight. A phone's chip is not that machine: Joshua's phone decides |
 | A page or a button | nothing is written to the page unless it has changed |
 
 ## After the picture

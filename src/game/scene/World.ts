@@ -69,6 +69,8 @@ import { GROUND_PIECES, type GroundPiece } from '../ground/paintFast';
 import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
+import { setShine, shineUniforms } from '../ground/shine';
+import { Wetness } from '../ground/wet';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
@@ -118,7 +120,7 @@ import { Legs } from '../school/Legs';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
-import { GUIDE, INSECT_DETAIL, OTHERS, type SettingId, type WorldSettings } from '../settings';
+import { GUIDE, INSECT_DETAIL, OTHERS, SEA_MIRROR, WET, type SettingId, type WorldSettings } from '../settings';
 import type { Buried } from '../senses/contract';
 import { Beds } from '../sound/Beds';
 import { mixAt, nightAt } from '../sound/ambience';
@@ -374,6 +376,11 @@ export class World {
   readonly snares: Snares | null;
   private readonly websView: WebsView | null;
   private readonly wet = new Wet();
+  /** How wet the rain has made the ground, and what the island's big sheet was last told of it. */
+  private readonly wetness = new Wetness();
+  private farWet = -1;
+  /** “What’s slow?” is drawing without it for a moment. */
+  private dull = false;
   private readonly inWeb: InWeb | null;
   /** Guardians and nestmates in one, those who come to help, and the animals that stray in. */
   private readonly folk: Folk | null;
@@ -464,6 +471,8 @@ export class World {
   private readonly sharper = new Sharper();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
   private readonly view = new View();
+  /** The same view and, while the sea mirrors the land, what the eye's twin under the water sees as well: for the island and its plants, which are what is mirrored. */
+  private readonly wide = new View();
   /** Where on the island that was taken from. The view itself knows it only from the drawing origin, and that may have moved since. */
   private viewed: WorldPoint = worldPoint(0, 0);
   private readonly sight = new InSight();
@@ -559,8 +568,9 @@ export class World {
     this.scene.fog = island.fog;
     this.scene.add(island.group);
     this.detail = new GroundDetail({
-      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), look, pictures: pictures.uniforms, sun: island.sun,
+      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), look, pictures: pictures.uniforms, sun: island.sun, sea: island.swell,
     });
+    shineUniforms.uShineSky.value = island.mirror.texture;
     this.setGraphics(mine.now);
     this.scene.add(this.detail.group);
     this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now, at: options.link.spawn, closed: this.closed });
@@ -846,14 +856,14 @@ export class World {
   }
 
   /** What of the settings is not the island's own to see to. */
-  private setGraphics({ view, foliage, shadows, water, groundShader, ...reach }: MySettings): void {
+  private setGraphics({ view, foliage, shadows, water, reflections, groundShader, ...reach }: MySettings): void {
     reachUniforms(reachesOf(reach), this.pictures.uniforms);
     this.paintWay(groundShader);
     // What the painted ground takes on the chip is given back where it isn't used.
     if (groundShader !== 'new') this.detail.paint.sheets.letGo();
     this.detail.setFoliage(foliage);
     this.detail.setShadow(SHADOWS[shadows].near);
-    const wanted = [view, foliage, shadows, water, groundShader].join(' ');
+    const wanted = [view, foliage, shadows, water, reflections, groundShader].join(' ');
     // Before the first picture all of it is still to come.
     if (wanted !== this.builtFor && this.drawn > 1) {
       this.outdated = true;
@@ -1038,6 +1048,7 @@ export class World {
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
+    this.wets(hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
     this.camera.follow(shot, length, inTheWay, 0, lay);
     this.detail.update(body.at, body.height, dt, length);
@@ -1737,6 +1748,15 @@ export class World {
     return on === null ? null : middleOf(on.batch, on.i, body.at);
   }
 
+  /** How wet things are just now, and whether that shows: for every shader that shines (`ground/shine.ts`) and for the island's big sheet. */
+  private wets(hour: number, dt: number): void {
+    const { island } = this, wetShine = this.mine.now.wetShine && !this.dull, rain = this.wetness.update(island.weather.rainMmHr, dt);
+    setShine(wetShine, rain, this.wet.update(hour, island.weather));
+    // −1: switched off, and the sand by the sea is as dark as it always was.
+    const far = wetShine ? rain : -1;
+    if (far !== this.farWet) island.rained(Math.max(0, this.farWet = far), wetShine ? WET.deepens : 1);
+  }
+
   render(): void {
     // Behind the big map there is nothing to see, and the phone has all of itself for that.
     if (this.seen && this.hud.covers) {
@@ -1749,7 +1769,10 @@ export class World {
     this.drawn += 1;
     this.look();
     this.detail.paintAhead(this.options.gl, this.passes.near.position);
-    this.passes.render(this.scene, this.island.background, apart ? this.partOf : null);
+    // The sky that wet things show, every few seconds, and where the sea's edge is in this picture.
+    if (this.mine.now.wetShine) this.island.mirror.ahead(this.options.gl);
+    this.detail.paint.seaNow();
+    this.passes.render(this.scene, this.island.background, apart ? this.partOf : null, this.mirrors);
     if (apart) this.recorder.drawn(this.passes.triangles.parts);
     this.copy.stale();
     const { island } = this;
@@ -1861,7 +1884,14 @@ export class World {
       { label: 'Pebbles, twigs and seeds', without: gone(parts.things, parts.moved) },
       { label: 'Plants and trees', without: gone(island.objects.group) },
       { label: 'The rest of the island', without: gone(island.terrain.group) },
-      { label: 'The sea', without: gone(island.ocean.group) },
+      // Asked for when it is left out: turning the reflections off and on, below, makes the sea anew.
+      { label: 'The sea', without: () => gone(island.ocean.group)() },
+      // What the sea mirrors (Settings → Water → Reflections): the island drawn once more for it, and all of it against the plain sheen.
+      ...(now.reflections !== 'land' || this.under ? [] : [{ label: 'The land in the sea’s mirror', without: () => island.withoutLandMirror(gl) }]),
+      ...(now.reflections === 'off' || this.under ? [] : [{ label: 'With the sea’s reflections off', swap: true, without: () => {
+        island.setGraphics({ ...now, reflections: 'off' });
+        return () => island.setGraphics(now);
+      } }]),
       { label: 'The sky', without: gone(island.dome) },
       { label: 'Dew and honeydew', without: gone(this.forage.group) },
       ...(this.insects === null ? [] : [{ label: 'Wild insects', without: gone(this.insects.group) }]),
@@ -1877,6 +1907,15 @@ export class World {
         hud.element.classList.add('is-testing');
         return () => hud.element.classList.remove('is-testing');
       } },
+      ...(now.wetShine ? [{ label: 'Wet and shiny', without: () => {
+        const was = shineUniforms.uWetShine.value.clone();
+        this.dull = true;
+        shineUniforms.uWetShine.value.set(0, 0, 0, 0);
+        return () => {
+          this.dull = false;
+          shineUniforms.uWetShine.value.copy(was);
+        };
+      } }] : []),
       { label: 'Drawing the shadows', without: () => {
         passes.shades = false;
         return () => { passes.shades = !this.under; };
@@ -2023,9 +2062,18 @@ export class World {
       grabs: aims.things ? this.loads.lit : null, tastes: tastes === null ? null : { offer: tastes, title: nameOfFood(tastes.food, tastes.name), touch: this.forage.touches },
     }), [...this.namesOf(near), ...(this.mine.now.animalWords && !this.under ? this.watch?.look(near, this.body) ?? [] : [])]);
     if (this.under) return;
-    island.terrain.look(view);
-    sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
+    const { wide } = this;
+    // Only while the land's picture is being drawn: far from the sea the twin sees nothing that anybody will.
+    wide.look(near, island.mirrored.land ? 0 : null, 1 + SEA_MIRROR.room);
+    island.terrain.look(wide);
+    sight.cut(island.objects.group, island.objects.work.refreshes, wide, detail.shades());
   }
+
+  /** What the sea mirrors, drawn before the picture is begun (`TwoPass.render`). */
+  private readonly mirrors = (): void => {
+    const { gl } = this.options;
+    this.island.drawMirrors(gl, this.scene, this.passes.far, this.drawn, gl.domElement.width, gl.domElement.height);
+  };
 
   /**
    * Everything she may come to see is got ready for her before she sees it: behind the loading screen, and again after she
@@ -2208,6 +2256,11 @@ export class World {
 
   dispose(): void {
     document.removeEventListener('visibilitychange', this.onAway);
+    // The sky's small picture goes with the island: whatever is drawn after this world, the menu's ant for one, has nothing to mirror.
+    if (shineUniforms.uShineSky.value === this.island.mirror.texture) {
+      setShine(false, 0, 0);
+      shineUniforms.uShineSky.value = null;
+    }
     document.removeEventListener('visibilitychange', this.putAway);
     window.removeEventListener('pagehide', this.putAway);
     this.discovery.save();

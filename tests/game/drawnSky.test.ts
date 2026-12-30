@@ -8,6 +8,7 @@ import { SkyView, sunVector } from '../../src/engine/sky/SkyView';
 import { skyLook } from '../../src/engine/sky/skyLook';
 import type { SunPosition } from '../../src/engine/world/weather/solar';
 import { FAIR, type WeatherNow } from '../../src/engine/world/weather/weather';
+import { FROM_FLAT_SKY_GLSL } from '../../src/engine/sky/flatSky';
 import { cloudsFor, DrawnSky, stormOf } from '../../src/game/world/drawnSky';
 
 const DEG = Math.PI / 180;
@@ -80,5 +81,21 @@ describe('the drawn sky', () => {
     view.dispose();
     own.dispose();
     expect(own.mesh.parent).toBeNull();
+  });
+  it('is painted flat for water to mirror by the same shader and the very same numbers', () => {
+    const sky = new DrawnSky(), mesh = sky.mesh as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    expect(sky.flat.fragmentShader).toBe(mesh.material.fragmentShader);
+    expect(sky.flat.uniforms).toBe(mesh.material.uniforms);
+    expect(sky.flat.uniforms).toBe(sky.uniforms);
+    // Only the flat one is told so, and looks its way up from a place in the picture.
+    expect([sky.flat.defines?.FLAT, mesh.material.defines?.FLAT]).toEqual(['', undefined]);
+    expect(sky.flat.fragmentShader).toContain(FROM_FLAT_SKY_GLSL);
+    expect(sky.flat.fragmentShader).toContain('vec3 d = fromFlatSky(vUv);');
+    // Stars are finer than its dots: they are left to the dome.
+    const stars = sky.flat.fragmentShader.indexOf('if (uStars * uWhole > 0.01'), guard = sky.flat.fragmentShader.lastIndexOf('#ifndef FLAT', stars);
+    expect(guard).toBeGreaterThan(0);
+    expect(sky.flat.fragmentShader.slice(guard, stars)).not.toContain('#endif');
+    expect([sky.flat.fog, sky.flat.toneMapped, sky.flat.depthTest]).toEqual([false, false, false]);
+    sky.dispose();
   });
 });

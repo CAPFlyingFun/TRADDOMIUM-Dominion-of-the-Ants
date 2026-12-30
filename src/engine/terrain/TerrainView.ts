@@ -288,6 +288,9 @@ export const RAIN_WET_MAX = 0.7;
  */
 export const WET_DARKEN = Object.freeze({ r: 0.62, g: 0.66, b: 0.72 });
 
+/** What rain does to it: as dark, and no cooler, or brown soil turns purple in every shower. */
+export const RAIN_DARKEN = Object.freeze({ r: 0.56, g: 0.53, b: 0.5 });
+
 /**
  * The wet highlight's Blinn-Phong exponent. GAME TUNING: 48 is a tight
  * glint, the kind a wet beach throws at a low sun, rather than the broad
@@ -329,6 +332,7 @@ export const WET_FRAGMENT_PARS = [
   'uniform float uWetTop;',
   'uniform float uWetFade;',
   'uniform float uRainWet;',
+  'uniform float uWetDeep;',
   'varying float vWorldY;',
 ].join('\n');
 
@@ -343,7 +347,7 @@ export const WET_ALBEDO = [
   '\t// WET GROUND — see terrain/TerrainView.ts. A lens on the colour; no height is read or written.',
   `\tfloat shore = 1.0 - smoothstep(uWetTop, uWetTop + max(uWetFade, ${MIN_WET_FADE.toFixed(1)}), vWorldY);`,
   `\tfloat wet = max(shore, uRainWet * ${RAIN_WET_MAX.toFixed(1)});`,
-  `\tdiffuseColor.rgb *= mix(vec3(1.0), vec3(${WET_DARKEN.r.toFixed(2)}, ${WET_DARKEN.g.toFixed(2)}, ${WET_DARKEN.b.toFixed(2)}), wet);`,
+  `\tdiffuseColor.rgb *= mix(mix(vec3(1.0), vec3(${RAIN_DARKEN.r.toFixed(2)}, ${RAIN_DARKEN.g.toFixed(2)}, ${RAIN_DARKEN.b.toFixed(2)}), uRainWet * ${RAIN_WET_MAX.toFixed(1)}), vec3(${WET_DARKEN.r.toFixed(2)}, ${WET_DARKEN.g.toFixed(2)}, ${WET_DARKEN.b.toFixed(2)}) * uWetDeep, shore);`,
 ].join('\n');
 
 /**
@@ -451,6 +455,7 @@ export class TerrainView {
   private readonly uWetTop = { value: SEA_LEVEL };
   private readonly uWetFade = { value: 0 };
   private readonly uRainWet = { value: 0 };
+  private readonly uWetDeep = { value: 1 };
 
   constructor(options: TerrainViewOptions) {
     this.field = options.field;
@@ -474,11 +479,12 @@ export class TerrainView {
     // otherwise be handed this shader, or this one handed the plain one
     // (`sea/waterLook.ts` lost its waves to exactly that). The key names
     // the patch and its version.
-    this.material.customProgramCacheKey = () => `terrain:wetness:2:soil:1:${options.look?.key ?? ''}`;
+    this.material.customProgramCacheKey = () => `terrain:wetness:3:soil:1:${options.look?.key ?? ''}`;
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.uWetTop = this.uWetTop;
       shader.uniforms.uWetFade = this.uWetFade;
       shader.uniforms.uRainWet = this.uRainWet;
+      shader.uniforms.uWetDeep = this.uWetDeep;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${WET_VERTEX_PARS}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WET_VERTEX}`);
@@ -663,11 +669,12 @@ export class TerrainView {
    * past 1 would darken past the colour it was aiming at.
    */
   setWetness(signals: WetnessSignals): void {
-    const { shoreTop, shoreFade, rain } = signals;
+    const { shoreTop, shoreFade, rain, deepens = 1 } = signals;
     if (!Number.isFinite(shoreTop) || !Number.isFinite(shoreFade) || !Number.isFinite(rain)) return;
     this.uWetTop.value = shoreTop;
     this.uWetFade.value = shoreFade;
     this.uRainWet.value = rain < 0 ? 0 : rain > 1 ? 1 : rain;
+    this.uWetDeep.value = deepens;
   }
 
   /** Called after the soil view publishes complete column meshes. */

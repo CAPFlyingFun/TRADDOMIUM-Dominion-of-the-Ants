@@ -7,7 +7,7 @@
  * All pages but the world's are what this player set for herself (`mine.ts`):
  * kept on her phone, and nobody else's business.
  */
-import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
+import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, REFLECTION_WORDS, REFLECTIONS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type Reflections, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
 import { CANDIDATES, CHAT_NOTICES, type ChatNotice, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
@@ -88,10 +88,10 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
-  graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts', 'film', 'filmStrength', 'shafts'],
+  graphics: ['textures', 'depth', 'wetShine', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts', 'film', 'filmStrength', 'shafts'],
   detail: ['textureReach', 'materialReach', 'ownReach'],
   tune: ['holdFps', 'autoLocks'],
-  water: ['water'],
+  water: ['water', 'reflections'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   sound: ['ambience', 'effects', 'footsteps', 'othersNear'],
   aim: [...CROSS_IDS, ...GLOW_IDS],
@@ -258,6 +258,7 @@ export class SettingsScreen {
     const textures = add(new Choices<TextureChoice>('Textures', TEXTURE_CHOICES, (id) => mine.change({ textures: id })));
     textures.announce();
     const depth = add(new Switch('Depth maps', (on) => mine.change({ depth: on }), 'Bumps that stand up and catch the light close to you.'));
+    const wet = add(new Switch('Wet and shiny', (on) => mine.change({ wetShine: on }), 'Wet sand by the sea and wet ground in the rain. Sun and sky on shells, dew, wet pebbles and leaves.'));
     const shadows = add(new Choices<ShadowChoice>('Shadows', SHADOW_CHOICES, (id) => mine.change({ shadows: id }), 'Low is trees and bushes only. Off leaves a soft spot under you.'));
     const foliage = add(new Choices<Level>('Foliage', LEVELS, (id) => mine.change({ foliage: id }), 'How much grass, how many bushes, trees and tiny pebbles are farther off.'));
     const view = add(new Choices<Level>('View distance', LEVELS, (id) => mine.change({ view: id }), 'How far off plants, trees and rocks are drawn.'));
@@ -290,6 +291,7 @@ export class SettingsScreen {
       max.show(s.maxFps);
       textures.show(s.textures);
       depth.show(s.depth);
+      wet.show(s.wetShine);
       shadows.show(s.shadows);
       foliage.show(s.foliage);
       view.show(s.view);
@@ -359,10 +361,13 @@ export class SettingsScreen {
 
   private buildWater(into: HTMLElement): void {
     const water = new Choices<Level>('Water distance', LEVELS, (id) => this.options.mine.change({ water: id }));
-    into.append(water.element);
+    const reflections = new Choices<Reflections>('Reflections', REFLECTIONS, (id) => this.options.mine.change({ reflections: id }));
+    into.append(water.element, reflections.element);
     this.shows.push((s) => {
       water.show(s.water);
       water.say(`${waterWords(s.water)} Past that it is the sea’s colour and the sky in it.`);
+      reflections.show(s.reflections);
+      reflections.say(REFLECTION_WORDS[s.reflections]);
     });
   }
 

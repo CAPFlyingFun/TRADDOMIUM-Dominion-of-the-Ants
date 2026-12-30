@@ -60,7 +60,7 @@ import type { Heightfield } from '../world/heightfield';
 import { toLocal } from '../world/origin';
 import type { SeaSwell } from '../world/sea/swell';
 import type { SeaTextures } from './SeaTextures';
-import { makeWaterLook, type Seam, type SeaLevels, type WaterLook } from './waterLook';
+import { makeWaterLook, type Seam, type SeaLevels, type WaterLook, type WaterMirror } from './waterLook';
 import { DETAIL_TIERS, waveRadius, type DetailTier } from '../assets/detailQuality';
 
 /**
@@ -333,6 +333,8 @@ export interface OceanViewOptions {
   readonly levels?: SeaLevels;
   /** Where the near picture hands over to the far one, for a frame made of two (`waterLook.ts`). */
   readonly seam?: Seam;
+  /** What both sheets mirror (`waterLook.ts`). Without it they have the sheen alone. */
+  readonly mirror?: WaterMirror;
 }
 
 /**
@@ -372,6 +374,8 @@ export interface OceanCost {
   /** Vertices submitted a frame — the GPU's side of the same question. */
   readonly vertices: number;
 }
+
+const ball = new THREE.Sphere(), centre3 = new THREE.Vector3();
 
 /** Wall clock. One clock for both call sites, named once so it stays that way. */
 const now = (): number => performance.now();
@@ -443,6 +447,7 @@ export class OceanView {
       shore: true,
       levels: options.levels,
       seam: options.seam,
+      mirror: options.mirror,
       midAt: 700,
       deepAt: 2_600,
       texAmp: 0.4,
@@ -552,6 +557,19 @@ export class OceanView {
       p.mesh.visible = p.wet && off < this.nearReach;
       p.mesh.renderOrder = 2 + Math.min(0.9, Math.hypot((p.c0 + p.c1) / 2 - x, (p.r0 + p.r1) / 2 - z) / (2 * n));
     }
+  }
+
+  /** Whether any of the sea may be in a picture taken through these six planes. For whoever draws something only the sea shows, such as what it mirrors. */
+  seenIn(frustum: THREE.Frustum): boolean {
+    for (const sheet of [this.near, this.far]) {
+      const { x, y, z } = sheet.place.position;
+      for (const { mesh } of sheet.parts) {
+        if (!mesh.visible) continue;
+        const { center, radius } = mesh.geometry.boundingSphere as THREE.Sphere;
+        if (frustum.intersectsSphere(ball.set(centre3.set(center.x + x, center.y + y, center.z + z), radius))) return true;
+      }
+    }
+    return false;
   }
 
   /**
