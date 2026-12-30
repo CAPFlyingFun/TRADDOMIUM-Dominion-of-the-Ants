@@ -1,0 +1,34 @@
+{
+  "says": "What she collects, and what the animals that are hers carry (src/game/bag/). Joshua, December 30: real weights, and a limit of its own, apart from what she carries in her jaws. How much an ant bears is a stat (pack in ants.json and growth.json)",
+  "most": [40, "things in one bag, however light they are"],
+  "stored": [200, "things in the store of one nest"],
+  "bulky": [1.2, "times as long as she is. Whatever is longer than this she can only carry in her jaws"],
+  "reach": [12, "cm. So near to one of hers she gives it something and takes it back"],
+  "near": [60, "cm from the middle of her nest. No farther than that she gets at what is stored there"],
+  "drops": [1.2, "cm. So far round her what was in a bag lies when all of it falls out"],
+  "eats": [0.55, "One that carries its own food eats when it is no fuller than this, 0 starving .. 1 full"],
+  "pack": [2, "times what an animal lifts it has room for in its inventory, before any points"],
+  "creatures": {
+    "says": "How many times its own weight each of them lifts. An ant bears some twenty times hers. A species left out carries nothing",
+    "jumping-spider": 1.5,
+    "wolf-spider": 2,
+    "cane-spider": 1.5,
+    "ant-mimic": 1,
+    "black-widow": 1,
+    "orb-weaver": 1,
+    "cellar-spider": 0.4,
+    "grass-spider": 1.5,
+    "stag-beetle": 2.5,
+    "housefly": 0.25
+  },
+  "far": {
+    "says": "The bell: her food or her water is low and the nearest she could get at is a long way off",
+    "below": [0.3, "of a full stomach, with what she has in her reserve"],
+    "again": [0.4, "and with so much it may ring once more"],
+    "walk": [45, "s. It is a long way when it takes her longer than this"],
+    "left": [0.25, "or longer than this share of the time she has left"],
+    "round": [1.25, "times as far as straight across. Nobody walks as straight as that"],
+    "shows": [9, "s it is on the screen"],
+    "rests": [150, "s until it rings again for the same"]
+  }
+}

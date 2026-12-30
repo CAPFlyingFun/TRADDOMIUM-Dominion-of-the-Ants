@@ -10,6 +10,7 @@
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
+import { mgOf } from '../bag/bag';
 import { ANT_KINDS, canFly } from '../ants/kinds';
 import type { WorldLink } from '../net/link';
 import { FOODS, type FoodId } from '../forage/foods';
@@ -69,6 +70,7 @@ export class MyLife {
   private died = false;
   /** The animal that has done it, by its seat, or ''. */
   private by = '';
+  private bag: unknown;
   /** How many of her first times she has heard of. */
   private firsts = 0;
   private readonly offs: (() => void)[] = [];
@@ -81,6 +83,7 @@ export class MyLife {
     body.growth = link.life.growth;
     body.speciesId = link.life.speciesId;
     body.points = link.life.points;
+    body.bag = mgOf(link.life.bag);
     this.schooled = isIn(link.profile);
     this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;
@@ -166,6 +169,10 @@ export class MyLife {
     const { life } = this.link, { body } = this, dead = isDead(life);
     this.link.rest(resting);
     body.points = life.points;
+    if (life.bag !== this.bag) {
+      this.bag = life.bag;
+      body.bag = mgOf(life.bag);
+    }
     const gap = life.growth - body.growth;
     if (Math.abs(gap) <= ROUNDING) {
       if (gap > 0) body.growth = life.growth;

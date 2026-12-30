@@ -11,6 +11,8 @@ import type { FoeNow } from '../fight/Fight';
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { mostFor } from '../carry/weight';
+import type { Bears } from '../aim/words';
+import type { BagOptions } from './BagPage';
 import type { CallNow } from '../colony/contract';
 import type { AntDetail } from '../graphics';
 import { ANT_KINDS, canFly } from '../ants/kinds';
@@ -108,6 +110,8 @@ export interface HudFrame {
   readonly school?: SchoolNow | null;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
   readonly foe?: FoeNow | null;
+  /** What she has in her jaws and in her inventory just now, and what that has room for, mg. */
+  readonly bears?: Bears;
   /** What there is to call her nestmates about, or '', and what has come of a call. Left out: there is nobody to call. */
   readonly call?: { readonly about: string; readonly now: CallNow } | null;
   /** What each of her guardians is at, a line for each, when she wants to be told (Settings → DEV). */
@@ -151,6 +155,8 @@ export interface HudOptions {
   /** What she can do and has equipped. Left out: there is no page for it. */
   readonly loadout?: LoadoutOptions;
   /** Her numbers and the points she can spend. Left out: there is no page for them. */
+  /** What she has collected (`bag/`). Left out: no page for it. */
+  readonly bag?: BagOptions;
   readonly stats?: StatsOptions;
   /** What her maps are drawn from. Left out: she has none. */
   readonly maps?: Maps;
@@ -376,7 +382,7 @@ export class Hud {
     this.test = new Line(find('test'));
     this.guards = new Line(find('guards'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, stats: options.stats, updates: options.updates, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, stats: options.stats, bag: options.bag, updates: options.updates, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -568,7 +574,7 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null);
+    this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null, f.bears);
     this.needs.show(f.life, body);
     this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
     this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element, cockpit.web);
@@ -631,6 +637,10 @@ export class Hud {
     if (cockpit.asks !== null) {
       this.asked(cockpit.asks === 'map');
       cockpit.asks = null;
+    }
+    if (cockpit.wantsBag) {
+      cockpit.wantsBag = false;
+      if (this.options.bag !== undefined) this.panel.open('bag');
     }
     if (cockpit.wantsAway) {
       cockpit.wantsAway = false;

@@ -28,6 +28,10 @@ export interface AntBody {
   growth: number;
   /** What she has put her points into: the very list her life has, never a copy of it. Left out: nothing. */
   points?: Points;
+  /** What is in her bag, mg (`bag/`). Left out: nothing. */
+  bag?: number;
+  /** How much of all she could have on her she has, 0..1 (`burdenOf` in `carry/weight.ts`). Left out: nothing. */
+  burden?: number;
   /** So many times as fast as by herself: she keeps up with somebody (`kinds.ts`). Left out: just as fast. */
   quick?: number;
   at: WorldPoint;

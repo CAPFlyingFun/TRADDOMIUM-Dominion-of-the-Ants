@@ -29,12 +29,23 @@ import { tire } from '../ants/stamina';
 import { Highlight } from '../aim/Highlight';
 import { Loads } from '../carry/Loads';
 import type { Gauge } from '../carry/team';
-import { mostFor } from '../carry/weight';
+import { burdenOf, mostFor, packFor } from '../carry/weight';
 import { Colony } from '../colony/Colony';
 import { COLONY, isMate, QUIET, type CallNow } from '../colony/contract';
 import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { Companions } from '../companions/Companions';
+import { BAG, bearsOf } from '../bag/bag';
+import { LOOK } from '../ground/things';
+import { likesMeat, TORPOR } from '../knock/numbers';
+import { sumOf } from '../life/points';
+import { HARVEST } from '../settings';
+import type { Gift } from '../tame/contract';
+import { FarOff } from '../guide/FarOff';
+import type { BagDoes, BagNow, BagOther } from '../controls/BagPage';
+import { siteOf } from '../nest/catalog';
+import { inCrop } from '../life/crop';
+import { isUp } from '../tame/own';
 import { AnimalWatch, type AnimalTag } from '../dev/AnimalWatch';
 import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
@@ -122,7 +133,7 @@ import type { Profile } from '../quest/profile';
 import type { Journal, QuestRow } from '../quest/view';
 import type { SchoolNow } from '../controls/SchoolCard';
 import { asks, hasCome, isThrough as hasLearnedAll, NEAR } from '../quest/quests';
-import { isIn, isVisiting, type SchoolWay } from '../school/contract';
+import { isIn, isSchool, isVisiting, type SchoolWay } from '../school/contract';
 import { Legs } from '../school/Legs';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
@@ -449,6 +460,8 @@ export class World {
   private readonly watch: AnimalWatch | null;
   /** The names over other players, and where those are whom she has marked. */
   private readonly names = new Names(() => this.surface);
+  /** Says when food or water is low and far away. */
+  private readonly farOff = new FarOff();
   private readonly whereabouts: Whereabouts;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
@@ -731,7 +744,7 @@ export class World {
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, companions: this.companions, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.feeding = new Feeding({ link, eaters: this.eaters, alive: () => this.pointer.alive(), loads: this.loads, fight: () => this.fight, still: this.still, won: (it) => this.hud.trusted(it) });
     const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
-    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, tells: (name) => this.perils?.beasts.tells(name) ?? null, meat: () => this.feeding.inJaws?.of ?? null, web: (name) => this.webFacts(name) });
+    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, tells: (name) => this.perils?.beasts.tells(name) ?? null, meat: (species) => this.feeding.meatFor(species)?.of ?? null, web: (name) => this.webFacts(name) });
     this.sensing = new Sensing({
       link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
       lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
@@ -818,6 +831,7 @@ export class World {
       noTravel: this.noTravel,
       onSchool: (way) => this.goSchool(way),
       loadout: { her: () => this.her, world: () => link.settings.now, whyKept: this.whyKept, onEquip: (id, on) => link.ask({ ask: 'equip', id, on }) },
+      bag: { now: () => this.bagNow(), on: (what) => this.bagDoes(what) },
       stats: { life: () => link.life, world: () => link.settings.now, learning: () => !hasCome(link.profile, 'spend'), onSpend: (on) => link.ask({ ask: 'spend', on }), onReset: () => link.ask({ ask: 'respec' }) },
       maps: this.maps,
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
@@ -1018,6 +1032,9 @@ export class World {
     if (input.fly && !down) this.say(this.life.noWings);
     // An aphid of hers right at her mouth comes before whatever else lies there.
     if (input.grab && !down && !(this.ownAtHand !== null && this.companions?.press() === true)) this.say(this.loads.press(settings));
+    if (cockpit.collect && !down) this.say(this.loads.collect(settings));
+    cockpit.collect = false;
+    body.burden = burdenOf(this.loads.heavy, body, settings);
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
     const { bound } = this.loads;
     if (bound && (input.fly || input.jump || input.rest)) this.say('Let go of it first');
@@ -1124,6 +1141,8 @@ export class World {
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
     this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = own === null ? this.loads.state : own === this.companions?.carries ? 'full' : 'ready';
+    cockpit.hasBag = !isIn(link.profile);
+    cockpit.collects = own === null && !down && !isIn(link.profile) && this.loads.collects(settings);
     cockpit.cuts = this.loads.cuts;
     cockpit.stores = this.loads.stores;
     cockpit.grabs = this.loads.offers;
@@ -1152,6 +1171,8 @@ export class World {
     }
 
     this.followMarks(dt);
+    if (!down && !cockpit.testing && !cockpit.panelOpen && this.life.journey === null && !isIn(link.profile) && this.fight?.busy !== true)
+      this.say(this.farOff.update(link.life, allowedSpeed(body, levelOf(this.mine.now.pace), body.spent, settings) * this.loads.speed(settings), dt, (bar) => this.guide.nearestFor(body, bar, settings)), BAG.far.shows * 1000);
     this.maps.update({ body, looks: cockpit.bearing, aims, needs: link.life, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
     const online = link.status.state === 'online', ways = this.closed !== null ? null : this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down && !isHeld;
@@ -1165,7 +1186,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
-      arrived: this.arrived, prey: this.preyFar(dt), journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), worldMs: link.worldMs(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? [...this.guards.lines, ...(this.companions?.lines ?? NO_WORDS)] : NO_WORDS, ways, journey: this.life.journey,
+      arrived: this.arrived, prey: this.preyFar(dt), journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), worldMs: link.worldMs(), bears: { jaws: this.loads.heavy, bag: body.bag ?? 0, pack: packFor(body, settings) }, foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? [...this.guards.lines, ...(this.companions?.lines ?? NO_WORDS)] : NO_WORDS, ways, journey: this.life.journey,
     });
     this.takeUp(dt);
   }
@@ -1420,6 +1441,59 @@ export class World {
     };
   }
 
+  // ---- Her bag (`bag/`) --------------------------------------------------------------------------------
+
+  /** What stands on its page: what she has, and who is near enough to give something to. Null: she has none where she is. */
+  private bagNow(): BagNow | null {
+    const { body, loads, options: { link } } = this, { life } = link, settings = link.settings.now;
+    if (this.life.down || isIn(link.profile)) return null;
+    const others: BagOther[] = [], farTo = (at: WorldPoint, height: number): number => Math.hypot(at.wx - body.at.wx, height - body.height, at.wz - body.at.wz);
+    const near = (this.companions?.here ?? []).map((c) => ({ c, far: farTo(c.at, c.height) })).filter(({ far }) => far <= BAG.reach).sort((a, b) => a.far - b.far);
+    for (const { c: { r } } of near) others.push({ id: r.id, title: r.name, sort: 'creature', bag: r.bag ?? [], most: bearsOf(r, sumOf(r.points.wild, r.points.bonus, r.points.earned)), why: isUp(r) ? '' : 'It can’t take anything just now', own: r });
+    // One that sleeps and that she may feed: what lies before it is its bag, and nothing is taken back.
+    for (const name of link.drowsy.names()) {
+      const now = link.drowsy.of(name, link.worldMs(), settings), spot = now?.d.spot, attempt = now?.d.attempt;
+      if (now?.asleep !== true || attempt === undefined || spot === undefined || farTo(worldPoint(spot.x, spot.z), spot.y) > TORPOR.food.reach) continue;
+      others.unshift({
+        id: name, title: calledOf(now.who), sort: 'sleeper', most: 0, why: '',
+        bag: attempt.bag.flatMap(({ of, many }, i) => Array.from({ length: many }, (_, k) => ({ name: `${i} ${k}`, mg: TORPOR.food.portion / HARVEST.perMg, look: LOOK.meat, piece: { of, mg: 1, worth: TORPOR.food.portion } }))),
+        says: `Taming ${Math.floor(100 * Math.min(1, attempt.trust / needOf(now.who.species, now.who.level)))}% · effectiveness ${Math.floor(100 * attempt.well)}% · likes ${likesMeat(now.who.species).toLowerCase()}`,
+      });
+    }
+    const on = cockpit.sees.on, home = life.home, site = home === null ? null : siteOf(home);
+    const ant = on !== null && on.sort === 'ant' && Math.hypot(on.at.x - body.at.wx, on.at.y - body.height, on.at.z - body.at.wz) <= BAG.reach ? on : null;
+    if (ant !== null) others.push({ id: ant.name, title: ant.title.split(' · ')[0], sort: 'ant', bag: [], most: 0, why: '' });
+    if (home !== null && site !== null && !isSchool(home) && Math.hypot(site.at.wx - body.at.wx, site.at.wz - body.at.wz) <= BAG.near) others.push({ id: home, title: 'Colony storage', sort: 'store', says: `Colony food ${Math.floor(link.stock.left(home, link.worldMs()))}`, bag: link.stores.get(home) ?? [], most: Infinity, why: '' });
+    const jaws = loads.inJaws, piece = jaws === null ? undefined : link.things.get(jaws.name)?.piece;
+    return { bag: life.bag ?? [], jaws: jaws === null ? null : { ...jaws, ...(piece === undefined ? {} : { piece }) }, most: packFor(body, settings), lifts: mostFor(body, settings), food: inCrop(life, 'honeydew'), water: inCrop(life, 'water'), others };
+  }
+
+  private bagDoes(what: BagDoes): void {
+    const { loads, options: { link } } = this, { inJaws } = loads;
+    switch (what.does) {
+      case 'collect': return this.say(loads.collect(link.settings.now));
+      case 'lays':
+        if (inJaws !== null && sortOf(what.with) === 'insect') return this.lays(what.with, [inJaws.name]);
+        if (inJaws !== null) link.ask({ ask: 'bag', does: 'lays', thing: inJaws.name, mg: inJaws.mg, look: inJaws.look, with: what.with });
+        return;
+      case 'drop': return link.ask({ ask: 'bag', does: 'out', names: what.names, at: loads.beforeHer, ...(what.with === undefined ? {} : { with: what.with }) });
+      case 'share':
+        if (sortOf(what.with) !== 'insect') return link.ask({ ask: 'share', what: what.what, to: what.with });
+        return this.lays(what.with, [DROP]);
+      case 'train': return link.ask({ ask: 'train', who: what.with, on: { [what.stat]: 1 } });
+      case 'gives':
+        if (sortOf(what.with) === 'insect') return this.lays(what.with, what.names);
+        return link.ask({ ask: 'bag', does: 'gives', names: what.names, with: what.with });
+      default: link.ask({ ask: 'bag', does: what.does, names: what.names, with: what.with });
+    }
+  }
+
+  /** Before one that sleeps she lays these, one after another. */
+  private lays(who: string, gives: readonly Gift[]): void {
+    const { link } = this.options, d = link.drowsy.written(who);
+    if (d !== null) for (const one of gives) link.ask({ ask: 'knock', who, generation: d.generation, does: 'food', gives: one });
+  }
+
   /** Over those that sleep near her, that they do. Not over the one whose card is open, nor the one the crosshair is on: there it stands already. */
   private sleepers(camera: THREE.PerspectiveCamera): readonly AnimalTag[] {
     const { link } = this.options, high = 2 * Math.tan((camera.fov * Math.PI) / 360), out: AnimalTag[] = [];
@@ -1443,7 +1517,7 @@ export class World {
     looks.does = null;
     if (does !== null && now?.asleep === true) {
       const { name, generation } = now.d;
-      link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.inJaws?.of === undefined ? DROP : this.feeding.inJaws.name });
+      link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.meatFor(now.who.species)?.name ?? DROP });
     }
     if (link.drowsy.size === 0) {
       this.ate.clear();

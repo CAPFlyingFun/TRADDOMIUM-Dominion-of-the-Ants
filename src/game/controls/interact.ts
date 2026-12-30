@@ -8,6 +8,7 @@
  *   WITH AN ANIMAL before her it is her attack, whatever else lies about: no seed ever comes between her and that. Food stays on the pill, and while she hangs on to one, letting go.
  *   UP IN THE AIR it lands her.
  *   WITH SOMETHING IN HER JAWS it puts that down, in the food store it hands it in.
+ *   COLLECT stands beside Carry and beside Drop: into her bag with it instead (`bag/`), where there is nothing better for the pill.
  *   ELSE food and water come first, for those are held, and what she could pick up or cut off comes second.
  *   WITH NOTHING THERE it is her attack.
  * What would come to nothing gives way to what wouldn't, and stands there only alone, dimmed: a tap on it then says why.
@@ -20,7 +21,7 @@
 import type { Repose } from '../ants/repose';
 
 /** `strike`: her main attack, whichever she chose for it. `bite`: that and nothing else. */
-export type Verb = 'struggle' | 'feed' | 'stroke' | 'bite' | 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
+export type Verb = 'struggle' | 'feed' | 'stroke' | 'bite' | 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'collect' | 'deposit' | 'wake' | 'sleep';
 
 export interface Chance {
   readonly verb: Verb;
@@ -30,7 +31,7 @@ export interface Chance {
   readonly store: boolean;
 }
 
-export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ struggle: 'Struggle', feed: 'Feed', stroke: 'Stroke', bite: 'Bite', strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
+export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ struggle: 'Struggle', feed: 'Feed', stroke: 'Stroke', bite: 'Bite', strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Carry', collect: 'Collect', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
 
 export interface Before {
   readonly repose: Repose;
@@ -49,6 +50,8 @@ export interface Before {
   readonly grab: 'none' | 'ready' | 'heavy' | 'full';
   /** What there is to grab has to be cut off first. */
   readonly cuts: boolean;
+  /** It could go into her bag, whether it lies there or is in her jaws. */
+  readonly collects?: boolean;
   /** She stands where what she carries belongs. */
   readonly stores: boolean;
 }
@@ -59,10 +62,10 @@ export interface Lead {
 }
 
 const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
-const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release'), STRUGGLE = plain('struggle'), BITE = plain('bite'), DROP = plain('drop');
+const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release'), STRUGGLE = plain('struggle'), BITE = plain('bite'), DROP = plain('drop'), COLLECT = plain('collect');
 export const NOTHING: Lead = Object.freeze({ main: STRIKE, other: null });
 
-export function leadOf({ repose, caught, tends, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
+export function leadOf({ repose, caught, tends, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores, collects = false }: Before): Lead {
   if (caught) return { main: STRUGGLE, other: grab === 'full' ? DROP : BITE };
   if (repose !== 'up') return { main: plain('wake'), other: repose === 'rest' ? SLEEP : null };
   const food: Chance | null = eat === null ? null : { verb: eat, dim: eatDim, store: eatStore }, load = grab === 'none' ? null : grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy');
@@ -70,7 +73,7 @@ export function leadOf({ repose, caught, tends, foe, holds, flying, eat, eatDim,
   if (tends !== null && !holds && (foe || !tends.dim || real.length === 0)) return { main: plain(tends.verb, tends.dim), other: foe ? BITE : real[0] ?? null };
   if (foe || holds) return { main: STRIKE, other: holds ? RELEASE : grab === 'full' ? load : food !== null && !food.dim ? food : null };
   if (flying) return { main: plain('land'), other: real[0] ?? null };
-  return { main: real[0] ?? food ?? load ?? STRIKE, other: real[1] ?? null };
+  return { main: real[0] ?? food ?? load ?? STRIKE, other: real[1] ?? (collects && real.length === 1 && real[0] === load ? COLLECT : null) };
 }
 
 /** ms something to pick up has to have been there while she walks, or the button would flicker with every seed she passes. */

@@ -10,28 +10,40 @@
  * `data/ants.json`), so whatever she can lift she brings home sooner (Joshua and
  * ChatGPT, 2026-12-28; played out in `balance/studies/work.ts`).
  *
+ * HER INVENTORY (`bag/`) has a limit of its own, and she can have both full. What is in it slows her as well, less than what is in her jaws (`packed`), and both together
+ * make running cost more breath.
+ *
  * Pure.
  */
 import { ANT_KINDS, kindOf, type Ant } from '../ants/kinds';
 import { statOf } from '../life/stats';
 import { CARRY, type WorldSettings } from '../settings';
 
-/** The heaviest she can lift, mg. Strength goes by how thick a muscle is, so a bigger world ant's by the square of her size. */
+/** The heaviest she can lift in her jaws, mg. Strength goes by how thick a muscle is, so a bigger world ant's by the square of her size. */
 export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * statOf(ant, 'carry');
+/** And the most she can have in her inventory (`bag/`), mg. A stat of its own. */
+export const packFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * statOf(ant, 'pack');
+/** What is in it, mg. */
+const bagOf = (ant: Ant): number => (typeof ant === 'string' ? 0 : ant.bag ?? 0);
+const share = (mg: number, most: number): number => (mg <= 0 ? 0 : most > 0 ? Math.min(1, mg / most) : 1);
 
 /** The share of her speed she has left with it, on foot and on her wings. */
 export const speedWith = (mg: number, ant: Ant, settings: WorldSettings): number => speedOf(mg, [ant], settings);
 
 /** The same for as many as have hold of it. Each bears as large a part of it as she has of their strength, and is slowed by that as she would be alone. */
 export function speedOf(mg: number, ants: readonly Ant[], settings: WorldSettings): number {
-  let most = 0, felt = 0;
+  let most = 0, felt = 0, bags = 0;
   for (const ant of ants) {
-    const own = mostFor(ant, settings);
+    const own = mostFor(ant, settings), { hauls } = ANT_KINDS[kindOf(ant)];
     most += own;
-    felt += own * ANT_KINDS[kindOf(ant)].hauls;
+    felt += own * hauls;
+    bags += own * hauls * share(bagOf(ant), packFor(ant, settings));
   }
-  return most > 0 ? 1 - ((1 - CARRY.slowest) * Math.min(1, Math.max(0, mg / most)) * felt) / most : 1;
+  return most > 0 ? (1 - ((1 - CARRY.slowest) * share(mg, most) * felt) / most) * (1 - ((1 - CARRY.packed) * bags) / most) : 1;
 }
+
+/** Of all she could have on her, in her jaws and in her inventory, so much she has, 0..1: running costs her more breath by that (`ants/stamina.ts`). */
+export const burdenOf = (mg: number, ant: Ant, settings: WorldSettings): number => share(mg + bagOf(ant), mostFor(ant, settings) + packFor(ant, settings));
 
 /** So many ants like her have to have hold of it, who can lift `most`: 1, and she can by herself. */
 export const antsFor = (mg: number, most: number): number => (most > 0 ? Math.max(1, Math.ceil(mg / most)) : Infinity);

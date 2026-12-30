@@ -13,8 +13,8 @@ export const NEXT = { up: 'Rest', rest: 'Sleep', sleep: 'Get up' } as const;
 
 /** A slot has room for one short word. Left out: the ability's own name. */
 const SHORT: Partial<Record<AbilityId, string>> = { call: 'Help', sense: 'Sense' };
-const PICTURES: Partial<Record<SlotUse, string>> = { bite: ICONS.bite, grip: ICONS.grip, sting: ICONS.sting, call: ICONS.signal, sense: ICONS.sense, reserve: ICONS.crop, rest: ICONS.rest, travel: ICONS.travel };
-const DEEDS: Readonly<Record<DeedId, string>> = { reserve: 'Reserve', rest: 'Rest', travel: 'Travel' };
+const PICTURES: Partial<Record<SlotUse, string>> = { bite: ICONS.bite, grip: ICONS.grip, sting: ICONS.sting, call: ICONS.signal, sense: ICONS.sense, reserve: ICONS.crop, rest: ICONS.rest, travel: ICONS.travel, bag: ICONS.bag };
+const DEEDS: Readonly<Record<DeedId, string>> = { reserve: 'Reserve', rest: 'Rest', travel: 'Travel', bag: 'Items' };
 
 export const pictureOfUse = (use: SlotUse): string => PICTURES[use] ?? ICONS.hexagon;
 export const wordOfUse = (use: SlotUse): string => (isAbilityId(use) ? SHORT[use] ?? ABILITIES[use].name : DEEDS[use]);
@@ -45,6 +45,7 @@ export function nowOf(use: SlotUse): UseNow {
   const { abilities, signals, stamina, repose, reserve, travel, flying } = cockpit;
   if (use === 'rest') return repose === 'up' ? deed(NEXT.up, flying ? 'busy' : 'ready') : deed(NEXT[repose], 'active');
   if (use === 'travel') return deed(DEEDS.travel, travel ? 'ready' : 'far');
+  if (use === 'bag') return deed(DEEDS.bag, 'ready');
   if (use === 'reserve') return deed(DEEDS.reserve, reserve === null ? 'far' : 'ready');
   // Out in the world that button opens the wheel, and the call for help is on it (`orders/`). In the tutorial anthill it calls for help.
   if (use === 'call' && signals.isOn) return { ...deed('Signal', signals.isOpen ? 'active' : 'ready'), hot: abilities.now('call').shown && !signals.isOpen };

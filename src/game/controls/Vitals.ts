@@ -7,7 +7,7 @@
  */
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS, type AntKindId } from '../ants/kinds';
-import { limitWords } from '../aim/words';
+import { bearsWords, type Bears } from '../aim/words';
 import { stageOf } from '../life/growth';
 import { hexagon } from './icons';
 
@@ -45,9 +45,9 @@ export class Vitals {
     this.carry = element.querySelector('.vitals-carry') as HTMLElement;
   }
 
-  /** Once a frame. Writes to the page only what changed. `lifts`: how much she can lift by herself, mg, or null: she doesn't want to see it. */
-  show(body: AntBody, level = 1, lifts: number | null = null): void {
-    const limit = lifts === null ? '' : limitWords(lifts);
+  /** Once a frame. Writes to the page only what changed. `lifts`: how much she can lift by herself, mg, or null: she doesn't want to see it. `bears`: what she has in her jaws and in her bag, mg. */
+  show(body: AntBody, level = 1, lifts: number | null = null, bears?: Bears): void {
+    const limit = lifts === null ? '' : bearsWords(lifts, bears);
     if (limit !== this.limit) {
       this.carry.textContent = this.limit = limit;
       this.carry.hidden = limit === '';

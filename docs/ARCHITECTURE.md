@@ -610,7 +610,7 @@ How a body hangs, turns and rows with its legs is `webs/Dangling.ts`, and only h
 
 **One press is a meal.** With such an animal before her the big button says `Feed` or `Stroke`, and if it is one she could fight as well her bite goes to the small button beside it. An aphid on the other side of a leaf or a stem isn’t before her: that one she has to walk round to. She stops, though the thumb is still on the stick, goes the last bit to its mouth by herself, more slowly than what startles it, and keeps still while it eats: 2.5 seconds. Whoever pushes the stick anew goes. The ring round the button fills with the meal, and again until the animal wants more. With one that trusts her already the button stays, dimmed, even when she has nothing for it, so that her bite is never where her thumb has just fed it. The line under the crosshair says how far it trusts her, or, with nothing in her crop or her jaws that it likes, what that would be.
 
-**It is hers** when there is trust enough. Its seat in the wild is free, and it becomes a `Recruited` (`life/recruited.ts`): a number of its own that is never given again (`o:3`), a name that fits it, whom it belongs to, and **three sets of points that are never mixed**: what it had in the wild, what it got for being won over (`bonus.ts`: half its level at the best, times the share of meals that went well, dealt by its own lot, so that it is the same on every phone), and what it earns with her one day. A card says so, with `Keep` and `Change` (`controls/WonCard.ts`).
+**It is hers** when there is trust enough. Its seat in the wild is free, and it becomes a `Recruited` (`life/recruited.ts`): a number of its own that is never given again (`o:3`), a name that fits it, whom it belongs to, and **three sets of points that are never mixed**: what it had in the wild, what was dealt to it for being won over (only before v3.0.101), and what its player has spent on it. For being won over it gets levels, half its own at the best times the share of meals that went well, and each is a point to spend ([Inventories](#inventories)). A card says so, with `Keep` and `Change` (`controls/WonCard.ts`).
 
 **From then on** it gets hungry and mends like any other of its kind (`own.ts`), as long as its player is here. It starves to nothing, but not to death. Without any health left it lies there, and after five minutes it is back in her nest with a little of it. An aphid gives a mouthful of honeydew every ten minutes for being stroked. It hears the wheel like her guardians do (`Tamer.hearers`), and says itself why it can’t do something. How many come along at once and how many of those fight a world says (`companions`, `companionsFight`), how many one player may own `data/limits.json`. This phone walks them, and says where they are and what they have eaten by themselves (`Hers.tell`, `ask: 'walked'`).
 
@@ -757,7 +757,7 @@ Players can't hurt each other yet, and no animal attacks anybody. `Host.struck` 
 
 **The target** is what the crosshair is on ([What she looks at](#what-she-looks-at)). When the wheel opens it is locked, whatever she looks at meanwhile. For her signals a pebble or a twig is the ground it lies on (`forOrders`).
 
-**Carry** has a target of its own (`Signals.load`): what she has hold of, else what lies where the crosshair is, else what others hold up for her. The middle of the wheel names it, with its weight and how many ants it takes. If she only points at it they lift it and wait: “Move here” takes it there and “Gather” takes it home, if it is food (`Task.to`). How it is done is in [Grab, carry, drop](#grab-carry-drop).
+**Carry** has a target of its own (`Signals.load`): what she has hold of, else what lies where the crosshair is, else what others hold up for her. The middle of the wheel names it, with its weight and how many ants it takes. If she only points at it they lift it and wait: “Move here” takes it there and “Gather” takes it home, if it is food (`Task.to`). How it is done is in [Carry and drop](#carry-and-drop).
 
 **The wheel** (`controls/Wheel.ts`) opens with a tap and stays, or under a finger that slides to one of them and lets go. She walks and looks round meanwhile. What can't be said just now is dim and says why. `Signals.ts` holds all of it, in the cockpit, without a page.
 
@@ -839,7 +839,7 @@ After the pictures Joshua and ChatGPT made (Menu Shell v1). `ui/Menu.ts` is plai
 
 **Behind the loading screen** everything is made ready: her portrait, the ground, the plants round her, every shader. Until `World.begin` nothing of the game's screen is seen or filled in, and no frame counts for the FPS or for automatic settings.
 
-## Grab, carry, drop
+## Carry and drop
 From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `mandibleReach.ts`, `islandCarry.ts`, `Prop`). One system for every ant (`carry/`).
 
 **A thing is known by its name** (`ground/thingName.ts`): size, square, and its number in the square. Every phone makes the same squares, so the name is all that has to be sent. `ground/load.ts` takes a thing out of its square into its own frame, with its weight from its size and what it is made of. Bent twigs are one thing. Moss stays where it is.
@@ -872,6 +872,21 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 **What it costs**: under 0.1 ms for one thing and frame on this computer, mostly for asking how high the ground is, which is asked once for each spot (`Floor`, `Walls`).
 
 Pieces of a dead animal have no place on the ground for a name and are carried all the same (`harvest/piece.ts`). Not in it yet: eggs, larvae and whole insects. Out of her own eyes the load isn't shown: it would fill the picture.
+
+## Inventories
+Joshua, 2026-12-30. Beyond Extinction's inventory was the model for the page, not for the rules. All of it is `bag/`, numbers in `data/bag.json`.
+
+**Four places are kept apart**: her own stomach, her reserve stomach (`life/crop.ts`, sweet food and water), her jaws, and the inventory, which holds pebbles, twigs, shells, seeds and pieces of meat. It is a list of names with their weights. What is in one lies nowhere and is in nobody's jaws (`off` in `net/things.ts`), so it is still the same thing when it comes out again.
+
+**Two limits** (`mostFor`, `packFor` in `carry/weight.ts`): what she lifts and what she can collect are two stats, `carry` and `pack`, the second twice the first to begin with (`pack` in `data/ants.json`), each with its own points. Together they are her burden: it slows her (a full inventory less than full jaws, `CARRY.packed`) and makes running and flying cost more stamina (`CARRY.tires`). What is much longer than she is (`bulky`) goes into no inventory, except for food.
+
+**The host keeps them** (`bag/Bags.ts`, ask `bag`): in, out, given, taken. It looks at reach, room and whose it is. Hers is in her life record, an animal's in its `Recruited`, a nest's in the room's save (`stores`), 200 things to a nest. Seeds and meat given to a nest go into its food at once. Who dies leaves hers where she lies. In the tutorial anthill there is none.
+
+**The page** (`controls/BagPage.ts`) has her on the left and whoever is within 12 cm on the right. What is given to an animal that sleeps lies before it as if it had come from her jaws (`lays` in `World.ts`).
+
+**Animals of hers** bear so many times their own weight (`creatures`), and eat out of it when they are less than 55 % full (`eatsOwn`). **Their levels are points for their player**: how well it was won over gives levels (`given`), and it learns from fights its player has while it comes along beside her (`Tamer.learns`), up to `tameLevels` more. How many points are left is never written down. It is always the level less all points that are in the three sets (`spareOf`), so none can be counted twice. Those won over before v3.0.101 keep what was dealt to them and have nothing left over.
+
+**The bell** (`guide/FarOff.ts`): below 30 % with her reserve counted, and only when the nearest known is more than about 45 s or a quarter of what she has left away.
 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. The one difference is that alone (`alone: true`) her word is good: there is nobody to cheat, so she is never moved back. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island. Time in the air is what she lived of it, not what the clock says, so a phone that stops in the middle of a hop isn't taken for one that hovers.

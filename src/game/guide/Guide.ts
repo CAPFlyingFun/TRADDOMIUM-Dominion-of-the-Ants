@@ -20,7 +20,7 @@ import { canFly } from '../ants/kinds';
 import type { Loads } from '../carry/Loads';
 import { mostFor } from '../carry/weight';
 import type { Forage } from '../forage/Forage';
-import { FOODS, type FoodId } from '../forage/foods';
+import { FOODS, poolOf, type FoodId } from '../forage/foods';
 import { FEEDING, offersOf } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { Growing } from '../ground/plantSolids';
@@ -135,6 +135,18 @@ export class Guide {
     });
     if (now.length !== this.aims.length || now.some((a, i) => !same(a, this.aims[i]))) this.aims = now;
     return this.aims;
+  }
+
+  /** What she could have for her hunger or her thirst nearest to her, as far as anybody knows, and how far that is, cm. Her own nest counts, for she knows the way. Null: there is nothing. For the bell (`guide/FarOff.ts`). */
+  nearestFor(body: AntBody, bar: 'food' | 'water', settings: WorldSettings): { readonly what: string; readonly far: number } | null {
+    const { home, link } = this.options, nest = link.life.home, site = nest === null ? null : siteOf(nest);
+    if (home.hasIn(body)) return null;
+    const of = (Object.keys(FOODS) as FoodId[]).filter((id) => FOODS[id].fills === bar), spot = this.find(`need ${bar}`, { sort: bar, of }, body, settings, null, '');
+    const there = spot === null || spot === OUT ? null : { what: spot.inside === null ? spot.what : `${spot.what} at home`, far: Math.hypot(spot.at.wx - body.at.wx, spot.height - body.height, spot.at.wz - body.at.wz) };
+    if (there !== null) this.last.set(`need ${bar}`, (spot as Spot).name);
+    if (nest === null || site === null || isSchool(nest) || !link.stock.has(bar === 'food' ? nest : poolOf(nest), link.worldMs())) return there;
+    const far = farFlat(site.at, body.at) + GUIDE.tunnel;
+    return there !== null && there.far <= far ? there : { what: `${bar === 'food' ? 'Food store' : 'Water pool'} at home`, far };
   }
 
   /** How far off what this quest is about is, cm, if she is on the same side of the ground as that, and where. Null: she isn't, or there is none. For whether a quest is to come forward (`guide/Near.ts`). */

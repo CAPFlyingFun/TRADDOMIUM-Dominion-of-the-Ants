@@ -27,6 +27,9 @@ const THINGS: Readonly<Record<number, Painted>> = {
   [LOOK.crumb]: 'crumb', [LOOK.grain]: 'stone', [LOOK.stone]: 'stone', [LOOK.seed]: 'seed', [LOOK.moss]: 'moss', [LOOK.wood]: 'twig', [LOOK.straw]: 'straw', [LOOK.leaf]: 'leaf', [LOOK.shell]: 'shell', [LOOK.bark]: 'bark', [LOOK.meat]: 'meat',
 };
 
+/** Of a thing that is made of that. */
+export const pictureOfLook = (look: number): Painted => (look === LOOK.meat ? 'meat' : look === LOOK.bark ? 'twig' : THINGS[look] ?? 'stone');
+
 const animal = (species: string | undefined | null): Painted | null => (species == null ? null : ANIMALS[species] ?? (species.includes('spider') ? 'spider' : null));
 
 export function pictureOf(name: string, ask: PictureAsk): Painted | null {
@@ -34,7 +37,7 @@ export function pictureOf(name: string, ask: PictureAsk): Painted | null {
     case 'insect': return animal(insectParts(name)?.species);
     case 'own': return animal(ask.species(name));
     case 'mate': case 'guard': case 'player': case 'ally': return ANTS[ask.ant(name) ?? ''] ?? 'worker';
-    case 'thing': return THINGS[ask.look(name) ?? -1] ?? 'stone';
+    case 'thing': return pictureOfLook(ask.look(name) ?? -1);
     case 'piece': return 'meat';
     case 'beacon': return 'beacon';
     case 'nest': return 'mouth';

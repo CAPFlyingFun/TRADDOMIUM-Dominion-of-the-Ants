@@ -6,7 +6,7 @@ import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { sortOf } from '../../src/game/life/names';
 import { countOf } from '../../src/game/life/points';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { bonusFor, nameFor, ownStats, poolsFor } from '../../src/game/tame/bonus';
+import { bonusFor, nameFor, ownStats, poolsFor, spendable } from '../../src/game/tame/bonus';
 import { MOST_TRUSTING, readAllTrusting, TrustBook } from '../../src/game/tame/book';
 import { DROP, ownName, STROKE, type Trusting } from '../../src/game/tame/contract';
 import { after, bitten, BONUS, canBeWon, FORGETS, likedBy, MEAL, mealsFor, needOf, readTrusting, tamingOf, trustBy, waitsFor, wantsOf, wellOf, worthOf } from '../../src/game/tame/trust';
@@ -118,29 +118,24 @@ describe('what it is worth how well it went', () => {
     expect(150 + bonusFor(150, 1) + BONUS.earned).toBe(275);
   });
 
-  it('is dealt by the animal’s own lot among all its species has, and kept apart from what it had', () => {
+  it('gives nothing by chance any more: it keeps what it was dealt in the wild, and the rest is for its player', () => {
     for (const key of FOUR) for (const level of [20, 90]) {
-      const who = one(key, level), pools = poolsFor(WORLD_SEED, who, 0.8), again = poolsFor(WORLD_SEED, who, 0.8);
-      expect(pools).toEqual(again);
-      expect([countOf(pools.wild), countOf(pools.bonus), pools.earned]).toEqual([who.level - 1, bonusFor(who.level, 0.8), {}]);
+      const who = one(key, level), pools = poolsFor(WORLD_SEED, who);
+      expect(pools).toEqual(poolsFor(WORLD_SEED, who));
+      expect([countOf(pools.wild), pools.bonus, pools.earned]).toEqual([who.level - 1, {}, {}]);
       if (countOf(who.wild) > 0) expect(pools.wild).toEqual(who.wild);
-      // With one more point every one of the others is where it was.
-      const more = poolsFor(WORLD_SEED, who, 1);
-      for (const [id, n = 0] of Object.entries(pools.bonus)) expect((more.bonus as Record<string, number>)[id]).toBeGreaterThanOrEqual(n);
     }
-    // Of two of the same level each has a lot of its own.
-    const [a, b] = [one('jumping-spider', 80), { ...one('jumping-spider', 80), name: 'i:jumping-spider:77.1.1' }];
-    expect(poolsFor(WORLD_SEED, a, 1).bonus).not.toEqual(poolsFor(WORLD_SEED, b, 1).bonus);
   });
 
-  it('counts in what it can do. The wild ones have what they had', () => {
-    const beetle = one('stag-beetle', 60), pools = poolsFor(WORLD_SEED, beetle, 1), was = statsOf(beetle), now = ownStats('stag-beetle', beetle.level, beetle.size, pools);
-    expect([now.health! > was.health!, now.bite! > was.bite!, now.stamina! >= was.stamina!]).toEqual([true, true, true]);
-    expect(ownStats('stag-beetle', beetle.level, beetle.size, { wild: beetle.wild, bonus: {}, earned: {} })).toEqual(was);
+  it('counts in what it can do once it is spent. The wild ones have what they had', () => {
+    const beetle = one('stag-beetle', 60), pools = poolsFor(WORLD_SEED, beetle), was = statsOf(beetle), now = ownStats('stag-beetle', beetle.level, beetle.size, { ...pools, earned: { health: 20, bite: 10 } });
+    expect([now.health! > was.health!, now.bite! > was.bite!, now.stamina]).toEqual([true, true, was.stamina]);
+    expect(ownStats('stag-beetle', beetle.level, beetle.size, pools)).toEqual(was);
     // An aphid had no use for its level out there. Hers has.
-    const aphid = one('aphid', 60), hers = poolsFor(WORLD_SEED, aphid, 1);
+    const aphid = one('aphid', 60), hers = poolsFor(WORLD_SEED, aphid);
     expect([statsOf(aphid).health, aphid.wild, hers.wild.health]).toEqual([undefined, {}, aphid.level - 1]);
-    expect(ownStats('aphid', aphid.level, 1, hers).health).toBeCloseTo(110 * (1 + 0.01 * (aphid.level - 1 + bonusFor(aphid.level, 1))), 6);
+    expect(ownStats('aphid', aphid.level, 1, hers).health).toBeCloseTo(110 * (1 + 0.01 * (aphid.level - 1)), 6);
+    expect([spendable('aphid'), spendable('wolf-spider')]).toEqual([['health'], ['health', 'stamina', 'bite', 'pack']]);
   });
 
   it('it is called something that fits it, and no two alike', () => {

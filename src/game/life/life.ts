@@ -13,6 +13,7 @@ import type { AbilityId } from '../abilities/table';
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { FIRST_SPECIES, isSpeciesId, type SpeciesId } from '../ants/species';
+import { readBag, type Item } from '../bag/bag';
 import { readCrop, type InCrop } from './crop';
 import { readRested, type Rested } from '../school/contract';
 import { sortOf } from './names';
@@ -50,6 +51,8 @@ export interface Life {
   water: number;
   /** What she carries inside her for later, in her second stomach (`crop.ts`). */
   readonly crop: InCrop[];
+  /** What she has collected (`bag/`). Left out: nothing. */
+  bag?: Item[];
   /** Seconds she has lived since she hatched or last died. */
   lived: number;
   /** What she can do and has put away (`abilities/loadout.ts`). Left out: nothing. */
@@ -133,6 +136,8 @@ export function readLife(raw: unknown): Life | null {
   const resets = whole(r.resets, 1, 0);
   if (resets > 0) life.resets = resets;
   life.crop.push(...readCrop(r.crop, life));
+  const bag = readBag(r.bag);
+  if (bag.length > 0) life.bag = bag;
   const unequipped = readUnequipped(r.unequipped);
   if (unequipped !== undefined) life.unequipped = unequipped;
   const rested = readRested(r.rested);

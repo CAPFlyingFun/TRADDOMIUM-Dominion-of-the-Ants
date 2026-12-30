@@ -19,8 +19,8 @@
  * Pure. The server runs this file.
  */
 
-/** What points can go into. The names stand in saves and never change. */
-export const STAT_IDS = ['health', 'stamina', 'food', 'water', 'carry', 'bite'] as const;
+/** What points can go into. The names stand in saves and never change. `carry` is what she lifts in her jaws, `pack` what she bears in her inventory (`bag/`): neither is any of the other's. */
+export const STAT_IDS = ['health', 'stamina', 'food', 'water', 'carry', 'bite', 'pack'] as const;
 export type StatId = (typeof STAT_IDS)[number];
 
 export const isStatId = (v: unknown): v is StatId => (STAT_IDS as readonly unknown[]).includes(v);

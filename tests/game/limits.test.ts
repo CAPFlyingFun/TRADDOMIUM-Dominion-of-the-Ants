@@ -77,7 +77,7 @@ describe('a creature that was won over', () => {
   it('keeps three sets of points apart, and none of them has more in it than there can be', () => {
     expect([wildLevelOf(SPIDER), levelBy(SPIDER.points), gainedBy(SPIDER)]).toEqual([12, 18, 3]);
     const much = readRecruited({ ...SPIDER, points: { wild: { health: 500 }, bonus: { bite: 500 }, earned: { health: 500, bite: 9 } }, life: { ...SPIDER.life, level: 900 } })!;
-    expect([much.points, much.life.level]).toEqual([{ wild: { health: 149 }, bonus: { bite: 75 }, earned: { health: 50 } }, 275]);
+    expect([much.points, much.life.level]).toEqual([{ wild: { health: 149 }, bonus: { bite: 75 }, earned: { health: 150 } }, 375]);
     // Its level is never lower than its points say.
     expect(readRecruited({ ...SPIDER, life: { ...SPIDER.life, level: 2 } })?.life.level).toBe(18);
     expect(readRecruited({ ...SPIDER, points: { wild: { wings: 5, bite: -2 }, bonus: 'x' } })?.points).toEqual({ wild: {}, bonus: {}, earned: {} });

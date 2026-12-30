@@ -257,7 +257,7 @@ export class Tending {
     if (isStroked(one)) return { gives: STROKE, holds: 0 };
     let best: GiftOf | null = null, most = 0;
     for (const gift of [...(hasDrop(life) ? [{ gives: DROP, holds: MEAL.drop }] : []), ...(jaws === null ? [] : [{ gives: jaws.name, of: jaws.of, holds: jaws.holds }])]) {
-      const worth = worthOf(one.species, gift.gives, gift.of, gift.holds);
+      const worth = (one.isHers ? fillsOf : worthOf)(one.species as CreatureKey, gift.gives, gift.of, gift.holds);
       if (worth > most) [best, most] = [gift, worth];
     }
     return best;

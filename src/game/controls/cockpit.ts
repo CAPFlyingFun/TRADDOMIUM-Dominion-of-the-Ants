@@ -75,7 +75,13 @@ export interface Cockpit {
   examples: boolean;
   /** Written by the stress test (`dev/`): she stands still and the camera with her, so that every run looks at the same thing. */
   testing: boolean;
-  /** Written by the carrying (`carry/Loads.ts`): what a tap on Grab would do now. */
+  /** The same: what she has before her or in her jaws could go into her bag. And written by the thumbs: Collect was pressed, or the bag is to be opened. */
+  collects: boolean;
+  /** She has an inventory where she is: not in the tutorial anthill. */
+  hasBag: boolean;
+  collect: boolean;
+  wantsBag: boolean;
+  /** Written by the carrying (`carry/Loads.ts`): what a tap on Carry would do now. */
   grab: 'none' | 'ready' | 'heavy' | 'full';
   /** It would first have to be cut off what lies there. And with something in her jaws: she stands where that belongs, in the food store. */
   cuts: boolean;
@@ -128,7 +134,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

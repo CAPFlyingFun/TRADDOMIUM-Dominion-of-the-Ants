@@ -8,6 +8,7 @@
  * when no frames are drawn (while the island loads, or in a hidden tab), and
  * `update` calls it every frame.
  */
+import type { Item } from '../bag/bag';
 import { backoffDelay } from '../../engine/net/WebSocketTransport';
 import type { Transport } from '../../engine/net/Transport';
 import { world, type WorldPoint } from '../../engine/world/coords';
@@ -105,6 +106,8 @@ export class HostedLink implements WorldLink {
   /** The wild ones that begin to trust her, and all that are hers (`tame/`). */
   readonly hers: Hers;
   readonly webs = new WebBook();
+  /** What is stored in the nest she lives in, by its name (`bag/`). */
+  readonly stores = new Map<string, readonly Item[]>();
   remains: WorldLink['remains'] = null;
   profile: Profile = newProfile();
   /** Her nestmates (`colony/`). */
@@ -315,7 +318,7 @@ export class HostedLink implements WorldLink {
   }
 
   private sayThing(thing: ThingState, fresh: boolean): void {
-    if (thing.by === undefined && thing.at === undefined) this.things.delete(thing.name);
+    if (thing.by === undefined && thing.at === undefined && thing.off !== true) this.things.delete(thing.name);
     else this.things.set(thing.name, thing);
     for (const cb of [...this.heardOfThings]) cb(thing, fresh);
   }
@@ -545,6 +548,9 @@ export class HostedLink implements WorldLink {
         return;
       case 'hers':
         this.hers.hears(message.hers, message.gone);
+        return;
+      case 'stored':
+        this.stores.set(message.nest, message.bag);
         return;
       case 'web':
         this.webs.put(message.web);

@@ -5,7 +5,7 @@
  * Time on it goes by the frames, so it waits while the menu is open, and it waits for whoever is writing. On a phone the keyboard takes the lower half of the glass: then only the name is left of it, right at the top.
  */
 import { NAME_LONG } from '../app/limits';
-import type { Recruited } from '../life/recruited';
+import { spareOf, type Recruited } from '../life/recruited';
 import { canFollow } from '../tame/own';
 import { CREATURES, isCreature } from '../wild/species';
 import { ICONS } from './icons';
@@ -77,7 +77,8 @@ export class WonCard {
       this.now = next;
       (element.querySelector('small') as HTMLElement).textContent = `${isCreature(next.species) ? CREATURES[next.species].name : 'It'} trusts you now`;
       this.name.textContent = next.name;
-      (element.querySelector('span') as HTMLElement).textContent = doesNow(next);
+      const spare = spareOf(next);
+      (element.querySelector('span') as HTMLElement).textContent = `${doesNow(next)}${spare > 0 ? `. Level ${next.life.level}, with ${spare} points to spend in its inventory` : ''}`;
       element.classList.remove('is-going', 'is-typing');
       element.hidden = false;
       this.left = STAYS + GOING;

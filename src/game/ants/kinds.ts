@@ -36,6 +36,8 @@ export interface AntKind {
   readonly run: 'sprintSpeed' | 'soldierSpeed' | 'flyerSpeed';
   readonly bite: number;
   readonly carry: number;
+  /** And how much she bears in her inventory (`bag/`), in the same measure: to begin with twice what she lifts (Joshua, 2026-12-30). */
+  readonly pack: number;
   /** How heavy a load is to her legs, against what it weighs: how much it slows her. What she can lift is `carry`. */
   readonly hauls: number;
   /** How much food there is in what she cuts off a dead animal and in a seed she hands in, against what there would be. */
@@ -81,6 +83,8 @@ export interface Living<K extends AntLookId = AntKindId> {
   readonly points?: Points;
   /** So many times as fast on her feet as she is by herself, for as long as she has to keep up with somebody (`guard/Guards.ts`). Left out: just as fast. */
   readonly quick?: number;
+  /** What is in her inventory (`bag/`), mg. Left out: nothing. */
+  readonly bag?: number;
 }
 /** Whoever is asked about. A bare kind stands for a grown one of it. */
 export type Ant = AntKindId | Living;

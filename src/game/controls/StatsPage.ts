@@ -12,7 +12,7 @@
 import { ANT_KINDS } from '../ants/kinds';
 import { SPECIES } from '../ants/species';
 import { strengthsHtml } from '../ants/strengths';
-import { mostFor } from '../carry/weight';
+import { mostFor, packFor } from '../carry/weight';
 import { biteOf } from '../fight/prey';
 import { stageOf } from '../life/growth';
 import { HIGHEST_LEVEL, pointsLeft, xpFor, type Life } from '../life/life';
@@ -37,9 +37,12 @@ const ROWS: Readonly<Record<StatId, { readonly name: string; readonly says: stri
   stamina: { name: 'Stamina', says: 'How long you run, fly and hold on', icon: ICONS.bolt },
   food: { name: 'Food', says: 'How much you can eat, and how long it lasts', icon: ICONS.food },
   water: { name: 'Water', says: 'How much you can drink, and how long it lasts', icon: ICONS.water },
-  carry: { name: 'Carrying', says: 'How heavy a thing you can lift', icon: ICONS.grab, unit: 'mg' },
+  carry: { name: 'Carrying', says: 'How heavy a thing you can lift in your jaws', icon: ICONS.grab, unit: 'mg' },
+  pack: { name: 'Inventory', says: 'How much you can collect and take along', icon: ICONS.bag, unit: 'mg' },
   bite: { name: 'Bite', says: 'How hard you bite and hold on', icon: ICONS.bite },
 };
+/** From above: what she lifts and what she bears belong together. */
+const SHOWN: readonly StatId[] = ['health', 'stamina', 'food', 'water', 'carry', 'pack', 'bite'];
 const LESS_AND_LESS = 'Each further point in the same stat gives a little less than the one before.';
 const ASKS = 'Take all points back?';
 /** ms the host has to answer. Then she may try again. */
@@ -56,7 +59,7 @@ export function numberWords(now: number, then = now): readonly [string, string] 
 /** What a stat of hers comes to in the game itself: points, what one bite does, and mg. Pure. */
 export function amountOf(life: Life, id: StatId, world: WorldSettings): number {
   const { caste, speciesId, growth, points } = life, her = { kind: caste, speciesId, growth, points };
-  return id === 'carry' ? mostFor(her, world) : id === 'bite' ? biteOf(her) : statOf(her, id);
+  return id === 'carry' ? mostFor(her, world) : id === 'pack' ? packFor(her, world) : id === 'bite' ? biteOf(her) : statOf(her, id);
 }
 
 const write = (e: Element, words: string): void => {
@@ -103,7 +106,7 @@ export class StatsPage {
           <div class="stats-do"><button type="button" class="stats-undo">Undo</button><button type="button" class="stats-spend">Spend</button></div>
           <button type="button" class="stats-reset">Take all points back</button>
         </div>
-        <div class="stats-all">${STAT_IDS.map((id) => {
+        <div class="stats-all">${SHOWN.map((id) => {
           const { name, says, icon } = ROWS[id];
           return `<div class="stat" data-stat="${id}">${icon}<div><b>${name}</b><i></i><small>${says}</small></div><output><b></b><span></span></output><button type="button" class="stat-less" aria-label="One point less in ${name}">−</button><button type="button" class="stat-more" aria-label="One point more in ${name}">+</button></div>`;
         }).join('')}<p>${LESS_AND_LESS}</p></div>

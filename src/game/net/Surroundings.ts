@@ -51,7 +51,7 @@ export function missingFrom(name: string): Place | null {
   return { x: wx, z: wz };
 }
 
-const isOut = ({ by, at }: ThingState): boolean => by !== undefined || at !== undefined;
+const isOut = ({ by, at, off }: ThingState): boolean => by !== undefined || at !== undefined || off === true;
 
 export class Surroundings {
   /** Where she was when she was last told of everything round her. */

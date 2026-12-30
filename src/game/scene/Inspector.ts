@@ -3,6 +3,7 @@
  *
  * It works only while a card is open, and then a few times a second. What it finds goes into the cockpit (`cockpit.looks`), for the screen.
  */
+import type { CreatureKey } from '../wild/species';
 import { MM_PER_UNIT } from '../../engine/creatures/species';
 import type { AntBody } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
@@ -40,8 +41,8 @@ export interface InspectorOptions {
   readonly fight: () => Fight | null;
   /** How it is with one that has a mind of its own, as far as this phone walks it: its breath and how full it is, 0..1. Null: nobody knows. */
   readonly tells?: (name: string) => { readonly stamina: number; readonly food: number } | null;
-  /** The animal the meat in her jaws is from, or null: she has none. */
-  readonly meat?: () => string | null;
+  /** Which animal the meat is from that she could give to one of this species, or null: she has none. */
+  readonly meat?: (species: CreatureKey) => string | null;
   /** What there is to be said of the web of whoever has that seat. Null: none hangs near her. */
   readonly web?: (name: string) => Omit<WebFacts, 'isLivedIn'> | null;
 }
@@ -110,7 +111,7 @@ export class Inspector {
   private knock(name: string): KnockFacts | undefined {
     const { link, tells, meat } = this.options, worldMs = link.worldMs(), now = link.drowsy.of(name, worldMs, link.settings.now);
     if (this.her === null || (now?.asleep !== true && !cockpit.abilities.is('sense', 'active'))) return undefined;
-    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), meat: meat?.() ?? null, crop: inCrop(link.life, 'honeydew') };
+    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), meat: now === null ? null : meat?.(now.who.species) ?? null, crop: inCrop(link.life, 'honeydew') };
   }
 
   /** Why there is nothing to be seen of it. */

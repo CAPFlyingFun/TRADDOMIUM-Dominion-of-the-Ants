@@ -9,6 +9,8 @@
  * AND THE LAST BIT SHE GOES BY HERSELF (`nears`), until her mouth is at its mouth, or her feelers on its back. A fly is off as soon as an ant is a body length and a half from its middle, and the button is there from three on: no thumb
  * stops her in between. While she gives it something she may come nearer than anybody else, as long as she does it slowly.
  */
+import { wantsMeat } from '../knock/numbers';
+import type { CreatureKey } from '../wild/species';
 import { NEAR as COMES } from '../quest/quests';
 import * as THREE from 'three';
 import { local, world } from '../../engine/world/coords';
@@ -153,7 +155,27 @@ export class Feeding {
 
   /** What she has with her that somebody could like, in the words of the prey tables. */
   get brings(): readonly string[] {
-    return this.tending.brings(this.options.link.life, this.inJaws);
+    return this.tending.brings(this.options.link.life, this.food);
+  }
+
+  /** What she could give to one that sleeps: the meat in her jaws, or of all in her inventory what this one likes best. Null: she has no meat. */
+  meatFor(species: CreatureKey): InJaws | null {
+    const { inJaws } = this;
+    if (inJaws?.of !== undefined) return inJaws;
+    let best: InJaws | null = null, most = -1;
+    for (const { name, piece } of this.options.link.life.bag ?? []) {
+      const wants = piece === undefined ? -1 : wantsMeat(species, piece.of);
+      if (piece === undefined || wants <= most) continue;
+      most = wants;
+      best = { name, of: piece.of, holds: piece.worth };
+    }
+    return best;
+  }
+
+  /** Food for somebody that she has with her as a thing: what is in her jaws, or else a piece of meat out of her inventory. */
+  private get food(): InJaws | null {
+    const packed = this.options.link.life.bag?.find(({ piece }) => piece !== undefined);
+    return this.inJaws ?? (packed?.piece === undefined ? null : { name: packed.name, of: packed.piece.of, holds: packed.piece.worth });
   }
 
   /** Food for somebody that is in her jaws, or null. */
@@ -184,7 +206,7 @@ export class Feeding {
       const at = toWorld(local(e[12], e[14]));
       set(mouth, at.wx, e[13], at.wz);
     }
-    const now = { life: link.life, jaws: this.inJaws, worldMs: link.worldMs(), settings: link.settings.now };
+    const now = { life: link.life, jaws: this.food, worldMs: link.worldMs(), settings: link.settings.now };
     const words = tending.update({
       ...now, dt, mouth, speed: body.speed, near: () => insects(alive()), clear: (at) => this.clear(at, body.up), on: on?.name ?? null, foe: jaws?.facing ?? null, fights: hunted || jaws?.hangs === true || (jaws?.fought ?? Infinity) < CALMS,
       // Up in the air or lying down nobody feeds anybody. And there are wild animals only in a world of her own.

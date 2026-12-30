@@ -1011,7 +1011,7 @@ describe('the menu panel', () => {
     expect(later).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
     // How a worm fights, what XP that gives, what running costs and who goes with her are tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(29);
+    expect(tried).toHaveLength(31);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length + NIGHT_DIALS.length);
     h.dispose();

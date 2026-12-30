@@ -12,6 +12,7 @@
   "fly": [],
   "rest": ["KeyR"],
   "travel": ["KeyT"],
+  "bag": ["KeyN"],
   "more": ["KeyX"],
   "view": ["KeyV"],
   "inspect": ["KeyI"],

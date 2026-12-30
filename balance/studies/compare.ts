@@ -17,7 +17,7 @@ import { newBody } from '../../src/game/ants/body';
 import { rateOf } from '../../src/game/ants/stamina';
 import { ANT_KINDS, bodyLength, canFly, flightSpeedOf, sprintSpeedOf } from '../../src/game/ants/kinds';
 import { SPECIES, timesOf } from '../../src/game/ants/species';
-import { mostFor } from '../../src/game/carry/weight';
+import { mostFor, packFor } from '../../src/game/carry/weight';
 import { drainOf, holdsFor } from '../../src/game/fight/grip';
 import { biteOf, jawsOf, PREY } from '../../src/game/fight/prey';
 import { shareAt, startOf } from '../../src/game/life/growth';
@@ -301,7 +301,7 @@ const strongest: Row[] = (() => {
 /** 50 points in each: what her numbers say, and what comes of it: how hard she bites, what she lifts, how small a share of her breath an effort takes, how much she has room for. */
 const spent: Row[] = STAT_IDS.map((id) => {
   const plain = { kind: 'worker', growth: 1 } as const, her = { ...plain, points: { [id]: 50 } }, body = newBody('worker', world(0, 0), 0), more = { ...body, points: her.points };
-  const inPlay = id === 'bite' ? biteOf(her) / biteOf(plain) : id === 'carry' ? mostFor(her, SET) / mostFor(plain, SET) : id === 'stamina' ? rateOf(body, 1, SET) / rateOf(more, 1, SET) : mostOf(her, id) / mostOf(plain, id);
+  const inPlay = id === 'bite' ? biteOf(her) / biteOf(plain) : id === 'carry' ? mostFor(her, SET) / mostFor(plain, SET) : id === 'pack' ? packFor(her, SET) / packFor(plain, SET) : id === 'stamina' ? rateOf(body, 1, SET) / rateOf(more, 1, SET) : mostOf(her, id) / mostOf(plain, id);
   return { stat: id, inHerNumbers: round(statsOf(her)[id] / statsOf(plain)[id], 3), inPlay: round(inPlay, 3) };
 });
 /** A phone asks for a point to be spent, and the host's rule for it. */

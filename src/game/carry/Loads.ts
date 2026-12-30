@@ -34,6 +34,7 @@
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
+import { mgOf, whyNotIn, type Item } from '../bag/bag';
 import type { Grabs } from '../aim/Highlight';
 import { cockpit } from '../controls/cockpit';
 import { toLocal, toWorld } from '../../engine/world/origin';
@@ -65,7 +66,7 @@ import type { Bite, Cutter } from '../harvest/contract';
 import { isPiece } from '../harvest/contract';
 import { pieceFor, pieceLoad } from '../harvest/piece';
 import type { Ask } from '../life/happenings';
-import { handsFor, lackWords, mostFor, speedOf, strengthOf, type Hands, type Lifting } from './weight';
+import { handsFor, lackWords, mostFor, packFor, speedOf, strengthOf, type Hands, type Lifting } from './weight';
 
 /** What the button can do. */
 export type GrabState = 'none' | 'ready' | 'heavy' | 'full';
@@ -349,7 +350,8 @@ export class Loads {
   /** The share of her speed she has left with what she carries. None at all when somebody else steers, or nobody can lift it. */
   speed(settings: WorldSettings): number {
     const { mine } = this;
-    if (mine === undefined) return 1;
+    // What is in her bag she bears all the time.
+    if (mine === undefined) return speedOf(0, [this.me.body], settings);
     if (mine.way === 'lies' || mine.members[0].id !== this.link.me) return 0;
     return speedOf(mine.load.mg, mine.members, settings);
   }
@@ -450,6 +452,45 @@ export class Loads {
     return '';
   }
 
+  /** What would go into her bag now: what she has in her jaws by herself, or what a press would have her take. Null: nothing. */
+  private get stowable(): Load | null {
+    if (this.mine !== undefined) return this.mine.way === 'jaws' ? this.mine.load : null;
+    return this.asked !== null || this.cuts || this.state !== 'ready' || this.found?.heavy === true ? null : this.found?.load ?? null;
+  }
+
+  /** Can she? */
+  collects(settings: WorldSettings): boolean {
+    const load = this.stowable;
+    return load !== null && this.whyNotIn(load, settings) === '';
+  }
+
+  private whyNotIn(load: Load, settings: WorldSettings): string {
+    const { body } = this.me;
+    return whyNotIn(load, body, packFor(body, settings) - mgOf(this.link.life.bag), this.link.life.bag?.length ?? 0, settings);
+  }
+
+  /** The Collect button (`bag/`): into her bag with it. Returns what there is to say about it, or ''. */
+  collect(settings: WorldSettings): string {
+    if (this.stowable === null) this.search(settings, this.lately);
+    const load = this.stowable;
+    if (load === null) return 'Nothing to collect here';
+    const why = this.whyNotIn(load, settings);
+    if (why === '') this.link.ask({ ask: 'bag', does: 'in', thing: load.name, mg: Math.round(load.mg * 100) / 100, look: load.look });
+    return why;
+  }
+
+  /** What is in her jaws, as something for a bag, or null. */
+  get inJaws(): Item | null {
+    const { mine } = this;
+    return mine?.way !== 'jaws' ? null : { name: mine.load.name, mg: Math.round(mine.load.mg * 100) / 100, look: mine.load.look };
+  }
+
+  /** On the ground right before her: there falls what she takes out of a bag. */
+  get beforeHer(): WireSpot {
+    const { body } = this.me, { at, up, forward } = body, far = bodyLength(body, this.link.settings.now) * 0.8;
+    return spotOf(at.wx + forward.x * far, body.height + up.y * 0.3, at.wz + forward.z * far, v3(0, 1, 0), v3(0, 0, 1));
+  }
+
   /** What the host is to be asked for when somebody else, a nestmate for one, cuts a piece off. Null: she isn't to be seen, or there is nothing. */
   cutBy(who: string, from: Carrion, settings: WorldSettings, as?: Cutter): Ask | null {
     const ant = this.others.find((o) => o.id === who), view = this.viewOf(who);
@@ -544,7 +585,11 @@ export class Loads {
     const { name, n, by = [], at, in: stored, piece } = thing, { detail, link } = this, { me } = link, how = howOf(thing);
     const load = !isPiece(name) ? detail.lying.load(name) : piece !== undefined ? pieceLoad(name, piece) : this.carried.get(name)?.load ?? detail.lying.lying.get(name)?.load ?? null;
     if (this.asked?.found.load.name === name && !by.some((h) => h.id === me)) this.asked = null;
-    if (load === null) return;
+    if (load === null) {
+      // It is in somebody's bag, and the ground it lay on hasn't come yet: when it does it isn't there.
+      if (thing.off === true) detail.pickUp(name);
+      return;
+    }
     let c = this.carried.get(name);
     const was = this.whereIs(name), seen = c !== undefined && c.way !== 'lies' && c.drawn, had = c?.members ?? [];
     for (const m of had) {
@@ -562,7 +607,8 @@ export class Loads {
       if (mine) this.laying = null;
       if (at === undefined) {
         this.rolling.delete(name);
-        detail.goHome(name);
+        if (thing.off === true) detail.pickUp(name);
+        else detail.goHome(name);
         return;
       }
       // It is on its way, and all this says is that it is in the store, or where it will come to rest.
@@ -630,12 +676,12 @@ export class Loads {
     return strengthOf(members, this.link.settings.now) < load.mg ? 'lies' : members.length === 1 ? 'jaws' : 'team';
   }
 
-  private join(load: Load, { id, ant, speciesId, grown, carry, hold: wire }: Holder, t: number): Member {
+  private join(load: Load, { id, ant, speciesId, grown, carry, bag, hold: wire }: Holder, t: number): Member {
     const { hold, station } = readHoldOut(wire), grip = v3();
     // Her mouth is where the hold is measured from: the nearest of the thing to there is what she has.
     const thick = nearestOn(load, inward(hold, set(a, -hold.at.x, -hold.at.y, -hold.at.z), a), grip);
     this.leaving.delete(id);
-    return { id, kind: ant, speciesId, growth: grown ?? 1, points: { carry }, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
+    return { id, kind: ant, speciesId, growth: grown ?? 1, points: { carry }, bag, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
   }
 
   /** From now on it is carried this way. `joined`: jaws have yet to close on it. */

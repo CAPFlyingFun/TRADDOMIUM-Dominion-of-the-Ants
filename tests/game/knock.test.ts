@@ -5,7 +5,7 @@ import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import type { AntKindId } from '../../src/game/ants/kinds';
 import { inCrop } from '../../src/game/life/crop';
 import { grownLife, type Life } from '../../src/game/life/life';
-import { levelBy, type Recruited } from '../../src/game/life/recruited';
+import { spareOf, type Recruited } from '../../src/game/life/recruited';
 import { mateName } from '../../src/game/colony/contract';
 import { clockWords, sensed, sleeping, type KnockFacts } from '../../src/game/knock/cards';
 import { Drowsy, stingsLeft } from '../../src/game/knock/Drowsy';
@@ -146,7 +146,7 @@ describe('the host', () => {
     }
     expect(y.hers).toHaveLength(1);
     const [it] = y.hers;
-    expect(levelBy(it.points)).toBe(who.level + bonusFor(who.level, 1));
+    expect([it.life.level, spareOf(it)]).toEqual([who.level + bonusFor(who.level, 1), bonusFor(who.level, 1)]);
     expect(y.now()).toBeNull();
     // What it had no need of any more lies there.
     expect(30 - meals >= 0 ? y.left.length : 0).toBeGreaterThanOrEqual(0);

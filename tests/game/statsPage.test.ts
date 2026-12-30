@@ -52,10 +52,10 @@ const plus = (id: StatId): string => `[data-stat="${id}"] .stat-more`, minus = (
 const dim = (e: HTMLElement): boolean => e.getAttribute('aria-disabled') === 'true';
 
 describe('her stats', () => {
-  it('say who she is, what her species is good at, how far she has come, and all six numbers as the game has them', () => {
+  it('say who she is, what her species is good at, how far she has come, and all seven numbers as the game has them', () => {
     const { find, now: { life }, row } = start(), her = { kind: 'worker', growth: 1, speciesId: life.speciesId, points: life.points } as const;
     expect(['h3', '.stats-is', '.stats-nature', '.stats-her small', '.stats-left'].map((what) => find(what).textContent)).toEqual(['Southern Fire Ant', 'Worker · Adult · Level 6', 'Speed +10%Bite +2.5%Health −5%', expect.stringMatching(/^60 of [\d,]+ XP to level 7$/), '4 points to spend']);
-    expect(STAT_IDS.map(row)).toEqual(['523', '100', '500', '500', '40 mg', '12.7']);
+    expect(STAT_IDS.map(row)).toEqual(['523', '100', '500', '500', '40 mg', '12.7', '80 mg']);
     expect([amountOf(life, 'health', DEFAULT_SETTINGS), amountOf(life, 'bite', DEFAULT_SETTINGS), amountOf(life, 'carry', DEFAULT_SETTINGS)]).toEqual([mostOf(life, 'health'), biteOf(her), mostFor(her, DEFAULT_SETTINGS)]);
     expect([find('[data-stat="bite"] i').textContent, find('[data-stat="health"] i').textContent]).toEqual(['1 point', '']);
     expect(find('.stats-all p').textContent).toMatch(/a little less/);

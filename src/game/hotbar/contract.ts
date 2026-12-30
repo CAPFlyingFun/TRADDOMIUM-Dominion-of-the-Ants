@@ -15,7 +15,7 @@ export const PAGE_IDS = ['combat', 'survival', 'colony'] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
 /** What a slot can hold besides an ability: what had a button of its own before. `reserve`: eat or drink out of her second stomach. */
-export const DEED_IDS = ['reserve', 'rest', 'travel'] as const;
+export const DEED_IDS = ['reserve', 'rest', 'travel', 'bag'] as const;
 export type DeedId = (typeof DEED_IDS)[number];
 export type SlotUse = AbilityId | DeedId;
 

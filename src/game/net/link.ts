@@ -5,6 +5,7 @@
  * Both open a `HostedLink` to a `Host`. Solo, the host is made here and runs in
  * this phone. In a room, it runs on the server at the end of a socket.
  */
+import type { Item } from '../bag/bag';
 import { resolveRelayUrl, toRoomSocketUrl, RELAY_QUERY_PARAM } from '../../engine/net/relayConfig';
 import { WebSocketTransport } from '../../engine/net/WebSocketTransport';
 import type { WorldPoint } from '../../engine/world/coords';
@@ -128,6 +129,8 @@ export interface WorldLink {
   readonly hers: Hers;
   /** Those that are drowsy or asleep, as the host has told of them (`knock/`). */
   readonly drowsy: Drowsy;
+  /** What is stored in the nest I live in, by its name (`bag/`). Another list whenever that has changed. Left out: nobody has said. */
+  readonly stores: ReadonlyMap<string, readonly Item[]>;
   /** Which spiders' webs aren't whole, as the host has told of it (`webs/state.ts`). */
   readonly webs: WebBook;
   /** The dead animals that lay there when we came in, and the tunnel a worm had dug, or null: there was none of it. */

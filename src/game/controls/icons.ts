@@ -94,6 +94,7 @@ export const ICONS = Object.freeze({
   food: svg('<path d="M3 4.2C9 1.6 17 2.2 21.4 7.4c-4.6 2.6-9.4 2.8-13 1.2C6 7.6 4.2 6 3 4.2Z" fill="currentColor"/><path d="M12 10.8c2.8 3.6 4.4 5.6 4.4 7.6a4.4 4.4 0 0 1-8.8 0c0-2 1.6-4 4.4-7.6Z" fill="currentColor" opacity=".72"/>'),
   water: svg('<path d="M12 2.4c4.6 5.8 7 9 7 12.2a7 7 0 0 1-14 0C5 11.4 7.4 8.2 12 2.4Z" fill="currentColor"/>'),
   /** A round flask, half full: what she has with her. */
+  bag: svg(`${line('M8.4 8.2V6.4a3.6 3.6 0 0 1 7.2 0v1.8', 1.8)}<path d="M5.2 8.2h13.6l1 10.200a2 2 0 0 1-2 2.200H6.200a2 2 0 0 1-2-2.200Z" fill="currentColor" opacity=".45"/>${line('M5.2 8.2h13.6l1 10.2a2 2 0 0 1-2 2.200H6.200a2 2 0 0 1-2-2.200ZM12 11.400v5.200M9.400 14h5.200', 1.6)}`),
   crop: svg(`${line('M8.6 3h6.8M10 3.4v3.3a7.7 7.7 0 1 0 4 0V3.4', 2.2)}<path d="M6 14h12a6 6 0 0 1-12 0Z" fill="currentColor"/>`),
   /** A crescent moon. */
   rest: svg('<path d="M10.2 2.6a9.6 9.6 0 1 0 11.2 12.6A8.2 8.2 0 0 1 10.2 2.6Z" fill="currentColor"/>'),

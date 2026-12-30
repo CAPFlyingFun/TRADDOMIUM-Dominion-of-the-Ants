@@ -7,7 +7,7 @@
  *   what she has = her caste's at her stage × her species' modifier × what her points have made of it
  *
  *   caste     `data/stats.json` (health, food, water), `data/ants.json` with `strength` in `data/growth.json` (what she lifts) and `jaws` in `data/fight.json` (her bite)
- *   species   `data/species.json`, by `timesOf`. Of food and water a species only says how fast they are used up (`needs.ts`), not how much she has room for
+ *   species   `data/species.json`, by `timesOf`. One that is strong is so with both, what she lifts and what she bears. Of food and water a species only says how fast they are used up (`needs.ts`), not how much she has room for
  *   points    `data/growth.json`, by `trained`. Each further one is worth a little less
  *
  * Whoever needs one asks here: the bars, her jaws and her grip (`fight/prey.ts`), what she can lift and a team can (`carry/weight.ts`), what tires her (`ants/stamina.ts`),
@@ -72,6 +72,7 @@ const CASTE: Readonly<Record<StatId, (kind: AntKindId, grown: number) => number>
   food: (kind, grown) => numberOf(kind, 'stomach', grown),
   water: (kind, grown) => numberOf(kind, 'stomach', grown),
   carry: (kind, grown) => ANT_KINDS[kind].carry * shareAt(grown, 'strength'),
+  pack: (kind, grown) => ANT_KINDS[kind].pack * shareAt(grown, 'strength'),
   bite: (kind, grown) => ANT_KINDS[kind].bite * (YOUNG + (1 - YOUNG) * Math.min(1, Math.max(0, grown))),
 };
 
@@ -84,7 +85,7 @@ export function trained({ points }: { readonly points?: Points }, id: StatId): n
 }
 
 /** How many times what others of her caste have at her stage: her species' modifier, times her own points. */
-export const ownTimes = (her: Who, id: StatId): number => (typeof her === 'string' ? 1 : (id === 'food' || id === 'water' ? 1 : timesOf(her.speciesId, id)) * trained(her, id));
+export const ownTimes = (her: Who, id: StatId): number => (typeof her === 'string' ? 1 : (id === 'food' || id === 'water' ? 1 : timesOf(her.speciesId, id === 'pack' ? 'carry' : id)) * trained(her, id));
 
 /** What she has of it. THIS IS THE ONE PLACE. */
 export const statOf = (her: Who, id: StatId): number =>
@@ -93,4 +94,4 @@ export const statOf = (her: Who, id: StatId): number =>
 /** The most she can have of one of her bars, points. */
 export const mostOf = (her: Who, bar: 'health' | 'food' | 'water' | 'stamina'): number => statOf(her, bar);
 
-export const statsOf = (her: Who): Stats => ({ health: statOf(her, 'health'), stamina: statOf(her, 'stamina'), food: statOf(her, 'food'), water: statOf(her, 'water'), carry: statOf(her, 'carry'), bite: statOf(her, 'bite') });
+export const statsOf = (her: Who): Stats => ({ health: statOf(her, 'health'), stamina: statOf(her, 'stamina'), food: statOf(her, 'food'), water: statOf(her, 'water'), carry: statOf(her, 'carry'), bite: statOf(her, 'bite'), pack: statOf(her, 'pack') });

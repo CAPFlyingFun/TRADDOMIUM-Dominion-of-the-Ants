@@ -53,6 +53,8 @@ export interface Holder {
   readonly grown?: number;
   /** And how many points she had put into carrying. Left out: none. */
   readonly carry?: number;
+  /** What was in her bag, mg: that much less she lifts. Left out: nothing. */
+  readonly bag?: number;
   readonly hold: WireHold;
 }
 
@@ -72,6 +74,8 @@ export interface ThingState {
   readonly lies?: true;
   /** The nest it was brought home to, by name. It lies in the store there, and nobody takes it out again. */
   readonly in?: string;
+  /** It lies nowhere and nobody has hold of it: it is in somebody's bag or in the store of a nest (`bag/`). */
+  readonly off?: true;
   /** What it is, of a piece that was cut off an animal. */
   readonly piece?: Piece;
 }
@@ -154,9 +158,9 @@ export const readPlaceSpot = (raw: unknown): WireSpot | null => readSpot(raw, ST
 
 export function readThing(raw: unknown): ThingState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, n, by, for: whose, at, goes, lies, in: home } = raw as Record<string, unknown>, cut = isPiece(name), piece = cut ? readPiece((raw as ThingState).piece) : null;
+  const { name, n, by, for: whose, at, goes, lies, off, in: home } = raw as Record<string, unknown>, cut = isPiece(name), piece = cut ? readPiece((raw as ThingState).piece) : null;
   if ((!cut && addressOf(name) === null) || !whole(n, Number.MAX_SAFE_INTEGER)) return null;
-  const out: { name: string; n: number; by?: Holder[]; for?: string; at?: WireSpot; goes?: WireGoes; lies?: true; in?: string; piece?: Piece } = { name: name as string, n, ...(piece === null ? {} : { piece }) };
+  const out: { name: string; n: number; by?: Holder[]; for?: string; at?: WireSpot; goes?: WireGoes; lies?: true; in?: string; off?: true; piece?: Piece } = { name: name as string, n, ...(piece === null ? {} : { piece }) };
   // Nobody could make anything of a piece that doesn't say what it is.
   if (cut && piece === null) return by === undefined && (at === undefined || at === null) ? out : null;
   if (by !== undefined) {
@@ -164,12 +168,13 @@ export function readThing(raw: unknown): ThingState | null {
     out.by = [];
     for (const one of by as unknown[]) {
       if (typeof one !== 'object' || one === null) return null;
-      const { id, ant, speciesId, grown, carry, hold } = one as Record<string, unknown>, h = readHold(hold);
+      const { id, ant, speciesId, grown, carry, bag, hold } = one as Record<string, unknown>, h = readHold(hold);
       if (typeof id !== 'string' || !isAntKindId(ant) || h === null) return null;
       if (typeof whose === 'string' && whose.length <= 16) out.for = whose;
-      out.by.push({ id, ant, ...(isSpeciesId(speciesId) ? { speciesId } : {}), ...(typeof grown === 'number' && grown >= 0 && grown < 1 ? { grown } : {}), ...(whole(carry, MOST_POINTS) && carry > 0 ? { carry } : {}), hold: h });
+      out.by.push({ id, ant, ...(isSpeciesId(speciesId) ? { speciesId } : {}), ...(typeof grown === 'number' && grown >= 0 && grown < 1 ? { grown } : {}), ...(whole(carry, MOST_POINTS) && carry > 0 ? { carry } : {}), ...(typeof bag === 'number' && bag > 0 && bag < 1e5 ? { bag } : {}), hold: h });
     }
   }
+  if (off === true && by === undefined && (at === undefined || at === null) && !cut) out.off = true;
   if (at !== undefined && at !== null) {
     const place = readPlaceSpot(at);
     if (place === null) return null;
@@ -189,7 +194,7 @@ const q: Quat = { x: 0, y: 0, z: 0, w: 1 };
 
 /** Is it said to be just so already? A number is never used twice, but a room that starts again from an older save counts on from there. */
 export function sameThing(a: ThingState, b: ThingState): boolean {
-  if (a.n !== b.n || a.in !== b.in || a.lies !== b.lies || a.by?.length !== b.by?.length || (a.at === undefined) !== (b.at === undefined)) return false;
+  if (a.n !== b.n || a.in !== b.in || a.lies !== b.lies || a.off !== b.off || a.by?.length !== b.by?.length || (a.at === undefined) !== (b.at === undefined)) return false;
   return (a.by ?? []).every((h, i) => h.id === b.by?.[i].id) && (a.at ?? []).every((v, i) => v === b.at?.[i]);
 }
 

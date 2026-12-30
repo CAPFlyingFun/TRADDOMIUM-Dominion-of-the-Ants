@@ -8,13 +8,13 @@
  *
  * ON HER FEET only one thing counts: how fast she really goes, against the fastest she could go, being what she is and as grown as
  * she is (Joshua, 2026-12-26). Standing, all of her breath comes back; at half her top speed none comes and none goes; flat out it
- * goes as fast as it can; and between those it is on the way from one to the other. Where the middle lies, and how fast it
+ * goes as fast as it can, and faster with a load (`body.burden`, `CARRY.tires`); and between those it is on the way from one to the other. Where the middle lies, and how fast it
  * comes and goes, are the world's settings. Being tired doesn't make her top speed less, or she would never get out of it.
  *
  * Pure.
  */
 import { mostOf, numberOf, ownTimes, quicker, SECOND_WIND } from '../life/stats';
-import type { WorldSettings } from '../settings';
+import { CARRY, type WorldSettings } from '../settings';
 import type { AntBody } from './body';
 import { CLIMB_COST, FLY_SECONDS } from './feel';
 
@@ -36,9 +36,9 @@ export function breathAt(share: number, neutral: number): number {
 /** What it does to her bar in a second, as a share of it. */
 export function rateOf(body: AntBody, effort: Effort, { staminaNeutral, staminaRecovery, staminaDrain }: WorldSettings): number {
   if (effort === 'none') return 0;
-  if (typeof effort === 'string') return (-(effort === 'climb' ? CLIMB_COST : 1) * staminaDrain) / (FLY_SECONDS * ownTimes(body, 'stamina'));
-  const { kind, growth, repose } = body, breath = breathAt(effort, staminaNeutral / 100);
-  return (breath > 0 ? breath * numberOf(kind, 'recovers', growth) * quicker(repose, 'recovers') * staminaRecovery : breath * numberOf(kind, 'rush', growth) * staminaDrain) / mostOf(body, 'stamina');
+  if (typeof effort === 'string') return (-(1 + CARRY.tires * (body.burden ?? 0)) * (effort === 'climb' ? CLIMB_COST : 1) * staminaDrain) / (FLY_SECONDS * ownTimes(body, 'stamina'));
+  const { kind, growth, repose, burden = 0 } = body, loaded = 1 + CARRY.tires * burden, breath = breathAt(effort, staminaNeutral / 100);
+  return (breath > 0 ? breath * numberOf(kind, 'recovers', growth) * quicker(repose, 'recovers') * staminaRecovery : breath * numberOf(kind, 'rush', growth) * staminaDrain * loaded) / mostOf(body, 'stamina');
 }
 
 export function tire(body: AntBody, effort: Effort, settings: WorldSettings, dt: number): void {

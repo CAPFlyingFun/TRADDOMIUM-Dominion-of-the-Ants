@@ -30,6 +30,7 @@
  *
  * Pure. The server runs this file.
  */
+import { BAG, readBag, type Item } from '../bag/bag';
 import { isAbilityId, type AbilityId } from '../abilities/table';
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { isSpeciesId, type SpeciesId } from '../ants/species';
@@ -64,7 +65,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 22;
+export const PROTOCOL = 23;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -218,6 +219,8 @@ export type HostMessage =
   | { readonly kind: 'drowsy'; readonly drowsy: readonly Drowsing[]; readonly gone?: readonly string[] }
   /** To one player alone (`tame/`): how far she is with some of the wild ones, all of them after a welcome; one without a single meal trusts her no more, or is hers. And how it is with some of the animals that are hers, and those that no longer are. */
   | { readonly kind: 'trusts'; readonly trusts: readonly Trusting[] }
+  /** To whoever lives in this nest: what is stored there now (`bag/`). */
+  | { readonly kind: 'stored'; readonly nest: string; readonly bag: readonly Item[] }
   | { readonly kind: 'hers'; readonly hers: readonly Recruited[]; readonly gone?: readonly string[] }
   /** How it is with a spider's web (`webs/state.ts`): each that isn't whole after a welcome, and then whichever has changed. One with nothing torn is whole again, if somebody lives in it. */
   | { readonly kind: 'web'; readonly web: WebState }
@@ -424,6 +427,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.trusts) ? { kind: 'trusts', trusts: readAllTrusting(raw.trusts) } : null;
     case 'hers':
       return Array.isArray(raw.hers) ? { kind: 'hers', hers: readAllRecruited(raw.hers), ...(Array.isArray(raw.gone) ? { gone: raw.gone.filter(isOwnName) } : {}) } : null;
+    case 'stored':
+      return sortOf(raw.nest) === 'nest' ? { kind: 'stored', nest: raw.nest as string, bag: readBag(raw.bag, BAG.stored) } : null;
     case 'web': {
       const web = readWebState(raw.web);
       return web === null ? null : { kind: 'web', web };

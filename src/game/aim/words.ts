@@ -16,6 +16,18 @@ export function weightWords(mg: number): string {
 /** How much she can lift by herself: `Carry 10 mg`. Rounded down, for so much she really can. */
 export const limitWords = (mg: number): string => `Carry ${weightWords(mg < 10 ? Math.floor(mg * 10) / 10 : Math.floor(mg))}`;
 
+/** What she has on her, and how much her inventory has room for, mg. */
+export interface Bears {
+  readonly jaws: number;
+  readonly bag: number;
+  readonly pack: number;
+}
+/** The same with something in her jaws, `Carry 12 / 40 mg`, or else in her inventory, `Items 30 / 80 mg`. Of the two what is in her jaws comes first: that is what a tap changes. */
+export function bearsWords(mg: number, { jaws, bag, pack }: Bears = { jaws: 0, bag: 0, pack: 0 }): string {
+  const of = (has: number, most: number): string => `${has < 9.95 ? String(Number(has.toFixed(1))) : Math.ceil(has - 1e-6)} / ${limitWords(most).slice('Carry '.length)}`;
+  return jaws > 0 ? `Carry ${of(jaws, mg)}` : bag > 0 ? `Items ${of(bag, pack)}` : limitWords(mg);
+}
+
 /** `3.2 cm`, `14 cm`, `1.4 m`. In steps, so that it doesn't flicker with every breath she takes. */
 export function farWords(cm: number): string {
   const c = Math.max(0, cm);

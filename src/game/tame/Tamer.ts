@@ -15,10 +15,10 @@ import { BITE } from '../forage/foods';
 import { NAME_LONG } from '../app/limits';
 import { inCrop, takeOut } from '../life/crop';
 import { isDead, takeIn } from '../life/needs';
-import type { Life } from '../life/life';
+import { xpFor, type Life } from '../life/life';
 import { sortOf } from '../life/names';
-import { hasRoom, keptRecruited, levelBy, readAllRecruited, type Recruited } from '../life/recruited';
-import { sumOf } from '../life/points';
+import { countOf, STAT_IDS, sumOf, type Points } from '../life/points';
+import { gainedBy, hasRoom, keptRecruited, levelBy, spareOf, readAllRecruited, type Recruited } from '../life/recruited';
 import { mostOf } from '../life/stats';
 import { FIRST_MODE, type Command, type Told } from '../orders/contract';
 import type { Hearer } from '../orders/Commander';
@@ -26,10 +26,10 @@ import type { WorldSettings } from '../settings';
 import type { Being } from '../wild/contract';
 import { isCreature } from '../wild/species';
 import type { Wilds } from '../wild/Wilds';
-import { nameFor, poolsFor } from './bonus';
+import { bonusFor, nameFor, poolsFor, spendable } from './bonus';
 import { readAllTrusting, TrustBook } from './book';
 import { DROP, ownName, STROKE, type Gift, type OwnReport, type Trusting } from './contract';
-import { along, canFollow, fillsOf, isHurt, isUp, passes, whyNotIt } from './own';
+import { along, eatsOwn, canFollow, fillsOf, isHurt, isUp, passes, whyNotIt } from './own';
 import { canBeWon, MEAL, needOf, OWN, waitsFor, wellOf, worthOf } from './trust';
 
 /** A player, as far as it matters here. */
@@ -171,11 +171,11 @@ export class Tamer {
 
   /** It is hers. `well`: how well that went, 0..1. By meals (`feeds`), or while it slept (`knock/Knocks.ts`). */
   wins(her: Owner, it: Being, well: number, worldMs: number): void {
-    const { wild, leaves, won, settings } = this.options, { player, life: { home } } = her, points = poolsFor(wild.seed, it, well, settings().tameBonus / 100), hers = this.of(player), comes = canFollow(it.species) && along(hers).length < settings().companions;
+    const { wild, leaves, won, settings } = this.options, { player, life: { home } } = her, points = poolsFor(wild.seed, it), given = bonusFor(it.level, well, settings().tameBonus / 100), hers = this.of(player), comes = canFollow(it.species) && along(hers).length < settings().companions;
     const one: Recruited = {
       id: ownName((this.made += 1)), owner: player, species: it.species, name: nameFor(wild.seed, it, new Set(hers.map(({ name }) => name))), home, steered: 'itself', since: Math.round(worldMs),
-      born: { seat: it.name, generation: it.generation }, size: Math.round(it.size * 1e4) / 1e4, points, told: { no: 0, by: her.id, mode: FIRST_MODE, duty: comes ? 'follow' : 'stay', far: 'normal' },
-      life: { growth: it.growth, level: levelBy(points), xp: 0, health: wild.leftOf(it.name, worldMs), stamina: 1, food: 1, water: 1, lived: 0 }, abilities: [],
+      born: { seat: it.name, generation: it.generation }, size: Math.round(it.size * 1e4) / 1e4, points, ...(given > 0 ? { given } : {}), told: { no: 0, by: her.id, mode: FIRST_MODE, duty: comes ? 'follow' : 'stay', far: 'normal' },
+      life: { growth: it.growth, level: levelBy(points) + given, xp: 0, health: wild.leftOf(it.name, worldMs), stamina: 1, food: 1, water: 1, lived: 0 }, abilities: [],
     };
     this.all.push(one);
     leaves(it.name, worldMs);
@@ -234,9 +234,11 @@ export class Tamer {
   pass({ player }: Owner, seconds: number, worldMs: number): boolean {
     const hers = this.of(player), home = hers.filter((r) => passes(r, seconds, worldMs) === 'home');
     if (hers.length === 0) return false;
+    const ate = hers.filter(eatsOwn);
+    if (ate.length > 0) this.tell(player, ate, worldMs);
     if (worldMs - (this.toldAt.get(player) ?? -Infinity) >= TELLS) this.tell(player, hers, worldMs);
     else if (home.length > 0) this.tell(player, home, worldMs);
-    return home.length > 0;
+    return home.length > 0 || ate.length > 0;
   }
 
   /** What her phone, which walks them, says of some of them. */
@@ -302,6 +304,40 @@ export class Tamer {
     r.name = called;
     this.tell(player, [r], worldMs);
     return true;
+  }
+
+  /** Its player puts points of its into these stats. Why not, in words, or ''. */
+  trains({ player }: Owner, id: string, on: Points, worldMs: number): string {
+    const r = this.find(id, player), many = countOf(on);
+    if (r === null || !isCreature(r.species)) return 'You can’t do that now';
+    const can = spendable(r.species), left = spareOf(r);
+    if (left <= 0 || many > left) return left <= 0 ? 'No points left. Every level gives it one' : `It has only ${left} to spend`;
+    for (const stat of STAT_IDS) if ((on[stat] ?? 0) > 0 && !can.includes(stat)) return `${r.name} has no use for that`;
+    r.points = { ...r.points, earned: sumOf(r.points.earned, on) };
+    this.tell(player, [r], worldMs);
+    return '';
+  }
+
+  /** So much is learned from a fight by those of hers who were beside her. Returns who has come to a new level. */
+  learns({ player }: Owner, xp: number, beside: (at: OwnReport['at']) => boolean, worldMs: number): readonly Recruited[] {
+    const { tameXp, tameLevels } = this.options.settings(), hers = along(this.of(player)).filter(({ at }) => at !== undefined && beside(at)), worth = xp * tameXp, grown: Recruited[] = [];
+    if (hers.length === 0 || !(worth > 0)) return grown;
+    for (const r of hers) {
+      const { life, level } = { life: r.life, level: r.life.level };
+      let gained = gainedBy(r);
+      if (gained >= tameLevels) continue;
+      life.xp += worth;
+      // What the next one takes goes by how many it has gained with her, and not by how strong it was in the wild.
+      while (gained < tameLevels && life.xp >= xpFor(gained + 1)) {
+        life.xp -= xpFor(gained + 1);
+        life.level += 1;
+        gained += 1;
+      }
+      if (gained >= tameLevels) life.xp = 0;
+      if (life.level > level) grown.push(r);
+    }
+    this.tell(player, hers, worldMs);
+    return grown;
   }
 
   /** She lets it go, for good. */

@@ -6,13 +6,14 @@
  */
 import { DEED_IDS, type DeedId } from '../hotbar/contract';
 import type { KeysBox } from '../keys/contract';
+import { cockpit } from './cockpit';
 import { ICONS } from './icons';
 import { laidOver } from './popup';
 import { INSIDE_SLOT, UseButton } from './UseButton';
 
 /** What a line of it is pressed as, before its own name. */
 export const DO = 'do-';
-const ORDER: readonly DeedId[] = ['rest', 'reserve', 'travel'];
+const ORDER: readonly DeedId[] = ['bag', 'rest', 'reserve', 'travel'];
 
 export class MoreMenu {
   readonly element = document.createElement('button');
@@ -64,6 +65,9 @@ export class MoreMenu {
 
   /** Once a frame. */
   show(): void {
-    if (this.isOpen) for (const [id, line] of this.lines) line.show(id);
+    if (!this.isOpen) return;
+    for (const [id, line] of this.lines) line.show(id);
+    const bag = this.lines.get('bag');
+    if (bag !== undefined) bag.element.hidden = !cockpit.hasBag;
   }
 }

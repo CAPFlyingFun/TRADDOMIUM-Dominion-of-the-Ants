@@ -74,8 +74,10 @@ export function wantsOf(species: CreatureKey, gift: Gift, of?: string): number {
 }
 
 /** Points of trust such a meal is worth when it goes well. 0: it doesn't eat that. `holds`: points of food that are in it, of what is in her jaws. */
-export function worthOf(species: CreatureKey, gift: Gift, of?: string, holds = 0): number {
-  const wants = wantsOf(species, gift, of);
+export const worthOf = (species: CreatureKey, gift: Gift, of?: string, holds = 0): number => worthAs(wantsOf(species, gift, of), gift, holds);
+
+/** The same, of one that would have it so gladly. */
+export function worthAs(wants: number, gift: Gift, holds: number): number {
   if (wants <= 0) return 0;
   if (gift === STROKE) return meal.worth;
   const much = gift === DROP ? 1 : Math.min(meal.most, Math.max(1, holds / meal.drop));

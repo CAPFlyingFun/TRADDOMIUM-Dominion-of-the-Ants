@@ -13,13 +13,14 @@ import { TravelPage, type TravelOptions } from './TravelPage';
 import type { Ways } from '../ui/ways';
 import { AbilitiesPage, type LoadoutOptions } from './AbilitiesPage';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
+import { BagPage, type BagOptions } from './BagPage';
 import { StatsPage, type StatsOptions } from './StatsPage';
 import { pointsWords } from '../life/spending';
 import { Choices } from './widgets';
 
 export type { PicturesNow } from './SettingsScreen';
 
-type PanelPage = 'home' | 'journal' | 'stats' | 'abilities' | 'map' | 'settings' | 'travel';
+type PanelPage = 'home' | 'bag' | 'journal' | 'stats' | 'abilities' | 'map' | 'settings' | 'travel';
 
 export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel' | 'noTravel'> {
   /** What the big map is drawn from. Left out: there is none. */
@@ -28,6 +29,8 @@ export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'on
   readonly loadout?: LoadoutOptions;
   /** Her numbers and the points she can spend. Left out: there is no page for them. */
   readonly stats?: StatsOptions;
+  /** What she has collected. Left out: there is no page for it. */
+  readonly bag?: BagOptions;
   /** Whether there is a newer version. */
   readonly updates?: Updates;
   readonly onLeave: () => void;
@@ -42,6 +45,7 @@ export class Panel {
   private readonly map: MapScreen | null;
   private readonly abilities: AbilitiesPage | null;
   private readonly stats: StatsPage | null;
+  private readonly bag: BagPage | null;
   private readonly offs: (() => void)[] = [];
   private page: PanelPage = 'home';
 
@@ -61,7 +65,10 @@ export class Panel {
           <button type="button" class="panel-big panel-journal" hidden>Journal</button>
           <button type="button" class="panel-big panel-map">Map</button>
         </div>
-        <button type="button" class="panel-big panel-settings">Settings</button>
+        <div class="panel-pair">
+          <button type="button" class="panel-big panel-bag">Inventory</button>
+          <button type="button" class="panel-big panel-settings">Settings</button>
+        </div>
         <button type="button" class="panel-big panel-leave">Leave</button>
         <p class="panel-where" hidden></p>
         <span class="panel-version"></span>
@@ -90,10 +97,13 @@ export class Panel {
     this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, mine, onTravel: options.onTravel, onResume: ways.onResume });
     this.abilities = options.loadout === undefined ? null : new AbilitiesPage({ ...options.loadout, ...ways });
     this.stats = options.stats === undefined ? null : new StatsPage({ ...options.stats, ...ways });
+    this.bag = options.bag === undefined ? null : new BagPage({ ...options.bag, ...ways });
     element.append(this.settings.element, this.journal.element, this.travel.element);
-    for (const page of [this.map, this.abilities, this.stats]) if (page !== null) element.append(page.element);
+    for (const page of [this.map, this.abilities, this.stats, this.bag]) if (page !== null) element.append(page.element);
     find('stats').hidden = this.stats === null;
     find('stats').addEventListener('click', () => this.turnTo('stats'));
+    find('bag').hidden = this.bag === null;
+    find('bag').addEventListener('click', () => this.turnTo('bag'));
     find('abilities').hidden = this.abilities === null;
     find('abilities').addEventListener('click', () => this.turnTo('abilities'));
     find('map').hidden = this.map === null;
@@ -139,6 +149,7 @@ export class Panel {
     this.map?.show(false);
     this.abilities?.show(false);
     this.stats?.show(false);
+    this.bag?.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -186,6 +197,7 @@ export class Panel {
     this.travel.pass();
     this.abilities?.pass();
     this.stats?.pass();
+    this.bag?.pass();
   }
 
   /** Where she lives, in words, or ''. */
@@ -203,6 +215,7 @@ export class Panel {
     this.map?.dispose();
     this.abilities?.dispose();
     this.stats?.dispose();
+    this.bag?.dispose();
     this.element.remove();
   }
 
@@ -216,5 +229,6 @@ export class Panel {
     this.map?.show(page === 'map');
     this.abilities?.show(page === 'abilities');
     this.stats?.show(page === 'stats');
+    this.bag?.show(page === 'bag');
   }
 }

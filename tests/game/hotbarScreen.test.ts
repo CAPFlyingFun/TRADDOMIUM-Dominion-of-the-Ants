@@ -190,7 +190,7 @@ describe('what goes in a slot', () => {
     clock += 400;
     controls.read();
     expect(one('.chooser').hidden).toBe(false);
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel', 'Empty']);
+    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel', 'Items', 'Empty']);
     touch(window, 'pointerup');
     expect(one('.chooser').hidden).toBe(false);
     tap('pick-rest');
@@ -250,14 +250,14 @@ describe('the big button', () => {
     cockpit.eat = 'eat';
     cockpit.grab = 'ready';
     expect(controls.read()).toMatchObject({ eat: false, here: true });
-    expect([words('.thumb-main'), words('.pill')]).toEqual([['Eat'], ['Grab']]);
+    expect([words('.thumb-main'), words('.pill')]).toEqual([['Eat'], ['Carry']]);
     expect(cockpit.aims).toEqual({ foe: false, food: true, things: true });
     touch(button('main'), 'pointerdown');
     expect(controls.read().eat).toBe(true);
     // Something else is before her now: under the finger nothing changes.
     cockpit.eat = null;
     cockpit.grab = 'full';
-    expect([controls.read().eat, words('.thumb-main'), words('.pill')]).toEqual([true, ['Eat'], ['Grab']]);
+    expect([controls.read().eat, words('.thumb-main'), words('.pill')]).toEqual([true, ['Eat'], ['Carry']]);
     touch(window, 'pointerup');
     controls.read();
     expect([words('.thumb-main'), words('.pill')]).toEqual([['Drop'], []]);
@@ -266,7 +266,7 @@ describe('the big button', () => {
   it('is never taken from an animal by a seed, and Bite and Grip stay in their slots all the time', () => {
     cockpit.grab = 'ready';
     controls.read();
-    expect([words('.thumb-main'), words('.hotbar .slot').slice(0, 2)]).toEqual([['Grab'], ['Bite', 'Grip']]);
+    expect([words('.thumb-main'), words('.hotbar .slot').slice(0, 2)]).toEqual([['Carry'], ['Bite', 'Grip']]);
     cockpit.foe = true;
     controls.read();
     expect([words('.thumb-main'), words('.pill'), cockpit.aims]).toEqual([['Bite'], [], { foe: true, food: false, things: false }]);
@@ -275,7 +275,7 @@ describe('the big button', () => {
     // The slot bites whatever the big one says.
     cockpit.foe = false;
     controls.read();
-    expect(words('.thumb-main')).toEqual(['Grab']);
+    expect(words('.thumb-main')).toEqual(['Carry']);
     tap('slot-1');
     expect(press.mock.calls).toEqual([['bite'], ['bite']]);
   });
@@ -312,7 +312,7 @@ describe('the little menu', () => {
   it('opens with a tap on the dots, does one thing and is gone', () => {
     expect(one('.more-tray').hidden).toBe(true);
     tap('more');
-    expect([one('.more-tray').hidden, words('.more-tray .slot')]).toEqual([false, ['Rest', 'Reserve', 'Travel']]);
+    expect([one('.more-tray').hidden, words('.more-tray .slot')]).toEqual([false, ['Items', 'Rest', 'Reserve', 'Travel']]);
     expect(tap('do-rest').rest).toBe(true);
     expect(one('.more-tray').hidden).toBe(true);
     // What she has saved is held for, as long as there is something to be had.
@@ -342,7 +342,7 @@ describe('with a keyboard', () => {
     expect([words('.pill'), one('.pill kbd').textContent]).toEqual([['Drink'], 'F']);
     cockpit.grab = 'ready';
     controls.read();
-    expect([words('.pill'), one('.pill-other kbd').textContent]).toEqual([['Drink', 'Grab'], 'G']);
+    expect([words('.pill'), one('.pill-other kbd').textContent]).toEqual([['Drink', 'Carry'], 'G']);
     // One key for whatever comes first, and the other for the second, or for that where there is only one.
     key('KeyF');
     expect(controls.read()).toMatchObject({ eat: true, grab: false });
@@ -357,7 +357,7 @@ describe('with a keyboard', () => {
     key('KeyF', 'keyup');
     cockpit.grab = 'none';
     key('KeyX');
-    expect([one('.more-tray').hidden, [...document.querySelectorAll('.more-tray kbd:not([hidden])')].map((k) => k.textContent)]).toEqual([false, ['R', 'T']]);
+    expect([one('.more-tray').hidden, [...document.querySelectorAll('.more-tray kbd:not([hidden])')].map((k) => k.textContent)]).toEqual([false, ['N', 'R', 'T']]);
     // A finger on the glass, and all of it is back.
     touch(host, 'pointerdown', 1, 600, 200);
     controls.read();

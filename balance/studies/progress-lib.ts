@@ -19,7 +19,9 @@ export const round = (v: number, n = 2): number => Number(v.toFixed(n));
 /** So many points, a share of them in each. */
 export const spread = <K extends string>(points: number, shares: Readonly<Partial<Record<K, number>>>): Partial<Record<K, number>> =>
   Object.fromEntries(Object.entries(shares).map(([k, s]) => [k, points * (s as number)])) as Partial<Record<K, number>>;
-export const evenly = (points: number): Points => spread(points, Object.fromEntries(STAT_IDS.map((id) => [id, 1 / STAT_IDS.length])));
+/** Among those that were there when this was reckoned: how much she can collect came later, and does nothing in a fight. */
+const EVEN = STAT_IDS.filter((id) => id !== 'pack');
+export const evenly = (points: number): Points => spread(points, Object.fromEntries(EVEN.map((id) => [id, 1 / EVEN.length])));
 export const evenlyBook = (points: number): Readonly<Partial<Record<PointKey, number>>> => spread(points, Object.fromEntries(BOOK_STATS.map((id) => [id, 1 / BOOK_STATS.length])));
 
 /** What levels make of the three stats that count in a fight. */

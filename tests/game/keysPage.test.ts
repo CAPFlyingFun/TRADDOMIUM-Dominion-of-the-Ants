@@ -47,7 +47,7 @@ describe('the page of the keys', () => {
     // Not even the menu hears of it.
     expect(press('KeyG')).toBe(false);
     expect([keys.now.rest, place('rest').textContent, place('other').textContent]).toEqual([['KeyG'], 'G', '+']);
-    expect(note()).toBe('G is “Rest, sleep, get up” now. It was “Grab or drop”, which has no key any more.');
+    expect(note()).toBe('G is “Rest, sleep, get up” now. It was “Carry or drop”, which has no key any more.');
     click(place('hop', 1));
     press('ArrowUp');
     expect(note()).toBe('Up arrow is “Hop” now. It was “Go ahead”, which is still on W.');

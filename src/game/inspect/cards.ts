@@ -21,7 +21,7 @@ import { PLANS } from '../webs/contract';
 import type { AntFacts, Card, Facts, OwnFacts, Row, WebFacts, WildFacts } from './contract';
 
 /** What a point is in, inside a sentence. */
-const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite' };
+const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite', pack: 'inventory' };
 
 /** How long the ones of a kind are, mm: the mean, the shortest and the longest. */
 interface Lengths {

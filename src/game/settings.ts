@@ -100,6 +100,8 @@ export interface WorldSettings {
   readonly knockFade: number;
   readonly tameSpeed: number;
   readonly tameBonus: number;
+  readonly tameLevels: number;
+  readonly tameXp: number;
   /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
   readonly xpOwn: number;
   readonly xpBeside: number;
@@ -237,6 +239,8 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'knockFade', 'Knockouts: how fast torpor fades', '×', 1, 0, 5, 0.1, true),
   spec('guard', 'tameSpeed', 'Taming asleep: how soon it eats again', '×', 1, 0.1, 20, 0.1, true),
   spec('guard', 'tameBonus', 'Taming: bonus levels when it goes perfectly', '%', 50, 0, 200, 5, true),
+  spec('guard', 'tameLevels', 'Tamed creatures: levels they can gain with you', '', 50, 0, 150, 5, true),
+  spec('guard', 'tameXp', 'Tamed creatures: XP from fights beside you', '×', 1, 0, 20, 0.1, true),
   // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the others.
   spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
   spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),
@@ -402,11 +406,11 @@ export const TILT = Object.freeze({ side: Object.freeze({ still: 3, full: 24, ge
 
 /**
  * PICKING THINGS UP (`carry/`). `most`: what the worker can lift, mg; the others' go by `carry` in `ants/kinds.ts`. `slowest`: the share
- * of her speed she has with that much. `reach`: how far from her jaws she can take hold of something, `stretch` times as far for what her quest asks for, `side`: how far round to the side, against
+ * of her speed she has with that much, and `packed` with her inventory full (`bag/`). `tires`: with all she could have on her running costs so much more breath, as a share of what it costs her else. `reach`: how far from her jaws she can take hold of something, `stretch` times as far for what her quest asks for, `side`: how far round to the side, against
  * how far ahead, and `bigger`: how much nearer a big thing counts than a grain, all in her body lengths. `aim`, `lift` and `lay` are the seconds her head
  * takes to go down to it, to bring it up, and to put it down. `turn` is how fast she may turn with others at it, rad/s.
  */
-export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, stretch: 2, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
+export const CARRY = Object.freeze({ most: 40, slowest: 0.5, packed: 0.7, tires: 0.5, reach: 0.45, stretch: 2, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
 
 /**
  * WHAT THERE IS TO EAT AND DRINK ROUND HER (`forage/`). How much and how often is in `data/foods.json`; this is how it is

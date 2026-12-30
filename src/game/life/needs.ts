@@ -28,13 +28,16 @@ export const SLEEP_SECONDS = needs.death.sleepSeconds;
 export const isDead = (life: Pick<Life, 'health'>): boolean => life.health <= 0;
 export const isWellFed = (life: Pick<Life, 'food' | 'water'>): boolean => life.food > ENOUGH && life.water > ENOUGH;
 
+/** So many seconds a full stomach lasts her: what her points have added to it lasts her that much longer. */
+export const lastsFull = (life: Pick<Life, 'caste' | 'speciesId' | 'growth' | 'points'>, bar: 'food' | 'water'): number =>
+  (numberOf(life.caste, 'lasts', life.growth) * MINUTE * trained(life, bar)) / timesOf(life.speciesId, bar === 'food' ? 'foodUse' : 'waterUse');
+
 /** So many seconds of her life go by, on her feet, lying down or asleep. `growing`: how many times as fast she grows, for trying it out. */
 export function live(life: Life, seconds: number, growing = 1, repose: Repose = 'up'): void {
   if (isDead(life) || !(seconds > 0)) return;
   life.lived += seconds;
-  const { caste, speciesId, growth } = life, lasts = numberOf(caste, 'lasts', growth) * MINUTE;
-  // What her points have added to her stomach lasts her that much longer.
-  for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - (seconds * timesOf(speciesId, bar === 'food' ? 'foodUse' : 'waterUse')) / (lasts * trained(life, bar)));
+  const { caste, growth } = life;
+  for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - seconds / lastsFull(life, bar));
   if (life.food === 0 || life.water === 0) life.health = Math.max(0, life.health - seconds * STARVING);
   else if (isWellFed(life)) {
     life.health = Math.min(1, life.health + (seconds * numberOf(caste, 'heals', growth) * quicker(repose, 'heals')) / mostOf(life, 'health'));

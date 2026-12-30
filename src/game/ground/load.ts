@@ -51,7 +51,8 @@ const DENSITY: Readonly<Record<number, number>> = Object.freeze({
 const WORDS: Readonly<Record<number, string>> = Object.freeze({
   [LOOK.crumb]: 'soil', [LOOK.grain]: 'sand', [LOOK.stone]: 'pebble', [LOOK.seed]: 'seed', [LOOK.wood]: 'twig', [LOOK.straw]: 'straw', [LOOK.leaf]: 'leaf', [LOOK.shell]: 'shell', [LOOK.bark]: 'bark', [LOOK.meat]: 'meat',
 });
-export const wordOf = (load: Load): string => WORDS[load.look] ?? 'thing';
+export const wordOfLook = (look: number): string => WORDS[look] ?? 'thing';
+export const wordOf = (load: Load): string => wordOfLook(load.look);
 
 /** Can this sort of thing be picked up at all? Moss grows where it is. */
 export const isPortable = (form: number, look: number): boolean => look !== LOOK.moss && (form === BALL || form === STICK || (form >= SCRAP && form < SHOOTS));

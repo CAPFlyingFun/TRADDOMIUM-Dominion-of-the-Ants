@@ -15,6 +15,7 @@
     "food": { "each": 0.03, "most": 1.5 },
     "water": { "each": 0.03, "most": 1.5 },
     "carry": { "each": 0.03, "most": 2 },
+    "pack": { "each": 0.03, "most": 2 },
     "bite": { "each": 0.03, "most": 1.5 }
   }
 }

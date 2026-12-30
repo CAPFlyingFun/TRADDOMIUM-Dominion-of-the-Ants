@@ -5,7 +5,7 @@ import { cropSpace, inCrop } from '../../src/game/life/crop';
 import type { Ask } from '../../src/game/life/happenings';
 import { grownLife, type Life } from '../../src/game/life/life';
 import { countOf } from '../../src/game/life/points';
-import { levelBy, type Recruited } from '../../src/game/life/recruited';
+import { gainedBy, spareOf, type Recruited } from '../../src/game/life/recruited';
 import { mostOf } from '../../src/game/life/stats';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 import { fromPieces, toPieces } from '../../src/game/net/keeping';
@@ -143,9 +143,10 @@ describe('it is hers', () => {
     expect(y.won).toEqual([`a1 ${BEETLE} o:1`]);
     const [one] = y.tamer.of('p-anna01');
     expect(one).toMatchObject({ id: 'o:1', owner: 'p-anna01', species: 'stag-beetle', born: { seat: BEETLE, generation: 0 }, home: y.anna.life.home, steered: 'itself', told: { duty: 'follow', by: 'a1' }, life: { health: 1, food: 1, xp: 0 } });
-    expect([one.points.wild, countOf(one.points.bonus), one.points.earned, one.life.level]).toEqual([it.wild, bonusFor(it.level, 1), {}, it.level + bonusFor(it.level, 1)]);
-    expect(levelBy(one.points)).toBe(one.life.level);
-    expect(statsOfOwn(one)!.health).toBeGreaterThan(statsOf(it).health!);
+    expect([one.points.wild, spareOf(one), one.points.earned, one.life.level]).toEqual([it.wild, bonusFor(it.level, 1), {}, it.level + bonusFor(it.level, 1)]);
+    // As strong as it was, until its points are spent.
+    expect([one.points.bonus, gainedBy(one), statsOfOwn(one)!.bite, statsOfOwn(one)!.stamina]).toEqual([{}, 0, statsOf(it).bite, statsOf(it).stamina]);
+    expect(statsOfOwn(one)!.health).toBeCloseTo(statsOf(it).health!, 0);
     expect(one.name).toMatch(/^[A-Z][a-z]+$/);
     // Nobody sits there now, and nobody is winning it over any more.
     expect([y.wild.isIn(BEETLE, y.ms), y.tamer.book.among(BEETLE), y.last.meals]).toEqual([false, [], 0]);
@@ -159,7 +160,7 @@ describe('it is hers', () => {
     const y = new Yard();
     for (let i = 0; i < 4; i += 1) { y.drinks().feeds(BEETLE, DROP, { well: false }); y.ms += MINUTE; }
     const more = y.wins(BEETLE), [one] = y.tamer.of('p-anna01'), level = 1 + countOf(one.points.wild);
-    expect(countOf(one.points.bonus)).toBe(bonusFor(level, more / (more + 4)));
+    expect(spareOf(one)).toBe(bonusFor(level, more / (more + 4)));
   });
 
   it('comes along if there is room, and an aphid stays where it is. More than she may own she can’t win', () => {
