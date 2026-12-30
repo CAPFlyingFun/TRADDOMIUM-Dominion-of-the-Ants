@@ -1,6 +1,9 @@
 /**
  * "WHAT'S SLOW?", FROM THE BUTTON TO THE REPORT. She stands still and the camera with her while parts of the picture
  * come and go for about a minute. What is timed and how is in `slowRun.ts`.
+ *
+ * BEFORE IT TIMES ANYTHING every part is left out once, one to a picture. The chip builds a shader the first time it is drawn with, and that is long for a phone. All of them at once was a standstill of some seconds, which was then
+ * taken for the game having been put away: the first try always failed (Joshua, 2026-12-30).
  */
 import { cockpit } from '../controls/cockpit';
 import { RunCard, runName } from './RunCard';
@@ -32,7 +35,7 @@ export interface SlowBenchOptions {
   readonly conditions: () => readonly (readonly [string, string])[];
 }
 
-/** A frame longer than this, s, is the game having been put away. */
+/** A frame longer than this, s, was no picture of this game's but the phone being busy with something else, and isn't counted. That the game has been put away the page says itself (`onAway`). */
 const AWAY = 2;
 
 export class SlowBench {
@@ -42,6 +45,9 @@ export class SlowBench {
   private conditions: readonly (readonly [string, string])[] = [];
   private out: number | null = null;
   private putBack: (() => void) | null = null;
+  /** Which part is being got ready, and null once all of them are. */
+  private readying: number | null = null;
+  private skips = false;
   private said = '';
 
   constructor(private readonly options: SlowBenchOptions) {
@@ -63,6 +69,7 @@ export class SlowBench {
     const labels = this.parts.map((p) => p.label);
     this.run = this.options.steady ? new SteadyRun(labels) : new SlowRun(labels);
     this.said = '';
+    this.readying = 0;
     this.options.ui.append(this.card.element);
     this.tell(this.run);
   }
@@ -71,8 +78,17 @@ export class SlowBench {
   frame(rawDt: number, codeMs: number): void {
     const { run } = this;
     if (run === null) return;
-    if (rawDt > AWAY) {
-      this.finish();
+    if (this.readying !== null) {
+      // The picture after the last of them is still long, and it is the first that would count.
+      const next = this.readying < this.parts.length ? this.readying : null;
+      this.leaveOut(next);
+      this.readying = next === null ? null : next + 1;
+      this.tell(run);
+      this.skips = next === null;
+      return;
+    }
+    if (this.skips || rawDt > AWAY) {
+      this.skips = false;
       return;
     }
     run.frame(rawDt, codeMs);
@@ -92,7 +108,7 @@ export class SlowBench {
 
   /** The page is written to as seldom as can be: it mustn't be what is measured. */
   private tell(run: TimedRun): void {
-    const words = `${this.options.name} · ${Math.floor(run.done * 10) * 10}%${run.waiting ? ' · letting your phone settle' : ''}`;
+    const { readying } = this, words = `${this.options.name} · ${readying !== null ? `getting ready, ${Math.max(1, readying)} of ${this.parts.length}` : `${Math.floor(run.done * 10) * 10}%${run.waiting ? ' · letting your phone settle' : ''}`}`;
     if (words === this.said) return;
     this.said = words;
     this.card.say(words);

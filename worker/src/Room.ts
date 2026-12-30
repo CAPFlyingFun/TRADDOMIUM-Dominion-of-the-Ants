@@ -4,7 +4,10 @@
  * written here.
  *
  * WHAT IT COSTS. While somebody is in, the room is awake and stepping. When the
- * last one leaves it writes down what matters, stops its timer and lets go;
+ * last one leaves it writes down what matters, stops its timer and lets go. One
+ * whose line only broke has her place kept for a while, and until that is over it
+ * stays awake: nobody else can say that she has left (Joshua, 2026-12-30: Discord
+ * told of everybody who came, and never of anybody who went).
  * Cloudflare then puts it out of memory and it costs nothing.
  *
  * NOT USED: Cloudflare can also put a room to sleep while phones stay connected
@@ -62,7 +65,12 @@ export class Room implements DurableObject {
       open = false;
       this.host.disconnect(link, Date.now());
       this.links.delete(link);
-      if (this.links.size === 0) this.rest();
+      // What matters is written down now, however it goes on. The clock sees to the rest.
+      if (this.links.size === 0) {
+        this.save();
+        this.forgetLater();
+      }
+      if (this.isOver) this.rest();
     };
     const hangUp = (): void => {
       try {
@@ -96,24 +104,35 @@ export class Room implements DurableObject {
   }
 
   private wake(): void {
-    if (this.timer !== null) return;
     void this.state.storage.deleteAlarm();
+    if (this.timer !== null) return;
     this.savedAt = Date.now();
     this.timer = setInterval(() => {
       const now = Date.now();
       this.host.step(now);
       void this.bridge.step(now);
       if (now - this.savedAt > SAVE_MS) this.save();
+      if (this.isOver) this.rest();
     }, STEP_MS);
+  }
+
+  /** Nobody is connected, and no place is kept for anybody. */
+  private get isOver(): boolean {
+    return this.links.size === 0 && this.host.players === 0;
   }
 
   /** Everybody has gone. */
   private rest(): void {
-    if (this.timer !== null) clearInterval(this.timer);
+    if (this.timer === null) return;
+    clearInterval(this.timer);
     this.timer = null;
     // Her last words still go out.
     this.state.waitUntil(this.bridge.rest(Date.now()));
     this.save();
+    this.forgetLater();
+  }
+
+  private forgetLater(): void {
     void this.state.storage.setAlarm(Date.now() + FORGET_MS);
   }
 

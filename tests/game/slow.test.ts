@@ -200,10 +200,35 @@ describe('from the button to the report', () => {
     // And by the game being put away.
     bench.start();
     while (out.size === 0) bench.frame(0.05, 5);
-    bench.frame(60, 5);
+    document.dispatchEvent(new Event('visibilitychange'));
     expect([bench.on, out.size]).toEqual([false, 0]);
     bench.dispose();
     expect(cockpit.testing).toBe(false);
     expect(ui.children).toHaveLength(0);
+  });
+
+  it('gets every part ready first, one to a picture, and begins the first time however long the chip takes for that', () => {
+    const ui = document.createElement('div'), built: string[] = [], says = (): string => ui.textContent ?? '';
+    const bench = new SlowBench({
+      ui, version: 'v0 · test', name: 'What’s slow in the ground?', file: 'slow-ground', steady: true, conditions: () => [],
+      parts: () => LABELS.map((label) => ({ label, without: () => {
+        built.push(label);
+        return () => {};
+      } })),
+    });
+    bench.start();
+    LABELS.forEach((_, i) => {
+      // Each is a shader the phone builds, and these take three seconds each.
+      bench.frame(3, 5);
+      expect(built).toEqual(LABELS.slice(0, i + 1));
+      expect(says()).toContain('getting ready');
+    });
+    bench.frame(3, 5);
+    expect(says()).not.toContain('getting ready');
+    bench.frame(3, 5);
+    expect(bench.on).toBe(true);
+    for (let i = 0; i < 6000 && bench.on; i += 1) bench.frame(0.05, 5);
+    expect(ui.querySelector('pre')?.textContent).toContain('Ground');
+    bench.dispose();
   });
 });

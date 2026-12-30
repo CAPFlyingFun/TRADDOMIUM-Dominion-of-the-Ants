@@ -43,7 +43,13 @@ describe('deep in a nest', () => {
     expect(sent(detail)).toEqual(still);
     // Something is laid down in there with her: the lists take it in, once.
     (detail as unknown as { things: { touch: () => void } }).things.touch();
-    for (let i = 0; i < 40; i += 1) go(detail, 30);
+    // As long as it takes: a slow machine gets less of it done in one frame.
+    for (let i = 0, quiet = 0, was = -1; i < 2000 && quiet < 60; i += 1) {
+      go(detail, 30);
+      const { lists } = sent(detail);
+      quiet = lists === was ? quiet + 1 : 0;
+      was = lists;
+    }
     expect(sent(detail).lists).toBeGreaterThan(still.lists);
     const once = sent(detail).lists;
     for (let i = 0; i < 40; i += 1) go(detail, 30 + i / 10);

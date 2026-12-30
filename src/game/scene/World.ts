@@ -65,7 +65,7 @@ import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS } from '../graphics';
 import { GroundDetail, NO_GROUND } from '../ground/GroundDetail';
 import { plantShapes } from '../ground/plantShapes';
 import { GroundLook } from '../ground/look';
-import { GROUND_PIECES, type GroundPiece } from '../ground/paintFast';
+import type { GroundPiece } from '../ground/paintFast';
 import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
@@ -1909,16 +1909,8 @@ export class World {
       return () => this.paintWay(groundShader);
     };
     // Painted once, what is on the sheets costs the same whatever it is.
-    const pieces = GROUND_PIECES.filter((p) => !once || !(p === 'pictures' || p === 'grain' || p === 'sorts'));
     const bigger = coarse ? detail.otherTriangles(body.at, body.height, 'low') : null;
     this.bigger = bigger;
-    // The chip gets every one of them ready now, or its first picture would be what is timed.
-    for (const way of [...pieces.map(without), painted('original'), ...(once ? [painted('each')] : []), ...(bigger === null ? [] : [bigger.wear])]) {
-      const back = way();
-      this.render();
-      back();
-    }
-    this.render();
     return [
       { label: 'Depth in the pictures', without: without('depth') },
       { label: 'The light on their bumps', without: without('bumps') },
@@ -1955,11 +1947,6 @@ export class World {
       };
     };
     const sharp = gl.getPixelRatio(), { now } = this.mine, mine = now.groundShader, other = mine === 'new' ? 'each' : 'new';
-    // The chip builds the other shader now, or its first picture would be what is timed.
-    if (!this.under) for (const way of [other, mine] as const) {
-      this.paintWay(way);
-      this.render();
-    }
     return [
       { label: 'The ground close by', without: gone(parts.ground) },
       { label: 'Pebbles, twigs and seeds', without: gone(parts.things, parts.moved) },
