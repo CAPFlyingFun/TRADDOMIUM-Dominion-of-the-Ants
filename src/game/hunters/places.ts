@@ -15,6 +15,7 @@
  *   black widow      the red hourglass itself, under the ball. She shows it to you when she drums, and to the sky when she hangs.
  *   orb weaver       her belly. On the ground she stands over it. In her web she turns it to the threads, and one gets at it between them from the other side.
  *   cellar spider    her end, where her silk comes from. It is behind her until she turns round to throw, and then it points at you.
+ *   grass spider     the soft end of her abdomen, where her long spinnerets are. In her funnel it is behind her and nobody gets there; out on the sheet one does, when her rush has missed.
  *
  * Pure. The server runs this file.
  */
@@ -66,6 +67,9 @@ const SLICES: Readonly<Record<BodyKey, readonly Slice[]>> = {
   'cellar-spider': [
     [0.255, 'front', 0], [0.2, 'front', 0], [0.145, 'middle', 0], [0.07, 'back', 1], [0.01, 'back', 1], [-0.05, 'back', 1], [-0.11, 'back', 1], [-0.17, 'back', 1], [-0.225, 'weak', 1], [-0.27, 'weak', 1],
   ],
+  'grass-spider': [
+    [0.77, 'front', [0, 0.12, 0.13, 0.21]], [0.63, 'front', 0], [0.49, 'middle', 0], [0.35, 'middle', 0], [0.2, 'middle', 0], [0.03, 'back', 1], [-0.12, 'back', 1], [-0.26, 'back', 1], [-0.4, 'back', 1], [-0.54, 'back', 1], [-0.66, 'weak', 1], [-0.75, 'weak', 1],
+  ],
 };
 /** And what is under it, for those of whom that matters: from end to front. */
 const UNDER: Readonly<Partial<Record<BodyKey, readonly Slice[]>>> = {
@@ -84,6 +88,7 @@ const ON_LEG: Readonly<Record<BodyKey, readonly (readonly [piece: 0 | 1 | 2, alo
   'black-widow': [[0, 0.5, 0.032], [1, 0.25, 0.0195], [1, 0.8, 0.0165], [2, 0.5, 0.011]],
   'orb-weaver': [[0, 0.5, 0.044], [1, 0.25, 0.029], [1, 0.8, 0.0245], [2, 0.45, 0.016]],
   'cellar-spider': [[0, 0.5, 0.0085], [1, 0.25, 0.0067], [1, 0.8, 0.0061], [2, 0.45, 0.0044]],
+  'grass-spider': [[0, 0.5, 0.052], [1, 0.25, 0.036], [1, 0.8, 0.03], [2, 0.45, 0.018]],
 };
 /** On its flank a place is so thick, against how high and how wide it is there; and on its back. */
 const FLANK = [0.92, 0.62] as const, BACK = 0.8;
@@ -98,6 +103,7 @@ const JAWS: Readonly<Record<BodyKey, { readonly on: number; readonly at: readonl
   'black-widow': { on: 2, at: [0.018, 0.095, 0.515], reach: 0.14 },
   'orb-weaver': { on: 2, at: [0.038, 0.075, 0.752], reach: 0.2 },
   'cellar-spider': { on: 2, at: [0.012, 0.39, 0.294], reach: 0.105 },
+  'grass-spider': { on: 2, at: [0.045, 0.08, 0.79], reach: 0.22 },
 };
 /** Its legs as something to walk round and to climb: how thick each piece is at its two ends, cm. */
 const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = {
@@ -109,6 +115,7 @@ const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = 
   'black-widow': [[0.03, 0.021], [0.02, 0.0145], [0.0125, 0.0075]],
   'orb-weaver': [[0.043, 0.033], [0.031, 0.0215], [0.019, 0.0105]],
   'cellar-spider': [[0.0092, 0.0077], [0.0077, 0.006], [0.0055, 0.0029]],
+  'grass-spider': [[0.048, 0.041], [0.037, 0.026], [0.021, 0.013]],
 };
 
 /** How wide and high an egg is so far ahead, as a share of what it is at its thickest. */
@@ -193,7 +200,7 @@ export function mouthAt(moves: Moves, out: Vec3): number {
 }
 
 /** Where the silk of those who live in webs comes from, on their abdomen: in the middle between the tips of the tubes there (the `body.ts` of each). */
-export const SPINS: Readonly<Partial<Record<BodyKey, readonly [number, number, number]>>> = { 'black-widow': [0, 0.209, -0.548], 'orb-weaver': [0, 0.128, -0.522], 'cellar-spider': [0, 0.439, -0.303] };
+export const SPINS: Readonly<Partial<Record<BodyKey, readonly [number, number, number]>>> = { 'black-widow': [0, 0.209, -0.548], 'orb-weaver': [0, 0.128, -0.522], 'cellar-spider': [0, 0.439, -0.303], 'grass-spider': [0, 0.3, -1.05] };
 
 /** That, as she holds herself now, into `out`. False: she lives in no web. */
 export function spinsAt(moves: Moves, out: Vec3): boolean {

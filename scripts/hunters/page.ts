@@ -68,6 +68,11 @@ const COMES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, readonly Part
     stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], hangs: [], whirls: [{ act: 'hangs', for: 0.4 }], throws: [{ act: 'whirls' }], bites: [{ act: 'watches', for: 0.6 }],
     shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }], staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
   },
+  'grass-spider': {
+    stands: [], sits: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], creeps: [{ act: 'watches', for: 0.5 }], drums: [{ act: 'watches', for: 0.6 }], darts: [{ act: 'watches', for: 0.4 }, { act: 'drums' }],
+    grabs: [{ act: 'watches', for: 0.4 }, { act: 'drums' }, { act: 'darts', for: 0.12 }], bites: [{ act: 'watches', for: 0.4 }, { act: 'drums' }, { act: 'darts', for: 0.12 }, { act: 'grabs' }], drags: [{ act: 'stands', for: 0.5 }],
+    shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }], staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
+  },
 };
 /** Whoever lives in a web, and in which. What it does there: the rest it does on the ground, or there as well when it is asked for. */
 const WEBS: Readonly<Partial<Record<BodyKey, Pattern>>> = { 'black-widow': 'tangle', 'orb-weaver': 'wheel', 'cellar-spider': 'loose' };
@@ -77,9 +82,9 @@ const PREY: Readonly<Partial<Record<BodyKey, readonly [up: number, ahead: number
 /** Of an act without an end so much is looked at, s, and how fast one goes at it, cm/s. */
 const ENDLESS = 2;
 const SMALL: Readonly<Partial<Record<Act, number>>> = { walks: 4, creeps: 2.2, leaps: 14, charges: 11 };
-const GOES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, number>>>>> = { 'jumping-spider': SMALL, 'stag-beetle': SMALL, 'wolf-spider': { walks: 9, creeps: 4, charges: 30 }, 'cane-spider': { walks: 12, creeps: 5, darts: 62 }, 'ant-mimic': { walks: 3.5, creeps: 1.2, lunges: 14 }, 'black-widow': { walks: 2.4, lunges: 4.5 }, 'orb-weaver': { walks: 4, runs: 22 }, 'cellar-spider': { walks: 3 } };
+const GOES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, number>>>>> = { 'jumping-spider': SMALL, 'stag-beetle': SMALL, 'wolf-spider': { walks: 9, creeps: 4, charges: 30 }, 'cane-spider': { walks: 12, creeps: 5, darts: 62 }, 'ant-mimic': { walks: 3.5, creeps: 1.2, lunges: 14 }, 'black-widow': { walks: 2.4, lunges: 4.5 }, 'orb-weaver': { walks: 4, runs: 22 }, 'cellar-spider': { walks: 3 }, 'grass-spider': { walks: 8, creeps: 4, darts: 39, drags: 15 } };
 /** The ant it is after stands so far before the middle of it, cm. */
-const BEFORE: Readonly<Record<BodyKey, number>> = { 'jumping-spider': 2.6, 'stag-beetle': 2.6, 'wolf-spider': 5.2, 'cane-spider': 6, 'ant-mimic': 1.6, 'black-widow': 2.8, 'orb-weaver': 4, 'cellar-spider': 3 };
+const BEFORE: Readonly<Record<BodyKey, number>> = { 'jumping-spider': 2.6, 'stag-beetle': 2.6, 'wolf-spider': 5.2, 'cane-spider': 6, 'ant-mimic': 1.6, 'black-widow': 2.8, 'orb-weaver': 4, 'cellar-spider': 3, 'grass-spider': 4 };
 const HIGH: Readonly<Partial<Record<Act, number>>> = { leaps: 1.3 };
 const TICK = 1 / 60;
 

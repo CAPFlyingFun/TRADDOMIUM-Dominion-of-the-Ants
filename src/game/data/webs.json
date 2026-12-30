@@ -126,9 +126,21 @@
     "whole": [45, "min of the night at the most for all of it, however much is torn: whoever has lost most of her web builds it anew in one night"],
     "falls": [3, "days. In so long all of a web falls to pieces that nobody lives in, one thread after another"]
   },
+  "sheet": {
+    "says": "The sheet of a funnel web as something to walk on (webs/sheet.ts). It isn't sticky: it bears an ant as a leaf does. But her feet go through its fine mesh at every step, and every step tells the spider where she is. All of it is a guess, to be tuned",
+    "webs": [["funnel"], "Webs whose cloth bears whoever stands on it"],
+    "thick": [0.03, "cm. So thick the cloth counts for whoever stands on it"],
+    "on": [0.45, "cm. Whoever has her feet no higher over it than this is on it"],
+    "under": [0.12, "cm. And no lower than this: whoever walks under it isn't on it"],
+    "slows": [0.45, "of her pace a grown Worker loses on it. Somebody weaker loses more, somebody stronger less, by the root of how hard she pulls"],
+    "pace": [[0.3, 0.85], "Of her pace so much is left to the weakest, and so much to the strongest"],
+    "steps": [0.13, "0 to 1. So hard one step of a grown Worker shakes it where she sets it, one for every `every` of the jolts above. Of somebody lighter less and of somebody heavier more, by the root of what she weighs, and less of one who goes slowly: whoever creeps is hardly felt"],
+    "trips": [3, "s. A Flyer who flies into the threads over it can't open her wings for so long, and comes down on it. Whoever keeps still there until they open isn't drummed at"],
+    "lands": [0.5, "0 to 1. So hard somebody shakes it who comes down on it, out of the air or out of the threads over it"]
+  },
   "spinners": {
     "says": "Who of the game's animals lives in a web, and in what sort of web, in the order in which they came into the game: whoever comes later looks for a place beside the webs of the others. So the order stands for good, and a new one goes to its end",
-    "all": [["black-widow", "tangle"], ["orb-weaver", "wheel"], ["cellar-spider", "loose"]]
+    "all": [["black-widow", "tangle"], ["orb-weaver", "wheel"], ["cellar-spider", "loose"], ["grass-spider", "funnel"]]
   },
   "wheel": {
     "of": "Argiope appensa",
@@ -153,7 +165,7 @@
   },
   "funnel": {
     "of": "Agelenidae",
-    "called": "Funnel web", "says": "A dry sheet with a tube at its edge. In there the spider waits",
+    "called": "Funnel web", "says": "A dry sheet you can walk on. The spider in the tube at its edge feels every step",
     "across": [18, 28], "hollow": 0.1,
     "lines": [120, 160], "over": [16, 28], "mouth": 1.7, "deep": 6
   }

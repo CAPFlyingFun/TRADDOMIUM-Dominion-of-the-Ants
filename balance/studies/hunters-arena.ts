@@ -172,6 +172,8 @@ const SPOTS: Readonly<Record<HunterKey, { readonly at?: readonly (readonly [numb
   'black-widow': { at: [[0, -0.6]], round: 0.8, near: 1.05 },
   'orb-weaver': { round: 0.9, near: 1.3 },
   'cellar-spider': { round: 0.5, near: 0.8 },
+  // Her end, from behind her, when her rush has missed. How she is fought on her sheet is played in an arena of its own.
+  'grass-spider': { at: [[0, -0.75]], open: true, round: 0.8, near: 1 },
 };
 /** What it is at when it has missed, or is out of breath, or was bitten, or has got hold of somebody else: now one can get at it. And when it is after nobody. */
 const OPEN: ReadonlySet<Act> = new Set<Act>(['lands', 'stands', 'staggers', 'flinches', 'grabs']);

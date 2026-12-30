@@ -30,7 +30,7 @@ import { ALL, BEETLE, BOTH, CANE, CELLAR, LIKE, One, ORB, SPIDER, TICK, WIDOW, W
 
 /** The one each plan has its measures from, mm, and how small and how big grown ones like that get (the header of each says where that is from). */
 const LONG: Readonly<Record<BodyKey, readonly [number, number, number]>> = {
-  'jumping-spider': [10.5, 6, 15], 'stag-beetle': [15.5, 14, 21], 'wolf-spider': [25, 22, 27.5], 'cane-spider': [25, 17, 34], 'ant-mimic': [5.5, 4.75, 6.1], 'black-widow': [10.5, 8, 13], 'orb-weaver': [15, 5, 25], 'cellar-spider': [6, 2, 10],
+  'jumping-spider': [10.5, 6, 15], 'stag-beetle': [15.5, 14, 21], 'wolf-spider': [25, 22, 27.5], 'cane-spider': [25, 17, 34], 'ant-mimic': [5.5, 4.75, 6.1], 'black-widow': [10.5, 8, 13], 'orb-weaver': [15, 5, 25], 'cellar-spider': [6, 2, 10], 'grass-spider': [16, 10, 20],
 };
 
 describe('their plans', () => {

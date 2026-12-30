@@ -7077,6 +7077,46 @@
     "foundPercent": 2.01
    },
    {
+    "spread": "easy",
+    "species": "grass-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.05
+   },
+   {
+    "spread": "easy",
+    "species": "grass-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.9
+   },
+   {
+    "spread": "easy",
+    "species": "grass-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.15
+   },
+   {
+    "spread": "easy",
+    "species": "grass-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 2.99
+   },
+   {
+    "spread": "easy",
+    "species": "grass-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.91
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "from": 1,
@@ -7511,6 +7551,46 @@
    {
     "spread": "middling",
     "species": "cellar-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.03
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 59.92
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.67
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.22
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.16
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
     "from": 131,
     "to": 150,
     "meantPercent": 5,
@@ -7957,6 +8037,46 @@
     "foundPercent": 9.91
    },
    {
+    "spread": "hard",
+    "species": "grass-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 45.02
+   },
+   {
+    "spread": "hard",
+    "species": "grass-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 21.97
+   },
+   {
+    "spread": "hard",
+    "species": "grass-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.09
+   },
+   {
+    "spread": "hard",
+    "species": "grass-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 10.66
+   },
+   {
+    "spread": "hard",
+    "species": "grass-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10.26
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "from": 1,
@@ -8039,6 +8159,14 @@
    {
     "spread": "alike",
     "species": "cellar-spider",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "grass-spider",
     "from": 1,
     "to": 150,
     "meantPercent": 100,
@@ -8483,6 +8611,46 @@
     "to": 150,
     "meantPercent": 60,
     "foundPercent": 60.2
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.01
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.03
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.91
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.05
    }
   ],
   "kinds": [
@@ -8597,6 +8765,16 @@
     "highest": 150
    },
    {
+    "spread": "easy",
+    "species": "grass-spider",
+    "seats": 28992,
+    "mean": 41.2,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.5,
+    "highest": 150
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "seats": 29032,
@@ -8704,6 +8882,16 @@
     "middle": 42,
     "topTenthFrom": 116,
     "over100Percent": 16.1,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "grass-spider",
+    "seats": 29032,
+    "mean": 53.1,
+    "middle": 42,
+    "topTenthFrom": 117,
+    "over100Percent": 16.3,
     "highest": 150
    },
    {
@@ -8817,6 +9005,16 @@
     "highest": 150
    },
    {
+    "spread": "hard",
+    "species": "grass-spider",
+    "seats": 29108,
+    "mean": 66.4,
+    "middle": 60,
+    "topTenthFrom": 131,
+    "over100Percent": 27,
+    "highest": 150
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "seats": 87132,
@@ -8919,6 +9117,16 @@
    {
     "spread": "alike",
     "species": "cellar-spider",
+    "seats": 87132,
+    "mean": 75.6,
+    "middle": 76,
+    "topTenthFrom": 136,
+    "over100Percent": 33.4,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "grass-spider",
     "seats": 87132,
     "mean": 75.6,
     "middle": 76,
@@ -9034,6 +9242,16 @@
     "middle": 109,
     "topTenthFrom": 142,
     "over100Percent": 60.2,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "grass-spider",
+    "seats": 87132,
+    "mean": 98.2,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60.1,
     "highest": 150
    }
   ],

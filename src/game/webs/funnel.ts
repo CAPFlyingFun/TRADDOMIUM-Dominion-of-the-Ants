@@ -10,12 +10,13 @@ import { cross, dot, normalize, v3, type Vec3 } from '../vec';
 import { spans } from './cloth';
 import { PLANS, type Site } from './contract';
 import { count, halves, type Net } from './net';
+import { RINGS } from './sheet';
 import type { Steps } from './steps';
 import { seenFrom, turned } from './tangle';
 
 const TAU = 2 * Math.PI, { funnel: PLAN } = PLANS;
-/** The tube: so many rings of so many knots. A thread of the sheet is joined to the others so many times at the most. */
-const RINGS = 8, ROUND = 16, JOINS = 7;
+/** The tube: `RINGS` rings of so many knots. A thread of the sheet is joined to the others so many times at the most. */
+const ROUND = 16, JOINS = 7;
 /** How hard the tube keeps its shape, the rim of the sheet, and the sheet with all its threads. The rim is no nearer to the middle of the mouth than this, in how wide that is. */
 const STIFF = 2.5, RIM = 1, FLAT = 0.06, LIP = 1.9, STEEP = 0.9, CREASE = 0.6;
 

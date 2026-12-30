@@ -203,6 +203,40 @@ export interface WebNumbers extends HunterNumbers {
   readonly fetches?: boolean;
 }
 
+/** And the grass spider at her funnel (`FunnelMind.ts`). What she feels through her sheet she makes of as those do who hunt with a web. */
+export interface FunnelNumbers extends HunterNumbers {
+  readonly listens: number;
+  readonly rouses: number;
+  readonly fades: number;
+  readonly sated: number;
+  readonly famished: number;
+  readonly byDay: number;
+  readonly sets: Span;
+  readonly plucks: number;
+  readonly lurks: number;
+  readonly comes: number;
+  readonly strolls: number;
+  readonly rushes: number;
+  readonly starts: number;
+  readonly bends: number;
+  readonly strikes: number;
+  readonly jaws: number;
+  readonly grasp: number;
+  readonly bites: number;
+  readonly drags: number;
+  readonly hauls: number;
+  readonly pulls: number;
+  readonly after: Span;
+  readonly draws: number;
+  readonly misses: Span;
+  readonly cowers: number;
+  readonly flees: number;
+  readonly clear: number;
+  readonly pauses: number;
+  readonly back: number;
+  readonly wary: number;
+}
+
 export interface BeetleNumbers extends MindNumbers {
   readonly minds: number;
   readonly front: number;
@@ -253,7 +287,8 @@ export const SPIDER = numbersOf<SpiderNumbers>('jumping-spider', hunts);
 export const BEETLE = numbersOf<BeetleNumbers>('stag-beetle', ({ follows: { patience } }) => ({ angry: patience }));
 export const WOLF = numbersOf<RunnerNumbers>('wolf-spider', hunts), CANE = numbersOf<RunnerNumbers>('cane-spider', hunts), MIMIC = numbersOf<RunnerNumbers>('ant-mimic', hunts);
 export const WIDOW = numbersOf<WebNumbers>('black-widow', hunts), ORB = numbersOf<WebNumbers>('orb-weaver', hunts), CELLAR = numbersOf<WebNumbers>('cellar-spider', hunts);
-export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW, 'orb-weaver': ORB, 'cellar-spider': CELLAR }) satisfies Readonly<Record<HunterKey, Make>>;
+export const GRASS = numbersOf<FunnelNumbers>('grass-spider', hunts);
+export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW, 'orb-weaver': ORB, 'cellar-spider': CELLAR, 'grass-spider': GRASS }) satisfies Readonly<Record<HunterKey, Make>>;
 
 /** What one of these attacks does and costs. `whose`: for whoever has to be told that there is none like that. */
 export function attackIn(attacks: Attacks, attack: AttackId, whose: string): Attack {

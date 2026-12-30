@@ -41,6 +41,9 @@ export class SolidIndex implements SolidSource {
   /** Drops of dew and honeydew, or none (`forage/Forage.ts`). An ant is so small that a drop bears her: she bumps into it and can climb it. Call `clear` after a change. */
   drops: SolidIndex['residents'] = null;
 
+  /** The sheets of funnel webs, which bear whoever walks on them (`webs/sheet.ts`), or none. Call `clear` after a change. */
+  sheets: SolidIndex['residents'] = null;
+
   /** What is somewhere else in every frame: the insects near her (`insects/Insects.ts`), or none. It is asked for afresh each time and never kept in a list. */
   moving: SolidIndex['residents'] = null;
 
@@ -96,6 +99,7 @@ export class SolidIndex implements SolidSource {
     this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
     this.residents?.touching(x0, y0, z0, x1, y1, z1, out);
     this.drops?.touching(x0, y0, z0, x1, y1, z1, out);
+    this.sheets?.touching(x0, y0, z0, x1, y1, z1, out);
   }
 
   /** What stands in a box, but for what somebody laid down there. */

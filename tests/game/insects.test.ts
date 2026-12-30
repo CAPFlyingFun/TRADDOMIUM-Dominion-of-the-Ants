@@ -159,14 +159,14 @@ describe('how many of them are awake', () => {
     expect(WILD_IDS.map((id) => of(insects, id).length)).toEqual(awake());
     expect(budget.all).toBe(6);
     // With room for everybody there are as many of each as there may be.
-    const roomy = new Budget(), { insects: all } = await live({ settings: () => DEFAULT_SETTINGS, budget: roomy }), spider = kindFor('jumping-spider'), near = Array.from({ length: 56 }, () => 0);
+    const roomy = new Budget(), { insects: all } = await live({ settings: () => DEFAULT_SETTINGS, budget: roomy }), spider = kindFor('jumping-spider'), near = Array.from({ length: 60 }, () => 0);
     pass(all, 2);
     expect(WILD_IDS.map((id) => roomy.awake(kindFor(id)))).toEqual([0, 3, 5]);
     // Somebody else of whom many are nearer leaves them less: first those lie down for whom there is no room any more, and then the others get up.
-    expect(roomy.room(spider, near)).toBe(52);
-    pass(all, 1);
     expect(roomy.room(spider, near)).toBe(56);
-    expect([roomy.all, all.about.length]).toEqual([60, 4]);
+    pass(all, 1);
+    expect(roomy.room(spider, near)).toBe(60);
+    expect([roomy.all, all.about.length]).toEqual([64, 4]);
   });
 });
 

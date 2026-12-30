@@ -173,7 +173,7 @@ describe('the host', () => {
     for (const p of [a, school]) level(p, 3);
     a.own.life.health = 0;
     for (const p of [a, school]) p.ask({ ask: 'spend', on: { health: 1 } });
-    expect([a.own.life.points, a.no, school.own.life.points, school.no]).toEqual([{}, ['You can’t do that now'], {}, ['You can spend points once you’re out in the world']]);
+    expect([a.own.life.points, a.no, school.own.life.points, school.no]).toEqual([{}, ['You can’t do that now'], {}, ['The Queen will tell you about your points a little later']]);
   });
 
   it('counts her bites for as much as they do', () => {
@@ -274,11 +274,13 @@ describe('whoever played before there was a page for it', () => {
     const same = { name: 'a1', caste: 'soldier', speciesId: 'solenopsis-invicta', home: 'n:0', growth: 0.62, level: 9, xp: 40, firsts: was.firsts, health: 0.8, stamina: 0.7, food: 0.9, water: 0.5, crop: was.crop };
     expect(link.life).toMatchObject(same);
     expect([link.life.points, pointsLeft(link.life), 'resets' in link.life, link.life.crop.length]).toEqual([{}, 8, false, 2]);
-    expect(link.profile).toMatchObject({ tally: { walked: 5000, delivered: 2, quests: 1 }, quests: [{ id: 'morning-dew' }, { id: 'wild-sweetness' }, { id: 'above-the-grass' }] });
+    expect(link.profile).toMatchObject({ tally: { walked: 5000, delivered: 2, quests: 1 }, quests: expect.arrayContaining(['morning-dew', 'wild-sweetness', 'above-the-grass'].map((id) => expect.objectContaining({ id }))) });
     await asks(link, { ask: 'spend', on: { health: 5, bite: 3 } });
-    expect(link.life).toMatchObject({ ...same, points: { health: 5, bite: 3 } });
+    // The first point she ever spends is what Stronger Every Level asks for, and that pays as any lesson does.
+    const learned = { ...same, xp: same.xp + 10 };
+    expect(link.life).toMatchObject({ ...learned, points: { health: 5, bite: 3 } });
     await asks(link, { ask: 'respec' });
-    expect(link.life).toMatchObject({ ...same, points: {}, resets: 1 });
+    expect(link.life).toMatchObject({ ...learned, points: {}, resets: 1 });
     await asks(link, { ask: 'spend', on: { carry: 8 } });
     link.close();
     const again = await open(kept);

@@ -70,7 +70,8 @@ export class Pins {
   /** Those of them that stand on the screen, in the journal's order. */
   shown(quests: readonly QuestRow[]): readonly QuestRow[] {
     const { none, picked } = this.kept, open = quests.filter((q) => !q.finished), hers = open.filter((q) => picked.includes(q.id));
-    const first = (is: (q: QuestRow) => boolean): readonly QuestRow[] => { const one = open.find(is) ?? open[0]; return one === undefined ? [] : [one]; };
+    // A lesson for the first time she meets something waits in the journal until she does.
+    const first = (is: (q: QuestRow) => boolean): readonly QuestRow[] => { const one = open.find(is) ?? open.find((q) => q.first === undefined); return one === undefined ? [] : [one]; };
     if (this.learning) return hers.length > 0 ? hers.slice(0, 1) : first((q) => q.now === true);
     return none ? [] : hers.length > 0 ? hers.slice(0, MOST_PINNED) : first((q) => q.id === this.near);
   }

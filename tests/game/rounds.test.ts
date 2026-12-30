@@ -22,12 +22,15 @@ import { BEACONS } from '../../src/game/travel/beacons';
 import { REGIONS } from '../../src/game/world/regions';
 import { testIsland } from './groundIsland';
 
+/** The world's quests with the first ones first: the lessons that wait until she meets something are no part of the introduction (`firsts.test.ts`). */
+const INTRO = [...WORLD_QUESTS].sort((a, b) => Number(a.meets !== undefined) - Number(b.meets !== undefined));
+
 const placesOf = (layer: RoundLayer): string[] => (layer === 'local' ? NESTS.map((n) => n.name) : REGIONS.map((r) => r.id));
 const ids = (board: readonly RoundQuest[]): string[] => board.map((q) => q.is.id);
 /** Somebody through with the introduction, or with so many of it still before her. */
 const known = (open = 0, more: Partial<Profile> = {}): Profile => ({
   ...newProfile(), school: BEFORE, ...more,
-  quests: WORLD_QUESTS.map(({ id }, i) => ({ id, revision: 1, nest: 'n:0', done: i < open ? 0 : 9, status: i < open ? 'open' as const : 'done' as const, counted: [] })),
+  quests: INTRO.map(({ id }, i) => ({ id, revision: 1, nest: 'n:0', done: i < open ? 0 : 9, status: i < open ? 'open' as const : 'done' as const, counted: [] })),
 });
 const state = (id: string, place: string, round: number, more: Partial<RoundState> = {}): RoundState => ({ id, revision: 1, place, round, done: 0, status: 'open', counted: [], ...more });
 

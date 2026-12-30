@@ -1,0 +1,9 @@
+hunger,who,clean,off,dead,on,spiderComes,bitten,bittenTwice,signAfter,bittenAfter,soonestBite,leastFromSignToBite,offAfter,healthLeft,plays
+0,grown Worker,91,99,0,1,9,8,0,6.8,9.1,7.9,1.5,3.7,98,100
+0,hatchling Worker,89,89,0,11,0,0,0,,,,,9.4,100,100
+0.3,grown Worker,89,99,0,1,100,10,0,3.2,6.6,4.3,1.5,3.7,98,100
+0.3,hatchling Worker,89,89,0,11,0,0,0,,,,,9.4,100,100
+0.6,grown Worker,18,100,0,0,100,82,0,2.2,3.8,3.4,1.2,5.9,82,100
+0.6,hatchling Worker,88,100,0,0,17,12,0,9.1,12.6,9.5,1.5,9.5,89,100
+1,grown Worker,0,100,0,0,100,100,0,1.7,3.3,2.8,1.2,5.4,78,100
+1,hatchling Worker,0,100,0,0,100,100,0,4.9,6.5,4.6,1.5,10.2,12,100

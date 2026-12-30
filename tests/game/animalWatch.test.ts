@@ -54,7 +54,10 @@ describe('what is said of an animal', () => {
     expect([spider('walks', 'hunts', ''), spider('walks', 'hunts', 'you'), spider('stands', 'eats', 'a housefly'), spider('walks', 'about', ''), spider('stands', 'about', ''), spider('watches', 'about', 'you')]).toEqual(
       ['looks for food', 'goes after you', 'eats a housefly', 'goes about', 'sits still', 'watches you']);
     // A sign says what comes, and the same sign isn't the same with everybody.
-    expect(HUNTER_KEYS.map((species) => hunterWords(species, SIGNS[species], 'hunts', 'you'))).toEqual(['about to leap at you', 'about to charge at you', 'about to charge at you', 'about to dart at you', 'about to lunge at you', 'about to lunge at you', 'about to come for you', 'whirls and is after you']);
+    expect(HUNTER_KEYS.map((species) => hunterWords(species, SIGNS[species], 'hunts', 'you'))).toEqual(['about to leap at you', 'about to charge at you', 'about to charge at you', 'about to dart at you', 'about to lunge at you', 'about to lunge at you', 'about to come for you', 'whirls and is after you', 'about to dart at you']);
+    // The grass spider goes backwards down her funnel for two reasons, and drags what she has caught into it.
+    expect([hunterWords('grass-spider', 'creeps', 'flees', 'you'), hunterWords('grass-spider', 'creeps', 'hunts', 'you'), hunterWords('grass-spider', 'creeps', 'flees', ''), hunterWords('grass-spider', 'drags', 'hunts', 'you'), hunterWords('grass-spider', 'drags', 'eats', ''), hunterWords('grass-spider', 'sits', 'about', 'you')]).toEqual(
+      ['backs down its funnel away from you', 'backs down its funnel and waits for you', 'backs down its funnel', 'drags you into its funnel', 'drags its catch into its funnel', 'feels you in the web']);
     // Those two do the same when they are afraid, and then it says so: neither goes for anybody who is only near.
     expect((['orb-weaver', 'cellar-spider'] as const).flatMap((species) => [hunterWords(species, SIGNS[species], 'defends', 'you'), hunterWords(species, SIGNS[species], 'defends', ''), hunterWords(species, SIGNS[species], 'hunts', '')])).toEqual(
       ['shakes its web to keep you off', 'shakes its web', 'has felt something in its web', 'whirls to keep you off', 'whirls', 'has felt something in its web']);

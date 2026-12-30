@@ -549,6 +549,56 @@
         "rounds": [2.4, "cm. Whoever is this near to her is round her"]
       },
       "hunts": ["web", "Loose dry threads under an overhang. Whoever goes on among them gets a leg into a loop, and then she throws silk"]
+    },
+    "spider.grass": {
+      "says": "The grass spider waits in the mouth of the funnel at the edge of her sheet, by day and by night, and rushes out at whatever walks or falls on it. Her sheet isn't sticky: she is faster on it than anybody. Whoever keeps off it has nothing to fear. She isn't in the workbook: her numbers are worked out from its group of spiders, as WEBS.md says (Agelenopsis on Wikipedia; Grass Spiders in the field guide of the Missouri Department of Conservation). All of them are guesses where no source is named",
+      "aggression": [0.03, "0 to 1. So likely she goes for somebody who only passes by, when nothing speaks for it or against it. It is decided once for a whole meeting. Whoever walks on her sheet has done more than pass by"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [540, "min of the world, three days of the game, as with the orb weaver: so long after a full meal she is starving. With two days she starved in the forest, where there are few of her and little comes by (`balance/studies/wild-clock.ts`). A guess"],
+        "seeks": [0.3, "0 full to 1 starving. From here on she is hungry. She needn't go looking: it comes to her sheet"],
+        "risks": [0.95, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [90, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "hopper": [1, "What jumps in the grass comes down on her sheet: grasshoppers and crickets before anything (the field guide). How much she likes them best is a guess"],
+        "fly": [0.8, "What flies into the threads over her sheet falls on it. A guess"],
+        "butterfly": [0.7, "Moths by night. A guess"],
+        "roach": [0.5, "A guess"],
+        "termite": [0.5, "A guess"],
+        "ant-winged": [0.6, "One that has flown into her threads. A guess"],
+        "ant": [0.5, "One that walks on her sheet. Ants bite back, and she lets go of one and waits for her venom. A guess"],
+        "ant-queen": [0.5, "A guess"],
+        "beetle": [0.4, "The ones that aren't too hard. A guess"],
+        "bee": [0.3, "They sting. A guess"],
+        "spider": [0.3, "A smaller one that strays onto her sheet. A guess"],
+        "aphid": [0.15, "Hardly worth the rush. A guess"]
+      },
+      "notices": {
+        "sees": [4, "cm. She sees little, and goes by what her sheet tells her"],
+        "aside": [1, "Of that so much beside and behind her"],
+        "still": [0.3, "And so much of it when somebody keeps still"],
+        "dark": [1, "She goes by what shakes, and that by night as well as by day"],
+        "feels": [2.2, "cm. So near she notices anybody. Whoever steps on her sheet she feels wherever on it that is"]
+      },
+      "territory": {
+        "roams": [6, "cm. So far round her own place she goes about: she stays in her web"],
+        "suffers": [14, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [40, "cm. Farther from the middle of her sheet than this she goes for nobody, and out of her back door no farther"],
+        "patience": [5, "s. She follows nobody who has got off her sheet"]
+      },
+      "defends": {
+        "warns": [true, "She drums on her sheet with her first legs before she rushes out"],
+        "fights": [0.35, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.65, "0 to 1. And so likely she backs down her tube instead, whole as she is, and out of its back door"],
+        "hurt": [0.45, "of her health. With so little left she gets away"],
+        "crowd": [2, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [3, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["web", "A sheet she runs on, and a funnel at its edge that she waits in. It holds nobody: it tells her where somebody is"]
     }
   },
 

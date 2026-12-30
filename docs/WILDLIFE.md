@@ -28,6 +28,7 @@ git diff src/game/data/wildlife.json docs/WILDLIFE.md
 
 - **Whether a kind is switched on**, which of the game’s animals it is, and which of the world’s settings says how many of it there are.
 - **How many times as many there are** (`times`). That is 1, the workbook’s own number, for everybody but the three the game has had since v3.0.41: 8 for aphids, 40 for earthworms, 50 for houseflies. Quests send her out for them, and with the workbook’s own numbers she would walk for hours. In return no more than 14, 3 and 5 of them are awake round her at once (`most`), whatever else is.
+- **A kind the workbook hasn’t got** (`more`): the grass spider, `spider.grass`, whom Joshua approved on December 29. Her row is written as the workbook writes one (to a hectare in each sort of land, danger, group, lengths), and it stands after the workbook’s 64 in every list, so none of theirs changes its place. `scripts/wildlife.py --table` writes it into the table below as “ours: the workbook hasn’t got it”. When the workbook has her, her row goes from here and her line under `kinds` stays.
 - **Three lengths** that Joshua approved and the workbook doesn’t have yet: cane spider, black widow and carpenter bee.
 - **Half and twice** (`danger`): of those that hunt, tier 2 and 3, half as many live in an easy region and twice as many in a hard one. That is how a region is, and is the only thing of ours that changes a number of the workbook’s for all of them.
 - **How wide a border is, how many are awake at once, for how many of those that fight back there is room in one frame, how near to the middle of a nest nobody lives**, and a list of kinds for one place, for the day there are too many (`cast`; it is off).
@@ -140,4 +141,5 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Big-headed Ant | `ant.bigheaded` | 2 | 3 / 6 / 12 | 1.8 / 3 / 5 |  |
 | Carpenter Bee | `bee.carpenter` | 1 | 1 / 1 / 3 | 15 / 21 / 27 | 21 / 23 / 25 mm |
 | Engine aphid (melon aphid alias) | `engine.aphid` | 0 | 3 / 8 / 16 | 0.9 / 1.4 / 1.8 | in the game, 8 times as many, 14 awake at the most |
+| Grass Spider | `spider.grass` | 3 | 1 | 10 / 14 / 19 | ours: the workbook hasn’t got it, in the game |
 <!-- and no farther -->

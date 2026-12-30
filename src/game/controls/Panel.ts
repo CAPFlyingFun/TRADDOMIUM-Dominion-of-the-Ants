@@ -111,6 +111,9 @@ export class Panel {
     element.addEventListener('touchstart', () => {}, { passive: true });
   }
 
+  /** How often she has looked at where she could travel to. The game may stand still behind a page, so this is counted, and not asked for while it is open. */
+  travels = 0;
+
   get isOpen(): boolean {
     return !this.element.hidden;
   }
@@ -204,6 +207,7 @@ export class Panel {
   }
 
   private turnTo(page: PanelPage): void {
+    if (page === 'travel') this.travels += 1;
     this.page = page;
     (this.element.querySelector('.panel-home') as HTMLElement).hidden = page !== 'home';
     this.settings.show(page === 'settings');

@@ -299,6 +299,12 @@ export class GroundDetail implements SolidSource {
     this.solids.clear();
   }
 
+  /** The sheets of the funnel webs near her, to be walked on (`webs/sheet.ts`). */
+  setSheets(solids: Pick<SolidList, 'touching'> | null): void {
+    this.solids.sheets = solids;
+    this.solids.clear();
+  }
+
   /** The plants of these families round a point (`forage/offers.ts`). */
   growing(at: WorldPoint, reach: number, families: ReadonlySet<string>): Growing[] {
     return this.plants.growing(at, reach, families);

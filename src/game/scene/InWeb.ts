@@ -24,6 +24,7 @@ import { spotOf } from '../net/things';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { antBody } from '../webs/bodies';
 import { Dangling, middleOf, shift } from '../webs/Dangling';
+import { paceOn } from '../webs/sheet';
 import { SNARE, type Held } from '../webs/snare';
 import { whatOf, type Snares } from '../webs/Snares';
 
@@ -35,7 +36,7 @@ const COSTS = SNARE.pull.costs / 100;
 const WORDS = Object.freeze({
   held: 'A sticky thread has hold of you', tangled: 'A thread is round your leg. Bite it, or pull', caught: 'Caught in a web! Struggle, or bite the threads', lifted: 'A thread has pulled you up! Struggle, or bite it',
   comes: 'The spider felt you. She’s coming!', listens: 'She stops and listens. Keep still!', leaves: 'She turns back',
-  wings: 'The web holds your wings', wound: 'She wraps you in silk!', free: 'You’re free', tired: 'Out of breath. Rest for a moment', lies: 'Not in a web', friend: 'She’s caught here. Bite her free', food: 'Food in silk. Bite it loose',
+  wings: 'The web holds your wings', sheet: 'A spider’s sheet. It isn’t sticky, but she feels every step', trips: 'Threads over the sheet! Your wings fold', wound: 'She wraps you in silk!', free: 'You’re free', tired: 'Out of breath. Rest for a moment', lies: 'Not in a web', friend: 'She’s caught here. Bite her free', food: 'Food in silk. Bite it loose',
 });
 const SKYWARD = v3(0, 1, 0), AHEAD = v3(0, 0, 1);
 /** s: so long what was said last stands there before there is anything new about the spider. */
@@ -65,6 +66,10 @@ export class InWeb {
   /** Where her jaws go for what holds her, x = wx, y = height, z = wz. */
   private readonly jaws = v3();
   private readonly her: { body: AntBody; long: number };
+  /** What is left of her pace on a sheet, if she is on one. And what she was on in the last frame. */
+  private slowed = 1;
+  private wasOn = false;
+  private tripped = false;
 
   constructor(private readonly snares: Snares, private readonly link: Pick<WorldLink, 'me' | 'settings' | 'ask'>, private readonly surface: SurfaceWorld, body: AntBody) {
     this.her = { body, long: 1 };
@@ -86,13 +91,23 @@ export class InWeb {
   /** Her wings won't open. */
   get holdsWings(): boolean {
     const { held } = this;
-    return held !== null && held.threads.length + held.wound >= SNARE.wings;
+    return this.trips || (held !== null && held.threads.length + held.wound >= SNARE.wings);
+  }
+
+  /** She has flown into the threads over a sheet, and comes down. */
+  get trips(): boolean {
+    return this.snares.trips(this.link.me);
+  }
+
+  /** She has her feet on the sheet of a funnel web: that holds nobody. */
+  get onSheet(): boolean {
+    return this.snares.walksOn(this.link.me) !== null;
   }
 
   /** What is left of her pace, 0..1. */
   get pace(): number {
     const { held } = this;
-    return held === null ? 1 : held.caught ? TURNS : held.pace;
+    return held === null ? this.slowed : held.caught ? TURNS : held.pace;
   }
 
   /** What there is to say, once, or ''. */
@@ -189,12 +204,15 @@ export class InWeb {
     copy(this.way, way);
     if (snares.isQuiet) {
       if (last !== null) this.over(body);
+      this.slowed = 1;
+      this.wasOn = this.tripped = false;
       return;
     }
     const length = this.her.long = bodyLength(body, now), hung = this.hangs, falls = body.mode === 'air', own = antBody(body, now);
     middleOf(body, length, middle);
     copy(was, middle);
     const held = snares.meets(me, heavy > 0 ? { ...own, weighs: own.weighs + heavy } : own, middle, { wants: hung ? 0 : wants, stands: !hung && !falls, flies: isFlying(body) }, dt);
+    this.treads(own);
     if (held === null) {
       if (last !== null) this.over(body);
       return;
@@ -212,6 +230,16 @@ export class InWeb {
       if (!hung) dangling.stands(body, length, this.surface, dt);
     }
     this.tells(held, falls);
+  }
+
+  /** A sheet under her feet, or the threads over one in her wings: neither holds her, and both she is told of once. */
+  private treads(own: ReturnType<typeof antBody>): void {
+    const { onSheet, trips } = this;
+    this.slowed = onSheet ? paceOn(own) : 1;
+    if (trips && !this.tripped) this.said = WORDS.trips;
+    else if (onSheet && !this.wasOn && !trips) this.said = WORDS.sheet;
+    this.wasOn = onSheet;
+    this.tripped = trips;
   }
 
   /** She is out of it, or never was in it. */
@@ -245,6 +273,8 @@ export class InWeb {
   rest(body: AntBody): void {
     if (this.last !== null) this.over(body);
     this.said = '';
+    this.slowed = 1;
+    this.wasOn = this.tripped = false;
     cockpit.caught = false;
     cockpit.web = null;
   }

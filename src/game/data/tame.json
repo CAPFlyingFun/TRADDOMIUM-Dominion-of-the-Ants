@@ -32,6 +32,7 @@
     "black-widow": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
     "orb-weaver": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
     "cellar-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "grass-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has all spiders: she isn't in it herself"] },
     "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
   },
 

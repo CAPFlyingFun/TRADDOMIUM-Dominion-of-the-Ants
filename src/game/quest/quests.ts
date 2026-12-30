@@ -15,6 +15,11 @@
  *
  * STILL TO COME, after `lay-of-the-land`: the worm with the call for help, and finding a resting burrow (`r:…`).
  *
+ * AND THERE ARE LESSONS FOR THE FIRST TIME SHE MEETS SOMETHING (`meets`; Joshua, 2026-12-29: “All of them for a beginner”): a web, a hunter that has noticed her, an animal that can be won over, something too heavy for her
+ * alone, those who listen to her. One of these is hers from the start, like any quest of the world, so what she does for it counts whenever she does it; but it stands on her screen only while she is with what it is about
+ * (`guide/Near.ts`), and it is no part of the introduction that has to be behind her (`stillToLearn`). A lesson of the tutorial anthill that has a `meets` is one of them as well, for whoever is out in the world without it:
+ * a save from before it was there, or one who was past its place in there.
+ *
  * Pure. The server runs this file.
  */
 import quests from '../data/quests.json';
@@ -23,21 +28,33 @@ import type { FoodId } from '../forage/foods';
 import { siteOf, type Landmark } from '../nest/catalog';
 import type { RoomName } from '../nest/plan';
 import { isIn, SCHOOL } from '../school/contract';
-import type { Profile, QuestState } from './profile';
+import type { ModeId, OrderId } from '../orders/contract';
+import type { Count, Profile, QuestState } from './profile';
 import type { Layer } from './view';
 
 /** What she eats or drinks: some food where it is found, or what she carries in her crop. */
 export type Taken = FoodId | 'crop';
+
+/** Small things that are done for a first time and that only her phone knows of: it says so (`ask: 'did'`). She has lowered her feelers, set a waypoint on the map, tracked somebody from its card, got away from a hunter, come close to an animal without startling it, opened the page for travelling, looked closely at a web. */
+export const TOLD = ['sense', 'mark', 'track', 'heed', 'tend', 'ways', 'web'] as const;
+export type Told = (typeof TOLD)[number];
+/** And those the host sees for itself: a point spent, and an order or a mode that somebody has heard. */
+export type Learnt = Told | 'spend' | OrderId | ModeId;
+
+/** What she can meet out in the world that a lesson is about. `out`: nothing but the open air. `points`: a level's point she hasn't spent. `hurt`: half her health gone. `ways`: a place she can travel from. */
+export type Meets = 'out' | 'points' | 'hurt' | 'allies' | 'heavy' | 'hunter' | 'tameable' | 'ways' | 'web';
 
 /**
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
  * quest's nest, standing on top of that nest's landmark, places round about where she hasn't been, or falling asleep at home.
  * And in the tutorial anthill: walking into a room, picking another speed, lying down for a moment, putting some by in her second
  * stomach when she is full, having some of that, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
+ * And `learn`: so many of these small things, each of them once.
  */
 export type Goal =
   | { readonly do: 'drink' | 'eat'; readonly of: readonly Taken[]; readonly count: number }
   | { readonly do: 'go'; readonly to: RoomName; readonly count: number }
+  | { readonly do: 'learn'; readonly of: readonly Learnt[]; readonly count: number }
   | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep' | 'save' | 'use' | 'hop' | 'bite' | 'call' | 'pace' | 'rest'; readonly count: number };
 
 export interface Quest {
@@ -49,6 +66,12 @@ export interface Quest {
   /** A lesson that was put in between the others later on (`skipsOf`). */
   readonly late?: boolean;
   readonly was?: string;
+  /** A lesson for the first time she meets this, out in the world. */
+  readonly meets?: Meets;
+  /** Only where there are wild animals: in a world of her own. */
+  readonly wild?: true;
+  /** Whoever has this count above nothing knows it already, and is never asked. */
+  readonly unless?: Count;
   readonly title: string;
   /** Why an ant would do that. The Queen says it. */
   readonly why: string;
@@ -70,7 +93,7 @@ export const LESSON_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 
 /** What there is to do first in a nest for whoever begins there. */
 export const HOME_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'home');
 /** And what the world asks of whoever has come out. */
-export const WORLD_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'world' && q.retired !== true);
+export const WORLD_QUESTS: readonly Quest[] = QUESTS.filter((q) => (q.place === 'world' || (q.place === 'school' && q.meets !== undefined)) && q.retired !== true);
 
 /** What she is at: on a visit to the tutorial anthill its lessons once more, and all her own wait for her outside. */
 export const questsOf = (profile: Pick<Profile, 'quests' | 'visit'>): Profile['quests'] => profile.visit ?? profile.quests;
@@ -131,13 +154,31 @@ const beginsAtHome = ({ was }: Quest, { quests, school: { how } }: Pick<Profile,
 /** May she be asked for this now or later: could it be done at her nest, and hasn't she been asked for as much before? */
 export const isForHer = (quest: Quest, profile: Pick<Profile, 'quests' | 'school'>, nest: string): boolean => canBeDone(quest, nest) && !wasAsked(quest, profile) && (quest.place !== 'home' || beginsAtHome(quest, profile));
 
+/** Does she know already what this would teach her, from before there was a lesson about it? */
+export const knowsOf = ({ unless }: Quest, { tally }: Pick<Profile, 'tally'>): boolean => unless !== undefined && tally[unless] > 0;
+
+/** Would it count for anything if she did this small thing now? Her phone asks before it says so. */
+export function learns(profile: Profile, what: Learnt): boolean {
+  const wants = ({ goal }: Quest, counted: readonly string[] = []): boolean => goal.do === 'learn' && goal.of.includes(what) && !counted.includes(what);
+  if (isIn(profile)) return lessonsLeft(profile).some((q) => wants(q, stateIn(profile, q.id)?.counted));
+  return profile.quests.some((q) => { const quest = q.status === 'open' ? questOf(q.id) : null; return quest !== null && wants(quest, q.counted); });
+}
+
+/** In the tutorial anthill one thing is taught at a time: has the turn of the lesson about this come, or is it behind her? Outside there is nothing to wait for. */
+export function hasCome(profile: Profile, what: Learnt): boolean {
+  if (!isIn(profile)) return true;
+  const quest = LESSON_QUESTS.find(({ goal }) => goal.do === 'learn' && goal.of.includes(what));
+  return quest === undefined || lessonNow(profile)?.id === quest.id || stateIn(profile, quest.id) !== undefined;
+}
+
 /** How many quests of the introduction are still before her: those of the world that she is at, and those that come after them. `nest`: the one she lives in. */
 export function stillToLearn(profile: Pick<Profile, 'quests' | 'school'>, nest: string): number {
   const { quests } = profile, has = (id: string): boolean => quests.some((q) => q.id === id), comes = (id: string): boolean => {
     const quest = questOf(id);
     return quest !== null && isForHer(quest, profile, nest) && quest.after.every((a) => has(a) || comes(a));
   };
-  return quests.filter((q) => q.status === 'open' && questOf(q.id) !== null).length + WORLD_QUESTS.filter(({ id }) => !has(id) && comes(id)).length;
+  // What waits for her to meet something may wait for ever, and holds nothing up.
+  return quests.filter((q) => q.status === 'open' && questOf(q.id) !== null && questOf(q.id)?.meets === undefined).length + WORLD_QUESTS.filter(({ id, meets }) => meets === undefined && !has(id) && comes(id)).length;
 }
 
 /** Mouthfuls no farther apart than `apartSeconds` are one drink or one meal, once they come to this share of what she can hold. */
@@ -147,7 +188,7 @@ export const REGION_SECONDS = quests.regionSeconds;
 /**
  * A LESSON COMES FORWARD WHEN SHE COMES NEAR WHAT IT IS ABOUT (Joshua, 2026-12-29: “it should be dynamic and know, go ahead and play it now … maybe by close proximity like 50cm or something”). So near, cm, by what that is: in the tutorial
  * anthill, where all of it is a walk from room to room, `home` in the store of her own nest, `outside` for whatever lies out there, and `worm` for one that can be hunted. It stays until it is done, or until she has been `leaves` times
- * as far from it for `after` seconds: then the one she was at before comes back.
+ * as far from it for `after` seconds: then the one she was at before comes back. For what she meets out there: a `web` so near (as far as she can point at one), an animal that can be won over (`tameable`: aphids sit on every other plant, so it is the one her crosshair is on, or one right beside her), and she is `hurt` with no more than this share of her health. One of those lessons that she lets be for `patience` seconds makes way for the others.
  */
 export const NEAR = quests.near;
 /** Exploring, a place counts that is so far from every other that did and from where she set out, and from the middle of her nest, cm. */

@@ -1,6 +1,6 @@
 {
   "says": "What of who lives where is ours and not the workbook's. An import never touches it (scripts/wildlife.py). What each number is for is written in src/game/wildlife/kinds.ts",
-  "awake": 60,
+  "awake": 64,
   "frame": { "low": { "full": 10, "drawn": 20 }, "medium": { "full": 24, "drawn": 48 }, "high": { "full": 24, "drawn": 48 } },
   "borders": { "belt": 300 },
   "cast": { "most": 0, "patch": 160, "frays": 48 },
@@ -8,6 +8,17 @@
   "mound": 0.5,
   "flies": ["fly", "bee", "wasp", "butterfly", "dragonfly"],
   "legless": ["worm", "snail"],
+  "more": {
+    "says": "Kinds the workbook hasn't got, written as it would write them (wildlife.json). The day it has one of them, that one is taken out here: a test says so",
+    "all": [
+      {
+        "id": "spider.grass", "name": "Grass Spider", "group": "spider",
+        "perHectare": { "sea": 0, "beach": 0, "grassland": 90, "shrubland": 70, "forest": 30, "wetland": 15, "rocky": 15, "ridge": 10 },
+        "grounds": { "likes": ["grass-blade"], "takes": ["green-leaf", "dry-leaf"] },
+        "regions": {}, "danger": 3, "together": [1, 1, 1], "lengthMm": [10, 14, 19], "eats": ["insects"], "about": "any", "temper": "Funnel web runner"
+      }
+    ]
+  },
   "kinds": {
     "engine.aphid": { "on": true, "game": "aphid", "setting": "wildAphids", "times": 8, "most": 14 },
     "worm.earth": { "on": true, "game": "earthworm", "setting": "wildWorms", "times": 40, "most": 3 },
@@ -20,6 +31,7 @@
     "spider.widow": { "on": true, "game": "black-widow", "setting": "wildWidows", "steepest": 38, "lengthMm": [8, 10.5, 13] },
     "spider.orb": { "on": true, "game": "orb-weaver", "setting": "wildOrbs", "steepest": 38 },
     "spider.cellar": { "on": true, "game": "cellar-spider", "setting": "wildCellars", "steepest": 38 },
+    "spider.grass": { "on": true, "game": "grass-spider", "setting": "wildGrass", "steepest": 38 },
     "bee.carpenter": { "lengthMm": [21, 23, 25] }
   }
 }

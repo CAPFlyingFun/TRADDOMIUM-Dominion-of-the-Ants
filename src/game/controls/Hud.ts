@@ -247,6 +247,9 @@ const MIDDLE: ReadonlySet<string> = new Set(['compass', 'place', 'alert']);
 /** Points: as much as a lesson under her quests takes, whether there is one just now or not. */
 const LESSON = 60;
 /** The lesson of the tutorial anthill that she is at. */
+const NOTHING_HAD: readonly string[] = Object.freeze([]);
+/** Seconds from when she meets something until the Queen speaks of it. */
+const MEETS_AFTER = 0.3;
 const lessonOf = ({ quests }: Journal): QuestRow | undefined => quests.find((q) => q.now === true) ?? quests.find((q) => q.intro && !q.finished);
 
 export class Hud {
@@ -313,6 +316,10 @@ export class Hud {
   private points = 0;
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; growth: number; settings: WorldSettings } | null = null;
+  /** The lesson the Queen spoke of last, by id, or null. */
+  private toldOf: string | null = null;
+  /** The lessons about what she meets that the Queen has spoken of since the game began, by id. */
+  private readonly met = new Set<string>();
   private readonly layout: LayoutBox;
   private readonly keys: KeysBox;
   private readonly off: (() => void)[] = [];
@@ -481,6 +488,9 @@ export class Hud {
 
   /** What to point at for something: the piece of the layout of that name, or with a hotbar wherever that is there. */
   private pieceOf(id: string): HTMLElement | null {
+    // The menu's own button, and the one that asks for help with something heavy, are no pieces of the layout.
+    if (id === 'menu') return this.element.querySelector<HTMLElement>('.hud-menu');
+    if (id === 'ask') return document.querySelector<HTMLElement>('.ask-help');
     const own = this.layout.items.find((i) => i.id === id)?.element ?? null, pad = this.layout.items.find((i) => i.id === 'main')?.element.closest<HTMLElement>('.thumbs') ?? null, { hotbar } = this.options;
     if (own !== null) return own;
     const call = this.element.querySelector<HTMLElement>('.foe-call:not([hidden])');
@@ -496,14 +506,20 @@ export class Hud {
     // The big one before the small one, what is open before what isn't, and what is on another page behind the name of this one.
     const slot = find(`.hotbar .slot[data-use="${id}"]:not([hidden])`), line = find(`.more-tray:not([hidden]) [data-button="do-${id}"]`);
     if (id === 'rest' || id === 'reserve') return line ?? slot ?? find('.more:not([hidden])');
-    return find(`.thumb-main[data-use="${id}"]:not([hidden])`) ?? slot ?? call ?? (hotbar.choices.includes(id as SlotUse) ? find('.hotbar-page') : null);
+    return find(`.thumb-main[data-use="${id}"]:not([hidden])`) ?? slot ?? call ?? (hotbar.choices.includes(id as SlotUse) || Object.values(hotbar.now.pages).some((page) => page.includes(id as SlotUse)) ? find('.hotbar-page') : null);
   }
 
-  /** A few words from the Queen. */
   /** The big map lies over all of the game, and nothing of that is to be seen. */
   get covers(): boolean {
     return this.panel.covers;
   }
+
+  /** How often she has looked at where she could travel to. */
+  get travels(): number {
+    return this.panel.travels;
+  }
+
+  /** A few words from the Queen. */
 
   queenSays(words: string): void {
     this.queen.say(words, 0.5);
@@ -517,7 +533,7 @@ export class Hud {
   update(f: HudFrame): void {
     // What shows is only there to be moved.
     if (cockpit.editing) return;
-    const { body, link, school = null } = f;
+    const { body, link } = f;
     const now = performance.now(), passed = Math.min(0.25, (now - this.frameAt) / 1000);
     this.frameAt = now;
     cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
@@ -561,7 +577,7 @@ export class Hud {
     // With the jolt of every single pebble taken out, but no later than she is.
     cockpit.speed += (body.speed - cockpit.speed) * 0.35;
     if (soon) this.pace(body);
-    if (soon && this.options.stats !== undefined) this.toSpend(school !== null || isDead(f.life) ? 0 : pointsLeft(f.life));
+    if (soon && this.options.stats !== undefined) this.toSpend(this.options.stats.learning() || isDead(f.life) ? 0 : pointsLeft(f.life));
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
@@ -644,9 +660,12 @@ export class Hud {
     if (journal !== this.journal) {
       if (this.journal !== null && journal !== null && !moved) {
         this.done.tell(newsOf(this.journal, journal));
-        const before = this.journal, now = lessonOf(journal), next = before.quests.some((b) => b.id === now?.id) ? undefined : now;
+        // What the Queen was about to say of a lesson that is behind her by now is no use to her: she hears of the one that is hers now instead (two at the store are done in one meal).
+        const before = this.journal, now = lessonOf(journal), stale = this.toldOf !== null && journal.quests.some((q) => q.id === this.toldOf && q.finished), next = now !== undefined && (stale || !before.quests.some((b) => b.id === now.id)) ? now : undefined;
         // One that wasn't there before comes of what she has just done, and the Queen says why.
         if (next !== undefined) this.queen.tell(next);
+        else if (stale) this.queen.hush();
+        this.toldOf = next?.id ?? (stale ? null : this.toldOf);
       } else if (moved && this.school !== null && journal !== null && journal.quests.length > 0) this.queen.tell(lessonOf(journal) ?? journal.quests[0], 1);
       this.journal = journal;
       this.panel.tellJournal(journal);
@@ -710,8 +729,8 @@ export class Hud {
 
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
   private teach({ body, life, end, prey = Infinity, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
-    // In the tutorial anthill what to do now stands beside what the Queen says about it.
-    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
+    // In the tutorial anthill, and when she has just met something, what to do now stands beside what the Queen says about it: a hunter doesn't wait until she is through.
+    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && end === null && journey === null && (this.school !== null || this.pinned[0]?.first !== undefined || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
       const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');
@@ -723,7 +742,8 @@ export class Hud {
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,
+        senses: abilities.now('sense').state === 'active', wheel: cockpit.signals.isOpen, lacks: cockpit.signals.lacks !== null, points: this.points, had: at?.had ?? NOTHING_HAD, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
     this.lesson.show(free, this.school);
@@ -751,6 +771,11 @@ export class Hud {
     if (quest === this.pins.near) return;
     this.pins.near = quest;
     this.pin();
+    // A lesson for the first time she meets something: the Queen says what there is to know of it, once.
+    const met = quest === null ? undefined : this.pinned.find((q) => q.id === quest && q.first !== undefined);
+    if (met === undefined || this.met.has(met.id)) return;
+    this.met.add(met.id);
+    this.queen.tell(met, MEETS_AFTER);
   }
 
   /** Which quests she is at has changed, or something about one of them. */

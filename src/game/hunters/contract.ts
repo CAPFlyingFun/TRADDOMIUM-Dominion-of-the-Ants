@@ -22,7 +22,7 @@ import type { BodyView } from '../harvest/contract';
 import type { Vec3 } from '../vec';
 
 /** Those that live out there. */
-export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow' | 'orb-weaver' | 'cellar-spider';
+export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow' | 'orb-weaver' | 'cellar-spider' | 'grass-spider';
 /** And all there is a body for. */
 export type BodyKey = HunterKey;
 
@@ -38,11 +38,12 @@ export type BodyKey = HunterKey;
  * hangs right behind her.
  * The orb weaver: `sits` in the middle of her web, head down, and there `up` is away from it · `rocks`, so that all of it swings, when she is frightened and when she is about to come · `runs` along a spoke · `wraps` what she has under her in silk · `rears` over it, and is about
  * to bite · `bites` · `hangs` on a thread of her own, head down, her legs drawn in: she has let herself down out of her web.
+ * The grass spider: `sits` in the mouth of her funnel, her first legs out on the sheet · `drums` on it with them, faster and faster, and is about to rush out · `darts` · `grabs` · `bites` · `drags` what she has in her jaws back into her funnel · `creeps` backwards into it.
  * The cellar spider: `hangs` under her web, and there `up` is down · `whirls` when she is touched, and is about to throw · `throws` silk at somebody who is still far off, turned away as the widow is · `bites`.
  */
 export type Act =
   | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps'
-  | 'grabs' | 'flattens' | 'darts' | 'lunges' | 'drums' | 'hangs' | 'sits' | 'rocks' | 'runs' | 'wraps' | 'combs' | 'throws' | 'whirls';
+  | 'grabs' | 'flattens' | 'darts' | 'lunges' | 'drums' | 'hangs' | 'sits' | 'rocks' | 'runs' | 'wraps' | 'combs' | 'throws' | 'whirls' | 'drags';
 
 /** One of them, as the mind has it now. The same object from frame to frame. */
 export interface Moved<K extends BodyKey = HunterKey> {

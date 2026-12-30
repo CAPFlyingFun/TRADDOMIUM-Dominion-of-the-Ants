@@ -23,10 +23,10 @@ export const HUNTER_KEYS = BODY_KEYS.filter((key) => 'mind' in hunters[key]) as 
 export const isHunter = (species: string): species is HunterKey => (HUNTER_KEYS as readonly string[]).includes(species);
 
 /** The acts that say what comes next. No player gets out of the way in less than this, s. */
-export const SIGNS: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'crouches', 'stag-beetle': 'rears', 'wolf-spider': 'rears', 'cane-spider': 'flattens', 'ant-mimic': 'crouches', 'black-widow': 'drums', 'orb-weaver': 'rocks', 'cellar-spider': 'whirls' });
+export const SIGNS: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'crouches', 'stag-beetle': 'rears', 'wolf-spider': 'rears', 'cane-spider': 'flattens', 'ant-mimic': 'crouches', 'black-widow': 'drums', 'orb-weaver': 'rocks', 'cellar-spider': 'whirls', 'grass-spider': 'drums' });
 export const LEAST_SIGN = 0.6;
 /** And what comes then. */
-export const RUSHES: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'leaps', 'stag-beetle': 'charges', 'wolf-spider': 'charges', 'cane-spider': 'darts', 'ant-mimic': 'lunges', 'black-widow': 'lunges', 'orb-weaver': 'runs', 'cellar-spider': 'throws' });
+export const RUSHES: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'leaps', 'stag-beetle': 'charges', 'wolf-spider': 'charges', 'cane-spider': 'darts', 'ant-mimic': 'lunges', 'black-widow': 'lunges', 'orb-weaver': 'runs', 'cellar-spider': 'throws', 'grass-spider': 'darts' });
 
 /** 0 up to `from`, 1 from `to` on, and softly between. */
 export const ramp = (from: number, to: number, t: number): number => {

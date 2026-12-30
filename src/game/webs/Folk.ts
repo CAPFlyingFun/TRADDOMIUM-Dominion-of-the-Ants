@@ -15,6 +15,7 @@ import type { WorldSettings } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { antBody, type Body } from './bodies';
 import { Dangling, middleOf, shift } from './Dangling';
+import { paceOn } from './sheet';
 import { SNARE } from './snare';
 import type { Snares } from './Snares';
 
@@ -84,7 +85,11 @@ export class Folk {
     if (known === undefined && !snares.isBy(middle, length)) return;
     copy(was, middle);
     const own = known?.own ?? antBody(body, this.settings()), held = snares.meets(name, w.weighs > 0 ? { ...own, weighs: own.weighs + w.weighs } : own, middle, { wants: hung ? 0 : Math.min(1, body.speed / GOES), stands: !hung && body.mode !== 'air', flies: false }, dt);
-    if (held === null) return;
+    if (held === null) {
+      // A sheet holds nobody, but her feet go through it.
+      if (known === undefined) w.free = snares.walksOn(name) === null ? 1 : paceOn(own);
+      return;
+    }
     let one = known;
     if (one === undefined) all.set(name, one = { w, own, dangling: new Dangling(), wait: SNARE.folk.every[0], did: 0, seen: true });
     one.seen = true;

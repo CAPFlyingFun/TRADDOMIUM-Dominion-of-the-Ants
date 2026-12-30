@@ -73,7 +73,7 @@ export const around = (ground: SurfaceWorld, all: readonly Somebody[] = [], ligh
 export const SPIDER: HunterKey = 'jumping-spider', BEETLE: HunterKey = 'stag-beetle', WOLF = 'wolf-spider', CANE = 'cane-spider', MIMIC = 'ant-mimic';
 export const BOTH = [SPIDER, BEETLE] as const;
 /** All that go about on the ground out there, and those of them that hunt. Whoever lives in a web has tests of her own (`webMind.test.ts`, `webArena.test.ts`). */
-export type OnFoot = Exclude<HunterKey, 'black-widow' | 'orb-weaver' | 'cellar-spider'>;
+export type OnFoot = Exclude<HunterKey, 'black-widow' | 'orb-weaver' | 'cellar-spider' | 'grass-spider'>;
 export const ALL = HUNTER_KEYS.filter((species): species is OnFoot => habitsFor(species)?.hunts !== 'web'), HUNTING = ALL.filter((species) => species !== BEETLE);
 /** So light it is when one of these is about. */
 export const lightFor = (species: HunterKey): number => (isAbout(habitsFor(species)?.kind.about ?? 'any', 1) ? 1 : 0);

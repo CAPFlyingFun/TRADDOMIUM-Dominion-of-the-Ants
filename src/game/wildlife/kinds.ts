@@ -1,6 +1,6 @@
 /**
  * EVERY KIND OF ANIMAL THE ISLAND IS TO HAVE. Joshua's and ChatGPT's workbook says who they are and where they live (`data/wildlife.json`, written by `scripts/wildlife.py`), and a small file beside it says what is ours
- * (`data/wildlife-ours.json`). Eleven are in the game. The others are switched off: nobody makes one, and on the day somebody can, a line in that file is all that changes here.
+ * (`data/wildlife-ours.json`). Twelve are in the game, and one of those, the grass spider, the workbook hasn't got: she is written down beside it as it would write her (`more`). The others are switched off: nobody makes one, and on the day somebody can, a line in that file is all that changes here.
  *
  *   THEIRS   how many live on a hectare of each kind of land, which regions have more or fewer of them, what ground they like, how dangerous one is, how many are met together, how long one is, what they live on and when they are about
  *   OURS     whether it is switched on, which of the game's animals it is (`data/creatures.json`) and which of the world's settings says how many of it there are. And what we change of theirs: how many `times` as many there are, and a
@@ -100,9 +100,12 @@ export function joined(theirs: Written, { on = false, game, setting, times = 1, 
   });
 }
 
-/** All of them, in the workbook's order, and after them the other names there are for some. */
+/** Kinds of our own, which the workbook hasn't got: each written as it would write it (`more` in `data/wildlife-ours.json`). */
+export const MORE = ours.more.all as unknown as readonly Written[];
+
+/** All of them, in the workbook's order, after them the other names there are for some, and last those that are ours alone: so whoever was there before one of those came has the place it had. */
 export const KINDS: readonly Kind[] = Object.freeze([
-  ...(workbook.kinds as unknown as readonly Written[]).map((k) => joined(k, OWN[k.id])), ...(workbook.also as unknown as readonly Written[]).map((k) => joined(k, OWN[k.id], true)),
+  ...(workbook.kinds as unknown as readonly Written[]).map((k) => joined(k, OWN[k.id])), ...(workbook.also as unknown as readonly Written[]).map((k) => joined(k, OWN[k.id], true)), ...MORE.map((k) => joined(k, OWN[k.id])),
 ]);
 /** Those that are switched on. */
 export const LIVE: readonly Kind[] = Object.freeze(KINDS.filter((k) => k.on));
@@ -118,7 +121,7 @@ export function kindFor(game: CreatureKey): Kind {
 }
 
 /** What of the world's settings says how many there are: all of them together, those that hunt, and each kind besides. */
-export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildPredators' | 'wildAphids' | 'wildWorms' | 'wildFlies' | 'wildSpiders' | 'wildBeetles' | 'wildWolves' | 'wildCanes' | 'wildMimics'>;
+export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildPredators' | 'wildAphids' | 'wildWorms' | 'wildFlies' | 'wildSpiders' | 'wildBeetles' | 'wildWolves' | 'wildCanes' | 'wildMimics' | 'wildWidows' | 'wildOrbs' | 'wildCellars' | 'wildGrass'>;
 
 /** How many times as many of a kind as usual this world has. 0: none at all. */
 export const manyOf = ({ setting, hunts }: Pick<Kind, 'setting' | 'hunts'>, settings: HowMany): number =>

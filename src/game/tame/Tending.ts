@@ -134,6 +134,18 @@ export class Tending {
 
   constructor(private readonly options: TendingOptions) {}
 
+  /** Whom she is before, in reach of her mouth or her feelers, that isn't hers yet, by name, or null. */
+  get beside(): string | null {
+    return this.one !== null && !this.one.isHers ? this.one.name : null;
+  }
+
+  /** Has she met an animal she could win over, and hasn't yet: the one the crosshair is on, or one no farther than this from her mouth, cm, and not on the other side of a leaf? For the lesson about them (`quest/quests.ts`, `Meets`). */
+  isNear({ near, clear, mouth, settings, on }: Pick<TendingFrame, 'near' | 'clear' | 'mouth' | 'settings' | 'on'>, within: number): boolean {
+    if (on !== null && this.known(on, settings)?.isHers === false) return true;
+    for (const beside of near()) if (gapTo(beside, mouth) <= within && this.known(beside.name, settings)?.isHers === false && clear?.(beside.at) !== false) return true;
+    return false;
+  }
+
   /** She keeps still for it. */
   get isOn(): boolean {
     return this.meal !== null;

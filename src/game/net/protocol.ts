@@ -63,7 +63,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;

@@ -68,7 +68,7 @@ const ACTS: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
   watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
   grabs: ['grabs *', 'grabs'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
   combs: ['about to throw silk at *', 'about to throw silk'], throws: ['throws silk at *', 'throws silk'], wraps: ['winds silk round *', 'mends the web'], drums: ['about to bite *', 'about to bite'],
-  rears: ['about to bite *', 'about to bite'], runs: ['runs to *', 'runs'],
+  rears: ['about to bite *', 'about to bite'], runs: ['runs to *', 'runs'], drags: ['drags * into its funnel', 'drags its catch into its funnel'],
   flinches: ['was bitten', 'was bitten'], staggers: ['out of breath', 'out of breath'], dies: ['dies', 'dies'], lies: ['dead', 'dead'], sleeps: ['knocked out', 'knocked out'],
 };
 /**
@@ -90,6 +90,8 @@ const said = ([with_, without]: readonly [string, string], whom: string): string
 /** One that fights back, by its act and what its mind says besides. `whom`: in words, or ''. */
 export function hunterWords(species: HunterKey, act: Act, doing: Doing, whom: string): string {
   if (species === 'orb-weaver' && act === 'hangs') return said(ON_HER_THREAD, doing === 'flees' ? whom : '');
+  // A grass spider goes backwards down her tube for two reasons, and stalks nobody.
+  if (species === 'grass-spider' && act === 'creeps') return said(doing === 'flees' ? ['backs down its funnel away from *', 'backs down its funnel'] : ['backs down its funnel and waits for *', 'backs down its funnel'], whom);
   const wary = WARY[act];
   if (wary !== undefined) return said(wary[doing === 'hunts' || doing === 'eats' ? 0 : 1], whom);
   const does = (act === SIGNS[species] ? COMES[RUSHES[species]] : undefined) ?? ACTS[act];

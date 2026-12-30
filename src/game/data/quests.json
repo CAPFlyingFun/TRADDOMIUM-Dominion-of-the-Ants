@@ -8,8 +8,8 @@
   "restSeconds": 4,
   "near": {
     "spring": 4, "store": 4, "seeds": 4, "root": 3, "soil": 3, "husk": 4, "nursery": 4,
-    "home": 6, "outside": 50, "worm": 50,
-    "leaves": 2, "after": 8
+    "home": 6, "outside": 50, "worm": 50, "web": 40, "tameable": 4, "hurt": 0.5,
+    "leaves": 2, "after": 8, "patience": 90
   },
   "quests": [
     {
@@ -49,6 +49,12 @@
       "goal": { "do": "drink", "of": ["spring", "dew", "crop"], "count": 1 }, "xp": 65, "growth": 0, "after": []
     },
     {
+      "id": "feel-your-way", "revision": 1, "late": true, "meets": "out", "layer": "personal", "place": "school", "title": "Feel Your Way",
+      "why": "Your feelers know more than your eyes, little one. Lower them, and smell what’s near.",
+      "task": "Use Antenna Sense",
+      "goal": { "do": "learn", "of": ["sense"], "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
       "id": "stock-the-nursery", "revision": 1, "layer": "local", "place": "school", "title": "Stock the Nursery",
       "why": "Your little sisters can’t go out for food yet. What you lay in our store, we feed to them.",
       "task": "Bring seeds home",
@@ -83,6 +89,18 @@
       "why": "Whatever is too big for you isn’t too big for all of us. Call, and your sisters come.",
       "task": "Call for help",
       "goal": { "do": "call", "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "grown-stronger", "revision": 1, "late": true, "meets": "points", "layer": "personal", "place": "school", "title": "Stronger Every Level",
+      "why": "You’ve grown a level! Each gives you a point. You can take them all back once, and only once.",
+      "task": "Spend a stat point",
+      "goal": { "do": "learn", "of": ["spend"], "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "where-you-wake", "revision": 1, "late": true, "meets": "hurt", "unless": "deaths", "layer": "personal", "place": "school", "title": "If the Worst Happens",
+      "why": "If you ever fall, you wake at home, in the nursery. It costs a tenth of the way to your next level.",
+      "task": "Find where you would wake",
+      "goal": { "do": "go", "to": "nursery", "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
       "id": "sound-asleep", "revision": 1, "layer": "personal", "place": "school", "title": "Sound Asleep",
@@ -121,10 +139,52 @@
       "goal": { "do": "climb", "count": 1 }, "xp": 75, "growth": 0, "after": []
     },
     {
+      "id": "know-your-way", "revision": 1, "meets": "out", "layer": "personal", "place": "world", "title": "Know Your Way",
+      "why": "The island is bigger than you can see. Mark a place, and your compass leads you back to it.",
+      "task": "Mark a place, then track somebody",
+      "goal": { "do": "learn", "of": ["mark", "track"], "count": 2 }, "xp": 10, "growth": 0, "after": ["above-the-grass"]
+    },
+    {
       "id": "lay-of-the-land", "revision": 1, "layer": "local", "place": "world", "title": "The Lay of the Land",
       "why": "Look how far you can see from here! Explore a little, but remember the way back to our nest.",
       "task": "Explore nearby",
       "goal": { "do": "explore", "count": 4 }, "xp": 50, "growth": 0, "after": ["above-the-grass"]
+    },
+    {
+      "id": "scent-roads", "revision": 1, "meets": "ways", "unless": "journeys", "layer": "personal", "place": "world", "title": "Roads of Scent",
+      "why": "You needn’t walk it all. The scent leads from home to every marked place you know of.",
+      "task": "Open Travel and see where you can go",
+      "goal": { "do": "learn", "of": ["ways"], "count": 1 }, "xp": 10, "growth": 0, "after": ["lay-of-the-land"]
+    },
+    {
+      "id": "speak-up", "revision": 1, "meets": "allies", "layer": "personal", "place": "world", "title": "Speak Up",
+      "why": "Those near you listen, your guardians always. Tell them to follow, to stay, or whom to bite.",
+      "task": "Give two different orders",
+      "goal": { "do": "learn", "of": ["attack", "mine", "gather", "move", "stay", "follow", "regroup", "resume", "passive", "defensive", "assist", "aggressive"], "count": 2 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "many-jaws", "revision": 1, "meets": "heavy", "layer": "personal", "place": "world", "title": "Many Jaws",
+      "why": "What says “needs 3” takes three of us. So ask! Your sisters lift it with you.",
+      "task": "Ask for help with something heavy",
+      "goal": { "do": "learn", "of": ["carry"], "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "know-when-to-run", "revision": 1, "meets": "hunter", "wild": true, "layer": "personal", "place": "world", "title": "Know When to Run",
+      "why": "It has seen you! A hunter shows a sign before it strikes. Only the inside of a nest is safe.",
+      "task": "Get away from it",
+      "goal": { "do": "learn", "of": ["heed"], "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "gentle-ways", "revision": 1, "meets": "tameable", "wild": true, "layer": "personal", "place": "world", "title": "Gentle Ways",
+      "why": "Not all here is food or foe. Come up slowly, give it what it likes, and one day it’s yours to name.",
+      "task": "Come close without startling it",
+      "goal": { "do": "learn", "of": ["tend"], "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "silk-ahead", "revision": 1, "meets": "web", "wild": true, "layer": "personal", "place": "world", "title": "Silk Ahead",
+      "why": "A spider’s web! Some threads stick, some only tangle, and she feels every pull. Look before you go.",
+      "task": "Look at the web closely",
+      "goal": { "do": "learn", "of": ["web"], "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
       "id": "home-to-sleep", "revision": 1, "layer": "personal", "place": "world", "retired": true, "title": "Home to Sleep",

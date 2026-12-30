@@ -30,8 +30,8 @@ export const pointsWords = (n: number): string => `${n} ${n === 1 ? 'point' : 'p
 /** As she is now with these on top: for the page, before she has decided. */
 export const withPoints = (life: Life, on: Points): Life => ({ ...life, points: Object.fromEntries(STAT_IDS.map((id) => [id, (life.points[id] ?? 0) + (on[id] ?? 0)])) });
 
-/** What keeps her from either, whatever she wants. `learning`: she is in the tutorial anthill, where one thing is taught at a time and this isn't among them. */
-const kept = (life: Life, learning: boolean): string => (isDead(life) ? 'You can’t do that now' : learning ? 'You can spend points once you’re out in the world' : '');
+/** What keeps her from either, whatever she wants. `learning`: she is in the tutorial anthill, where one thing is taught at a time, and the turn of the lesson about this hasn't come (`hasCome` in `quest/quests.ts`). */
+const kept = (life: Life, learning: boolean): string => (isDead(life) ? 'You can’t do that now' : learning ? 'The Queen will tell you about your points a little later' : '');
 
 /** Why she can't put these in, or ''. */
 export function whyNotSpend(life: Life, on: Points, learning = false): string {

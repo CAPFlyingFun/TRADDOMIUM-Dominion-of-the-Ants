@@ -17,7 +17,7 @@ import { HOME } from '../../src/game/nest/site';
 import type { HostOptions } from '../../src/game/net/Host';
 import { MOST_STORED } from '../../src/game/net/things';
 import { MOST_COUNTED, MOST_QUESTS, newProfile } from '../../src/game/quest/profile';
-import { HOME_QUESTS, isOnTop, LESSON_QUESTS, QUESTS, WORLD_QUESTS } from '../../src/game/quest/quests';
+import { HOME_QUESTS, isOnTop, LESSON_QUESTS, QUESTS, questOf, WORLD_QUESTS } from '../../src/game/quest/quests';
 import { BEFORE, LEFT_OUT, type Schooling } from '../../src/game/school/contract';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { cross, v3 } from '../../src/game/vec';
@@ -62,7 +62,9 @@ function fromBefore(options: HostOptions = {}, kind?: AntKindId): { w: Talk; a: 
   before(w);
   return { w, a };
 }
-const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.status === 'open').map((q) => q.id);
+/** Those she is at. The lessons that wait until she meets something are another matter (`firsts.test.ts`): they are open from the start, and left out here. */
+const waits = ({ id }: { readonly id: string }): boolean => questOf(id)?.meets !== undefined;
+const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.status === 'open' && !waits(q)).map((q) => q.id);
 /** Out of the tutorial anthill, with nothing done yet out here. */
 const OUT: Schooling = { state: 'out', how: 'done', paid: true };
 /** Somebody joins who has been through that. */
@@ -78,10 +80,10 @@ function comesOut(w: Talk, kind?: AntKindId, nest?: string): Player {
 describe('the quests there are', () => {
   it('are the lessons, then those at home and then those of the world, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(LESSON_QUESTS.map((q) => [q.id, q.xp])).toEqual([
-      ['first-steps', 10], ['five-speeds', 10], ['catch-your-breath', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['sound-asleep', 40],
+      ['first-steps', 10], ['five-speeds', 10], ['catch-your-breath', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['feel-your-way', 10], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['grown-stronger', 10], ['where-you-wake', 10], ['sound-asleep', 40],
     ]);
     expect(HOME_QUESTS.map((q) => [q.id, q.xp])).toEqual([['home-water', 20], ['home-meal', 20]]);
-    expect(WORLD_QUESTS.map((q) => [q.id, q.title, q.xp])).toEqual([['morning-dew', 'Morning Dew', 40], ['wild-sweetness', 'Wild Sweetness', 40], ['above-the-grass', 'Above the Grass', 75], ['lay-of-the-land', 'The Lay of the Land', 50]]);
+    expect(WORLD_QUESTS.filter((q) => q.meets === undefined).map((q) => [q.id, q.title, q.xp])).toEqual([['morning-dew', 'Morning Dew', 40], ['wild-sweetness', 'Wild Sweetness', 40], ['above-the-grass', 'Above the Grass', 75], ['lay-of-the-land', 'The Lay of the Land', 50]]);
     // What pays growth is the tutorial anthill itself, once.
     for (const q of QUESTS) {
       expect(q.growth).toBe(0);
@@ -94,7 +96,7 @@ describe('the quests there are', () => {
   it('are open at once for everybody who has come out of the tutorial anthill, for her own nest, and her phone hears of them as she comes in', () => {
     for (const kind of ANT_KIND_IDS) {
       const p = comesOut(new Talk(), kind);
-      expect(p.profile.quests.map((q) => [q.id, q.status, q.nest, q.done])).toEqual(NEW.map((id) => [id, 'open', 'n:0', 0]));
+      expect(p.profile.quests.filter((q) => !waits(q)).map((q) => [q.id, q.status, q.nest, q.done])).toEqual(NEW.map((id) => [id, 'open', 'n:0', 0]));
     }
   });
 
@@ -118,7 +120,7 @@ describe('the quests there are', () => {
     landmarks.set('n:0', BLADE);
     w.restart(w.save());
     expect(open(a)).toEqual(NEW);
-    expect(a.own.profile.quests).toHaveLength(3);
+    expect(a.own.profile.quests.filter((q) => !waits(q))).toHaveLength(3);
   });
 
   it('that are no longer among them stay in the save', () => {
@@ -138,7 +140,7 @@ describe('the quests there are', () => {
     a.ask({ ask: 'drink', from: sourceOf('dew') });
     w.restart(w.save());
     expect(open(a)).toEqual(IDS.filter((id) => id !== 'first-drink'));
-    expect(a.own.profile.quests).toHaveLength(4);
+    expect(a.own.profile.quests.filter((q) => !waits(q))).toHaveLength(4);
   });
 });
 
@@ -541,7 +543,7 @@ describe('a finished quest pays once', () => {
     w.run(8);
     expect(a.own.profile.tally.deaths).toBe(1);
     expect(a.own.life.health).toBeGreaterThan(0);
-    expect(a.own.profile.quests.map((q) => q.status)).toEqual(['done', 'done', 'done', 'done', 'open']);
+    expect(a.own.profile.quests.filter((q) => !waits(q)).map((q) => q.status)).toEqual(['done', 'done', 'done', 'done', 'open']);
     doAll(w, a);
     for (const id of IDS) expect(a.finished(id)).toHaveLength(1);
   });

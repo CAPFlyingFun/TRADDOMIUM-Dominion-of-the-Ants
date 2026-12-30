@@ -21,7 +21,7 @@ import { heightOf, lieOf, lineOf, Remains } from '../../src/game/hunters/remains
 import { hipOf } from '../../src/game/hunters/rig';
 import { ABDOMEN } from '../../src/game/hunters/spider/frame';
 import { v3, type Vec3 } from '../../src/game/vec';
-import { ALL, BEETLE, CANE, CELLAR, DOES, FLAT, GOES, LIKE, LUMPY, MIMIC, One, ORB, SPIDER, TICK, WIDOW, WOLF, X, Z, type Ground } from './huntersRig';
+import { ALL, BEETLE, CANE, CELLAR, DOES, FLAT, GOES, GRASS, LIKE, LUMPY, MIMIC, One, ORB, SPIDER, TICK, WIDOW, WOLF, X, Z, type Ground } from './huntersRig';
 
 const settled = (species: BodyKey, ground: Ground = FLAT): One => new One(species, ground).play('stands', 0.6);
 const far = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
@@ -114,6 +114,8 @@ describe('what they are at', () => {
       'orb-weaver': (one) => one.moves.rig.p[1] > 0.34 && apart(one, 0, 2) < 0.6 && apart(one, 1, 3) < 0.6,
       // Her body goes round and round, half as far off her place as she is long.
       'cellar-spider': (one) => Math.hypot(one.moves.rig.p[0], one.moves.rig.p[2] - one.moves.kind.joints[0].at[2]) > 0.3,
+      // One of her first feet is up off the sheet, and the other is about to be: they beat it in turn.
+      'grass-spider': (one) => Math.max(...heights(one).slice(0, 2)) > 0.17,
     };
     for (const species of ALL) {
       const one = settled(species), stood = jaws(one), sign = SIGNS[species], shown: number[] = [];
@@ -349,7 +351,7 @@ describe('where on it what is', () => {
       }
       return runs.join(', ');
     };
-    expect(PLACES_ON).toEqual({ 'jumping-spider': 64, 'stag-beetle': 65, 'wolf-spider': 77, 'cane-spider': 73, 'ant-mimic': 64, 'black-widow': 72, 'orb-weaver': 72, 'cellar-spider': 64 });
+    expect(PLACES_ON).toEqual({ 'jumping-spider': 64, 'stag-beetle': 65, 'wolf-spider': 77, 'cane-spider': 73, 'ant-mimic': 64, 'black-widow': 72, 'orb-weaver': 72, 'cellar-spider': 64, 'grass-spider': 70 });
     expect(told(SPIDER)).toBe('front 1-2, middle 3-4, back 5-8, weak 9-12, back 13-16, middle 17-18, front 19-22, middle 23-24, back 25-28, weak 29-30, legs 31-62');
     expect(told(BEETLE)).toBe('front 1-3, middle 4-6, weak 7-7, back 8-19, weak 20-20, middle 21-23, front 24-29, middle 30-32, weak 33-33, back 34-39, legs 40-63');
     expect(told(WOLF)).toBe('front 1-2, middle 3-5, back 6-19, middle 20-22, front 23-26, middle 27-29, back 30-39, weak 40-43, legs 44-75');
@@ -358,6 +360,7 @@ describe('where on it what is', () => {
     // The orb weaver has as many, and in the same order.
     for (const species of [WIDOW, ORB] as const) expect(told(species)).toBe('front 1-2, middle 3-4, back 5-18, middle 19-20, front 21-24, middle 25-26, back 27-34, weak 35-37, back 38-38, legs 39-70');
     expect(told(CELLAR)).toBe('front 1-2, middle 3-3, back 4-8, weak 9-12, back 13-17, middle 18-18, front 19-22, middle 23-23, back 24-28, weak 29-30, legs 31-62');
+    expect(told(GRASS)).toBe('front 1-2, middle 3-5, back 6-10, weak 11-14, back 15-19, middle 20-22, front 23-26, middle 27-29, back 30-34, weak 35-36, legs 37-68');
     for (const species of ALL) {
       expect(Object.keys(BODIES[species].zones).sort()).toEqual(['back', 'front', 'legs', 'middle', 'weak']);
       // The first number and the last are no places, as with a worm.

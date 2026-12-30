@@ -54,6 +54,11 @@ easy,cellar-spider,51,90,15,14.88
 easy,cellar-spider,91,110,5,5.04
 easy,cellar-spider,111,130,3,3.18
 easy,cellar-spider,131,150,2,2.01
+easy,grass-spider,1,50,75,75.05
+easy,grass-spider,51,90,15,14.9
+easy,grass-spider,91,110,5,5.15
+easy,grass-spider,111,130,3,2.99
+easy,grass-spider,131,150,2,1.91
 middling,aphid,1,50,60,60.14
 middling,aphid,51,90,20,19.97
 middling,aphid,91,110,8,7.89
@@ -109,6 +114,11 @@ middling,cellar-spider,51,90,20,19.91
 middling,cellar-spider,91,110,8,8.1
 middling,cellar-spider,111,130,7,6.92
 middling,cellar-spider,131,150,5,5.03
+middling,grass-spider,1,50,60,59.92
+middling,grass-spider,51,90,20,19.67
+middling,grass-spider,91,110,8,8.22
+middling,grass-spider,111,130,7,7.16
+middling,grass-spider,131,150,5,5.03
 hard,aphid,1,50,45,45.11
 hard,aphid,51,90,22,21.8
 hard,aphid,91,110,12,11.98
@@ -164,6 +174,11 @@ hard,cellar-spider,51,90,22,22.2
 hard,cellar-spider,91,110,12,12.12
 hard,cellar-spider,111,130,11,11.23
 hard,cellar-spider,131,150,10,9.91
+hard,grass-spider,1,50,45,45.02
+hard,grass-spider,51,90,22,21.97
+hard,grass-spider,91,110,12,12.09
+hard,grass-spider,111,130,11,10.66
+hard,grass-spider,131,150,10,10.26
 alike,aphid,1,150,100,100
 alike,earthworm,1,150,100,100
 alike,housefly,1,150,100,100
@@ -175,6 +190,7 @@ alike,ant-mimic,1,150,100,100
 alike,black-widow,1,150,100,100
 alike,orb-weaver,1,150,100,100
 alike,cellar-spider,1,150,100,100
+alike,grass-spider,1,150,100,100
 mirror,aphid,1,20,5,4.99
 mirror,aphid,21,40,7,7.07
 mirror,aphid,41,60,8,8.03
@@ -230,3 +246,8 @@ mirror,cellar-spider,21,40,7,7
 mirror,cellar-spider,41,60,8,8
 mirror,cellar-spider,61,100,20,19.8
 mirror,cellar-spider,101,150,60,60.2
+mirror,grass-spider,1,20,5,5.01
+mirror,grass-spider,21,40,7,7
+mirror,grass-spider,41,60,8,8.03
+mirror,grass-spider,61,100,20,19.91
+mirror,grass-spider,101,150,60,60.05

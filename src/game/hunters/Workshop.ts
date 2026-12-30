@@ -10,6 +10,7 @@ import { beetleShapes } from './beetle/body';
 import { beetleDots, LOOK as SHELL } from './beetle/skin';
 import { caneShapes, LOOK as CANE } from './cane/body';
 import { cellarShapes, LOOK as CELLAR } from './cellar/body';
+import { grassShapes, LOOK as GRASS } from './grass/body';
 import type { BodyKey } from './contract';
 import type { SkinDots } from './dots';
 import { jumpingShapes } from './jumping/body';
@@ -42,6 +43,7 @@ const MAKES: Readonly<Record<BodyKey, { readonly shapes: (rest: Rig) => Steps<TH
   'black-widow': { shapes: widowShapes, cloth: 'fur', look: WIDOW },
   'orb-weaver': { shapes: orbShapes, cloth: 'fur', look: ORB },
   'cellar-spider': { shapes: cellarShapes, cloth: 'fur', look: CELLAR },
+  'grass-spider': { shapes: grassShapes, cloth: 'fur', look: GRASS },
 };
 
 /** All the shapes of one kind, on its joints as it stands: the finest first (`HUNTER_LOOK.dots`). */

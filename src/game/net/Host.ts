@@ -102,7 +102,7 @@ import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
 import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
-import { HOME_WIDE, isThrough } from '../quest/quests';
+import { hasCome, HOME_WIDE, isThrough } from '../quest/quests';
 import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
@@ -702,6 +702,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'school') this.onSchool(link, link.member, message.ask.way, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'practise') this.onPractice(link.member, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'paced') this.quests.paced(link.member);
+    else if (message.kind === 'ask' && message.ask.ask === 'did') this.quests.did(link.member, message.ask.what);
     else if (message.kind === 'ask' && message.ask.ask === 'take') this.quests.take(link.member, message.ask.quest, this.worldMs(nowMs));
     else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'equip') this.onEquip(link, link.member, message.ask, nowMs);
@@ -1351,6 +1352,8 @@ export class Host {
     }
     if (ask.ask === 'names' ? !tamer.names(m, ask.who, safeName(ask.name), worldMs) : ask.ask === 'frees' ? !tamer.frees(m, ask.who, worldMs) : !tamer.feeds(m, ask, worldMs)) return;
     if (ask.ask === 'feeds') this.tellLife(m);
+    // A meal that went well was taken from somebody who came close in peace.
+    if (ask.ask === 'feeds' && ask.well) this.quests.did(m, 'tend');
     this.mustSave += 1;
   }
 
@@ -1516,6 +1519,9 @@ export class Host {
     this.tamer.tellOf(m.player, new Set(told.map(({ name }) => name)), this.worldMs(nowMs));
     say(obeyed);
     this.mustSave += told.length > 0 ? 1 : 0;
+    // Somebody has heard her: that is what the lessons about the wheel and about carrying together ask for.
+    const said = command.order ?? command.mode;
+    if (said !== undefined && obeyed.guardians + obeyed.colony + obeyed.creatures > 0) this.quests.did(m, said);
   }
 
   /** Who has hold already of what is to be carried, and what they can lift. */
@@ -1975,13 +1981,15 @@ export class Host {
 
   /** She puts points she has earned into what she likes, or (null) takes all she has ever spent back. Her page dims its buttons by the same rules. */
   private onSpend(link: Connection, m: Member, on: Points | null): void {
-    const { life } = m, learning = isIn(m.profile), why = on === null ? whyNoReset(life, learning) : whyNotSpend(life, on, learning);
+    // In the tutorial anthill that waits until the lesson about it has come.
+    const { life } = m, learning = !hasCome(m.profile, 'spend'), why = on === null ? whyNoReset(life, learning) : whyNotSpend(life, on, learning);
     if (why !== '') {
       link.port.send({ kind: 'no', words: why });
       return;
     }
     if (on === null) takeBack(life);
     else spendPoints(life, on);
+    if (on !== null) this.quests.did(m, 'spend');
     this.tellLife(m);
     this.mustSave += 1;
   }

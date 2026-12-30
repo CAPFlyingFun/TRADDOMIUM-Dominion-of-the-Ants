@@ -11,6 +11,9 @@ import type { Journal } from '../../src/game/quest/view';
 import { BEFORE } from '../../src/game/school/contract';
 import { Room, type Phone } from './netRig';
 
+/** The world's quests with the first ones first: the lessons that wait until she meets something are no part of the introduction (`firsts.test.ts`). */
+const INTRO = [...WORLD_QUESTS].sort((a, b) => Number(a.meets !== undefined) - Number(b.meets !== undefined));
+
 const LEVEL = 10, LONG = turnsAt(0);
 type Hers = { life: Life; profile: Profile };
 const recordOf = (room: Room, p: Phone): Hers => (room.host as unknown as { members: Map<string, Hers> }).members.get(p.player)!;
@@ -30,7 +33,7 @@ async function two(late = LONG - 60_000): Promise<{ room: Room; a: Phone; b: Pho
   Object.assign(saved, { bornAt: room.t - turnsAt(ROUND) + late });
   for (const p of saved.people) {
     Object.assign(p.life, { level: LEVEL, xp: 0 });
-    Object.assign(p.profile, { school: BEFORE, quests: WORLD_QUESTS.map(({ id }) => ({ id, revision: 1, nest: 'n:0', done: 9, status: 'done', counted: [] })) });
+    Object.assign(p.profile, { school: BEFORE, quests: INTRO.map(({ id }) => ({ id, revision: 1, nest: 'n:0', done: 9, status: 'done', counted: [] })) });
   }
   const heard = new Map<Phone, Happened[]>([[a, []], [b, []]]);
   for (const [p, all] of heard) p.link.happenings.on('finished', (h) => all.push(h));

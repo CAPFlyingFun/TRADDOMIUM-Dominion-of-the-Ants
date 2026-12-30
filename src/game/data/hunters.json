@@ -646,5 +646,83 @@
         "effects": []
       }
     }
+  },
+  "grass-spider": {
+    "acts": { "drums": 0.9, "darts": 0.9, "grabs": 0.22, "bites": 0.5, "shakes": 1.2, "flinches": 0.3, "dies": 1.8 },
+    "zones": { "front": 0.95, "middle": 1, "back": 1, "legs": 0.85, "weak": 1.3 },
+    "mind": {
+      "listens": [0.1, "of a jolt, 0 to 1. With so much of somebody's steps still in her sheet she turns to where they are, and listens"],
+      "rouses": [0.42, "And with so much she comes. A grown Worker who runs on the sheet is that after seven steps, one who creeps never, a Soldier or a Flyer nearly at once"],
+      "fades": [2.5, "s. In so long what she has felt dies away to a third"],
+      "sated": [0.6, "times as much she makes of it when she has just eaten"],
+      "famished": [2, "And times as much when she is starving. From the moment she begins to be hungry (seeks) it counts once, and from there on more and more"],
+      "byDay": [1, "times as much she makes of it at the time of day when she isn't about. She always is"],
+      "sets": [[0.5, 1], "s. Between so long and so long she waits in the mouth, turned to somebody, before she drums. Whoever keeps still by then isn't drummed at"],
+      "plucks": [2.5, "s. When she feels no step for so long, she goes back in. So it is worth while to keep still, until one has to go on"],
+      "lurks": [0.3, "cm down her tube from where it begins at the sheet. There she waits: her face and her first legs out on the sheet, and the rest of her down the hole"],
+      "comes": [20, "cm/s, up her tube into its mouth, and on her sheet with nothing in her jaws"],
+      "strolls": [6, "cm/s, with nothing on her mind"],
+      "rushes": [39, "cm/s. Her rush over the sheet: as fast as she is (creatures.json). No ant runs half as fast, and on her sheet not a third"],
+      "starts": [0.06, "s until she is as fast as that"],
+      "bends": [1.4, "radians a second. So little she turns while she rushes: whoever is quick enough to one side is missed"],
+      "strikes": [1.5, "cm. Whoever is this near to her she bites where she is, without a rush: in her tube, and in its mouth"],
+      "jaws": [0.62, "cm. So far ahead of her middle her fangs are"],
+      "grasp": [0.26, "cm. Whoever is this near to them is caught"],
+      "bites": [0.45, "And her fangs go in after this share of the bite"],
+      "drags": [15, "cm/s, with somebody in her jaws, back to her funnel"],
+      "hauls": [2.2, "s. Longer than this she drags nobody who is alive: then she lets go wherever she is"],
+      "pulls": [0.9, "cm farther down her tube than where she waits. So far in she drags what she has caught, and there she lets go of whoever is alive"],
+      "after": [[2.6, 3.6], "s. After a bite she backs away down her tube for between so long and so long and lets her venom work: the time to get off her sheet"],
+      "draws": [2.2, "cm farther down than where she waits, for that"],
+      "misses": [[1.0, 1.4], "s. After a rush that met nobody she stands out there on her sheet for between so long and so long: the time to get at her end"],
+      "cowers": [3, "cm farther down than where she waits she keeps from somebody who is too strong for her"],
+      "flees": [16, "cm/s, backwards down her tube and out of its back door, when she gets away"],
+      "clear": [5, "cm. On the ground she comes back to her door only when nobody is nearer than this"],
+      "pauses": [14, "s. Out of her back door she stays for so long at least"],
+      "back": [10, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off she leaves alone for so long, unless they bite her"],
+      "tries": [3, "rushes. After so many in vain at somebody who has done nothing to her she gives up"],
+      "bored": [8, "s. Somebody she has given up on, or lost the steps of, she leaves alone for so long"],
+      "hurries": [39, "cm/s. As fast as she is on her sheet"],
+      "backs": [5, "cm/s, backwards, to have somebody before her fangs and down her tube"],
+      "circles": [4, "cm/s, sideways. She hardly ever does"],
+      "keeps": [2, "cm. She keeps off nobody: she bites or she is gone"],
+      "ready": [[0.3, 0.8], "s between two signs at the least"],
+      "thick": [0.26, "cm. Half as wide as her trunk: so much room she needs beside a stem, and in her tube"],
+      "climbs": [0.5, "cm. On the ground she steps up onto whatever is no higher than this, and goes round the rest"],
+      "lingers": [2, "s. When somebody she is after has gone down a hole she waits before it for so long"],
+      "stays": [[8, 25], "s. On the ground she sits for between so long and so long"],
+      "walks": [4, "cm/s, on the ground: off her sheet she is slow, and no danger to anybody"],
+      "turns": [9, "radians a second. So quickly she turns round"],
+      "steadies": [3, "radians a second. So quickly she still turns while she drums"],
+      "fixes": [0.25, "s before she is off she turns no more, and it is settled where she goes: to where somebody will be by then if she goes on as she goes"],
+      "reach": [0.2, "cm. So far round her fangs she can hurt somebody without a step"],
+      "hangs": [[1, 2], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.5, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [3, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.004, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [6, "points of stamina a second, keeping still"],
+      "going": [0.5, "Of that so much while she goes"],
+      "rested": [0.3, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "bite": {
+        "says": "Her fangs, when she has got hold of somebody. Her venom is quick and made for insects: it slows whoever it is, and she drags her off meanwhile",
+        "times": [6.2, "times her own bite (creatures.json) is what it hurts. With her venom that is a little less than all the health of a hatchling Worker or Soldier, 137 of their 150: one bite is the end of neither if she was whole. A hatchling Flyer has 100, and doesn't live through one (`balance/studies/webs-funnel.ts`)"],
+        "costs": [22, "points of her stamina: the rush is in it"],
+        "flung": [[0, 0], "cm/s aside and up. She holds on to whoever it is and throws nobody"],
+        "effects": [
+          { "id": "venom", "strong": [0.3, "times her own bite, every second"], "lasts": [4, "s"] },
+          { "id": "slowed", "strong": [0.3, "of her speed is gone"], "lasts": [5, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [3.5, "times her own bite is what it hurts to be thrown"],
+        "costs": [14, "points of her stamina"],
+        "flung": [[26, 26], "cm/s aside and up"],
+        "effects": []
+      }
+    }
   }
 }

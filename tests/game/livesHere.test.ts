@@ -27,14 +27,14 @@ describe('who lives where she stands', () => {
     budget.room(spider, [30, 200]);
     budget.room(kindFor('aphid'), Array.from({ length: 14 }, (_, i) => i));
     const here = whoLivesHere(PLACES.grass, wildlife, budget);
-    expect(here.rows.map((r) => r.name)).toEqual(['Aphid', 'Earthworm', 'Housefly', 'Jumping spider', 'Stag beetle', 'Wolf spider', 'Cane spider', 'Ant mimic', 'Black widow', 'Orb weaver', 'Cellar spider']);
+    expect(here.rows.map((r) => r.name)).toEqual(['Aphid', 'Earthworm', 'Housefly', 'Jumping spider', 'Stag beetle', 'Wolf spider', 'Cane spider', 'Ant mimic', 'Black widow', 'Orb weaver', 'Cellar spider', 'Grass spider']);
     expect(here.rows).toHaveLength(LIVE.length);
     for (const { kind, perHectare, near } of here.rows) {
       expect(perHectare).toBeCloseTo(wildlife.expected(kind, cellAt(PLACES.grass)) / 0.0256, 9);
       expect(near).toBeCloseTo(perHectare * ((Math.PI * WITHIN * WITHIN) / 10_000), 9);
     }
-    expect(here.rows.map((r) => r.awake)).toEqual([14, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
-    expect([here.awake, here.most]).toEqual([16, 60]);
+    expect(here.rows.map((r) => r.awake)).toEqual([14, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect([here.awake, here.most]).toEqual([16, 64]);
     expect(here.lands[0]).toBe('grassland');
   });
 

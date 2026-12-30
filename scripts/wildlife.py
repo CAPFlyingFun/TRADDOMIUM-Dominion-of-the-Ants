@@ -209,9 +209,11 @@ def table_of_all():
     data, ours = (json.load(open(p, encoding='utf8')) for p in (TO, OURS))
     three = lambda v: str(v[0]) if v[0] == v[2] else ' / '.join(map(str, v))
     rows = ['| Kind | Id | Danger | Met together | Length, mm | Ours |', '|---|---|---|---|---|---|']
-    for k in data['kinds'] + data['also']:
+    more = ours.get('more', {}).get('all', [])
+    for k in data['kinds'] + data['also'] + more:
         own = ours['kinds'].get(k['id'], {})
         words = [w for w in (
+            k in more and 'ours: the workbook hasn’t got it',
             own.get('on') and 'in the game',
             'times' in own and f'{own["times"]} times as many',
             'most' in own and f'{own["most"]} awake at the most',

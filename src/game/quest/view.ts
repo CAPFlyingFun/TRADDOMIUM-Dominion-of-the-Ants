@@ -6,6 +6,7 @@
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import type { RoomName } from '../nest/plan';
+import type { Meets } from './quests';
 
 export type Layer = 'personal' | 'local' | 'regional' | 'colony' | 'story';
 
@@ -72,6 +73,10 @@ export interface QuestRow {
   readonly now?: true;
   /** One of the first quests there are for her, in her own nest or outside, and she hasn't done it yet: it is shown when she comes near what it is about. */
   readonly early?: true;
+  /** A lesson for the first time she meets this out in the world (`Meets` in `quests.ts`): it stands on her screen only while she is with it. */
+  readonly first?: Meets;
+  /** Of the small things it asks for, those she has done. Left out: it asks for none. */
+  readonly had?: readonly string[];
   /** What it pays her now, or has paid. */
   readonly xp: number;
   /** What there is to look for, or null: she is through with it. */

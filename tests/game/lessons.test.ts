@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonCard } from '../../src/game/controls/LessonCard';
 import { Lessons, LINGERS, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
 import { LESSONS } from '../../src/game/lessons/list';
-import { HOME_QUESTS, LESSON_QUESTS } from '../../src/game/quest/quests';
+import { HOME_QUESTS, LESSON_QUESTS, WORLD_QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', there: false, full: false, school: true,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, prey: Infinity, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march',
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, prey: Infinity, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march', senses: false, wheel: false, lacks: false, points: 0, had: [],
 };
 const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'up-the-root', HOP = 'little-hop', USE = 'packed-lunch', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** Out in the world. */
@@ -34,8 +34,8 @@ beforeEach(() => {
 });
 
 describe('the list', () => {
-  it('has a name of its own for each, and steps for every lesson of the tutorial anthill, for the first two quests at home and for nothing else', () => {
-    const ids = LESSONS.map((l) => l.id), teach = [...LESSON_QUESTS, ...HOME_QUESTS].map((q) => q.id);
+  it('has a name of its own for each, and steps for every lesson of the tutorial anthill, for the first two quests at home, for what she meets for the first time and for nothing else', () => {
+    const ids = LESSONS.map((l) => l.id), teach = [...LESSON_QUESTS, ...HOME_QUESTS, ...WORLD_QUESTS.filter((q) => q.meets !== undefined)].map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
     expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'grip', 'bite', 'worm', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);

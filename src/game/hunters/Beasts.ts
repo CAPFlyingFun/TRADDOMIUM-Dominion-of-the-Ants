@@ -36,6 +36,7 @@ import { ORDERS } from '../orders/contract';
 import type { WorldSettings } from '../settings';
 import { isOwnName, type Mood } from '../tame/contract';
 import { cross, normalize, set, v3, type Vec3 } from '../vec';
+import { sheetOf } from '../webs/sheet';
 import type { Line } from '../webs/WebsView';
 import { habitsFor } from '../wildlife/habits';
 import type { Pantry } from '../wildlife/pantry';
@@ -112,6 +113,10 @@ const ABOUT = 750;
 const LOOKS = 0.07, PUT = 6;
 /** s: so long it takes until she is right between its jaws, and of her length so much lower than they are her feet hang. */
 const DRAWN = 0.12, HANGS = 0.14;
+/** cm: so far from the silk of a sheet at the least is whoever is dragged over it. */
+const OFF_SILK = 0.08;
+/** cm/s: no quicker is she dragged there. */
+const SLIDES = 45;
 /** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. And so long one lies there that another animal has brought down. */
 const HEARS = 10, LIES = 40;
 /** What comes next is a blow, unless she gets out of its way. */
@@ -121,7 +126,7 @@ const MIDDLE: Readonly<Record<WildCreatureId, number>> = { aphid: 0.35, housefly
 /** And of whoever is wound up in silk. */
 const MIDST = 0.2;
 /** Those that are brought near for trying out get the last seats of a square, which nobody ever has there. So far from her, cm, each begins: she has to stalk, and it has to feel her. */
-const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6, 'black-widow': 12, 'orb-weaver': 12, 'cellar-spider': 9 };
+const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6, 'black-widow': 12, 'orb-weaver': 12, 'cellar-spider': 9, 'grass-spider': 12 };
 
 type Known = { -readonly [K in keyof Somebody]: Somebody[K] } & { seen: boolean };
 /** What of somebody is the same whatever kind she is: where she is, and which way she faces. */
@@ -155,6 +160,7 @@ export class Beasts implements Fighters {
   /** Those another animal has brought down, and until when they lie there, s. */
   private readonly lying = new Map<string, number>();
   private readonly mouth = v3();
+  private readonly led = v3();
   private readonly faces = v3();
   private seconds = 0;
   private isOut = false;
@@ -390,8 +396,17 @@ export class Beasts implements Fighters {
     if (h === undefined || h.by !== by) held.set(who, h = { by, off: v3(body.at.wx - mouth.x, body.height - mouth.y, body.at.wz - mouth.z), since: 0 });
     h.since += dt;
     const k = Math.max(0, 1 - h.since / DRAWN), hangs = HANGS * bodyLength(body, settings);
-    body.at = world(mouth.x + h.off.x * k, mouth.z + h.off.z * k);
-    body.height = Math.max(ground.groundAt(body.at, body.height), mouth.y - hangs * (1 - k) + h.off.y * k);
+    const at = set(this.led, mouth.x + h.off.x * k, mouth.y - hangs * (1 - k) + h.off.y * k, mouth.z + h.off.z * k), web = this.minds.find(by)?.seat.lodge?.web;
+    // Over a sheet and into its funnel she isn't dragged through the silk, or let go she would fall out underneath.
+    const sheet = web === undefined ? null : sheetOf(web);
+    if (sheet !== null) {
+      sheet.keepsIn(at, OFF_SILK);
+      // From the jaws to the mouth of the tube she slides, and doesn't jump.
+      const dx = at.x - body.at.wx, dy = at.y - body.height, dz = at.z - body.at.wz, far = Math.hypot(dx, dy, dz), most = SLIDES * dt;
+      if (h.since > DRAWN && far > most) set(at, body.at.wx + (dx / far) * most, body.height + (dy / far) * most, body.at.wz + (dz / far) * most);
+    }
+    body.at = world(at.x, at.z);
+    body.height = Math.max(ground.groundAt(body.at, body.height), at.y);
     body.speed = 0;
     set(body.velocity, 0, 0, 0);
     tossed(body);

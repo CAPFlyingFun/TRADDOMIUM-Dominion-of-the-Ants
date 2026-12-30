@@ -118,7 +118,7 @@ describe('her stats', () => {
     expect(why(plus('food'))).toMatch(/^No points left/);
     now.learning = true;
     page.pass();
-    expect([dim(find('.stats-reset')), why('.stats-reset'), why('.stats-spend')]).toEqual([true, ...Array<string>(2).fill('You can spend points once you’re out in the world')]);
+    expect([dim(find('.stats-reset')), why('.stats-reset'), why('.stats-spend')]).toEqual([true, ...Array<string>(2).fill('The Queen will tell you about your points a little later')]);
     expect(asked).toEqual([]);
   });
 

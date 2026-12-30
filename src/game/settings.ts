@@ -128,6 +128,7 @@ export interface WorldSettings {
   readonly wildWidows: number;
   readonly wildOrbs: number;
   readonly wildCellars: number;
+  readonly wildGrass: number;
   readonly wildWait: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
@@ -244,6 +245,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('wild', 'wildWidows', 'How many black widows', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildOrbs', 'How many orb weavers', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildCellars', 'How many cellar spiders', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildGrass', 'How many grass spiders', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),

@@ -5,7 +5,7 @@
  *   wheel    a gap between plants, as high as a hand or two, with nothing in it as wide as the wheel is and something to hang on all round that
  *   tangle   a little over the ground, close under or beside stone or wood. Where it is open on the other side, the ground there will do to hang on
  *   loose    a corner with something nearly all round it
- *   funnel   low over the ground, with grass or stones about, and not in a hole
+ *   funnel   low over the ground, as high as its tube is deep, so that this ends on the ground: the ground all round it will do to peg it to, and what stands there besides is the better. Not on an edge, and not in a hole
  *
  * WHOEVER LIVES THERE LOOKS FOR ONE HERSELF (`seeks`): a black widow and a cellar spider at the rocks and trunks about, the nearest first, each felt for from outside; the others all round where they live. It takes a while, and so it goes in
  * small steps.
@@ -25,10 +25,10 @@ import { acrossOf } from './wheel';
 
 const TAU = 2 * Math.PI, STEPS = 90;
 /** How much each bears. */
-const STRONG: Readonly<Record<SurfaceKind, number>> = { rock: 1, wood: 0.95, soil: 0.8, sand: 0.45, plant: 0.65, leaf: 0.4, drop: 0 };
+const STRONG: Readonly<Record<SurfaceKind, number>> = { rock: 1, wood: 0.95, soil: 0.8, sand: 0.45, plant: 0.65, leaf: 0.4, drop: 0, silk: 0 };
 /** How far out it feels, cm, and how high over the ground the middle of a web may be. */
 const FAR: Readonly<Record<Pattern, number>> = { wheel: 64, tangle: 15, loose: 26, funnel: 19 };
-const HIGH: Readonly<Record<Pattern, readonly [number, number]>> = { wheel: [27, 44], tangle: [4.5, 8], loose: [7, 20], funnel: [2.5, 5] };
+const HIGH: Readonly<Record<Pattern, readonly [number, number]>> = { wheel: [27, 44], tangle: [4.5, 8], loose: [7, 20], funnel: [6.8, 8.2] };
 
 const hit = newHit();
 
@@ -110,6 +110,12 @@ function floorUnder(surface: SurfaceWorld, at: Vec3, [least, most]: readonly [nu
 }
 
 const UP = v3(0, 1, 0);
+/** Of the 48 ways down from where a funnel web is to hang, so many have to come to something: or it is over an edge. */
+const PEGS = 40;
+/** cm over its middle: what she can hang a thread on from there up is over her sheet (`funnel.ts`). */
+const ABOVE = 3;
+/** At so many spots of where its sheet will be it is asked whether something stands there. */
+const RIM = 16;
 
 /** With its middle there, or null: that is no place for one. */
 export const placeAt = (pattern: Pattern, surface: SurfaceWorld, at: Vec3, seed: number): Place | null => atOnce(placesAt(pattern, surface, at, seed));
@@ -138,8 +144,17 @@ export function* placesAt(pattern: Pattern, surface: SurfaceWorld, at: Vec3, see
     const { holds, met, over, gap } = yield* allRound(surface, at, FAR.loose, 18, [-0.7, -0.25, 0.1, 0.45, 0.85, 1.25]);
     return met < 0.5 || over < 0.45 || gap > 1.9 ? null : { worth: met + over - 0.3 * gap, site: { pattern, at, faces: UP, across, holds: spread(holds, 1) } };
   }
-  const { holds, gap, over } = yield* allRound(surface, at, FAR.funnel, 24, [-0.25, 0.02, 0.3, 0.9]);
-  return holds.length < 26 || gap > 1.5 ? null : { worth: holds.length * 0.03 - gap - Math.abs(over - 0.35), site: { pattern, at, faces: UP, across, holds: spread(holds, 0.9) } };
+  // Two rounds down to the ground, which is where most of it is pegged, and three for what stands about. In the grass nothing does that anybody here knows of (`SpinGround.ts`), and it hangs there all the same.
+  // Nothing stands where its sheet is going to be: a rock or a trunk there it would go right through. The ground may come up to it, for there it is pegged.
+  for (let k = 0; k < RIM; k += 1) {
+    const a = (k / RIM) * TAU, r = (k % 2 === 0 ? 0.5 : 0.28) * across, there = world(at.x + Math.cos(a) * r, at.z + Math.sin(a) * r);
+    if (surface.nearest(there, at.y, hit).distance < 0.3 && surface.groundAt(there) < at.y - 3) return null;
+  }
+  yield;
+  const { holds, gap, over } = yield* allRound(surface, at, FAR.funnel, 24, [-0.9, -0.55, 0.02, 0.3, 0.9]), pegs = holds.filter((h) => h.at.y < at.y - 3).length;
+  // What stands over it is where the threads over her sheet go: with some of those a place is worth more than any without.
+  const above = holds.filter((h) => h.at.y > at.y + ABOVE).length;
+  return pegs < PEGS ? null : { worth: holds.length * 0.03 + 0.25 * Math.min(above, 8) - 0.3 * Math.min(gap, 3) - Math.abs(over - 0.35), site: { pattern, at, faces: UP, across, holds: spread(holds, 0.9) } };
 }
 
 /** The best of so many spots within `within` cm of a place, or null. Always the same one for the same seed. */
@@ -177,7 +192,9 @@ const SEEKS = { about: 800, stands: 7, tries: 10, enough: 3, apart: 60 } as cons
 /** From outside she comes from so far, cm, and her web's middle is so far off what she comes to, from .. to. */
 const COMES = 16, OFF: Readonly<Record<'tangle' | 'loose', readonly [number, number]>> = { tangle: [3.5, 7], loose: [5, 11] };
 /** For the others: so far about her home, cm, and so many tries. */
-const ROUND: Readonly<Record<'wheel' | 'funnel', { readonly within: number; readonly tries: number }>> = { wheel: { within: 230, tries: 36 }, funnel: { within: 90, tries: 26 } };
+const ROUND: Readonly<Record<'wheel' | 'funnel', { readonly within: number; readonly tries: number }>> = { wheel: { within: 230, tries: 36 }, funnel: { within: 90, tries: 6 } };
+/** A funnel beside what stands there: no farther from her home than so far, cm, beside so many of those at the most, so many tries at each, its rim so far from the side of one, from .. to, and with so many holds over it a place is taken at once. */
+const BESIDE = { about: 260, stands: 3, tries: 2, off: [0.5, 3], enough: 2 } as const;
 /** A little more than she feels for has to be there, cm. */
 const MORE = 4;
 
@@ -190,9 +207,32 @@ export function* seeks(pattern: Pattern, outside: Outside, home: WorldPoint, see
   function* ready(x: number, y: number, z: number, within: number): Steps<void> {
     for (const at = world(x, z); !isReady(at, y, within); ) yield;
   }
+  const far = ({ x, z }: Stand): number => Math.hypot(x - home.wx, z - home.wz);
   if (!isAtStands(pattern)) {
     const { within, tries } = ROUND[pattern];
     let best: Place | null = null;
+    // A funnel is tried beside what stands near her home first, a trunk or a rock: she feels for its side as one does who hangs a tangle there, and on what rises over her sheet she hangs the threads over it. A place that has some of those is taken at once. Then anywhere about, as a wheel is, and the ground alone will do.
+    if (pattern === 'funnel') {
+      const beside = stands(home).filter((s) => far(s) < BESIDE.about).sort((p, q) => far(p) - far(q) || p.x - q.x || p.z - q.z).slice(0, BESIDE.stands), [nearest, farthest] = BESIDE.off;
+      if (beside.length > 0) yield;
+      for (let n = 0; n < beside.length * BESIDE.tries; n += 1) {
+        const { x: mx, z: mz, round } = beside[Math.floor(n / BESIDE.tries)], a = hash(n, 867) * TAU, c = Math.cos(a), s = Math.sin(a), edge = world(mx + c * round, mz + s * round), y = surface.groundAt(edge) + low + (high - low) * hash(n, 866), r = round + COMES;
+        if (!isFree(v3(edge.wx, y, edge.wz))) continue;
+        yield* ready(edge.wx, y, edge.wz, COMES + MORE);
+        const met = feel(surface, v3(mx + c * r, y, mz + s * r), v3(-c, 0, -s), r, 0.25, 0);
+        yield;
+        if (met === null || met.gone < 0.5 || met.hold.strong <= 0.9) continue;
+        // Its rim comes to a little before that side, however wide it is going to be (`placesAt`).
+        const own = seed * 1000 + 500 + n, [least, most] = PLANS.funnel.across, across = least + (most - least) * stableHash(own, 3, 861);
+        const back = across / 2 + nearest + (farthest - nearest) * hash(n, 868), x = met.hold.at.x + c * back, z = met.hold.at.z + s * back, at = v3(x, surface.groundAt(world(x, z)) + low + (high - low) * hash(n, 866), z);
+        if (!isFree(at)) continue;
+        yield* ready(x, at.y, z, FAR[pattern] + MORE);
+        const found = yield* placesAt(pattern, surface, at, own);
+        if (found === null) continue;
+        if (found.worth > (best?.worth ?? -Infinity)) best = found;
+        if (found.site.holds.filter((h) => h.at.y > at.y + ABOVE).length >= BESIDE.enough) return found;
+      }
+    }
     for (let i = 0; i < tries; i += 1) {
       const a = hash(i, 864) * TAU, r = within * Math.sqrt(hash(i, 865)), x = home.wx + Math.cos(a) * r, z = home.wz + Math.sin(a) * r, at = v3(x, surface.groundAt(world(x, z)) + low + (high - low) * hash(i, 866), z);
       if (!isFree(at)) continue;
@@ -202,7 +242,7 @@ export function* seeks(pattern: Pattern, outside: Outside, home: WorldPoint, see
     }
     return best;
   }
-  const far = ({ x, z }: Stand): number => Math.hypot(x - home.wx, z - home.wz), [near, off] = OFF[pattern];
+  const [near, off] = OFF[pattern];
   yield;
   // Two that are equally far away have an order as well, or it might be another one on another phone.
   const all = stands(home).filter((s) => far(s) < SEEKS.about).sort((p, q) => far(p) - far(q) || p.x - q.x || p.z - q.z).slice(0, SEEKS.stands);

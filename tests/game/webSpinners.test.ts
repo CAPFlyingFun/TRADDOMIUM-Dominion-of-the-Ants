@@ -11,6 +11,7 @@ import { v3 } from '../../src/game/vec';
 import { standBefore } from '../../src/game/webs/before';
 import { sortOf, threadsIn, type Web } from '../../src/game/webs/contract';
 import type { Stand } from '../../src/game/webs/places';
+import { sheetOf, type Sheet } from '../../src/game/webs/sheet';
 import { SpinGround } from '../../src/game/webs/SpinGround';
 import { Spinners, type Spinner, type SpinnersOptions } from '../../src/game/webs/Spinners';
 import { canLive, homesIn } from '../../src/game/wildlife/homes';
@@ -108,6 +109,32 @@ describe('whose web hangs where', () => {
       s.update(at(0, 0), 1, 1 / 60);
       expect(looks - was).toBeLessThanOrEqual(12);
     }
+  });
+
+  it('a funnel hangs anywhere there is ground, and beside a boulder near her home by choice: there are the threads over its sheet, and none of it goes through the stone', () => {
+    // One whose home is a metre and a half from a boulder, and one who has none within reach.
+    const made = flat(), homes = [[230, 60], [-700, -700]] as const, funnels = (cell: ObjectCellId): readonly Spinner[] => (cellKey(cell) === cellKey(CELL) ? homes.map(([x, z], n): Spinner => ({ name: `i:grass-spider:${cell.cx}.${cell.cz}.${n}`, pattern: 'funnel', at: at(x, z) })) : []);
+    const s = make({ livesIn: funnels }, made), hers = (n: number): Web => { until(s, at(homes[n][0], homes[n][1])); return s.webOf(`i:grass-spider:${CELL.cx}.${CELL.cz}.${n}`) as Web; };
+    const over = (web: Web): number => {
+      const sheet = sheetOf(web) as Sheet, { at: { x, y, z }, knots, from, to } = web;
+      return Array.from({ length: threadsIn(web) }, (_, t) => t).filter((t) => {
+        if (sortOf(web, t) !== 'tangle') return false;
+        const a = from[t] * 3, b = to[t] * 3, top = sheet.topAt(x + (knots[a] + knots[b]) / 2, z + (knots[a + 2] + knots[b + 2]) / 2);
+        return top !== null && y + (knots[a + 1] + knots[b + 1]) / 2 > top + 0.3;
+      }).length;
+    };
+    const [beside, open] = [hers(0), hers(1)], [bx, bz] = BOULDERS[0], hit = newHit();
+    expect(beside).toBeTruthy();
+    expect(open).toBeTruthy();
+    // Beside the boulder, its rim a hand from the stone, and nothing of its cloth in it.
+    const off = Math.hypot(beside.at.x - MID.wx - bx, beside.at.z - MID.wz - bz);
+    expect(off).toBeLessThan(26 + beside.across / 2 + 4);
+    expect(over(beside)).toBeGreaterThan(0);
+    for (const k of new Set(beside.cloth!.of)) expect(made.ground.surface.nearest(world(beside.at.x + beside.knots[k * 3], beside.at.z + beside.knots[k * 3 + 2]), beside.at.y + beside.knots[k * 3 + 1], hit).distance).toBeGreaterThan(-1);
+    // Out in the open it is pegged to the ground alone, and nothing is over it.
+    expect(Math.hypot(open.at.x - MID.wx + 700, open.at.z - MID.wz + 700)).toBeLessThan(100);
+    expect(over(open)).toBe(0);
+    for (const web of [beside, open]) expect(web.at.y - HIGH).toBeGreaterThan(6.5);
   });
 
   it('whoever finds no place for one has none, and nobody is waiting for it', () => {

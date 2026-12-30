@@ -15,7 +15,8 @@
 import type { WorldPoint } from '../../engine/world/coords';
 import { cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 
-export type SurfaceKind = 'soil' | 'sand' | 'rock' | 'wood' | 'leaf' | 'plant' | 'drop';
+/** `silk`: the close sheet of a funnel web (`webs/sheet.ts`). */
+export type SurfaceKind = 'soil' | 'sand' | 'rock' | 'wood' | 'leaf' | 'plant' | 'drop' | 'silk';
 
 /** A tapering round bar: a twig, a stem, a trunk, a root. */
 export interface CapsuleSolid {

@@ -11,7 +11,8 @@
     "wolf-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
     "cane-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
     "ant-mimic": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
-    "black-widow": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.09 }
+    "black-widow": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.09 },
+    "grass-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.06 }
   },
   "rushes": ["leaps", "charges", "darts", "lunges", "lands"],
   "soft": ["worm", "aphid", "caterpillar", "grub", "larva", "maggot", "slug", "snail"],

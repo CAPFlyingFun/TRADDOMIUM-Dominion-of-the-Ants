@@ -252,6 +252,19 @@ describe('the Queen', () => {
     expect(card()).toMatch(/Sweet Discovery/);
   });
 
+  it('doesn’t speak of a lesson that is behind her by the time she would: two at the store are done in one meal, and she hears of the one that is hers now', () => {
+    open();
+    const life = newLife('a1', 'worker'), school = { visits: false, through: false, mayGo: false }, [row] = SAMPLE_JOURNAL.quests;
+    const of = (now: string, has: readonly string[], done: readonly string[] = []): Journal => ({ ...SAMPLE_JOURNAL, quests: has.map((id) => ({ ...row, id, title: `Title of ${id}`, why: `Why ${id}.`, intro: true, finished: done.includes(id), ...(id === now ? { now: true as const } : {}) })) });
+    play(8, of('speeds', ['speeds']), { life, school });
+    // The store is right there: eating comes forward, and what is over of the same meal goes into her second stomach.
+    play(0.3, of('eat', ['speeds', 'eat']), { life, school });
+    play(0.3, of('save', ['speeds', 'eat', 'save'], ['eat']), { life, school });
+    play(6, of('speeds', ['speeds', 'eat', 'save'], ['eat', 'save']), { life, school });
+    expect(card()).toMatch(/Why speeds\..*Title of speeds/);
+    expect(card()).not.toMatch(/save/);
+  });
+
   it('says goodbye once all is learned, and has a word for her on the other side', () => {
     open();
     const last = sampleAfter(...SAMPLE_JOURNAL.quests.slice(1).map((q) => q.id)), all = sampleAfter(...SAMPLE_JOURNAL.quests.map((q) => q.id)), school = { visits: false, through: false, mayGo: false }, way = (): HTMLElement => part('hud-out');

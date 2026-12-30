@@ -18,7 +18,7 @@ import { Beasts, type BeastsOptions } from '../../src/game/hunters/Beasts';
 import { Hunters } from '../../src/game/hunters/Hunters';
 import { Insects } from '../../src/game/insects/Insects';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { AWAKE, KINDS } from '../../src/game/wildlife/kinds';
+import { AWAKE, KINDS, MORE } from '../../src/game/wildlife/kinds';
 
 const LANDS: readonly HabitatKind[] = ['beach', 'grassland', 'shrubland', 'forest', 'wetland', 'rocky', 'ridge'];
 const conditions: WildlifeConditions = {
@@ -51,7 +51,8 @@ describe('whom it takes', () => {
     expect((['grassland', 'shrubland', 'forest'] as const).map((land) => asksFor(land))).toEqual([61, 82, 67]);
     // Nobody is of two sorts, or of none.
     expect(SORTS.map((x) => x.kinds)).toEqual([22, 2, 11, 5, 14, 10]);
-    expect(KINDS.filter((k) => !k.isAlias)).toHaveLength(64);
+    // The sheet is the workbook's: a kind of our own beside it isn't in it.
+    expect(KINDS.filter((k) => !k.isAlias)).toHaveLength(64 + MORE.length);
   });
 
   it('has each sort in its share, however few or many have come so far', () => {

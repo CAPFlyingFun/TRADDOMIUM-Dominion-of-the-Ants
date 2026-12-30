@@ -21,6 +21,7 @@ import { readSpending } from './spending';
 import { DROP, readReport, STROKE, type Gift, type OwnReport } from '../tame/contract';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 import { isRoundName } from '../quest/rounds';
+import { TOLD, type Told } from '../quest/quests';
 import { readTorn } from '../webs/state';
 
 /**
@@ -62,6 +63,8 @@ export type Ask =
   | { readonly ask: 'practise' }
   /** She has picked another speed in there, and hasn't learned that yet: only her phone knows which one she has. */
   | { readonly ask: 'paced' }
+  /** One of the small things a lesson asks for that only her phone knows of (`TOLD` in `quest/quests.ts`), and it would count: she has lowered her feelers, set a waypoint, got away from a hunter. */
+  | { readonly ask: 'did'; readonly what: Told }
   /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
   | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
   /** She is at this one of the quests that come again, by its name (`quest/rounds.ts`): it is to stay hers when the round turns. */
@@ -199,6 +202,8 @@ export function readAsk(raw: unknown): Ask | null {
     case 'practise':
     case 'paced':
       return { ask };
+    case 'did':
+      return (TOLD as readonly unknown[]).includes(what) ? { ask, what: what as Told } : null;
     case 'take':
       return isRoundName(quest) ? { ask, quest } : null;
     case 'ability': {

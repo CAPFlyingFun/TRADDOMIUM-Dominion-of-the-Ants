@@ -19,13 +19,16 @@ import { BEFORE } from '../../src/game/school/contract';
 import { SettingsBox } from '../../src/game/settings';
 import { REGIONS } from '../../src/game/world/regions';
 
+/** The world's quests with the first ones first: the lessons that wait until she meets something are no part of the introduction (`firsts.test.ts`). */
+const INTRO = [...WORLD_QUESTS].sort((a, b) => Number(a.meets !== undefined) - Number(b.meets !== undefined));
+
 let ui: HTMLElement;
 let hud: Hud;
 const ROUND = 3, here: Here = { round: ROUND, region: 'kealia', wild: true, level: 10 };
 const LOCAL = boardOf('local', 'n:0', ROUND, true), REGIONAL = boardOf('regional', 'kealia', ROUND, true);
 const known = (more: Partial<Profile> = {}, open = 0): Profile => ({
   ...newProfile(), school: BEFORE, ...more,
-  quests: WORLD_QUESTS.map(({ id }, i) => ({ id, revision: 1, nest: 'n:0', done: i < open ? 0 : 9, status: i < open ? 'open' as const : 'done' as const, counted: [] })),
+  quests: INTRO.map(({ id }, i) => ({ id, revision: 1, nest: 'n:0', done: i < open ? 0 : 9, status: i < open ? 'open' as const : 'done' as const, counted: [] })),
 });
 const state = (id: string, place: string, round: number, more: Partial<RoundState> = {}): RoundState => ({ id, revision: 1, place, round, done: 0, status: 'open', counted: [], ...more });
 const journal = (p: Profile = known(), at: Here = here): Journal => journalOf(p, 'n:0', at);
@@ -161,7 +164,7 @@ describe('tracking one', () => {
 
   it('one that is asked once comes first, and what she is at stays on the screen when there are new ones', () => {
     open();
-    const last = WORLD_QUESTS[0].id;
+    const last = INTRO[0].id;
     play(0.5, journal(known({}, 1)));
     expect(hud.pinned.map((q) => q.id)).toEqual([last]);
     play(0.5, journal());

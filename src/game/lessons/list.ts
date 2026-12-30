@@ -6,6 +6,7 @@
  * comes while that is the one she is at, and never again once she has done what it asks for a first time: the first of three
  * seeds is taught, the other two are hers. Steps go by how things stand, so if she drops the seed on the way she is back at
  * the one before. The rest are tips for the world outside, which wait for their moment, and none of them is given in there.
+ * The lessons for the first time she meets something out there (`meets` in `quest/quests.ts`) have steps like those of the tutorial anthill: they come while that lesson stands on her screen.
  *
  * What to press is only said when a press would do it. Before that she is told to get closer. One line has to do; what there
  * is to know besides is a tap away.
@@ -81,10 +82,17 @@ export interface Doing {
   readonly canCall: boolean;
   /** She has called, and those who heard it are on their way or there, or nobody can come. */
   readonly called: boolean;
+  /** Her feelers are down; the wheel of orders is open; she has hold of something that is too heavy for her and lies there; and so many points she has to spend. */
+  readonly senses: boolean;
+  readonly wheel: boolean;
+  readonly lacks: boolean;
+  readonly points: number;
+  /** Of the small things the quest she is at asks for, those she has done (`Learnt` in `quest/quests.ts`). */
+  readonly had: readonly string[];
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'main' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'main' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | 'sense' | 'map' | 'menu' | 'ask' | 'travel' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -120,10 +128,16 @@ const closer = (id: string, quest: string, words: string, more: string, there: (
 const at = (verb: 'eat' | 'drink') => ({ mouth, mouthFrom }: Doing): boolean => mouth === verb && mouthFrom === 'here';
 
 const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', USE = 'packed-lunch', CLIMB = 'up-the-root', HOP = 'little-hop', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
+/** What was not taught until v3.0.90: her feelers, her points and where she wakes, in the tutorial anthill; and what she meets for the first time out in the world. */
+const SENSE = 'feel-your-way', POINTS = 'grown-stronger', WAKE = 'where-you-wake', WAY = 'know-your-way', ROADS = 'scent-roads', SPEAK = 'speak-up', JAWS = 'many-jaws', RUN = 'know-when-to-run', GENTLE = 'gentle-ways', SILK = 'silk-ahead';
+/** A step that stays until the lesson it belongs to is behind her. */
+const until = (quest: string) => ({ finished }: Doing): boolean => finished.includes(quest);
 /** Her first drink and her first meal, for whoever begins in her own nest. */
 const SIP = 'home-water', MEAL = 'home-meal';
 const isSeed = (what: string): boolean => what === 'seed';
 const HELP = { words: 'Tap Help to call your nestmates' } as const;
+/** So near the middle of a seed, cm, she stands on it, and her jaws are past it. */
+const OVER = 0.3;
 /** Nearer than this to what she is to hop onto, cm. */
 const HOPS = 4;
 /** With less than this of food or water, 0..1, it is time to speak of it. */
@@ -157,8 +171,10 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'seed-drop', quest: SEEDS, words: 'This is the food store. Tap Drop', more: 'Anywhere in this room will do.', shown: 'grab', bar: { words: 'This is the food store. Tap Deposit' }, again: true, when: ({ there, carries }) => there && isSeed(carries), done: ({ count }) => count > 0 },
   { id: 'seed-carry', quest: SEEDS, words: 'Now follow the trail to the food store', more: 'What she carries slows her down.', shown: null, when: ({ carries, there }) => isSeed(carries) && !there, done: ({ came }) => came > FOLLOWS },
   { id: 'seed-grab', quest: SEEDS, words: 'Tap Grab to pick up the seed', more: 'Whatever has the glowing outline is what Grab picks up.', shown: 'grab', again: true, when: ({ grabs, carries }) => carries === '' && isSeed(grabs), done: ({ carries }) => isSeed(carries) },
+  // At a march a hatchling is over a seed in the twentieth part of a second, and nobody's thumb is as quick as that (the beginner's play-through got stuck here three times). Slower she has it at once.
+  { id: 'seed-over', quest: SEEDS, words: 'You ran past it. Pick Forage here, then walk up to it again', more: 'Slow feet stop where you want them to. Come up head first, until the seed’s outline glows.', shown: 'paces', again: true, upTo: 3, when: ({ leads, away, grabs, carries }) => leads && away <= OVER && carries === '' && !isSeed(grabs), done: ({ away, grabs }) => away > OVER * 2 || isSeed(grabs) },
   follow('seed-follow', SEEDS, 'Follow the gold trail to a seed', 'It leads to the nearest one she can lift.'),
-  closer('seed-closer', SEEDS, 'Walk up to the seed, head first', 'When its outline glows, she can reach it.', ({ grabs, carries }) => isSeed(grabs) || carries !== ''),
+  closer('seed-closer', SEEDS, 'Slowly now, right up to the seed, head first', 'When its outline glows, she can reach it. Push the joystick only a little, or pick a slower speed.', ({ grabs, carries }) => isSeed(grabs) || carries !== ''),
 
   { id: 'use-now', quest: USE, words: 'Tap Eat to use your reserve', more: 'That works anywhere. It’s never used by itself.', shown: 'eat', bar: { words: 'Tap ••• and hold Reserve', shown: 'reserve' }, again: true, when: ({ mouth, mouthFrom, saved }) => saved ?? (mouth !== null && mouthFrom === 'flask'), done: ({ fromFlask }) => fromFlask, teaches: ['flask'] },
   { id: 'use-away', quest: USE, words: 'Step away from the honeydew first', more: 'With food right before her she eats that and not what she has saved.', shown: null, again: true, when: ({ mouth, mouthFrom, flask, saved }) => saved === undefined && flask > 0 && mouth !== null && mouthFrom === 'here', done: ({ mouthFrom }) => mouthFrom === 'flask' },
@@ -181,8 +197,32 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'sleep-now', quest: SLEEP, words: 'Tap it again to sleep', more: 'Asleep you heal faster still. Walk, or tap Get up, to wake.', shown: 'rest', bar: { words: 'Now tap Sleep' }, again: true, when: ({ repose }) => repose === 'rest', done: ({ repose }) => repose === 'sleep', teaches: ['sleep'] },
   follow('sleep-follow', SLEEP, 'Follow the pink trail to the nursery', 'It’s quiet there.'),
 
-  // Tips. A fight doesn’t wait, and a web still less.
+  { id: 'sense-now', quest: SENSE, words: 'Tap Sense', more: 'Rings are living things, a haze is food or water, and lines on the ground are trails of scent. It lasts a little while, and you go at an easy pace meanwhile.', shown: 'sense', again: true, when: ({ senses }) => !senses, done: ({ senses }) => senses },
+
+  { id: 'points-spend', quest: POINTS, words: 'Tap the menu, then Stats. Tap + and then Spend', more: 'Put it into whatever you like. Every level gives you one point. “Take all points back” works once, so choose with care.', shown: 'menu', again: true, when: ({ points }) => points > 0, done: until(POINTS) },
+
+  follow('wake-follow', WAKE, 'Follow the trail to where you would wake', 'You always keep your level and your size. What you lose is a tenth of the way to your next level, and what you carried.'),
+
+  // A web that holds her doesn’t wait for anything.
   { id: 'web', words: 'Hold Struggle to pull yourself free', more: 'Tapping wildly does less and sticks you to more threads. The spider feels every pull. Biting takes longer and is much quieter.', shown: 'hop', bar: { shown: 'main' }, when: ({ caught }) => caught, done: ({ caught }) => !caught },
+  { id: 'way-mark', quest: WAY, words: 'Tap the map, then tap a place on it and Set waypoint', more: 'A waypoint shows on your compass and on both maps, with how far it is.', shown: 'map', again: true, upTo: 2, when: ({ had, foe }) => !foe && !had.includes('mark'), done: ({ had }) => had.includes('mark') },
+  { id: 'way-track', quest: WAY, words: 'Point at somebody, tap the name below, then Track', more: 'A nestmate or a guardian will do. The mark follows whoever it is on, for as long as you can know where that is.', shown: null, again: true, upTo: 2, when: ({ had, foe }) => !foe && had.includes('mark') && !had.includes('track'), done: ({ had }) => had.includes('track') },
+
+  { id: 'roads-open', quest: ROADS, words: 'Tap Travel', more: 'Stand still for a moment first. You can’t go with something in your jaws, or straight out of a fight.', shown: 'travel', bar: { words: 'Tap Travel. It’s on the Survival page of your slots' }, again: true, when: ({ foe }) => !foe, done: until(ROADS) },
+
+  { id: 'speak-open', quest: SPEAK, words: 'Tap the crosshair to open the wheel', more: 'Or keep your finger down, slide to an order and let go.', shown: null, bar: { words: 'Tap Signal to open the wheel', shown: 'call' }, again: true, upTo: 2, when: ({ wheel, foe }) => !wheel && !foe, done: ({ wheel }) => wheel },
+  { id: 'speak-say', quest: SPEAK, words: 'Now tap Follow, and after that Stay', more: 'On the left is who you mean, on the right how they take fights. What is dim can’t be said just now: tap it to read why.', shown: null, again: true, upTo: 2, when: ({ wheel }) => wheel, done: until(SPEAK) },
+
+  { id: 'jaws-ask', quest: JAWS, words: 'Too heavy for you alone. Tap Ask for help', more: 'Carry on the wheel does the same, and works on something you only point at.', shown: 'ask', again: true, when: ({ lacks }) => lacks, done: until(JAWS) },
+  { id: 'jaws-light', quest: JAWS, words: 'You can carry that alone. Tap Drop and try a bigger one', more: 'Your plate at the top left says how much you can carry by yourself.', shown: 'grab', again: true, when: ({ lacks, carries, foe }) => !lacks && carries !== '' && !foe, done: ({ lacks, carries }) => lacks || carries === '' },
+  { id: 'jaws-grab', quest: JAWS, words: 'Tap Grab to take hold of it', more: 'Your plate at the top left says how much you can carry by yourself.', shown: 'grab', again: true, when: ({ lacks, grabs }) => !lacks && grabs !== '', done: ({ lacks }) => lacks },
+
+  { id: 'jaws-closer', quest: JAWS, words: 'Walk up to something that says “needs 2” or more', more: 'So many ants it takes to lift that. Pebbles, twigs and big seeds do.', shown: null, again: true, when: ({ lacks, grabs, foe }) => !lacks && grabs === '' && !foe, done: ({ grabs }) => grabs !== '' },
+  { id: 'run-now', quest: RUN, words: 'Get away from it! Run, or go into a nest', more: 'A red glow at the edge of the screen shows where a blow comes from. The level beside its name says how strong it is: far above yours, and you leave it be.', shown: null, again: true, when: () => true, done: until(RUN) },
+  { id: 'gentle-near', quest: GENTLE, words: 'Walk up to it slowly, head first, and stop', more: 'Pick Creep to be quiet. With something it likes in your reserve or your jaws, Feed lights up. An aphid is stroked.', shown: 'paces', again: true, when: ({ foe }) => !foe, done: until(GENTLE) },
+  { id: 'silk-look', quest: SILK, words: 'Point at the web and tap its name under the crosshair', more: 'Struggle pulls you free but shakes the web. Biting a thread is slow, and much quieter.', shown: null, again: true, when: ({ foe }) => !foe, done: until(SILK) },
+
+  // Tips. A fight doesn’t wait.
   { id: 'grip', words: 'Hold Grip until the ring is full to hang on', more: 'Then take your finger off and bite away. Tap Release to let go. Holding on uses up stamina.', shown: 'grip', when: ({ canGrip }) => canGrip, done: ({ gripped }) => gripped > 0 },
   { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. If you’re not holding on, it may throw you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
   { id: 'worm', words: 'You can hunt that. Walk up to it, head first', more: 'Bite lights up when her jaws can reach it. If it’s too strong for you, back off or call for help.', shown: null, when: ({ prey, canBite, school }) => !school && prey <= COMES.worm && !canBite, done: ({ canBite, bitten }) => canBite || bitten > 0 },

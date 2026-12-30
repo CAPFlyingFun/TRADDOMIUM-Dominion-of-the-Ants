@@ -10,6 +10,8 @@
  *   STRUGGLING   a pull goes into the weakest thread that holds her. That is quick, takes her breath and shakes all of the web, and whoever throws herself about sticks to more of it
  *   BITING       through one thread after another is slow and hardly shakes it. Others can do that for her, from outside
  *   SILK         the spider throws round her (`wound`) holds like threads of its own, and has to come off as well
+ *   A SHEET      of a funnel web holds nobody: it bears whoever walks on it (`sheet.ts`). But every step on it is a jolt where it is set, the heavier she is and the harder she goes the more, and so is coming down on it. Whoever flies
+ *                into the threads over it can't open her wings for a moment (`trips`), and comes down. An animal that does has its feet in the mesh, and two of its threads hold it
  *
  * THE SPIDER KNOWS BY THE SHAKING and by nothing else. Each `Shake` is ONE JOLT, never a value for every frame, or a slow phone would feel less than a fast one. How much of it comes to where she sits is `felt.ts`.
  *
@@ -24,6 +26,7 @@ import { plain } from '../told';
 import { copy, set, v3, type Vec3 } from '../vec';
 import type { Body } from './bodies';
 import { knotAt, sortOf, threadsIn, type Pattern, type Sort, type Web } from './contract';
+import { SHEET, sheetOf, stepOn, type Sheet } from './sheet';
 
 /** Somebody in it. The same object for as long as she is. */
 export interface Held {
@@ -72,6 +75,8 @@ export interface Moment {
   /** Her feet are on something that isn't the web. And: her wings carry her. */
   readonly stands: boolean;
   readonly flies: boolean;
+  /** She can't keep her feet out of a mesh: an animal, and no ant. Left out: she can. */
+  readonly clumsy?: boolean;
 }
 
 interface Numbers {
@@ -99,6 +104,8 @@ export const SNARE = plain(data.snare) as Numbers;
 
 /** The question of the web's own seed: does she stick to more? It stands for good. */
 const MORE = 0x5_a11e;
+/** Of how far she reaches round her, so far under her middle her feet are (`MIDDLE` in `Dangling.ts`, `LEGS` in `bodies.ts`). And cm: a thread that goes up from a sheet trips whoever flies into it so far over that at the least. */
+const FEET = 0.2 / 0.55, OVER = 0.3;
 /** A thread is through when so little of it is left. */
 const THROUGH = 1 - 1e-9;
 
@@ -149,11 +156,29 @@ export class Snare {
   private readonly among = new Map<string, { readonly at: Vec3; gone: number }>();
   private seconds = 0;
   private readonly isLoose: boolean;
+  /** Its sheet, if it has one that bears whoever walks on it, or null. */
+  readonly sheet: Sheet | null;
+  /** Who has her feet on that just now. And who was told of in the last frame and had her feet on nothing then. */
+  private readonly treads = new Set<string>();
+  private readonly inAir = new Set<string>();
+  /** Those who have flown into the threads over it, and s until their wings open again. */
+  private readonly tripped = new Map<string, number>();
 
   /** `name`: the seat of its spider. `torn`: which threads aren't there (`state.ts`). */
   constructor(readonly name: string, readonly web: Web, torn: Iterable<number> = []) {
     this.torn = this.gone = new Set(torn);
     this.isLoose = SNARE.tangles.webs.includes(web.pattern);
+    this.sheet = sheetOf(web);
+  }
+
+  /** Has she her feet on its sheet just now? */
+  walks(who: string): boolean {
+    return this.treads.has(who);
+  }
+
+  /** Has she flown into the threads over its sheet, and can't open her wings yet? */
+  trips(who: string): boolean {
+    return this.tripped.has(who);
   }
 
   readonly isTorn = (thread: number): boolean => this.torn.has(thread);
@@ -176,6 +201,11 @@ export class Snare {
     this.seconds += dt;
     this.shakes.length = this.tore.length = 0;
     this.here.clear();
+    this.treads.clear();
+    for (const [who, left] of this.tripped) {
+      if (left > dt) this.tripped.set(who, left - dt);
+      else this.tripped.delete(who);
+    }
     for (const h of this.all.values()) {
       h.rests += dt;
       h.trips = Math.max(0, h.trips - dt);
@@ -187,9 +217,10 @@ export class Snare {
   }
 
   /** Somebody is near it. What holds her from now on, or null: nothing does. */
-  meets(who: string, body: Body, { at, touching, wants, stands, flies }: Moment, dt: number): Held | null {
+  meets(who: string, body: Body, { at, touching, wants, stands, flies, clumsy = false }: Moment, dt: number): Held | null {
     this.here.add(who);
-    const had = this.all.get(who), moves = wants > 0 || flies;
+    const had = this.all.get(who), moves = wants > 0 || flies, onSheet = this.steps(who, body, at, wants, stands && had?.hangs == null);
+    if (this.sheet !== null && flies && had === undefined && this.stumbles(who, body, at, touching, clumsy)) return this.of(who);
     // Whoever is farther off than that has been thrown, and it didn't hold.
     if (had !== undefined && had.hangs === null) for (const [thread, spot] of [...had.spots]) if (apart(at, spot) > this.reaches(thread) + SNARE.snaps) this.tears(thread, spot, SNARE.jolts.tears, who);
     const isClear = this.isClear(who, stands, flies, dt);
@@ -200,7 +231,8 @@ export class Snare {
       if (body.pulls >= SNARE.through * SNARE.bears[sortOf(this.web, thread)]) {
         if (moves) this.tears(thread, spot, SNARE.jolts.through, who);
       } else if (!sticky || isClear) {
-        if (moves) this.brushes(who, spot);
+        // On a sheet her steps say it already, and where.
+        if (moves && !onSheet) this.brushes(who, spot);
         if (moves && !isClear && this.isLoose && !(had?.threads.includes(thread) ?? false)) loop ??= touch;
       } else {
         const h = this.all.get(who) ?? this.comes(who, body);
@@ -226,6 +258,8 @@ export class Snare {
     for (const who of this.among.keys()) if (!this.here.has(who)) this.among.delete(who);
     for (const who of this.brushed.keys()) if (!this.here.has(who)) this.brushed.delete(who);
     for (const who of this.clear.keys()) if (!this.here.has(who)) this.clear.delete(who);
+    for (const who of this.inAir) if (!this.here.has(who)) this.inAir.delete(who);
+    for (const who of this.tripped.keys()) if (!this.here.has(who)) this.tripped.delete(who);
   }
 
   /** Where she can be, held as she is: where she hangs, or no farther from where a thread caught her than it gives. Changes `at`. True: it holds her back. */
@@ -490,6 +524,62 @@ export class Snare {
     this.held.push(...this.all.values());
   }
 
+  // ---- A sheet that bears her -----------------------------------------------------------------------
+
+  /** Has she her feet on the sheet? Then every step of hers shakes it where she is, and coming down on it does. `stands`: her feet are on something. */
+  private steps(who: string, body: Body, at: Vec3, wants: number, stands: boolean): boolean {
+    const { sheet, inAir } = this, fell = inAir.has(who);
+    if (sheet === null) return false;
+    if (stands) inAir.delete(who);
+    else inAir.add(who);
+    if (!stands || !sheet.isOn(at.x, at.y - FEET * body.round, at.z)) return false;
+    this.treads.add(who);
+    if (fell) {
+      this.brushed.set(who, this.seconds);
+      this.shakes.push({ web: this.name, at: copy(v3(), at), hard: Math.min(1, SHEET.lands * Math.sqrt(body.weighs / WORKER)), who });
+    } else if (wants > 0 && this.seconds - (this.brushed.get(who) ?? -Infinity) >= SNARE.jolts.every) {
+      this.brushed.set(who, this.seconds);
+      this.shakes.push({ web: this.name, at: copy(v3(), at), hard: stepOn(body, wants), who });
+    }
+    return true;
+  }
+
+  /** She flies into a thread that goes up from the sheet: her wings fold for a moment, and she comes down. True: she is an animal that has its feet in the mesh from now on, where it has come down, and two threads of the sheet hold it. */
+  private stumbles(who: string, body: Body, at: Vec3, touching: readonly Touch[], clumsy: boolean): boolean {
+    const { sheet, web } = this, top = sheet?.topAt(at.x, at.z) ?? null;
+    if (sheet === null || this.tripped.has(who) || !touching.some(({ thread, at: spot }) => !this.torn.has(thread) && sortOf(web, thread) === 'tangle' && spot.y > (sheet.topAt(spot.x, spot.z) ?? Infinity) + OVER)) return false;
+    this.tripped.set(who, SHEET.trips);
+    this.shakes.push({ web: this.name, at: copy(v3(), at), hard: SNARE.jolts.brushes, who });
+    if (!clumsy || top === null) return false;
+    const down = v3(at.x, top + FEET * body.round, at.z), h = this.comes(who, body);
+    for (const touch of this.under(down, 2)) this.holds(h, touch, SHEET.lands / 2);
+    if (h.threads.length === 0) {
+      this.all.delete(who);
+      this.lists();
+      return false;
+    }
+    h.at = copy(v3(), down);
+    h.hangs = copy(v3(), down);
+    this.weighs(h);
+    return true;
+  }
+
+  /** So many threads of the sheet that are nearest to a spot on it, as if she touched them there. */
+  private under(at: Vec3, many: number): Touch[] {
+    const { web } = this, found: Touch[] = [];
+    for (let thread = 0; thread < threadsIn(web); thread += 1) {
+      if (sortOf(web, thread) !== 'sheet' || this.torn.has(thread)) continue;
+      const a = knotAt(web, web.from[thread]), b = knotAt(web, web.to[thread]), ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, along = Math.min(1, Math.max(0, ((at.x - a.x) * ux + (at.y - a.y) * uy + (at.z - a.z) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
+      const spot = v3(a.x + ux * along, a.y + uy * along, a.z + uz * along), near = apart(spot, at);
+      if (found.length < many || near < found[found.length - 1].near) {
+        found.push({ thread, along, sticky: false, at: spot, near });
+        found.sort((p, q) => p.near - q.near || p.thread - q.thread);
+        found.length = Math.min(found.length, many);
+      }
+    }
+    return found;
+  }
+
   // ---- The threads -------------------------------------------------------------------------------
 
   /** She goes on though she is held. Where it holds her back that strains it. */
@@ -559,3 +649,5 @@ export class Snare {
 }
 
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** mg: what a grown Worker weighs (`bodies.ts`). */
+const WORKER = 1.6;

@@ -150,9 +150,9 @@ export function webFor(pattern: Pattern, n: number): Web {
 }
 
 /** Where on one of them there is something to bite as she hangs: x to her left, y out of the web, z ahead, how thick, and which part. */
-interface Places { readonly laid: Float64Array; readonly zones: readonly Zone[] }
+export interface Places { readonly laid: Float64Array; readonly zones: readonly Zone[] }
 const PLACES = new Map<HunterKey, Places>();
-function placesOf(species: HunterKey): Places {
+export function placesOf(species: HunterKey): Places {
   let known = PLACES.get(species);
   if (known !== undefined) return known;
   const flat = new CombinedSurface({ heightAt: () => 0 }, { solidsNear: () => [] }), moves = new Moves(KINDS[species], `i:${species}:1.2.0`, 1), floor = new Floor(flat);

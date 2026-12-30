@@ -115,6 +115,17 @@
       },
       "ways": "hunts", "says": "Hangs in loose threads under rock. Touched, she whirls. Throws silk from afar, then bites.",
       "torpor": { "capacity": 420, "recovers": 3.78, "tameable": true }
+    },
+    "grass-spider": {
+      "name": "Grass spider", "latin": "Agelenopsis", "ready": true, "xp": 490, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.55, "meat": { "name": "Spider meat", "holds": 380 },
+      "lengthMm": 14, "lengthRangeMm": [10, 19], "armor": 0.14, "speed": 39,
+      "stats": {
+        "health": { "base": 825, "each": 0.03, "bySize": true },
+        "stamina": { "base": 110, "each": 0.02 },
+        "bite": { "base": 18.6, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Waits in her funnel and feels every step on her sheet. Rushes out, bites, drags you in.",
+      "torpor": { "capacity": 600, "recovers": 5.4, "tameable": true }
     }
   }
 }

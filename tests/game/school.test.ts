@@ -15,7 +15,7 @@ import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
 import { newProfile, readProfile } from '../../src/game/quest/profile';
 import { newsOf } from '../../src/game/controls/QuestCards';
 import { journalOf } from '../../src/game/quest/journal';
-import { lessonNow, LESSON_QUESTS, NEAR } from '../../src/game/quest/quests';
+import { lessonNow, LESSON_QUESTS, NEAR, questOf } from '../../src/game/quest/quests';
 import { BEFORE, isBurrow, isIn, LEFT_OUT, NEW_SCHOOLING, readRested, readSchooling, SCHOOL, type Schooling } from '../../src/game/school/contract';
 import { Legs } from '../../src/game/school/Legs';
 import { farFrom, huskSpot, isSeen, looseSeeds, roomIn, rootFoot, schoolPlan, soilTop } from '../../src/game/school/place';
@@ -36,7 +36,8 @@ const begin = (talk: Talk, player = 'p-anna', ant: Parameters<Talk['join']>[1] =
   return p;
 };
 const goTo = (p: Player, room: Parameters<typeof roomIn>[0]): void => { const { at, height } = roomIn(room); p.put(at, height + 0.05); };
-const open = (p: Player): string[] => (p.own.profile.visit ?? p.own.profile.quests).filter((q) => q.status === 'open').map((q) => q.id);
+/** Out in the world the lessons that wait until she meets something are left out: they are open from the start (`firsts.test.ts`). */
+const open = (p: Player): string[] => (p.own.profile.visit ?? p.own.profile.quests).filter((q) => q.status === 'open' && (q.nest === SCHOOL || questOf(q.id)?.meets === undefined)).map((q) => q.id);
 const learned = ({ own: { life } }: Player): number => life.xp + Array.from({ length: life.level - 1 }, (_, i) => xpFor(i + 1)).reduce((a, b) => a + b, 0);
 const at = ({ own: { pose } }: Player): readonly [number, number, number] => [pose.x / STEPS_PER_CM, pose.height / STEPS_PER_CM, pose.z / STEPS_PER_CM];
 const isAt = (p: Player, nest: string): boolean => { const { wx, wz } = siteOf(nest)!.at, [x, , z] = at(p); return Math.hypot(x - wx, z - wz) < 60; };
@@ -57,6 +58,9 @@ function does(w: Talk, p: Player, id: string): void {
     case 'packed-lunch': goTo(p, 'climb'); ask({ ask: 'eat', from: p.own.life.name }); break;
     case 'first-bites': for (let i = 0; i < 5; i += 1) { p.put(huskSpot().at, huskSpot().height); ask({ ask: 'practise' }); w.run(0.6); } break;
     case 'never-alone': p.say({ kind: 'call', at: { x: at(p)[0], y: at(p)[1], z: at(p)[2] }, about: '' }); break;
+    case 'feel-your-way': ask({ ask: 'did', what: 'sense' }); break;
+    case 'grown-stronger': ask({ ask: 'spend', on: { health: 1 } }); break;
+    case 'where-you-wake': goTo(p, 'nursery'); break;
     case 'sound-asleep': goTo(p, 'nursery'); p.own.pose.repose = 2; w.run(4); p.own.pose.repose = 0; break;
     default: throw new Error(id);
   }

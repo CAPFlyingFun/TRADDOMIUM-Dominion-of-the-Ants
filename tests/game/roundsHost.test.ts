@@ -29,6 +29,9 @@ import type { Wilds } from '../../src/game/wild/Wilds';
 import { REGIONS } from '../../src/game/world/regions';
 import { beside, seed, Talk, type Player } from './questRig';
 
+/** The world's quests with the first ones first: the lessons that wait until she meets something are no part of the introduction (`firsts.test.ts`). */
+const INTRO = [...WORLD_QUESTS].sort((a, b) => Number(a.meets !== undefined) - Number(b.meets !== undefined));
+
 const LONG = turnsAt(0), LEVEL = 10;
 const FIRSTS = ['nectar', 'sap', 'honeydew', 'seeds', 'store', 'meat', 'dew', 'spring', 'pool'].flatMap((food) => [`eat:${food}`, `drink:${food}`]);
 interface Start {
@@ -54,7 +57,7 @@ function world_(round: number, { players = ['p-anna'], nest = 'n:0', room = fals
     Object.assign(p.life, { level: LEVEL, xp: 0, firsts: FIRSTS });
     Object.assign(p.profile, {
       school: BEFORE, ...profile,
-      quests: WORLD_QUESTS.map(({ id }, i) => ({ id, revision: 1, nest, done: i < open ? 0 : 9, status: i < open ? 'open' : 'done', counted: [] })),
+      quests: INTRO.map(({ id }, i) => ({ id, revision: 1, nest, done: i < open ? 0 : 9, status: i < open ? 'open' : 'done', counted: [] })),
     });
   }
   w.restart(saved as never);
@@ -539,9 +542,9 @@ describe('who gets them', () => {
     expect(rounds(a)).toEqual([]);
     // The first of the two that are open is to drink some dew. With that behind her there is work for her, and she has tasted this drop already.
     sips(w, a, drops[0]);
-    expect([a.quest(WORLD_QUESTS[0].id)?.status, find(a, q)?.done]).toEqual(['done', 1]);
+    expect([a.quest(INTRO[0].id)?.status, find(a, q)?.done]).toEqual(['done', 1]);
     // And the first quests pay what they always did.
-    expect(learned(a)).toBe(WORLD_QUESTS[0].xp);
+    expect(learned(a)).toBe(INTRO[0].xp);
   });
 
   it('nobody in the tutorial anthill', () => {
@@ -639,7 +642,7 @@ describe('what adds up', () => {
 it('costs next to nothing: 32 players with five of them each, twenty times a second', () => {
   const keeper = new QuestKeeper({ reward: () => {}, happened: () => {}, hungry: () => {}, changed: () => {}, counted: () => {} }), worldMs = 4 * LONG + 60_000;
   const passed: Passed = { seconds: 0.05, worldMs, at: beside(HOME, 90), height: 200, region: 'kealia', mode: 'surface', lying: false, holds: false, asleep: false, active: true, walked: 0.4, flown: 0 };
-  const all = Array.from({ length: 32 }, (_, i): Quester => ({ id: `a${i}`, life: newLife(`a${i}`, 'worker', null, 'n:0'), profile: { ...newProfile(), school: BEFORE, quests: WORLD_QUESTS.map(({ id }) => ({ id, revision: 1, nest: 'n:0', done: 9, status: 'done', counted: [] })) } }));
+  const all = Array.from({ length: 32 }, (_, i): Quester => ({ id: `a${i}`, life: newLife(`a${i}`, 'worker', null, 'n:0'), profile: { ...newProfile(), school: BEFORE, quests: INTRO.map(({ id }) => ({ id, revision: 1, nest: 'n:0', done: 9, status: 'done', counted: [] })) } }));
   for (const her of all) {
     keeper.greet(her, 'n:0');
     keeper.pass(her, passed);

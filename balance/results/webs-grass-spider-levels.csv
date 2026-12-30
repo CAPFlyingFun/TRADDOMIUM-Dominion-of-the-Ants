@@ -1,0 +1,13 @@
+level,how,clean,off,dead,on,spiderComes,bitten,bittenTwice,signAfter,bittenAfter,soonestBite,leastFromSignToBite,offAfter,healthLeft,plays
+1,"walks on across it, whatever happens",9,100,0,0,100,91,0,2,3.6,3.1,1.2,5.7,80,100
+1,runs for the nearest rim at her sign,78,100,0,0,100,22,0,2,3.5,3,1.5,3.4,95,100
+1,"steps out of her line as she rushes, then makes for the rim",86,100,0,0,100,14,0,2,3.5,3.3,1.2,4.1,97,100
+10,"walks on across it, whatever happens",9,100,0,0,100,91,0,2,3.6,3.1,1.2,5.7,78,100
+10,runs for the nearest rim at her sign,78,100,0,0,100,22,0,2,3.5,3,1.5,3.4,95,100
+10,"steps out of her line as she rushes, then makes for the rim",86,100,0,0,100,14,0,2,3.5,3.3,1.2,4.1,97,100
+25,"walks on across it, whatever happens",9,100,0,0,100,91,0,2,3.6,3.1,1.2,5.7,75,100
+25,runs for the nearest rim at her sign,78,100,0,0,100,22,0,2,3.5,3,1.5,3.4,94,100
+25,"steps out of her line as she rushes, then makes for the rim",86,100,0,0,100,14,0,2,3.5,3.3,1.2,4.1,96,100
+50,"walks on across it, whatever happens",9,100,0,0,100,91,0,2,3.6,3.1,1.2,5.7,70,100
+50,runs for the nearest rim at her sign,78,100,0,0,100,22,0,2,3.5,3,1.5,3.4,93,100
+50,"steps out of her line as she rushes, then makes for the rim",86,100,0,0,100,14,0,2,3.5,3.3,1.2,4.1,95,100

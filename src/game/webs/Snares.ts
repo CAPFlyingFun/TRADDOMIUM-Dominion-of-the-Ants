@@ -109,6 +109,18 @@ export class Snares {
     return this.webOf(who)?.of(who) ?? null;
   }
 
+  /** The web whose sheet she has her feet on just now, or null: she is on none. That holds nobody. */
+  walksOn(who: string): Snare | null {
+    for (const { snare } of this.awake.values()) if (snare.walks(who)) return snare;
+    return null;
+  }
+
+  /** Has she flown into the threads over a sheet, and can't open her wings yet? */
+  trips(who: string): boolean {
+    for (const { snare } of this.awake.values()) if (snare.trips(who)) return true;
+    return false;
+  }
+
   /** Where somebody who hangs is drawn: where that is, and along with the web as the wind has it and as others shake it. Null: she doesn't hang. Only for the eye. */
   drawnAt({ hangs, web }: Held): Vec3 | null {
     const { sways } = this.options, snare = this.of(web);
@@ -259,7 +271,8 @@ export class Snares {
 
   private goes(snare: Snare, who: string, body: Body, at: Vec3, was: Vec3, going: Omit<Moment, 'at' | 'touching'>, dt: number): Held | null {
     touching(snare.web, snare.isTorn, { at, round: body.round, was }, this.touches);
-    if (this.touches.length === 0 && !snare.knows(who)) return null;
+    // Over its sheet she may touch no thread at all, and stand on it all the same.
+    if (this.touches.length === 0 && !snare.knows(who) && snare.sheet?.isOver(at.x, at.y, at.z) !== true) return null;
     const held = snare.meets(who, body, { at, touching: this.touches, ...going }, dt);
     if (held !== null) snare.keeps(who, at);
     return held;

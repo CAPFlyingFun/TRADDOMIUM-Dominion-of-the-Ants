@@ -20,7 +20,7 @@ import { isHere, landmarkOf, lessonNow, QUESTS, questsOf, type Quest } from './q
 import { BOARDS, goingOf, hasBoards, isFull, payOf, placesIn, ROUND_KINDS, ROUND_LAYERS, roundAt, turnsAt, type Going, type RoundQuest, type Where, type Whereabouts } from './rounds';
 import type { BoardRow, Journal, Only, QuestRow, Seeks } from './view';
 
-const ROOMS: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food store' };
+const ROOMS: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food store', nursery: 'Nursery' };
 const roomOf = (name: RoomName): Seeks => {
   const { at, height, wide } = roomIn(name);
   return { sort: 'place', nest: SCHOOL, what: ROOMS[name] ?? 'Here', at, height, round: wide * 0.4 };
@@ -41,7 +41,8 @@ function seeksOf({ goal, place }: Quest, { nest, status }: QuestState): Seeks | 
     case 'sleep':
       return { sort: 'home', nest };
     case 'go':
-      return roomOf(goal.to);
+      // Out in the world it is her own nest she is led to.
+      return nest === SCHOOL ? roomOf(goal.to) : { sort: 'home', nest };
     case 'save':
       return { sort: 'food', of: ['store'] };
     case 'use':
@@ -72,6 +73,8 @@ function rowOf(quest: Quest, state: QuestState, profile: Profile): QuestRow {
   const { id, title, why, task, layer, goal } = quest, finished = state.status === 'done', xp = isVisiting(profile) ? 0 : quest.xp;
   return {
     id, title, why, task: withWhat(task, state.nest), layer, done: finished ? goal.count : Math.min(state.done, goal.count), of: goal.count, finished, intro: isIn(profile), xp, ...(isIn(profile) ? lessonNow(profile)?.id === id ? { now: true as const } : {} : finished ? {} : { early: true as const }),
+    // With nothing but the open air to meet it is a quest of the world like any other, and has its turn among them.
+    ...(quest.meets !== undefined && quest.meets !== 'out' && !isIn(profile) && !finished ? { first: quest.meets } : {}), ...(goal.do === 'learn' ? { had: state.counted } : {}),
     seeks: seeksOf(quest, state),
   };
 }

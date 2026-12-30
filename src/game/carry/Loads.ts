@@ -994,7 +994,9 @@ export class Loads {
     const { found } = this, takes = found !== null && this.canTake(found);
     this.since = takes ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
     this.steady += dt;
-    const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
+    // What the quest asks for is lit at once: a hatchling reaches no farther than 4 mm from her middle, and at an easy pace she was past a seed before it had been the likeliest for long enough.
+    const asks = this.wantsSeed && found?.load.look === LOOK.seed && !this.isStored(found.load.name);
+    const mark = takes && !this.cuts && (asks || this.steady >= STEADY) ? found : null;
     this.marked = mark?.load.name ?? null;
     if (takes && found !== null) this.lately = mark?.load.name ?? found.load.name;
     if (mark === null) this.lit = null;

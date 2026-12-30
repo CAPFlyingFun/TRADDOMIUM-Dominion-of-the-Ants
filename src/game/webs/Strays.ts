@@ -90,7 +90,7 @@ export class Strays {
     if (!SITTING.has(c.behaviour)) one.isLoose = false;
     const was = snares.heldBy(name), isUp = species === 'housefly' && (one.isLoose || !SITTING.has(c.behaviour));
     // Held, it wants to be off, whatever it was at.
-    const held = snares.meets(name, one.own, middle, { wants: was !== null || isUp ? 1 : 0, stands: !isUp && was?.hangs == null, flies: species === 'housefly' && (was !== null || isUp) }, dt);
+    const held = snares.meets(name, one.own, middle, { wants: was !== null || isUp ? 1 : 0, stands: !isUp && was?.hangs == null, flies: species === 'housefly' && (was !== null || isUp), clumsy: true }, dt);
     if (held === null) return;
     one.seconds += dt;
     one.isLoose = true;

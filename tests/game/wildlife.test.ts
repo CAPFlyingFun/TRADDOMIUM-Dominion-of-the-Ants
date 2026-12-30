@@ -16,7 +16,7 @@ import { castOf, chosen, patchOf } from '../../src/game/wildlife/cast';
 import { perHectareAt, timesIn } from '../../src/game/wildlife/density';
 import { Grounds, isChoosy, suits } from '../../src/game/wildlife/grounds';
 import { groupOf, homesIn, meanOf, wholeOf, type Home, type Land } from '../../src/game/wildlife/homes';
-import { AWAKE, BORDERS, CAST, couldEat, KINDS, kindFor, kindOf, LIVE, manyOf, MOUND, mostOf, needsPrey, WORKBOOK, type Kind, type Written } from '../../src/game/wildlife/kinds';
+import { AWAKE, BORDERS, CAST, couldEat, KINDS, kindFor, kindOf, LIVE, manyOf, MORE, MOUND, mostOf, needsPrey, WORKBOOK, type Kind, type Written } from '../../src/game/wildlife/kinds';
 import { blended, regionShares } from '../../src/game/wildlife/shares';
 import { HECTARES, Wildlife } from '../../src/game/wildlife/Wildlife';
 import { REGIONS, regionAt } from '../../src/game/world/regions';
@@ -100,12 +100,29 @@ describe('what is ours beside it', () => {
 
   it('has the animals of the game switched on, and nobody else', () => {
     expect(LIVE.map((k) => k.game).sort()).toEqual([...CREATURE_KEYS].sort());
-    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'black-widow', 'cane-spider', 'cellar-spider', 'earthworm', 'housefly', 'jumping-spider', 'orb-weaver', 'stag-beetle', 'wolf-spider']);
+    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'black-widow', 'cane-spider', 'cellar-spider', 'earthworm', 'grass-spider', 'housefly', 'jumping-spider', 'orb-weaver', 'stag-beetle', 'wolf-spider']);
     for (const k of LIVE) {
       expect(Object.keys(CREATURES)).toContain(k.game);
       expect(Object.keys(DEFAULT_SETTINGS)).toContain(k.setting);
     }
     for (const [id] of said) expect(kindOf(id), id).not.toBeNull();
+  });
+
+  it('has kinds of its own that the workbook hasn’t got, written as the workbook would write them. IF THE WORKBOOK HAS ONE BY NOW: take it out of `more` in wildlife-ours.json', () => {
+    expect(MORE.map((k) => k.id)).toEqual(['spider.grass']);
+    for (const k of MORE) {
+      expect(workbook.kinds.some(({ id, name }) => id === k.id || name === k.name), k.id).toBe(false);
+      expect(Object.keys(k.perHectare), k.id).toEqual([...HABITAT_KINDS]);
+      expect(kindOf(k.id)?.isAlias, k.id).toBe(false);
+      for (const ground of [...k.grounds.likes, ...k.grounds.takes]) expect(workbook.kinds.some(({ grounds }) => [...grounds.likes, ...grounds.takes].includes(ground)), ground).toBe(true);
+    }
+    // They come after all of the workbook's, so everybody who was there before has the place it had.
+    expect(KINDS.slice(-MORE.length).map((k) => k.id)).toEqual(MORE.map((k) => k.id));
+    // The grass spider: a spider that hunts grown ants, alone, in the grass before anywhere.
+    const grass = kindOf('spider.grass') as Kind;
+    expect([grass.group, grass.danger, grass.together, grass.game, grass.on]).toEqual(['spider', 3, [1, 1, 1], 'grass-spider', true]);
+    expect(Math.max(...Object.values(grass.perHectare))).toBe(grass.perHectare.grassland);
+    expect(grass.perHectare.beach + grass.perHectare.sea).toBe(0);
   });
 
   it('stands in the table of docs/WILDLIFE.md. IF THIS FAILS: python3 -I scripts/wildlife.py --table', () => {
@@ -115,7 +132,7 @@ describe('what is ours beside it', () => {
       const own = (ours.kinds as Record<string, { on?: boolean; times?: number; most?: number; lengthMm?: number[] }>)[k.id] ?? {};
       const words = [own.on === true ? 'in the game' : '', own.times === undefined ? '' : `${own.times} times as many`, own.most === undefined ? '' : `${own.most} awake at the most`, own.lengthMm === undefined ? '' : `${three(own.lengthMm)} mm`];
       expect(rows.get(k.id)?.slice(1, 7), k.id).toEqual([k.name, `\`${k.id}\``, `${k.danger}`, three(k.together), three(k.lengthMm), words.filter((w) => w !== '').join(', ')]);
-    }
+    }    for (const k of MORE) expect(rows.get(k.id)?.slice(1, 7), k.id).toEqual([k.name, `\`${k.id}\``, `${k.danger}`, three(k.together), three(k.lengthMm), 'ours: the workbook hasn’t got it, in the game']);
   });
 
   it('changes how many there are of nobody but the three that quests need', () => {

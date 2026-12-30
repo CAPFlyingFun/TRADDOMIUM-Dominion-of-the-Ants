@@ -164,6 +164,11 @@ export class Sensing {
   }
 
   /** Once a frame, when everybody has moved. What comes back is to be said to her, or ''. */
+  /** Her feelers are down. */
+  get isOn(): boolean {
+    return this.feelers.isOn;
+  }
+
   update({ her, length, not, within, dt: real }: SensingFrame): string {
     const { feelers, view, at } = this, dt = hushed() ? 0 : real, before = feelers.uses;
     // A hop is nothing.

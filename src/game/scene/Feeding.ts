@@ -9,6 +9,7 @@
  * AND THE LAST BIT SHE GOES BY HERSELF (`nears`), until her mouth is at its mouth, or her feelers on its back. A fly is off as soon as an ant is a body length and a half from its middle, and the button is there from three on: no thumb
  * stops her in between. While she gives it something she may come nearer than anybody else, as long as she does it slowly.
  */
+import { NEAR as COMES } from '../quest/quests';
 import * as THREE from 'three';
 import { local, world } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
@@ -61,6 +62,10 @@ const ROTS: ReadonlySet<number> = new Set([LOOK.leaf, LOOK.wood, LOOK.bark]);
 const CALMS = 2;
 /** cm. No farther off than this she could be about to give it something, and is told what it likes if she has nothing of the kind. */
 const NEAR = 6;
+/** s between two looks for an animal that could be won over; and she has come up to one gently when it hasn't taken fright at her for so long, s. */
+const MEETS_EVERY = 0.5, CAME_GENTLY = 5;
+/** Running past one is no coming close: she has to be there for so long without a break, s. */
+const STOPS_BY = 2;
 /** How far down her head is while she strokes one, rad, how far it goes up and down with it, and how often a second. */
 const STROKES = Object.freeze({ head: 0.16, nods: 0.08, rate: 1.7 });
 /** How wide her jaws are open for a drop, in her own lengths. */
@@ -87,6 +92,11 @@ export class Feeding {
   private pushed = false;
   private walksOn = false;
   private readonly off: () => void;
+  /** For the lesson about winning animals over (`quest/quests.ts`): one she could win over is about, and she stands before one that hasn't taken fright. Looked for now and then. */
+  winnable = false;
+  beside = false;
+  private looked = 0;
+  private keeps = 0;
 
   constructor(private readonly options: FeedingOptions) {
     const { link, eaters, won } = options;
@@ -180,6 +190,14 @@ export class Feeding {
       idle: idle || !has || body.mode !== 'surface' || body.repose !== 'up' || link.status.state !== 'solo', gives,
     });
     cockpit.tends = tending.now;
+    if ((this.looked -= dt) <= 0) {
+      this.looked = MEETS_EVERY;
+      // What is after her isn't won over now, and whoever tells her to walk up to it would do her no good.
+      this.winnable = !idle && !hunted && link.status.state === 'solo' && tending.isNear({ near: () => insects(alive()), clear: (at) => this.clear(at, body.up), mouth, settings: now.settings, on: on?.name ?? null }, COMES.tameable);
+    }
+    const before = tending.beside, mood = before === null ? null : this.options.eaters.moodOf(before);
+    this.keeps = mood !== null && mood.calm && mood.fright > CAME_GENTLY ? this.keeps + dt : 0;
+    this.beside = this.keeps >= STOPS_BY;
     sees.says = on === null || idle ? '' : tending.says(on.name, now, sees.far < NEAR);
     const { reaches } = tending;
     this.reaches = reaches === null ? null : reaches.strokes ? 'strokes' : 'gives';

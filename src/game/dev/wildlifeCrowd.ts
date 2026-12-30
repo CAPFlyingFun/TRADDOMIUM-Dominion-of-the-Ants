@@ -7,7 +7,7 @@
  * Pure.
  */
 import type { HabitatKind } from '../../engine/world/habitat';
-import { KINDS } from '../wildlife/kinds';
+import { KINDS, MORE } from '../wildlife/kinds';
 
 /** What the game has to show for all of them. The first four think and move by the engine, the other two by minds of their own (`hunters/`). */
 export type StandIn = 'worker' | 'aphid' | 'housefly' | 'earthworm' | 'jumping-spider' | 'stag-beetle';
@@ -25,7 +25,8 @@ export interface Sort {
 const LANDS: readonly HabitatKind[] = ['beach', 'grassland', 'shrubland', 'forest', 'wetland', 'rocky', 'ridge', 'sea'];
 /** Every kind in the workbook is of one of these groups. */
 const sortOf = (body: StandIn, one: string, many: string, stands: string, groups: readonly string[]): Sort => {
-  const all = KINDS.filter((k) => !k.isAlias && groups.includes(k.group));
+  // A kind of our own, which the workbook hasn't got, isn't in its sheet.
+  const all = KINDS.filter((k) => !k.isAlias && !MORE.some(({ id }) => id === k.id) && groups.includes(k.group));
   return { body, called: [one, many], stands, kinds: all.length, perHectare: Object.fromEntries(LANDS.map((land) => [land, all.reduce((sum, k) => sum + k.perHectare[land], 0)])) as Record<HabitatKind, number> };
 };
 
