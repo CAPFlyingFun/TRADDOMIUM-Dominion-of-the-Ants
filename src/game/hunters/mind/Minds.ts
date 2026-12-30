@@ -32,6 +32,7 @@ import { mindOf } from './make';
 import { WebMind } from './WebMind';
 import type { Mind } from './Mind';
 import { pointsOf } from './numbers';
+import { TORPOR } from '../../knock/numbers';
 import { Wounds } from './Wounds';
 
 export interface MindsOptions {
@@ -68,6 +69,8 @@ export interface MindsFrame {
   readonly dt: number;
   /** What one of them has left of its health, 0..1, by its name: the host's word. 0: it is dead. */
   readonly left: (name: string) => number;
+  /** How deep one of them sleeps, by its name (`Drowsy.depth` in `knock/`): 0 wide awake, 1 drowsy, 2 asleep. Left out: all are awake. */
+  readonly depth?: (name: string) => 0 | 1 | 2;
 }
 
 /** cm: so far off they are made, as far as any wild animal stirs (`reachM` in `data/insects.json`), and from so far off they are let go of. */
@@ -136,7 +139,7 @@ export class Minds {
   }
 
   /** Once a frame. */
-  update({ at, height, all, bars, finds, light, temper, dt, left }: MindsFrame): void {
+  update({ at, height, all, bars, finds, light, temper, dt, left, depth }: MindsFrame): void {
     const { moved, threats, blows, fallen, taken, folk, around } = this;
     this.frame += 1;
     this.since += dt;
@@ -170,12 +173,16 @@ export class Minds {
       }
       one.waits += dt;
       mind.minds(one.isNear);
-      if (!one.isNear && !one.isNew && mind.isCalm && (this.frame + one.turn) % TURNS !== 0 && this.options.isWatched?.(name) !== true) {
+      if (!one.isNear && !one.isNew && mind.isCalm && !mind.isAsleep && (this.frame + one.turn) % TURNS !== 0 && this.options.isWatched?.(name) !== true) {
         moved.push(mind.moved);
         continue;
       }
       one.isNew = false;
       wounds.step(one.waits, left(name));
+      const deep = depth?.(name) ?? 0;
+      if (deep === 2) mind.knocked();
+      else mind.rouses();
+      mind.slowed = deep === 1 ? TORPOR.drowsy.slower : 1;
       mind.step(one.waits, wounds.left, around);
       one.waits = 0;
       this.shows(one);

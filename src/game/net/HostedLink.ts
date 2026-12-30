@@ -21,6 +21,7 @@ import { birthSpot } from '../nest/site';
 import { newProfile, type Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
+import { Drowsy } from '../knock/Drowsy';
 import { Hers } from '../tame/Hers';
 import { WebBook } from '../webs/state';
 import { Wilds } from '../wild/Wilds';
@@ -99,6 +100,8 @@ export class HostedLink implements WorldLink {
   readonly happenings = new Happenings();
   readonly stock = new Stock();
   readonly wild = new Wilds();
+  /** Those that are drowsy or asleep (`knock/`). */
+  readonly drowsy = new Drowsy(this.wild);
   /** The wild ones that begin to trust her, and all that are hers (`tame/`). */
   readonly hers: Hers;
   readonly webs = new WebBook();
@@ -533,6 +536,10 @@ export class HostedLink implements WorldLink {
       case 'wild':
         for (const s of message.seats) this.wild.put(s);
         return;
+      case 'drowsy':
+        for (const d of message.drowsy) this.drowsy.put(d);
+        for (const name of message.gone ?? []) this.drowsy.over(name);
+        return;
       case 'trusts':
         this.hers.trusts(message.trusts);
         return;
@@ -591,6 +598,7 @@ export class HostedLink implements WorldLink {
     this.stock.clear();
     this.wild.clear();
     this.hers.clear();
+    this.drowsy.clear();
     this.webs.clear();
     this.onRoom(m.room);
     if (m.moved === 0) {

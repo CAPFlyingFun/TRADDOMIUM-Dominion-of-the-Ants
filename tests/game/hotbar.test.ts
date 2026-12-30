@@ -16,13 +16,13 @@ const filled = (box: Hotbar, page: PageId): unknown[] => box.now.pages[page].fil
 describe('the hotbar', () => {
   it('begins with what is in the game, and with nothing that isn’t', () => {
     const { box } = bar();
-    expect(PAGE_IDS.map((page) => filled(box, page))).toEqual([['bite', 'grip', 'call', 'sense'], ['reserve', 'rest', 'travel', 'sense'], ['call', 'travel']]);
+    expect(PAGE_IDS.map((page) => filled(box, page))).toEqual([['bite', 'grip', 'call', 'sense', 'sting'], ['reserve', 'rest', 'travel', 'sense'], ['call', 'travel']]);
     expect([box.now.page, box.now.main]).toEqual(['combat', 'bite']);
     for (const page of PAGE_IDS) {
       expect(box.now.pages[page]).toHaveLength(SLOTS);
       for (const use of box.now.pages[page]) if (use !== null && use in ABILITIES) expect(ABILITIES[use as keyof typeof ABILITIES].ready).toBe(true);
     }
-    expect(box.choices).toEqual(['bite', 'grip', 'call', 'sense', ...DEED_IDS]);
+    expect(box.choices).toEqual(['bite', 'grip', 'sting', 'call', 'sense', ...DEED_IDS]);
   });
 
   it('puts in, takes out and changes round, tells whoever listens, and is still so the next time', () => {
@@ -54,11 +54,13 @@ describe('the hotbar', () => {
     // Anything at all that she has moved, and nothing is changed for her.
     for (const [pages, main] of [[{ ...before.pages, colony: row('call') }, 'bite'], [{ ...before.pages, combat: row('grip', 'bite', 'call') }, 'bite'], [before.pages, 'grip']] as const) {
       const { now } = from({ page: 'combat', main, pages }).box;
-      expect([now.main, now.pages]).toEqual([main, pages]);
+      // But for the sting, which came with v3.0.100: into the first slot of the fight page that was empty.
+      expect([now.main, now.pages]).toEqual([main, { ...pages, combat: row(...pages.combat.filter((u): u is string => u !== null), 'sting') }]);
     }
     // Taken out, it stays out, and she can have it back.
     const { box, shelf } = bar();
     box.put('combat', 3, null);
+    box.put('combat', 4, null);
     box.put('survival', 3, null);
     expect(bar({}, shelf).box.now.pages).toEqual(before.pages);
     box.reset();
@@ -79,7 +81,7 @@ describe('the hotbar', () => {
 
   it('takes nothing she hasn’t unlocked or has put away', () => {
     const { box, now } = bar({ unequipped: ['grip'] });
-    expect([box.put('colony', 5, 'fireball'), box.put('colony', 5, 'sting'), box.put('colony', 5, 'grip'), box.setMain('grip'), box.put('colony', 5, 'bite')]).toEqual(['locked', 'locked', 'unequipped', 'unequipped', null]);
+    expect([box.put('colony', 5, 'fireball'), box.put('colony', 5, 'sting'), box.put('colony', 5, 'grip'), box.setMain('grip'), box.put('colony', 5, 'bite')]).toEqual(['locked', null, 'unequipped', 'unequipped', null]);
     expect(box.choices).not.toContain('grip');
     // What lies there already stays: it only doesn't work until she takes it up again.
     expect(box.now.pages.combat[1]).toBe('grip');
@@ -100,7 +102,7 @@ describe('the hotbar', () => {
 
   it('reads strictly: ten to a page, nothing twice, and nothing the game can’t do', () => {
     const { pages, page, main } = readBar({ page: 'colony', main: 'call', pages: { combat: ['bite', 'bite', 'sting', 'constructor', 5, null, 'rest', 0, 0, 'travel', 'call', 'grip'], war: ['bite'] } });
-    expect(pages.combat).toEqual(['bite', null, null, null, null, null, 'rest', null, null, 'travel']);
+    expect(pages.combat).toEqual(['bite', null, 'sting', null, null, null, 'rest', null, null, 'travel']);
     expect([page, main, pages.survival, Object.keys(pages)]).toEqual(['colony', 'call', FIRST_BAR.pages.survival, [...PAGE_IDS]]);
   });
 });

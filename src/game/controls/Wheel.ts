@@ -23,11 +23,11 @@ import { ICONS } from './icons';
 export const SIGNAL = 'signal-';
 const WHO = 'who-', MODE = 'mode-', FAR = 'far-', SHUT = 'close';
 
-const PICTURE: Readonly<Record<RingId, string>> = { help: ICONS.help, attack: ICONS.bite, mine: ICONS.mine, gather: ICONS.gather, move: ICONS.move, carry: ICONS.carry, stay: ICONS.stay, follow: ICONS.follow, regroup: ICONS.regroup, resume: ICONS.resume };
+const PICTURE: Readonly<Record<RingId, string>> = { help: ICONS.help, attack: ICONS.bite, knockout: ICONS.sleeps, mine: ICONS.mine, gather: ICONS.gather, move: ICONS.move, carry: ICONS.carry, stay: ICONS.stay, follow: ICONS.follow, regroup: ICONS.regroup, resume: ICONS.resume };
 const MODE_PICTURE: Readonly<Record<ModeId, string>> = { passive: ICONS.passive, defensive: ICONS.defensive, assist: ICONS.assist, aggressive: ICONS.aggressive };
 const NAMES: Readonly<Record<RingId, string>> = { ...Object.fromEntries(RING.filter((id) => id !== 'help').map((id) => [id, ORDERS.orders[id as Exclude<RingId, 'help'>].name])), help: 'Help!' } as Record<RingId, string>;
-/** The number key of each. Carry came later: the others keep theirs, and it has the last one of the row. */
-const KEYS: Readonly<Record<RingId, number>> = { ...Object.fromEntries(RING.filter((id) => id !== 'carry').map((id, i) => [id, i + 1])), carry: 0 } as Record<RingId, number>;
+/** The number key of each. Carry came later: the others keep theirs, and it has the last one of the row. For Knock out there is none left. */
+const KEYS: Readonly<Record<RingId, number>> = { ...Object.fromEntries(RING.filter((id) => id !== 'carry' && id !== 'knockout').map((id, i) => [id, i + 1])), carry: 0, knockout: -1 } as Record<RingId, number>;
 const SAYS: Readonly<Record<RingId, string>> = { ...Object.fromEntries(RING.filter((id) => id !== 'help').map((id) => [id, ORDERS.orders[id as Exclude<RingId, 'help'>].says])), help: 'Call your nestmates to the rescue' } as Record<RingId, string>;
 const WHO_NAMES: Readonly<Record<Exclude<WhoId, 'one'>, string>> = { guardians: 'Guardians', colony: 'Nestmates', creatures: 'Creatures', all: 'Everyone' };
 const FAR_NAMES: Readonly<Record<FarId, string>> = { close: 'Close', normal: 'Normal', far: 'Far' };
@@ -94,7 +94,7 @@ export class Wheel {
     const who = part('wheel-side is-who'), ring = part('wheel-ring'), how = part('wheel-side is-how');
     for (const id of WHO_IDS) this.who.set(id, make(who, WHO + id, 'wheel-chip', '<span></span><b></b>'));
     RING.forEach((id, i) => {
-      const b = make(ring, id, `wheel-one is-${id}`, `${PICTURE[id]}<span>${NAMES[id]}</span><kbd>${KEYS[id]}</kbd>`), turn = (i / RING.length) * Math.PI * 2;
+      const b = make(ring, id, `wheel-one is-${id}`, `${PICTURE[id]}<span>${NAMES[id]}</span><kbd>${KEYS[id] < 0 ? '' : KEYS[id]}</kbd>`), turn = (i / RING.length) * Math.PI * 2;
       b.style.left = `${(Math.sin(turn) * ROUND).toFixed(1)}px`;
       b.style.top = `${(-Math.cos(turn) * ROUND).toFixed(1)}px`;
       this.ring.set(id, b);

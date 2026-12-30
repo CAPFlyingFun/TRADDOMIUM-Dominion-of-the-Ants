@@ -26,7 +26,8 @@ describe('what an order comes to', () => {
     expect(whyNot(tell({ order: 'attack', aim: worm() }))).toBe('');
     expect(whyNot(tell({ order: 'attack', aim: { ...worm(), sort: 'player' } }))).toMatch(/Players/);
     expect(whyNot(tell({ order: 'move' }))).toMatch(/ground/);
-    expect(whyNot(tell({ order: 'knockout', aim: worm() }))).toMatch(/isn’t in the game yet/);
+    expect(whyNot(tell({ order: 'knockout', aim: worm() }))).toBe('');
+    expect(whyNot(tell({ order: 'knockout' }))).toMatch(/Point at/);
     for (const order of ['follow', 'stay', 'mine', 'gather', 'regroup', 'resume'] as const) expect(whyNot(tell({ order }))).toBe('');
   });
 

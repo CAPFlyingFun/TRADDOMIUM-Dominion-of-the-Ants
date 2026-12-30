@@ -83,6 +83,8 @@ export class Prey {
   unhurt = 0;
   /** What it has had to take, points, by the place of its body. Every place feels the same so far. */
   readonly wounds = new Map<number, number>();
+  /** Somebody has put it to sleep (`knock/`): it lies still, whatever it was at, and goes on with that when it wakes up. */
+  asleep = false;
   /** 0..1, right after a bite. */
   private pain = 0;
   private until: number;
@@ -114,8 +116,9 @@ export class Prey {
 
   /** `open`: its way into the ground is ready. `there`: it has come to the end of it. `safe`: all of it is in there, and it may stop where it is once nothing has hurt it for a while. `reacts`: how quickly it goes from one thing to the next, 1 being as it was made (`wormReaction` in the world's settings). */
   step(dt: number, { open, there, safe = false, reacts }: { readonly open: boolean; readonly there: boolean; readonly safe?: boolean; readonly reacts: number }): void {
-    this.since += this.mood === 'thrashes' ? dt * reacts : dt;
     this.unhurt += dt;
+    if (this.asleep) return;
+    this.since += this.mood === 'thrashes' ? dt * reacts : dt;
     this.pain = Math.max(0, this.pain - EASES * reacts * dt);
     if (this.mood === 'thrashes' && this.since >= this.until && open) this.turn('flees');
     else if (this.mood === 'flees' && (there || (safe && this.unhurt >= this.spec.calms))) this.turn('rests');
@@ -134,6 +137,7 @@ export class Prey {
 
   /** How wildly it throws itself about, 0..1. */
   get wild(): number {
+    if (this.asleep) return 0;
     if (this.mood === 'thrashes') return Math.min(1, this.since * 6);
     return this.mood === 'flees' || this.mood === 'rests' ? SQUIRMS * this.pain : 0;
   }

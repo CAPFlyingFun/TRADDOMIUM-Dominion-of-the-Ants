@@ -47,6 +47,10 @@ export const ICONS = Object.freeze({
   /** What is said in the room. */
   chat: svg(`${line('M5 3.9h14a2.7 2.7 0 0 1 2.7 2.7V14a2.7 2.7 0 0 1-2.7 2.7h-6.6L7.6 21v-4.3H5A2.7 2.7 0 0 1 2.3 14V6.6A2.7 2.7 0 0 1 5 3.9Z', 1.9)}<g fill="currentColor"><circle cx="7.7" cy="10.3" r="1.35"/><circle cx="12" cy="10.3" r="1.35"/><circle cx="16.3" cy="10.3" r="1.35"/></g>`),
   passive: svg(`<path d="M20.4 3.6C10.2 3.4 4 7.6 4 14c0 1.7.5 3.3 1.4 4.6C12 18.8 20.2 15 20.4 3.6Z" fill="currentColor"/>${line('M3 21.4C6 16 9.6 12.4 14 9.8', 1.7)}`),
+  /** A drop of venom at the end of a stinger. */
+  sting: svg('<path d="M3 4.2C8.6 2.4 13 4.4 14.6 8.8L17 15.4 10.4 13C6 11.4 3 8.6 3 4.2Z" fill="currentColor"/><path d="M19 15.4c1.500 2 2.400 3.200 2.400 4.500a2.400 2.400 0 0 1-4.800 0c0-1.300.9-2.500 2.400-4.500Z" fill="currentColor"/>'),
+  stamina: svg('<path d="M13.600 1.800 4.600 13.400h5.800L9 22.200l9.800-12.400h-6L13.600 1.800Z" fill="currentColor"/>'),
+  sleeps: svg('<path d="M19.6 14.6A8.3 8.3 0 1 1 9.4 4.4a6.6 6.6 0 0 0 10.2 10.2Z" fill="currentColor"/><path d="M14.2 3.4h5.2l-5.2 5.4h5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'),
   defensive: svg('<path d="M12 2.2 20.4 5v6.4c0 5-3.2 8.6-8.4 10.6C6.8 20 3.6 16.4 3.6 11.4V5L12 2.2Z" fill="currentColor"/>'),
   assist: svg(`<path d="M12 2.2 20.4 5v6.4c0 5-3.2 8.6-8.4 10.6C6.8 20 3.6 16.4 3.6 11.4V5L12 2.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${line('M12 7.4v8.4M7.8 11.6h8.4', 2.2)}`),
   aggressive: svg('<path d="M12 1.6 14.5 7l5.9-1.6-2.3 5.5 4.5 4-6 .7.2 6L12 18l-4.8 3.6.2-6-6-.7 4.5-4L3.6 5.4 9.5 7 12 1.6Z" fill="currentColor"/>'),

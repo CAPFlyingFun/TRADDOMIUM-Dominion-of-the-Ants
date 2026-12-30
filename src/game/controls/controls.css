@@ -271,11 +271,11 @@
 .crosshair > span[hidden], .crosshair > span > u[hidden] { display: none; }
 /* The pin that marks it (`Crosshair.ts`), in the violet of her pins; filled, it is tracked. To the touch it is 44 points high. */
 .crosshair > span.is-pin { display: flex; align-items: center; gap: 5px; padding-right: 3px; }
-.crosshair > span > u { position: relative; z-index: 2; order: 2; flex: none; box-sizing: border-box; width: 19px; height: 19px; margin: 0 0 0 1px; border-radius: 50%; border: 1.2px solid #b98be0; color: #dcb6ff; text-decoration: none; pointer-events: auto; touch-action: none; }
+.crosshair > span > u { position: relative; z-index: 2; order: 2; flex: none; box-sizing: border-box; width: 19px; height: 19px; margin: 0 0 0 1px; border-radius: 50%; border: 1.2px solid #5bb6c6; color: #a5e6f1; text-decoration: none; pointer-events: auto; touch-action: none; }
 .crosshair > span > u svg { display: block; width: 13px; height: 13px; margin: 1.8px; }
 .crosshair > span > u::after { content: ''; position: absolute; inset: -9px -16px -20px -5px; }
 .crosshair.is-eyes:not(.is-button) > span > u::after { inset: -20px -16px -9px -5px; }
-.crosshair > span > u.is-on { background: #d9a4ff; border-color: #d9a4ff; color: #2c1440; }
+.crosshair > span > u.is-on { background: #71d5e5; border-color: #71d5e5; color: #0d2b31; }
 .crosshair > span > u.is-down { background: var(--ember); border-color: var(--ember); color: #24150a; }
 /* What is too heavy for her alone. */
 :is(.crosshair > span, .aim-tag) em { font-style: normal; color: #ff9f6e; }
@@ -320,9 +320,9 @@
 .creature-beside.is-latin { font-style: italic; font-weight: 500; }
 /* Beside the way out of it: marks that one on the compass and the maps. */
 .creature-head:has(.creature-track:not([hidden])) { padding-right: 82px; }
-.creature-track { position: absolute; right: 27px; top: 5px; box-sizing: border-box; min-width: 50px; height: 19px; padding: 0 7px; border-radius: 9.5px; border: 1.2px solid #b98be0; color: #dcb6ff; font-size: 11.5px; line-height: 16.6px; font-weight: 700; text-align: center; }
+.creature-track { position: absolute; right: 27px; top: 5px; box-sizing: border-box; min-width: 50px; height: 19px; padding: 0 7px; border-radius: 9.5px; border: 1.2px solid #5bb6c6; color: #a5e6f1; font-size: 11.5px; line-height: 16.6px; font-weight: 700; text-align: center; }
 .creature-track::after { content: ''; position: absolute; inset: -9px -5px -12px -14px; }
-.creature-track.is-on { background: #d9a4ff; border-color: #d9a4ff; color: #2c1440; text-shadow: none; }
+.creature-track.is-on { background: #71d5e5; border-color: #71d5e5; color: #0d2b31; text-shadow: none; }
 .creature-track.is-down { background: var(--ember); border-color: var(--ember); color: #24150a; text-shadow: none; }
 .creature-head em { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; display: grid; place-items: center; }
 .creature-head em svg { width: 12px; height: 12px; color: #e6d3b0; }
@@ -337,6 +337,22 @@
 .creature-health u { display: block; height: 100%; border-radius: 2px; background: linear-gradient(#f2806a, #cf4736); transform-origin: left; transition: transform 0.2s ease-out; }
 .creature-health span { flex: none; font-size: 11px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .creature.is-known :is(.creature-health, .creature-rows, .creature-says) { animation: tag-comes 0.3s; }
+.creature-bars p { display: grid; grid-template-columns: 13px 78px 1fr auto; align-items: center; column-gap: 6px; margin-top: 1px; }
+.creature-bars svg { width: 13px; height: 13px; color: var(--bar); }
+.creature-bars i { min-width: 0; height: 7px; border-radius: 3px; background: rgba(13, 8, 3, 0.72); box-shadow: 0 0 0 1px rgba(205, 138, 66, 0.55); overflow: hidden; }
+.creature-bars u { display: block; height: 100%; border-radius: 2px; background: var(--bar); transform-origin: left; transition: transform 0.2s ease-out; }
+.creature-bars b { min-width: 74px; font-size: 11px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.creature-bars .is-torpor { --bar: #a779ec; } .creature-bars .is-taming { --bar: #efbd42; } .creature-bars .is-quality { --bar: #8ccf86; }
+.creature-bars .is-health { --bar: #e86660; } .creature-bars .is-stamina { --bar: #eab052; } .creature-bars .is-food { --bar: #a5c875; }
+.creature.has-bars .creature-rows { margin-top: 4px; padding-top: 3px; border-top: 1px solid rgba(205, 138, 66, 0.4); }
+.creature-acts { display: flex; gap: 8px; }
+.creature-acts:not(:empty) { margin-top: 6px; }
+.creature-acts span { position: relative; flex: 1 1 0; height: 28px; border-radius: 9px; background: var(--ember); color: #24150a; font-size: 12.5px; line-height: 28px; font-weight: 700; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.creature-acts span::after { content: ''; position: absolute; inset: -5px -4px -9px; }
+.creature-acts .is-calm { background: #a779ec; color: #1c0f2e; }
+.creature-acts span:not(.is-dim) { text-shadow: none; }
+.creature-acts .is-dim { background: rgba(120, 85, 46, 0.45); color: var(--dim); }
+.creature-acts .is-down { filter: brightness(1.25); }
 .creature-says { margin-top: 4px !important; padding-top: 4px; border-top: 1px solid rgba(205, 138, 66, 0.4); font-size: 11.5px; line-height: 14px; font-weight: 500; color: #dfcba6; }
 .creature.is-short .creature-says { display: none; }
 /* What there is still to be learned: it fills while her feelers are on it. */
@@ -631,6 +647,15 @@
 /* What has come of her call, in the button's place. */
 .hud-foe em { grid-column: 1 / 3; margin: 2px 0 0; font-style: normal; font-size: 13px; line-height: 17px; letter-spacing: -0.01em; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
 .hud-foe em[hidden] { display: none; }
+/* Putting it to sleep: what it has left, and how far that is. */
+.foe-knock { grid-column: 1 / 3; width: 252px; }
+.foe-knock[hidden] { display: none; }
+.foe-knock small { display: block; font-size: 11.5px; line-height: 14px; font-weight: 550; color: var(--dim); }
+.foe-knock p { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 7px; margin: 2px 0 0; font-size: 12px; line-height: 15px; }
+.hud-foe .foe-knock p i { grid-column: auto; height: 7px; }
+.hud-foe .foe-knock p b { font-size: 11.5px; min-width: 74px; text-align: right; }
+.hud-foe .foe-knock .is-torpor { background: linear-gradient(to bottom, #c3a0f7, #8f5fdc); }
+.foe-knock strong { font-weight: 600; display: block; margin-top: 2px; font-size: 12px; line-height: 15px; color: #cdb2f8; }
 /* On its lower edge, and easier to hit than it looks. */
 :is(.foe-call, .ask-help) { grid-column: 1 / 3; position: relative; height: 26px; margin: 5px 0 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 13px; background: var(--ember); color: #24150a; font: inherit; font-size: 13px; font-weight: 700; line-height: 26px; }
 :is(.foe-call, .ask-help)::after { content: ''; position: absolute; inset: -6px -10px -10px; }

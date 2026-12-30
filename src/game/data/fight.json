@@ -1,6 +1,6 @@
 {
   "jaws": { "young": 0.45 },
-  "intents": { "kill": { "damage": 1, "torpor": 0 }, "knockout": { "damage": null, "torpor": null } },
+  "intents": { "kill": { "damage": 1, "torpor": 0 }, "knockout": { "damage": 0.15, "torpor": 83 } },
   "help": { "every": 1.2, "share": 0.4, "tires": 0.015 },
   "between": { "points": 0.5 },
   "prey": {

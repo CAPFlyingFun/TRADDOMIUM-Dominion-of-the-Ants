@@ -24,7 +24,7 @@ import type { MapMark } from './contract';
 
 const KEPT_AS = 'waypoints';
 /** Violet: no quest, no food and no water has that colour. */
-export const WAYPOINT_TINT = '#d9a4ff';
+export const WAYPOINT_TINT = '#71d5e5';
 
 export interface Waypoint {
   /** `w:3` */

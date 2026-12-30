@@ -543,7 +543,7 @@ describe('the wheel', () => {
     RING.forEach((_, i) => {
       const turn = (i / RING.length) * Math.PI * 2;
       expect(pointed(Math.sin(turn) * 50, -Math.cos(turn) * 50)).toBe(i);
-      expect(pointed(Math.sin(turn + 0.3) * 50, -Math.cos(turn + 0.3) * 50)).toBe(i);
+      expect(pointed(Math.sin(turn + 0.27) * 50, -Math.cos(turn + 0.27) * 50)).toBe(i);
     });
   });
 });

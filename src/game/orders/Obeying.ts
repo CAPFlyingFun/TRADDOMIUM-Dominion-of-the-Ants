@@ -87,9 +87,9 @@ export class Obeying {
     this.busy += dt;
     // Back is where she stands when she follows: farther off, if she was told to keep farther off.
     if (task.order === 'regroup' && (far < ORDERS.regroup.near * Math.max(1, ORDERS.far[told.far]) || this.busy > ORDERS.regroup.most)) this.finishes();
-    if (task.order !== 'attack' && task.order !== 'mine') return;
+    if (task.order !== 'attack' && task.order !== 'mine' && task.order !== 'knockout') return;
     // Once it has to be said what it is they go for. After that, when there is nothing left to go for, it is over.
-    if (task.order === 'attack' && !this.named) {
+    if (task.order !== 'mine' && !this.named) {
       this.named = true;
       sets(task.aim?.name ?? '');
       return;
@@ -104,7 +104,7 @@ export class Obeying {
     const { told, task } = this;
     // Her target and her fight as well: whoever bites a player does it alone.
     if (task?.order === 'regroup' || !isGame(name)) return null;
-    if (task?.order === 'mine' || (task?.order === 'attack' && name === task.aim?.name)) return 'told';
+    if (task?.order === 'mine' || ((task?.order === 'attack' || task?.order === 'knockout') && name === task.aim?.name)) return 'told';
     if (!joins(this.mode, why)) return null;
     // Who waits somewhere sees to what comes near there, unless she is called.
     if (told?.duty === 'stay' && why !== 'called') return place() < ORDERS.stay.leash ? 'told' : null;

@@ -72,7 +72,7 @@ export class RunnerMind extends HunterMind<RunnerNumbers> {
     if (this.getsAway(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt) || this.eats(dt)) return;
     this.picks();
     if (this.prey !== null) this.goesFor(this.prey, dt);
-    else if (!this.eats(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
+    else if (!this.eats(dt) && !this.goesAlong(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
   }
 
   protected get quickest(): number {

@@ -90,9 +90,9 @@ export class Commander {
     return { obeyed: { ...what, guardians: count('guardians'), colony: count('colony'), creatures: count('creatures'), ...(heard.length === 1 ? { one: heard[0].called } : {}), title, no: '' }, told };
   }
 
-  /** The phone that walks her says that this is done. Returns whether anything has changed. */
-  done(a: Hearer, no: number, strays: boolean): boolean {
-    const now = doneWith(a.told, no, a.group, strays);
+  /** The phone that walks her says that this is done. `place`: where one lies that was put to sleep. Returns whether anything has changed. */
+  done(a: Hearer, no: number, strays: boolean, place: Vec3 | null = null): boolean {
+    const now = doneWith(a.told, no, a.group, strays, place);
     if (now === a.told) return false;
     a.tell(now);
     if (now === null) this.led.delete(a.name);

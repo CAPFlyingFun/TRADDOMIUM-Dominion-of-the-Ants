@@ -133,6 +133,13 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
     if (this.aloft) this.slips();
   }
 
+  /** Asleep she can't hold on to her web either. */
+  override knocked(): void {
+    if (this.isDead || this.isAsleep) return;
+    super.knocked();
+    if (this.aloft) this.slips();
+  }
+
   /** Whoever shakes her sheet she knows of, wherever on it that is. */
   protected override hears(name: string): boolean {
     return this.home !== null && this.home.stirs.of(name) !== null;
@@ -823,6 +830,7 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
       // Only her fangs, where she stands: she runs at nobody out here.
       this.prey = this.eyes = k;
       this.after = k.who.name;
+      if (this.walksUpTo(k, this.gapTo(k), n.strikes * size, n.flees * size, dt)) return;
       this.begins('watches');
       if (Math.abs(tread.turns(tread.heading + k.off, n.turns, dt)) < FACES && this.hasBreath(this.attack('bite').costs)) this.begins(this.sign);
       else this.stays(dt);
@@ -831,6 +839,7 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
     this.lets();
     this.eyes = null;
     if (home === null) {
+      if (this.goesAlong(dt)) return;
       this.wants = n.walks * size;
       this.idles(dt, false);
       return;
@@ -868,8 +877,10 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
     this.wants = this.n.walks * this.size;
   }
 
-  /** Whoever is right before her and has bitten her. She goes after nobody. */
+  /** Whoever is right before her and has bitten her. She goes after nobody, unless she belongs to somebody and was told to. */
   private foe(): Known | null {
+    const told = this.toldOf();
+    if (told !== null) return told;
     let best: Known | null = null;
     for (const k of this.near) {
       if (this.isOn(k) || this.gapTo(k) > this.n.strikes * this.size || !this.bitesBack(k)) continue;

@@ -257,9 +257,14 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.health = health;
     this.around = around;
     this.tread.asked = 0;
-    const all = Math.min(LONGEST, dt), many = Math.ceil(all / PIECE - 1e-6);
+    const all = Math.min(LONGEST, dt) / (this.aloft || this.dead || this.asleep ? 1 : this.slowed), many = Math.ceil(all / PIECE - 1e-6);
     if (!this.dead) this.hunger = Math.min(1, this.hunger + all / (60 * this.habits.hunger.lasts));
     for (let i = 0; i < many; i += 1) this.moment(all / many);
+    // Whatever it was in the middle of in the air, asleep it does nobody anything.
+    if (this.asleep) {
+      this.holds = this.after = this.carries = this.eyes = null;
+      this.blows.length = this.taken.length = 0;
+    }
     this.shows();
   }
 
@@ -271,8 +276,10 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     if (k !== undefined) {
       k.bit = k.unseen = k.bored = 0;
       this.meets(by).minds = true;
+      if (this.asleep) return;
       this.isBitten(k);
     }
+    if (this.asleep) return;
     if (this.flinched > 0 || share < this.n.winces || !CALM.has(this.act)) return;
     this.flinched = this.n.flinches * (zone === 'weak' ? 0.5 : 1);
     this.begins('flinches');
@@ -292,6 +299,32 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return this.dead;
   }
   private dead = false;
+
+  /** It has fallen asleep (`knock/`): it lets go of everybody, and lies there until it wakes up. In the air, or up in its web, it comes down first. */
+  knocked(): void {
+    if (this.dead || this.asleep) return;
+    this.asleep = true;
+    this.holds = this.after = this.threat = this.carries = this.served = null;
+    this.eyes = this.gone = null;
+    this.stops();
+    this.lasts = 0;
+    if (!this.aloft) this.begins('sleeps');
+  }
+
+  /** It is awake again. Whoever has done that to it it hasn't forgotten. */
+  rouses(): void {
+    if (!this.asleep) return;
+    this.asleep = false;
+    this.lasts = 0;
+    if (!this.aloft) this.begins('stands');
+  }
+
+  get isAsleep(): boolean {
+    return this.asleep;
+  }
+  private asleep = false;
+  /** It is drowsy, and does everything so many times as slowly. 1: it is wide awake. */
+  slowed = 1;
 
   /** Somebody has come near enough for the pebbles to count, or nobody is near any more (`Tread.minds`). */
   minds(all: boolean): void {
@@ -327,7 +360,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
 
   /** Nothing is on its mind that would keep it from taking something: it is after nobody and gets away from nobody, has its breath, and is in the middle of nothing. */
   get isAtEase(): boolean {
-    return !this.dead && this.isCalm && !this.spent && this.gone === null;
+    return !this.dead && !this.asleep && this.isCalm && !this.spent && this.gone === null;
   }
 
   /** s since one of these startled it last. Infinity: none of them has. */
@@ -452,7 +485,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.wants = 0;
     tread.begins(this.around);
     this.notices(dt);
-    if (this.dead && !this.aloft) this.falls(dt);
+    if ((this.dead || this.asleep) && !this.aloft) this.falls(dt);
     else {
       this.does(dt);
       // Standing, all of it comes back that can.
@@ -463,7 +496,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   }
 
   private falls(dt: number): void {
-    if (this.act !== 'dies' && this.act !== 'lies') this.begins('dies');
+    if (!this.dead) this.begins('sleeps');
+    else if (this.act !== 'dies' && this.act !== 'lies') this.begins('dies');
     else if (this.act === 'dies' && this.since >= this.lasts) this.begins('lies');
     this.tread.stands(dt);
   }
@@ -556,7 +590,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
       m.waits -= dt;
       if (m.isSmall && m.ago > this.n.parts) this.met.delete(name);
     }
-    for (const k of near) if (k.unseen === 0) this.suffers(k, dt);
+    if (!this.asleep) for (const k of near) if (k.unseen === 0) this.suffers(k, dt);
   }
 
   /** Everybody it may notice. Whom it has been told to go for is there as whoever told it sees that one. */

@@ -20,13 +20,13 @@ import { BONUS } from './trust';
 /** All the stats its species has, whether the game had any use for them in the wild or not. */
 const statsIn = (species: CreatureKey): readonly StatId[] => STAT_IDS.filter((id) => CREATURES[species].stats[id] !== undefined);
 
-/** So many points on top. `well`: the share of its meals that went well, 0..1. */
-export const bonusFor = (level: number, well: number): number => Math.floor(level * BONUS.most * Math.min(1, Math.max(0, well)) + 1e-9);
+/** So many points on top. `well`: the share of its meals that went well, or how well it went while it slept, 0..1. `most`: the world's own word on it (`tameBonus`), as a share of its level. */
+export const bonusFor = (level: number, well: number, most = BONUS.most): number => Math.floor(level * most * Math.min(1, Math.max(0, well)) + 1e-9);
 
 /** The three sets of points one has at the moment it is won over. */
-export function poolsFor(seed: number, { name, generation, species, level, wild }: Being, well: number): PointPools {
+export function poolsFor(seed: number, { name, generation, species, level, wild }: Being, well: number, most = BONUS.most): PointPools {
   const among = statsIn(species), dealt = (points: number, question: number) => deal(points, among, lotsOf(seed, name, generation, question) ?? (() => 0));
-  return { wild: countOf(wild) > 0 ? { ...wild } : dealt(level - 1, LOT.deal), bonus: dealt(bonusFor(level, well), LOT.bonus), earned: {} };
+  return { wild: countOf(wild) > 0 ? { ...wild } : dealt(level - 1, LOT.deal), bonus: dealt(bonusFor(level, well, most), LOT.bonus), earned: {} };
 }
 
 /** What it can do: all three sets of points together. */

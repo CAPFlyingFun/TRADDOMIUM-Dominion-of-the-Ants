@@ -95,6 +95,11 @@ export interface WorldSettings {
   /** Animals she has won over (`tame/`): how many of hers come along with a player at once, and how many of those fight. */
   readonly companions: number;
   readonly companionsFight: number;
+  /** Putting animals to sleep and winning them over that way (`knock/`): how strong her venom is against the table, how fast torpor fades, how fast one is won over, and the levels on top for a perfect one, % of its level in the wild. */
+  readonly knockPower: number;
+  readonly knockFade: number;
+  readonly tameSpeed: number;
+  readonly tameBonus: number;
   /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
   readonly xpOwn: number;
   readonly xpBeside: number;
@@ -227,6 +232,11 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   // Joshua and ChatGPT, 2026-12-28: "Make active combat companion limits configurable by world/server."
   spec('guard', 'companions', 'Companions that come along', 'animals', 2, 0, 6, 1, true),
   spec('guard', 'companionsFight', 'Companions that fight', 'animals', 1, 0, 6, 1, true),
+  // Joshua and ChatGPT, 2026-12-30: "Make these mechanics configurable in world/server settings".
+  spec('guard', 'knockPower', 'Knockouts: how strong venom is', '×', 1, 0.1, 10, 0.1, true),
+  spec('guard', 'knockFade', 'Knockouts: how fast torpor fades', '×', 1, 0, 5, 0.1, true),
+  spec('guard', 'tameSpeed', 'Taming asleep: how soon it eats again', '×', 1, 0.1, 20, 0.1, true),
+  spec('guard', 'tameBonus', 'Taming: bonus levels when it goes perfectly', '%', 50, 0, 200, 5, true),
   // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the others.
   spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
   spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),

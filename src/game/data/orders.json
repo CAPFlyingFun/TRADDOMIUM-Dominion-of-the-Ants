@@ -21,7 +21,7 @@
     "follow": { "name": "Follow", "says": "Come along behind me", "aims": "none", "ready": true },
     "regroup": { "name": "Regroup", "says": "Leave everything and come back to me", "aims": "none", "ready": true },
     "resume": { "name": "Resume", "says": "Do as you think best again", "aims": "none", "ready": true },
-    "knockout": { "name": "Knock out", "says": "Put it to sleep and then leave it be", "aims": "foe", "ready": false }
+    "knockout": { "name": "Knock out", "says": "Put it to sleep, then guard it", "aims": "foe", "ready": true }
   },
   "modes": {
     "passive": { "name": "Passive", "says": "They keep out of every fight" },

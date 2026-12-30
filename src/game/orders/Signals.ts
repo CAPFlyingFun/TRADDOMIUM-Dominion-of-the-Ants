@@ -51,7 +51,7 @@ export interface Burden extends Lifting {
 }
 
 /** What there is on the wheel, the call for help among it: from the top on round to the right. */
-export const RING = ['help', 'attack', 'mine', 'gather', 'move', 'carry', 'stay', 'follow', 'regroup', 'resume'] as const;
+export const RING = ['help', 'attack', 'knockout', 'mine', 'gather', 'move', 'carry', 'stay', 'follow', 'regroup', 'resume'] as const;
 export type RingId = (typeof RING)[number];
 
 const { hears: HEARS, colony: COLONY } = ORDERS;
@@ -177,10 +177,10 @@ export class Signals {
       const no = whyNot({ order, ...(aim === null ? {} : { aim: asAim(aim) }) });
       if (no !== '') return no;
       if (order === 'carry' && load !== null && load.needs > MOST_HANDS) return `Too heavy even for ${MOST_HANDS} ants`;
-      if (order === 'attack' && aim !== null && aim.foe !== '') return aim.foe;
+      if ((order === 'attack' || order === 'knockout') && aim !== null && aim.foe !== '') return aim.foe;
       if (order === 'mine' && this.noMine !== '') return this.noMine;
       // Pointed at something that can't be brought home, she has to hear so. The bare ground, or somebody, is no such thing.
-      if (order === 'gather' && this.noGather !== '') return this.noGather;
+      if (order === 'gather' && this.noGather !== '' && this.target?.stance !== 'asleep') return this.noGather;
       if (order === 'gather' && aim !== null && (aim.sort === 'food' || aim.sort === 'thing') && aim.food !== '') return aim.food;
     }
     const all = this.hearing();
@@ -211,10 +211,11 @@ export class Signals {
   private about(order: OrderId, target: Aimed | null): Pick<Command, 'aim' | 'mg' | 'food'> {
     const { load } = this;
     if (order === 'carry') return load === null ? {} : { aim: asThing(load), mg: load.mg, ...(load.food ? { food: true } : {}) };
-    if (target === null || (order !== 'attack' && order !== 'gather' && order !== 'move')) return {};
+    if (target === null || (order !== 'attack' && order !== 'knockout' && order !== 'gather' && order !== 'move')) return {};
     const { sort, name, title, at } = target;
     if (order === 'move') return { aim: { sort: 'spot', name: '', title: '', at } };
-    if (order === 'gather' && ((sort !== 'food' && sort !== 'thing') || target.food !== '')) return {};
+    // For one that sleeps they bring what it eats.
+    if (order === 'gather' && target.stance !== 'asleep' && ((sort !== 'food' && sort !== 'thing') || target.food !== '')) return {};
     return { aim: asAim({ sort, name, title, at }) };
   }
 

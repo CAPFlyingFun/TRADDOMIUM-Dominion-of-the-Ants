@@ -23,8 +23,8 @@ const PEACE = FIGHT.peace * 1000;
 
 describe('what she has equipped', () => {
   it('is everything that is hers but what she put away, so whatever she grows into is ready', () => {
-    expect(usableBy(HER, DEFAULT_SETTINGS)).toEqual(['bite', 'grip', 'call', 'sense']);
-    expect(usableBy({ ...HER, unequipped: ['grip'] }, DEFAULT_SETTINGS)).toEqual(['bite', 'call', 'sense']);
+    expect(usableBy(HER, DEFAULT_SETTINGS)).toEqual(['bite', 'grip', 'sting', 'call', 'sense']);
+    expect(usableBy({ ...HER, unequipped: ['grip'] }, DEFAULT_SETTINGS)).toEqual(['bite', 'sting', 'call', 'sense']);
     expect([withEquipped(HER, 'grip', false), withEquipped({ unequipped: ['grip'] }, 'bite', false), withEquipped({ unequipped: ['grip'] }, 'grip', true), withEquipped({ unequipped: ['grip'] }, 'grip', false)]).toEqual([['grip'], ['grip', 'bite'], undefined, ['grip']]);
   });
 
@@ -88,7 +88,7 @@ describe('the host', () => {
 
   it('gives nobody what isn’t hers, and lets nobody choose after a fight or dead', () => {
     const w = new Talk({ bornAs: 1 }), a = w.join('p-anna');
-    for (const id of ['sting', 'fireball'] as const) a.ask({ ask: 'equip', id, on: false });
+    for (const id of ['fireball', 'fireball'] as const) a.ask({ ask: 'equip', id, on: false });
     expect([away(a), a.no]).toEqual([[], ['You can’t do that', 'You can’t do that']]);
     a.ask({ ask: 'fell', prey: insectName('earthworm', 1, 2, 0) });
     a.ask({ ask: 'equip', id: 'grip', on: false });
@@ -163,8 +163,8 @@ describe('the page', () => {
     find('.panel-abilities').click();
     const page = find('.abilities');
     expect(page.hidden).toBe(false);
-    expect([...page.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Mandibles', 'Antennae', 'Communication']);
-    expect([...page.querySelectorAll<HTMLElement>('[data-ability]')].map((row) => row.dataset.ability)).toEqual(['bite', 'grip', 'sense', 'call']);
+    expect([...page.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Mandibles', 'Abdomen', 'Antennae', 'Communication']);
+    expect([...page.querySelectorAll<HTMLElement>('[data-ability]')].map((row) => row.dataset.ability)).toEqual(['bite', 'grip', 'sting', 'sense', 'call']);
     for (const id of ['bite', 'grip', 'call', 'sense'] as const) expect(find(`[data-ability="${id}"]`).textContent).toContain(ABILITIES[id].says);
     expect(page.querySelector('.set-note')).toBeNull();
     toggle('grip').click();
@@ -184,10 +184,10 @@ describe('the page', () => {
     open.push(page);
     page.show(true);
     const off = (): boolean[] => [...page.element.querySelectorAll<HTMLButtonElement>('[role="switch"]')].map((b) => b.disabled);
-    expect([page.element.querySelector('.set-note')?.textContent, off()]).toEqual(['You need them all in here', [true, true, true, false]]);
+    expect([page.element.querySelector('.set-note')?.textContent, off()]).toEqual(['You need them all in here', [true, true, true, true, false]]);
     now.why = ['Go home', 'Go home'];
     page.pass();
-    expect([page.element.querySelector('.set-note')?.textContent, off()]).toEqual(['Go home', [true, true, true, true]]);
+    expect([page.element.querySelector('.set-note')?.textContent, off()]).toEqual(['Go home', [true, true, true, true, true]]);
     expect(lockedWords(HER, 'bite', DEFAULT_SETTINGS)).toBe('');
     expect([lockedWords({ ...HER, growth: 0 }, 'fireball', DEFAULT_SETTINGS), lockedWords(HER, 'fireball', DEFAULT_SETTINGS)]).toEqual(['From Juvenile on', 'You haven’t learned this yet']);
   });

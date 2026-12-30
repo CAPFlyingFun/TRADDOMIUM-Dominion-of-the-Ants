@@ -101,6 +101,8 @@ export interface Around {
   /** Down a worm's tunnel to a place in it, and out again from where she is. None: that isn't in one. */
   wayDown(to: Vec3): readonly Vec3[];
   wayOut(w: Walker): readonly Vec3[];
+  /** Whom she brings her meat to instead of into the store: an animal that sleeps (`knock/`), by name, and a place right before it. Null: nobody. */
+  feeds(w: Walker): { readonly name: string; readonly at: Place } | null;
   /** What lies dead near enough to the nest, or null. */
   readonly remains: Remains | null;
   /** The name of what she has in her jaws, as the host says it. */
@@ -176,12 +178,12 @@ function aside({ up, forward }: AntBody, turn: number): Vec3 {
 /** Home with what she has in her jaws, into the store. True: it is there. */
 function* bringsHome(w: Walker, c: Around, pace = strolls(w)): Work<boolean> {
   w.doing = 'hauls';
-  const to = floorOf(c, roomPlace(c.nest.plan, 'food', c.site.seed, w.n, w.chosen));
-  if (!(yield* w.goes(to, 1.4, pace))) return false;
+  const eats = c.feeds(w), to = eats?.at ?? floorOf(c, roomPlace(c.nest.plan, 'food', c.site.seed, w.n, w.chosen));
+  if (!(yield* w.goes(to, eats === null ? 1.4 : 2.6, pace))) return false;
   w.doing = 'stores';
   yield* w.stays(0.4);
   const thing = c.letGo(w);
-  if (thing !== null) c.ask(w, { ask: 'deliver', thing, to: c.site.name });
+  if (thing !== null) c.ask(w, { ask: 'deliver', thing, to: eats?.name ?? c.site.name });
   yield* w.stays(1);
   return thing !== null;
 }

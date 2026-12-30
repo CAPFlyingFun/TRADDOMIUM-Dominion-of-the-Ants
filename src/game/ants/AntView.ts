@@ -83,6 +83,8 @@ const NEAR_BY = 2.4;
 const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease: 0.05 });
 
 /** Her feelers down on the ground (`senses/`): how far they sweep to either side besides what they always do, rad, how often a second each of them, for no two go alike, and how quickly she puts them down, s. */
+/** How far her abdomen goes down and forward under her for a sting, rad. */
+const STINGS = 1.15;
 const SWEEPS = Object.freeze({ wide: 0.42, rates: [1.35, 1.05] as const, ease: 0.22 });
 
 /** What her jaws are busy with. */
@@ -216,6 +218,8 @@ export class AntView implements Living<AntLookId> {
   /** Set before `update`: she has her feelers down on the ground, and her head so far down over it, rad. 0: she hasn't. */
   feels = 0;
   private feeling = 0;
+  /** Set before `update`: how far her abdomen is bent under her for a sting, 0..1. */
+  stings = 0;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
@@ -410,6 +414,7 @@ export class AntView implements Living<AntLookId> {
     poseHead(rig.head, m, this.phase);
     poseGaster(rig.gaster, m, unit, this.phase);
     if (rig.gaster !== null && this.levelled > 1e-3) rig.gaster.bone.quaternion.premultiply(turn.setFromAxisAngle(spot.copy(rig.gaster.spec.x), this.levelled));
+    if (rig.gaster !== null && this.stings > 1e-3) rig.gaster.bone.quaternion.premultiply(turn.setFromAxisAngle(spot.copy(rig.gaster.spec.x), STINGS * this.stings));
     if (rig.wings.length > 0) {
       poseWings(rig.wings, m, this.phase, WINGBEAT);
       this.blur?.set(this.fades ? 0 : m.air);

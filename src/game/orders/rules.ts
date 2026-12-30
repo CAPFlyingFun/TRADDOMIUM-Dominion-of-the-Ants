@@ -64,6 +64,8 @@ export function whyNotShe({ order }: Pick<Command, 'order'>, { kind, told, group
   if (group === 'colony' && told !== null && told.by !== by) return 'She is with somebody else';
   // What she helps to carry already she brings home as well as anybody.
   if (order === 'gather' && kind !== 'worker' && !(carries === true && told?.task?.food === true)) return 'Only workers carry things home';
+  // Whatever of hers bites bites to kill.
+  if (order === 'knockout' && kind === null) return 'It would only kill it';
   if (order === 'carry' && kind === null) return cant?.({ order }) || 'It can’t carry anything';
   if (group === 'colony' && told === null && (order === 'resume' || order === undefined)) return 'She goes about her own day';
   return cant?.({ order }) ?? '';
@@ -82,6 +84,7 @@ export function toldNow({ order, mode, aim, food, far }: Command, { group, told,
     case 'move': return { ...base, duty: 'stay', ...(aim === undefined ? { at } : { at: aim.at }) };
     case 'attack': return { ...base, task: { order, ...(aim === undefined ? {} : { aim }) } };
     case 'mine': return { ...base, task: { order } };
+    case 'knockout': return { ...base, task: { order, ...(aim === undefined ? {} : { aim }) } };
     case 'gather': return { ...base, task: { order, ...(aim === undefined || aim.sort === 'spot' ? {} : { aim }) } };
     case 'carry': return { ...base, task: { order, ...(aim === undefined ? {} : { aim }), ...(food === true ? { food } : {}) } };
     // Whoever stayed somewhere comes along again after this.
@@ -92,17 +95,17 @@ export function toldNow({ order, mode, aim, food, far }: Command, { group, told,
   }
 }
 
-/** The task of this number is done: she goes back to her duty. `strays`: she was left too far behind where she was to stay. Null: there is nothing left of it. */
-export function doneWith(told: Told | null, no: number, group: Ally['group'], strays = false): Told | null {
+/** The task of this number is done: she goes back to her duty. `strays`: she was left too far behind where she was to stay. Whoever has put an animal to sleep stands guard there: `place`, where it lies by now. Null: there is nothing left of it. */
+export function doneWith(told: Told | null, no: number, group: Ally['group'], strays = false, place: Vec3 | null = null): Told | null {
   if (told === null || told.no !== no) return told;
-  const { task: _, at, ...rest } = told, duty = strays ? 'free' : rest.duty;
+  const { task, at: was, ...rest } = told, guards = task?.order === 'knockout' && !strays && task.aim !== undefined, duty = strays ? 'free' : guards ? 'stay' : rest.duty, at = guards ? place ?? task.aim?.at : was;
   if (group === 'colony' && duty === 'free') return null;
   return { ...rest, duty, ...(duty === 'stay' && at !== undefined ? { at } : {}) };
 }
 
 const DOING: Readonly<Record<OrderId, readonly [string, string]>> = {
   attack: ['is attacking', 'attacking'], mine: ['goes for your target', 'going for your target'], gather: ['is gathering', 'gathering'], carry: ['comes to help carry', 'coming to help carry'], move: ['is on her way there', 'on their way there'], stay: ['stays here', 'staying here'],
-  follow: ['follows you', 'following you'], regroup: ['comes back to you', 'coming back to you'], resume: ['does as she thinks best', 'doing as they think best'], knockout: ['is knocking it out', 'knocking it out'],
+  follow: ['follows you', 'following you'], regroup: ['comes back to you', 'coming back to you'], resume: ['does as she thinks best', 'doing as they think best'], knockout: ['is knocking out', 'knocking out'],
 };
 const DISTANCE: Readonly<Record<FarId, string>> = { close: 'close behind you', normal: 'a little way behind you', far: 'farther behind you' };
 const some = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -115,7 +118,7 @@ export function wordsOf({ order, mode, far, guardians, colony, creatures, one, t
   if (mode !== undefined) return `${who}: ${ORDERS.modes[mode].name}. ${ORDERS.modes[mode].says}`;
   if (far !== undefined) return `${who}: ${DISTANCE[far]}`;
   // How strong it is (`Earthworm · level 12`) she has just read in the wheel. Here it would only take a second line.
-  const does = DOING[order as OrderId][all === 1 ? 0 : 1], about = title !== '' && (order === 'attack' || order === 'gather' || order === 'carry' || order === 'knockout') ? ` ${order === 'carry' ? `the ${title.split(' · ')[0].toLowerCase()}` : title.split(' · ')[0]}` : '';
+  const does = DOING[order as OrderId][all === 1 ? 0 : 1], about = title !== '' && (order === 'attack' || order === 'gather' || order === 'carry' || order === 'knockout') ? ` ${order === 'carry' || order === 'knockout' ? `the ${title.split(' · ')[0].toLowerCase()}` : title.split(' · ')[0]}` : '';
   return `${who} ${all === 1 && creatures === 1 ? does.replace(' her ', ' its ').replace(' she ', ' it ') : does}${about}`;
 }
 

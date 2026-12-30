@@ -146,7 +146,7 @@ export class Tamer {
     }
     if (well) this.takes(her, gives);
     const now = book.fed(who, generation, player, worth, well, worldMs);
-    if (well && now.trust >= needOf(it.species, it.level)) this.wins(her, it, now, worldMs);
+    if (well && now.trust >= needOf(it.species, it.level)) this.wins(her, it, wellOf(now), worldMs);
     else this.tellTrust(now);
     return true;
   }
@@ -163,9 +163,15 @@ export class Tamer {
     else if (gives !== STROKE) this.options.eaten(her, gives);
   }
 
-  /** It is hers. */
-  private wins(her: Owner, it: Being, trusting: Trusting, worldMs: number): void {
-    const { wild, leaves, won, settings } = this.options, { player, life: { home } } = her, points = poolsFor(wild.seed, it, wellOf(trusting)), hers = this.of(player), comes = canFollow(it.species) && along(hers).length < settings().companions;
+  /** Has she room for another? Why not, in words, or ''. */
+  noRoom(player: string): string {
+    const most = this.options.most();
+    return hasRoom(this.all, player, most) ? '' : `You have as many animals as you can look after: ${most}`;
+  }
+
+  /** It is hers. `well`: how well that went, 0..1. By meals (`feeds`), or while it slept (`knock/Knocks.ts`). */
+  wins(her: Owner, it: Being, well: number, worldMs: number): void {
+    const { wild, leaves, won, settings } = this.options, { player, life: { home } } = her, points = poolsFor(wild.seed, it, well, settings().tameBonus / 100), hers = this.of(player), comes = canFollow(it.species) && along(hers).length < settings().companions;
     const one: Recruited = {
       id: ownName((this.made += 1)), owner: player, species: it.species, name: nameFor(wild.seed, it, new Set(hers.map(({ name }) => name))), home, steered: 'itself', since: Math.round(worldMs),
       born: { seat: it.name, generation: it.generation }, size: Math.round(it.size * 1e4) / 1e4, points, told: { no: 0, by: her.id, mode: FIRST_MODE, duty: comes ? 'follow' : 'stay', far: 'normal' },

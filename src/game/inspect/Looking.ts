@@ -5,7 +5,7 @@
  * Pure.
  */
 import type { Target } from '../aim/contract';
-import { LOOK_CLOSE, type Card, type Whom } from './contract';
+import { LOOK_CLOSE, type Card, type CardDoes, type Whom } from './contract';
 
 /** Somebody alive can be looked at closely, and the web of a spider, and nothing else. */
 export const isSomebody = (on: Pick<Target, 'sort'> | null): on is Whom => on !== null && (on.sort === 'insect' || on.sort === 'ant' || on.sort === 'player' || on.sort === 'web');
@@ -25,19 +25,44 @@ export class Looking {
   /** Track was pressed on the card: written by the thumbs, and read and taken back by the world, which says whether that one is marked (`map/waypoints.ts`). */
   marks = false;
   marked = false;
+  /** One of the buttons on the card was pressed: written by the thumbs, read and taken back by the world. */
+  does: CardDoes | null = null;
+  /** It has opened by itself, and closes by itself: she takes that one in with her feelers, or it sleeps before her. And the one whose card she has put away, for as long as there is a reason to show it. */
+  auto = false;
+  private away = '';
   /** The pin beside the words under the crosshair was pressed, on this. The same as Track on the card, for anything that is lit. And whether what the crosshair is on is tracked. */
   pins: Target | null = null;
   tracked = false;
 
   /** The words were tapped, or the key was pressed, with the crosshair on this. On the one whose card is open already, or on nobody, it closes the card. */
   press(on: Target | null): void {
-    if (!this.isOn || !isSomebody(on) || (this.whom?.name === on.name && this.whom.sort === on.sort)) return this.close();
+    if (!this.isOn || !isSomebody(on) || (this.whom?.name === on.name && this.whom.sort === on.sort)) return this.dismiss();
     this.close();
     // `Earthworm · level 12` is how it is called where there is no more to be read of it.
     this.whom = { sort: on.sort, name: on.name, title: on.title };
   }
 
+  /** She has put the card away herself. */
+  dismiss(): void {
+    this.away = this.whom?.name ?? '';
+    this.close();
+  }
+
+  /** There is a reason to show this one's card, or (null) none any more. One she has opened herself stays. */
+  offers(whom: Whom | null): void {
+    if (whom === null) {
+      this.away = '';
+      if (this.auto) this.close();
+      return;
+    }
+    if (!this.isOn || whom.name === this.away || this.whom?.name === whom.name || (this.whom !== null && !this.auto)) return;
+    this.close();
+    this.whom = whom;
+    this.auto = true;
+  }
+
   close(): void {
+    this.auto = false;
     if (this.whom === null) return;
     this.whom = this.card = null;
     this.known = false;

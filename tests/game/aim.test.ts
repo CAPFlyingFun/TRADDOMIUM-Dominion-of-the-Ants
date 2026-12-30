@@ -33,6 +33,7 @@ import { DEFAULT_SETTINGS, SettingsBox } from '../../src/game/settings';
 import { insectName } from '../../src/game/life/names';
 import { set, v3, type Vec3 } from '../../src/game/vec';
 import { calledOf } from '../../src/game/wild/numbers';
+import { Drowsy } from '../../src/game/knock/Drowsy';
 import { Wilds } from '../../src/game/wild/Wilds';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
@@ -260,7 +261,7 @@ describe('what the world writes down for everybody', () => {
   const nothing = { lying: new Map<string, { load: Load; at: Place }>(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
   const link = {
     me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(),
-    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(), hers: { now: [], of: () => null },
+    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(), drowsy: new Drowsy(new Wilds()), hers: { now: [], of: () => null },
   };
   /** The crosshair is so far down the screen: the camera looks past her, so that it is on the ground at `z`. */
   const frame = (z: number, more: Partial<PointerFrame> = {}): PointerFrame => {

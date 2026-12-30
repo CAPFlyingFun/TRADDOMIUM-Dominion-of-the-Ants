@@ -14,6 +14,7 @@ import { wildLevelOf } from '../life/recruited';
 import { toldWords } from '../orders/rules';
 import { canFight } from '../tame/own';
 import { likedBy, tamingOf } from '../tame/trust';
+import { sensed, sleeping } from '../knock/cards';
 import { habitsFor } from '../wildlife/habits';
 import { CREATURES, isCreature, WAYS, type CreatureKey } from '../wild/species';
 import { PLANS } from '../webs/contract';
@@ -72,12 +73,17 @@ function wonWords(species: CreatureKey, trust: number): string {
   const { way } = tamingOf(species), begins = trust > 0 ? `Trusts you ${Math.min(99, Math.floor(trust * 100 + 1e-9))}%.` : 'Can be won over:';
   if (way === 'strokes') return `${begins} ${trust > 0 ? 'Stroke' : 'stroke'} it with your feelers`;
   if (way === 'feeds') return `${begins} ${trust > 0 ? 'Likes' : 'likes'} ${likedBy(species)}`;
-  return way === 'knockout' ? 'Can be won over later' : '';
+  return way === 'knockout' ? 'Can be tamed: knock it out with stings, then feed it' : '';
 }
 
-function wildCard({ who, health, doing = '', trust = 0 }: WildFacts, known: boolean): Card {
+function wildCard({ who, health, doing = '', trust = 0, knock }: WildFacts, known: boolean): Card {
   const { species, level, wild, size } = who, { name, latin, ways, says, ready, xp } = CREATURES[species], lengths = lengthsOf(species), mm = size * lengths.mean;
   const about = { ...NOTHING, name, beside: latin ?? (isCreatureId(species) ? CREATURE_SPECIES[species].scientificName : ''), latin: true, level: `Level ${level}` };
+  if (knock?.now?.asleep === true) return { ...about, latin: false, beside: '', ...sleeping(who, health, knock.now, knock) };
+  if (knock !== undefined) {
+    const part = sensed(who, health, knock, capital(doing));
+    return { ...about, latin: false, beside: '', ...part, rows: [...part.rows, ...row('size', `${mmWords(mm)} long, weight ${CREATURES[species].weight} in a fight`)] };
+  }
   if (!known) return { ...about, rows: row('size', `${capital(aboutMm(mm))} long`) };
   return {
     ...about, health, says,

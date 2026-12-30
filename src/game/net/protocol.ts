@@ -6,7 +6,7 @@
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
  *                  walks · for · call · answer · order · done · say                                 + mates, guards
- *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · web · no · sorry
+ *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · drowsy · web · no · sorry
  *                  mates · called · answer · obeyed · guards · said · unsaid                  + view, correction, clock, mates seen, guards seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
@@ -51,6 +51,7 @@ import { HIGHEST_LEVEL, readLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { readAllTrusting } from '../tame/book';
+import { readDrowsing, type Drowsing } from '../knock/state';
 import { isOwnName, type Trusting } from '../tame/contract';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
@@ -63,7 +64,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 21;
+export const PROTOCOL = 22;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -213,6 +214,8 @@ export type HostMessage =
   | { readonly kind: 'source'; readonly source: SourceState }
   /** What has happened to wild animals (`wild/`): all of it, in parts, after a welcome, and then whatever changes. Whoever isn't named is as in the beginning. */
   | { readonly kind: 'wild'; readonly seats: readonly Seat[] }
+  /** Those that are drowsy or asleep (`knock/`), all of them after a welcome, and then whatever has changed; and those that are wide awake again. Everything in between each phone works out by itself. */
+  | { readonly kind: 'drowsy'; readonly drowsy: readonly Drowsing[]; readonly gone?: readonly string[] }
   /** To one player alone (`tame/`): how far she is with some of the wild ones, all of them after a welcome; one without a single meal trusts her no more, or is hers. And how it is with some of the animals that are hers, and those that no longer are. */
   | { readonly kind: 'trusts'; readonly trusts: readonly Trusting[] }
   | { readonly kind: 'hers'; readonly hers: readonly Recruited[]; readonly gone?: readonly string[] }
@@ -415,6 +418,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     }
     case 'wild':
       return Array.isArray(raw.seats) ? { kind: 'wild', seats: raw.seats.slice(0, SEATS_AT_ONCE).map(readSeat).filter((s) => s !== null) } : null;
+    case 'drowsy':
+      return Array.isArray(raw.drowsy) ? { kind: 'drowsy', drowsy: raw.drowsy.slice(0, 40).flatMap((one) => readDrowsing(one) ?? []), ...(Array.isArray(raw.gone) ? { gone: raw.gone.filter((n): n is string => sortOf(n) === 'insect') } : {}) } : null;
     case 'trusts':
       return Array.isArray(raw.trusts) ? { kind: 'trusts', trusts: readAllTrusting(raw.trusts) } : null;
     case 'hers':

@@ -7,6 +7,7 @@
  * `update` is called every frame and compares before it writes. What moves (the
  * compass, the bars) moves by `transform`, which costs no layout.
  */
+import type { FoeNow } from '../fight/Fight';
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { mostFor } from '../carry/weight';
@@ -106,7 +107,7 @@ export interface HudFrame {
   /** How it is with her in the tutorial anthill, or null: she is out in the world. The same object until something in it changes. */
   readonly school?: SchoolNow | null;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
-  readonly foe?: { readonly name: string; readonly health: number; readonly most: number } | null;
+  readonly foe?: FoeNow | null;
   /** What there is to call her nestmates about, or '', and what has come of a call. Left out: there is nobody to call. */
   readonly call?: { readonly about: string; readonly now: CallNow } | null;
   /** What each of her guardians is at, a line for each, when she wants to be told (Settings → DEV). */
@@ -343,7 +344,7 @@ export class Hud {
     element.innerHTML = `
       <div class="hud-top">
         <div class="hud-compass"><div class="hud-dial" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-aim"></div><div class="hud-marks" aria-hidden="true"></div></div>
-        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><em hidden></em><button type="button" class="foe-call">Call for help</button></div>
+        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><div class="foe-knock" hidden><small></small><p><span>Health</span><i><u class="is-health"></u></i><b></b></p><p><span>Torpor</span><i><u class="is-torpor"></u></i><b></b></p><strong></strong></div><em hidden></em><button type="button" class="foe-call">Call for help</button></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -700,7 +701,7 @@ export class Hud {
     this.callShown = shown;
     this.calls = { can: could, called: words !== '' };
     // What it can still take shows in how it moves. Only who has asked for it sees it in numbers (`mine.ts`).
-    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement, sees = foe !== null && health, there = foe !== null && (sees || foe.health > 0);
+    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement, torpor = foe?.torpor, sees = foe !== null && health && torpor === undefined, there = foe !== null && (sees || foe.health > 0);
     element.hidden = !there && !can && words === '';
     if (element.hidden) return;
     part('span').textContent = foe?.name ?? (about === '' ? 'Nestmates' : about);
@@ -709,8 +710,21 @@ export class Hud {
       part('b').textContent = `${foe.health} / ${foe.most}`;
       part('u').style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
     }
-    part('em').textContent = words;
-    part('em').hidden = words === '';
+    const knock = element.querySelector('.foe-knock') as HTMLElement;
+    knock.hidden = foe === null || torpor === undefined;
+    if (foe !== null && torpor !== undefined) {
+      const [wounds, sleep] = [...knock.querySelectorAll('p')], bar = (line: Element, has: number, most: number): void => {
+        (line.querySelector('u') as HTMLElement).style.transform = `scaleX(${Math.min(1, has / Math.max(1, most)).toFixed(3)})`;
+        (line.querySelector('b') as HTMLElement).textContent = `${has.toLocaleString('en-US')} / ${most.toLocaleString('en-US')}`;
+      };
+      bar(wounds, foe.health, foe.most);
+      bar(sleep, torpor.has, torpor.most);
+      (knock.querySelector('small') as HTMLElement).textContent = torpor.tames ? 'Wild · Knockout tame' : 'Wild · Can’t be tamed asleep';
+      (knock.querySelector('strong') as HTMLElement).textContent = torpor.stings <= 0 ? 'Falling asleep' : `About ${torpor.stings} more ${torpor.stings === 1 ? 'sting' : 'stings'} to knock it out`;
+    }
+    const line = element.querySelector(':scope > em') as HTMLElement;
+    line.textContent = words;
+    line.hidden = words === '';
     part('button').hidden = !can;
   }
 

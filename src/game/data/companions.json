@@ -19,6 +19,13 @@
     "says": "cm/s for one of the mean size, the least and the most, and by the root of its size for any other. Faster than that its legs can't keep up, and somebody may be looking",
     "jumping-spider": [[3, 13], "She keeps up with a player who marches, and not with one who runs"],
     "stag-beetle": [[2, 8], "It is no runner. When a player marches it falls behind, and comes after"],
+    "wolf-spider": [[4, 17], "As fast as she runs after somebody: she keeps up with all but a player in a rush"],
+    "cane-spider": [[4, 20], "The fastest of them"],
+    "ant-mimic": [[3, 13], "She trots along like an ant"],
+    "grass-spider": [[3, 16], "Off her sheet she is still quick"],
+    "black-widow": [[2, 6.5], "Slow on the ground. She falls behind a player who marches, and comes after"],
+    "orb-weaver": [[2, 6.5], "And so is she"],
+    "cellar-spider": [[2, 5], "The slowest, on legs that are made for hanging"],
     "catches": [0.9, "a second. So much of what it is off its place it makes good"],
     "unseen": [40, "cm/s. So fast it hurries after her when it is far behind and nobody can see it"]
   },

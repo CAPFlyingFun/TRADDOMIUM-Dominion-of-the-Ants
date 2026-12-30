@@ -156,7 +156,8 @@ export class Feeding {
     return this.tending.brings(this.options.link.life, this.inJaws);
   }
 
-  private get inJaws(): InJaws | null {
+  /** Food for somebody that is in her jaws, or null. */
+  get inJaws(): InJaws | null {
     const { loads, link } = this.options, { held } = loads;
     if (held === null) return null;
     const piece = link.things.get(held.name)?.piece;

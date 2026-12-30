@@ -4,20 +4,24 @@
  *
  * ALL OF IT BUT TRACK IS ONE BUTTON of the thumbs' own (`Controls.ts` hears it): a tap puts it away, and a finger that slides on it turns the view or has the stick, as if it weren't there.
  */
-import type { Card, RowIcon } from '../inspect/contract';
+import type { Card, CardAct, CardBar, RowIcon } from '../inspect/contract';
 import type { Looking } from '../inspect/Looking';
 import { cardSpot, isClear, type CardRoom } from './cardSpot';
 import { ICONS } from './icons';
 
 /** What the words under the crosshair are pressed as, and the card. */
 export const LOOK = 'look-closer', CARD = 'look-card', TRACK = 'look-track', PIN = 'look-pin';
+/** What one of the buttons on it is pressed as, before its own name (`CardDoes`). */
+export const ACT = 'look-do-';
 
-const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal };
+const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal, sleeps: ICONS.sleeps, food: ICONS.food };
+const BARS: Readonly<Record<CardBar['id'], readonly [icon: string, name: string]>> = { torpor: [ICONS.sleeps, 'Torpor'], taming: [ICONS.bond, 'Taming'], quality: [ICONS.points, 'Effectiveness'], health: [ICONS.heart, 'Health'], stamina: [ICONS.stamina, 'Stamina'], food: [ICONS.food, 'Food'] };
 /** A place is looked for for a card at least so high, points, and so much less of one without the line about its kind: it grows when she gets to know more, and is to stay where it is then. */
 const TALL = 146, KIND = 36;
 /** So many frames from one look whether anything has come up where it stands to the next. */
 const LOOKS = 24;
 
+const NONE: readonly never[] = [];
 const CLOSER = 'Get closer to learn more', FEELS = 'Your feelers are on it';
 
 const make = (tag: string, name: string): HTMLElement => {
@@ -37,6 +41,10 @@ export class CreatureCard {
   private readonly health = make('span', 'creature-health');
   private readonly bar = make('u', '');
   private readonly points = make('span', '');
+  private readonly bars = make('div', 'creature-bars');
+  private readonly acts = make('div', 'creature-acts');
+  private barred = '';
+  private acting = '';
   private readonly rows = make('div', 'creature-rows');
   private readonly says = make('p', 'creature-says');
   /** What there is still to learn, and how, or why there is nothing to be seen of it. */
@@ -73,7 +81,7 @@ export class CreatureCard {
     this.lastLine.hidden = true;
     line.append(this.feels);
     this.lastLine.append(this.lastWords, line);
-    element.append(head, under, this.rows, this.lastLine, this.says);
+    element.append(head, under, this.bars, this.rows, this.lastLine, this.says, this.acts);
   }
 
   /** The screen is another one, or pieces of it stand elsewhere. */
@@ -112,7 +120,7 @@ export class CreatureCard {
   }
 
   /** What has changed on it. True: there is another number of lines than before. */
-  private write({ name, beside, latin, level, what, health, rows, says }: Card): boolean {
+  private write({ name, beside, latin, level, what, health, rows, says, bars = NONE, acts = NONE }: Card): boolean {
     const was = this.card, say = (e: HTMLElement, words: string): void => {
       if (e.textContent !== words) e.textContent = words;
       if (e.hidden !== (words === '')) e.hidden = words === '';
@@ -130,7 +138,13 @@ export class CreatureCard {
       const most = Math.round(health.most);
       say(this.points, `${Math.min(most, Math.ceil(health.left))} / ${most}`);
     }
-    if (was !== null && was.rows.length === rows.length && was.rows.every((r, i) => r.icon === rows[i].icon && r.words === rows[i].words)) return (was.health === null) !== (health === null) || was.says !== says;
+    const other = this.draws(bars, acts);
+    if (was !== null && was.rows.length === rows.length && was.rows.every((r, i) => r.icon === rows[i].icon && r.words === rows[i].words)) return other || (was.health === null) !== (health === null) || was.says !== says;
+    // Of a line that is there already only the words are others: it keeps its place.
+    if (was !== null && was.rows.length === rows.length && was.rows.every((r, i) => r.icon === rows[i].icon && Math.abs(r.words.length - rows[i].words.length) < 3)) {
+      rows.forEach(({ words }, i) => say(this.rows.children[i].querySelector('span') as HTMLElement, words));
+      return other;
+    }
     this.rows.replaceChildren(...rows.map(({ icon, words }) => {
       const p = make('p', ''), span = make('span', '');
       p.innerHTML = PICTURES[icon];
@@ -139,6 +153,38 @@ export class CreatureCard {
       return p;
     }));
     return true;
+  }
+
+  /** Its bars, and what she can do about it. True: there are others than before. */
+  private draws(bars: readonly CardBar[], acts: readonly CardAct[]): boolean {
+    const barred = bars.map(({ id }) => id).join(' '), acting = acts.map(({ id }) => id).join(' '), isOther = barred !== this.barred || acting !== this.acting;
+    this.element.classList.toggle('has-bars', bars.length > 0);
+    if (isOther) {
+      this.barred = barred;
+      this.acting = acting;
+      this.bars.replaceChildren(...bars.map(({ id }) => {
+        const p = make('p', `is-${id}`), [icon, name] = BARS[id];
+        p.innerHTML = `${icon}<span>${name}</span><i><u></u></i><b></b>`;
+        return p;
+      }));
+      this.acts.replaceChildren(...acts.map(({ id }) => {
+        const b = make('span', `is-${id}`);
+        b.dataset.button = ACT + id;
+        b.setAttribute('role', 'button');
+        return b;
+      }));
+    }
+    bars.forEach(({ share, words }, i) => {
+      const line = this.bars.children[i], has = line.querySelector('b') as HTMLElement, to = `scaleX(${Math.min(1, Math.max(0, share)).toFixed(3)})`, bar = line.querySelector('u') as HTMLElement;
+      if (has.textContent !== words) has.textContent = words;
+      if (bar.style.transform !== to) bar.style.transform = to;
+    });
+    acts.forEach(({ words, dim }, i) => {
+      const b = this.acts.children[i] as HTMLElement;
+      if (b.textContent !== words) b.textContent = words;
+      b.classList.toggle('is-dim', dim);
+    });
+    return isOther;
   }
 
   private place(room: CardRoom): void {

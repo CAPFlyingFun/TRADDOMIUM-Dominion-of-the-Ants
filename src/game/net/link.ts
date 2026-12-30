@@ -21,6 +21,7 @@ import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import type { SettingsBox, WorldSettings } from '../settings';
+import type { Drowsy } from '../knock/Drowsy';
 import type { Hers } from '../tame/Hers';
 import type { WebBook } from '../webs/state';
 import type { Wilds } from '../wild/Wilds';
@@ -125,6 +126,8 @@ export interface WorldLink {
   readonly wild: Wilds;
   /** The wild ones that begin to trust me, and all that are mine (`tame/`). */
   readonly hers: Hers;
+  /** Those that are drowsy or asleep, as the host has told of them (`knock/`). */
+  readonly drowsy: Drowsy;
   /** Which spiders' webs aren't whole, as the host has told of it (`webs/state.ts`). */
   readonly webs: WebBook;
   /** The dead animals that lay there when we came in, and the tunnel a worm had dug, or null: there was none of it. */

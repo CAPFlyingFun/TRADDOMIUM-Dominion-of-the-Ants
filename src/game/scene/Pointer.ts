@@ -295,6 +295,12 @@ export class Pointer {
     for (const list of [forage.offers(), dead()]) for (const offer of list) if (Math.hypot(offer.at.x - her.at.wx, offer.at.z - her.at.wz) <= REACH.food) yield this.foodOf(offer);
   }
 
+  /** Is it asleep (`knock/`)? */
+  private sleeps(name: string): boolean {
+    const { link } = this.options;
+    return link.drowsy.depth(name, link.worldMs(), link.settings.now) === 2;
+  }
+
   /** Everybody alive round her who can be seen: of a worm that is out of the ground many places, all by its one name. For whoever else asks who there is (`Inspector.ts`, `Sensing.ts`). */
   *alive(): Generator<Target> {
     const { link, insects, beasts, guards, colony, companions } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '', held = companions?.carries ?? null;
@@ -312,14 +318,14 @@ export class Pointer {
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
       // How strong it is she reads here of every one of them. What can be done about it is another thing (`foe`): an aphid has a level too, and can't be hunted yet. None of these hurts anybody: what she fights is the only one that is against her.
       const who = link.wild.who(name, settings);
-      const about = { sort: 'insect' as const, name, title: who === null ? title : calledOf(who), foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
+      const about = { sort: 'insect' as const, name, title: who === null ? title : calledOf(who), foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: this.sleeps(name) ? 'asleep' as const : name === foe ? 'foe' as const : 'neutral' as const };
       if (c.species !== 'earthworm') {
         const long = c.lengthMm / 10;
         yield { ...about, at: v3(c.at.wx, c.height + long * 0.2, c.at.wz), round: long * 0.5, foot: v3(c.at.wx, c.height, c.at.wz) };
         continue;
       }
       const worm = insects?.worms.jointsOf(c.id) ?? null;
-      if (worm === null || worm.shown < 0.5 || insects?.worms.led.get(c.id)?.limp === true) continue;
+      if (worm === null || worm.shown < 0.5 || (insects?.worms.led.get(c.id)?.limp === true && !this.sleeps(name))) continue;
       for (let i = 1; i < worm.x.length - 1; i += 2) yield { ...about, at: v3(worm.x[i], worm.y[i], worm.z[i]), round: worm.r[i], foot: v3(worm.x[i], worm.y[i] - worm.r[i], worm.z[i]) };
     }
     // These do, whether she has done anything to them or not. As big as the body is, without the legs.
@@ -327,7 +333,7 @@ export class Pointer {
       if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
       const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), { middle, round } = TRUNKS[species], high = middle * size;
       if (sortOf(name) === 'own') yield own(name, v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round * size, v3(at.wx, height, at.wz), up);
-      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foot: v3(at.wx, height, at.wz), up, legs: round * size * LEGS, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
+      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foot: v3(at.wx, height, at.wz), up, legs: round * size * LEGS, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: this.sleeps(name) ? 'asleep' : 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);

@@ -431,7 +431,7 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **The host checks it by the same names** (`Referee.ts`): how fast she bites, that Grip was held long enough, that the place is there, in reach and nobody else's, and it reckons her stamina itself while she holds on. Her phone shows everything at once and takes back what the host says can't have been (`cant`). Nestmates and guardians go by their own rules through the same `Fight.hang`; of them the host only keeps where they hold on. How much an animal can still take isn't shown unless she wants it (Settings → Controls), for it shows in how it moves.
 
-**Only prepared**, with no use in the game: whether a fight is to kill or to knock out, what a species says of torpor and taming (`fight/torpor.ts`), and a world without anything no real ant can do (`fantasyAbilities`).
+**Only prepared**, with no use in the game: a world without anything no real ant can do (`fantasyAbilities`).
 
 **Any animal will do for that** (`fight/quarry.ts`): it has places by number and says how each lies just now. Holds are kept by name, no two nearer than four places, so any number of ants can be at one.
 
@@ -594,6 +594,14 @@ How a body hangs, turns and rows with its legs is `webs/Dangling.ts`, and only h
 ## Winning animals over
 **In peace, by meals** (`tame/`, all of it pure; numbers in `data/tame.json`, each with a line beside it; step 8 of the approved direction). Four can be won so far: an aphid is stroked with her feelers, as real ants do, and a housefly, a stag beetle and a jumping spider are fed. The other spiders are for knockouts, which come later, and an earthworm nobody ever wins (`kinds`). What each likes, and how gladly, is its own prey table (`eats` in `data/habits.json`) and nowhere else.
 
+**In their sleep** (`knock/`, pure; numbers in `data/torpor.json`, and per species in `fight/torpor.ts` and `data/tame.json`; step 9). Four things are kept apart: health (none left is death), torpor (all of it and it sleeps, none left and it wakes), taming (only what it eats while it sleeps counts) and effectiveness (what that is worth in levels, `tameBonus`). `state.ts` has what is written down of one and how it goes by the time, so host and phones work out the same without a word between them; `Drowsy.ts` is that book, `Knocks.ts` the host's part, `cards.ts` what is to be read.
+- **Asleep:** the Sting ability puts torpor on over six seconds and hurts little. Helpers who were told to knock out, or whose leader stings, bite weakly and lame it as well. The moment it sleeps none of them touches it, and those who were told so stand guard, until somebody orders Attack.
+- **Where it lies** only the phone knows that walks it: it has run on since the last sting, or come down out of its web. It tells the host (`does: 'lies'`), and by that place it is judged who is near enough to feed it.
+- **Fed** with a piece of meat out of her jaws, a portion out of her crop, or by Workers told to gather with it under the crosshair (`colony/errands.ts`). What is given is gone from whoever gave it. It eats by itself when it is hungry. A drop of venom keeps it asleep longer and has nothing to do with taming.
+- **Awake too early**, what it has eaten is lost and what lay before it stays there. Hurt while it sleeps it is worth less.
+- **Then it is hers** like any other. One whose kind lives in a web has none any more: she goes along on foot (`toldOf`, `walksUpTo` in `hunters/mind/HunterMind.ts`).
+- Wild animals are only in worlds of one's own so far, so this is as well. Host and messages are ready for rooms.
+
 **What it takes** goes by its size, unless its kind says something else for itself, and by its level: 800 to 1000 points of trust at level 1. A meal of what it likes best is worth 100, one of what it only just eats half of that, and a piece of meat that is bigger than a drop up to twice as much (`worthOf`). After a meal it wants to be left in peace for 30 to 50 seconds. Whoever nobody sees to forgets: after ten minutes a meal’s worth every two minutes.
 
 **Only mistakes cost**: a meal in which she, or somebody who goes with her, startled it, or in which somebody else bit it, and every bite of hers. That is one meal’s trust, and it counts against how well all of it went. Whom somebody else frightens just goes, and that is nobody’s fault. Whoever walks off in the middle of it from an aphid, which nothing of that startles, has done nothing for it. What it doesn’t like can’t be offered at all, and neither can anything as long as it isn’t calm.
@@ -753,7 +761,7 @@ Players can't hurt each other yet, and no animal attacks anybody. `Host.struck` 
 
 **The wheel** (`controls/Wheel.ts`) opens with a tap and stays, or under a finger that slides to one of them and lets go. She walks and looks round meanwhile. What can't be said just now is dim and says why. `Signals.ts` holds all of it, in the cockpit, without a page.
 
-**Creatures** are the animals she has won over ([The animals that are hers](#the-animals-that-are-hers)): one of them under the crosshair is meant alone, as with an ant, and host and wheel ask each why it can’t (`Ally.cant`). **For later:** `knockout` is in the list and refused. A group of her own making is one more `WhoId`.
+**Creatures** are the animals she has won over ([The animals that are hers](#the-animals-that-are-hers)): one of them under the crosshair is meant alone, as with an ant, and host and wheel ask each why it can’t (`Ally.cant`). `knockout` goes for a wild one that can be put to sleep, and is refused for all others. A group of her own making is one more `WhoId`.
 
 ## Sound
 `sound/`, Joshua, 2026-12-26. **What is heard goes by the place** (`ambience.ts`, pure): the eight sounds of Beyond Extinction in its bands of height (light jungle to 120 m, deep to 400, highland to 850, crags to 1,250, the summit above; the sea and its beach at the shore; a swamp at standing water), here with what really grows there, and two at a time on the way from one to the next. At night TRADDOMIUM's night lies over the land; in a nest or a worm's tunnel Thronemound's tunnel takes its place, the more the farther she is from the mouth. High in the air the ground is fainter. `Beds.ts` plays them: fetched when first wanted, given back after a minute unheard (8 MB each unpacked), four times a second told how loud. The files are made by `scripts/ambience.py`, equally loud and periodic, so a loop has no gap.

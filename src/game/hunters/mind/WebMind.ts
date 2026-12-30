@@ -50,6 +50,8 @@ const FACES = 0.35, ASKEW = 0.9;
 const THERE = 0.2, MOVED = 0.5, AGAIN = 0.4;
 /** cm at her mean size: to somebody none of her threads leads to she lets herself down on one of her own, no farther than that, and from no farther aside than that. And a cm aside, or up, is as bad as so many down. */
 const DOWN = 9, ASIDE = 2.5, WORSE = 3;
+/** cm/s at her mean size: no faster than this she walks up to somebody on the ground, however fast she is on her threads. */
+const ON_FOOT = 6.5;
 /** cm at her mean size: so near to the foot of a thread she takes hold of it. */
 const HOLD = 0.4;
 /** cm/s at her mean size: a lunge. And of how fast she comes so much when she hangs back. */
@@ -179,6 +181,13 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   override dies(): void {
     super.dies();
+    if (this.aloft) this.slips();
+  }
+
+  /** Asleep she can't hold on to her web either. */
+  override knocked(): void {
+    if (this.isDead || this.isAsleep) return;
+    super.knocked();
     if (this.aloft) this.slips();
   }
 
@@ -1031,6 +1040,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     if (k !== null) {
       this.prey = this.eyes = k;
       this.after = k.who.name;
+      if (this.walksUpTo(k, this.gapTo(k), n.strikes * size, Math.min(n.comes, ON_FOOT) * size, dt)) return;
       this.begins('watches');
       if (this.aims(null, k, false, dt) < FACES && this.hasBreath(this.attack('bite').costs)) this.gives('bite');
       return;
@@ -1038,6 +1048,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     this.lets();
     this.eyes = null;
     if (this.home !== null && this.goesUp(this.home, dt)) return;
+    if (this.goesAlong(dt)) return;
     this.wants = n.walks * size;
     this.idles(dt, false);
   }
@@ -1047,8 +1058,10 @@ export class WebMind extends HunterMind<WebNumbers> {
     this.wants = this.n.hurries * this.size;
   }
 
-  /** Whoever is right before her and has bitten her or won't let her be. She goes after nobody. */
+  /** Whoever is right before her and has bitten her or won't let her be. She goes after nobody, unless she belongs to somebody and was told to. */
   private foe(): Known | null {
+    const told = this.toldOf();
+    if (told !== null) return told;
     let best: Known | null = null;
     for (const k of this.near) {
       if (this.isOn(k) || this.gapTo(k) > this.n.spans * this.size || !(k.bit < REMEMBERS ? this.answers(k) : k.unseen === 0 && this.hasReason(k))) continue;

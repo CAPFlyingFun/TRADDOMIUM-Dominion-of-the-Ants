@@ -1,0 +1,51 @@
+{
+  "says": "Putting an animal to sleep, and winning it over while it sleeps (src/game/knock/, step 9). What each species takes and how fast that fades while it is awake stands in data/creatures.json, how much trust it needs and how often it eats in data/tame.json. The doses are the approved ones (balance/REPORT.md, Knockouts; balance/master/proposed.json). What isn't approved says so",
+
+  "sting": {
+    "says": "The calm sting: her own venom, for holding on and putting to sleep. How often she can do it, what it costs her and how little it hurts stands in data/abilities.json",
+    "atOnce": [0, "torpor the moment it lands"],
+    "slowly": [180, "torpor that comes on after it, as an ant with a grown Worker's jaws gives it. A smaller ant has less venom"],
+    "seconds": [6, "s that takes"]
+  },
+  "help": {
+    "says": "What each of those does who helps her put one to sleep: a knockout bite, of which counts what counts of any bite of a helper's (help.share in data/fight.json)",
+    "hurts": [0.15, "of a bite"],
+    "every": [3, "s from one to the next"],
+    "atOnce": [50, "torpor at once"],
+    "slowly": [100, "torpor that comes on after it"],
+    "seconds": [5, "s that takes"]
+  },
+  "stacks": [2, "No more than so many doses come on in one animal at the same time. Another takes the place of the one that is nearly through. What comes at once always counts"],
+
+  "fades": {
+    "says": "Nothing fades while more is coming on",
+    "asleep": [0.22, "times as fast as while it is awake. That is 0.2 % a second for a spider, as approved: about 8 minutes. A stag beetle comes round more slowly, a fly sooner"]
+  },
+  "drowsy": {
+    "from": [0.3, "of what it takes until it sleeps. From here on it is drowsy"],
+    "slower": [1.5, "times as slowly it does everything then"]
+  },
+  "intent": {
+    "says": "Whether those who help her bite to kill or put it to sleep goes by whoever leads",
+    "lasts": [20, "s after a sting of hers they go on putting it to sleep. An order holds until another one. A guess"]
+  },
+
+  "calm": {
+    "says": "The sedative: a drop of her venom dabbed on the feelers of one that sleeps already. It hurts nothing and has nothing to do with taming. A guess",
+    "worth": [0.35, "of what the animal takes until it sleeps, for a grown Worker. That much torpor is put back"],
+    "every": [30, "s from one to the next, for one animal"]
+  },
+  "food": {
+    "says": "What is laid before a sleeping animal. It eats of that by itself, one portion whenever it is hungry again (every in data/tame.json)",
+    "first": [8, "s it sleeps before it eats for the first time. A guess"],
+    "portion": [20, "points of food are one portion, as many as a drop out of her crop has"],
+    "most": [30, "portions lie there at the most"],
+    "reach": [9, "cm. So near she has to be to it"]
+  },
+  "quality": {
+    "says": "Effectiveness: 1 to begin with, and what the levels on top go by",
+    "clean": [0.9, "of its health left as it fell asleep counts in full. Less than that, and it begins as much lower. Approved"],
+    "hurt": [1, "times the share of its health that it loses while it sleeps comes off"],
+    "poor": [0.02, "comes off for a meal of the worst it eats, and nothing for what it likes best of all there is. A guess"]
+  }
+}

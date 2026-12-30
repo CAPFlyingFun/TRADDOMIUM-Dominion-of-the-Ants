@@ -30,6 +30,7 @@ import type { Recruited } from '../life/recruited';
 import type { Told } from '../orders/contract';
 import type { Pattern } from '../webs/contract';
 import type { Being } from '../wild/contract';
+import type { KnockFacts } from '../knock/cards';
 import type { CreatureKey } from '../wild/species';
 
 /** `touch`: how near is near enough for her feelers, in her own lengths. `feels`: seconds it takes. `every`: seconds from one look at the facts to the next. `stays`: seconds a card stays open when its one is gone. */
@@ -58,6 +59,8 @@ export interface WildFacts {
   readonly doing?: string;
   /** How far it trusts her, 0..1 (`tame/`). Left out: not at all. */
   readonly trust?: number;
+  /** What her Antenna Sense tells her of it, or, of one that sleeps before her, what there is to do (`knock/cards.ts`). Left out: neither. */
+  readonly knock?: KnockFacts;
 }
 
 /** An animal she has won over (`life/recruited.ts`). She knows all of it from anywhere. */
@@ -102,7 +105,22 @@ export interface WebFacts {
 export type Facts = WildFacts | OwnFacts | AntFacts | WebFacts;
 
 /** What a line of the card is about: its small picture. */
-export type RowIcon = 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';
+/** One of the bars on it: `share` of it is full, and what stands behind that. */
+export interface CardBar {
+  readonly id: 'torpor' | 'taming' | 'quality' | 'health' | 'stamina' | 'food';
+  readonly share: number;
+  readonly words: string;
+}
+/** Something she can do about it, right on the card. `dim`: not just now. */
+export interface CardAct {
+  readonly id: 'food' | 'calm';
+  readonly words: string;
+  readonly dim: boolean;
+}
+/** What a tap on one of those is told by. */
+export type CardDoes = CardAct['id'];
+
+export type RowIcon = 'sleeps' | 'food' | 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';
 export interface Row {
   readonly icon: RowIcon;
   readonly words: string;
@@ -119,6 +137,9 @@ export interface Card {
   readonly what: string;
   readonly health: Health | null;
   readonly rows: readonly Row[];
+  /** While she takes one in with her feelers, or it sleeps before her (`knock/`): then these stand in place of its health alone. */
+  readonly bars?: readonly CardBar[];
+  readonly acts?: readonly CardAct[];
   /** A line or two about its kind. */
   readonly says: string;
 }

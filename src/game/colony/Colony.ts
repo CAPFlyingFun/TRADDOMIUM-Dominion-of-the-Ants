@@ -105,11 +105,13 @@ const NOTICES_EVERY = 20;
 const TRIES = 2, FORGETS = 75;
 /** Those who go with the player gather what lies no farther from her than this, cm. */
 const BY_HER = 150;
+/** cm from the middle of an animal that sleeps: there they lay down what they bring it. */
+const BESIDE_IT = 3;
 /** What a thing weighs whose weight nobody knows, mg. */
 const SOME = 15;
 
 export interface ColonyOptions {
-  readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others' | 'guardsAbout'>;
+  readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others' | 'guardsAbout'> & Partial<Pick<WorldLink, 'drowsy'>>;
   readonly detail: Pick<GroundDetail, 'heightAt' | 'lying' | 'growing'>;
   readonly home: Pick<HomeNest, 'site' | 'nest' | 'holds'> & { readonly pool?: HomeNest['pool'] };
   readonly forage: Pick<Forage, 'offers' | 'isBare'>;
@@ -313,8 +315,26 @@ export class Colony implements Around, Grounds {
     this.guests.delete(w);
   }
 
+  /** Those who were told to bring meat to an animal that sleeps, and which one that is. */
+  private readonly eaters = new Map<Walker, string>();
+
+  /** Whom she brings her meat to, and a place right beside it, on the side she comes from (`Around.feeds`). Null: into the store with it. */
+  feeds(w: Walker): { readonly name: string; readonly at: Place } | null {
+    const name = this.eaters.get(w), spot = name === undefined ? null : this.sleeperAt(name);
+    if (name === undefined || spot === null) return null;
+    const { wx, wz } = w.body.at, x = wx - spot.x, z = wz - spot.z, far = Math.hypot(x, z) || 1, off = Math.min(far, BESIDE_IT), at = world(spot.x + (x / far) * off, spot.z + (z / far) * off);
+    return { name, at: { at, height: this.heightAt(at) } };
+  }
+
+  /** Where it lies, or null: it doesn't sleep any more. */
+  private sleeperAt(name: string): Vec3 | null {
+    const { link } = this.options, now = link.drowsy?.of(name, link.worldMs(), link.settings.now) ?? null;
+    return now?.asleep === true && now.d.attempt !== undefined ? now.d.spot ?? null : null;
+  }
+
   /** What she was after anybody may have again. */
   release(w: Walker): void {
+    this.eaters.delete(w);
     for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
     w.meal = null;
     w.sips = null;
@@ -434,6 +454,12 @@ export class Colony implements Around, Grounds {
    */
   gathers(w: Walker, her: Body, turn: number, aim: AimAt | null = null, went = 0): { readonly what: Smell; readonly work: Generator<undefined, void> } | null {
     if (this.walkers.length === 0 || this.still !== null || w.kind !== 'worker') return null;
+    // Meat for one that sleeps, from wherever there is some near.
+    if (aim?.sort === 'insect') {
+      if (this.sleeperAt(aim.name) === null || !(this.dropped.some((name) => (this.claimed.get(name) ?? w) === w) || this.bodies.length > 0)) return null;
+      this.eaters.set(w, aim.name);
+      return { what: 'meat', work: fetchesMeat(w, this) };
+    }
     const named = aim === null ? undefined : this.namedIn(w, aim, went);
     if (named !== undefined) return named;
     const within = (x: number, z: number): boolean => Math.hypot(x - her.at.wx, z - her.at.wz) < BY_HER;

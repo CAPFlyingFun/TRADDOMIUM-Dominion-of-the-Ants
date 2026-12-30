@@ -16,9 +16,9 @@ const SPIDER = 'i:jumping-spider:12.-7.3', OTHER = 'i:jumping-spider:12.-7.5', B
 const { beside, behind, fights, hunger, fly } = COMPANIONS;
 
 /** One of these that was wild a moment ago, right there. */
-const won = async (seat: string, x: number, z = 0, p?: Pasture, has = 0.4): Promise<Pasture> => {
+const won = async (seat: string, x: number, z = 0, p?: Pasture, has = 0.4, eager = false): Promise<Pasture> => {
   const at = spot(x, z), it = p ?? (await pasture());
-  it.brings(seat, at, { now: { at, hunger: has, heading: 1 } });
+  it.brings(seat, at, { now: { at, hunger: has, heading: 1 }, eager });
   it.pass(0.2);
   it.wins(seat);
   return it;
@@ -281,6 +281,29 @@ describe('a fight', () => {
     p.pass(25);
     expect(p.asked.filter((a) => a.ask === 'struck')).toEqual([]);
     expect(p.companions.here.map(({ doing }) => doing)).toEqual(['follows', 'follows']);
+  }, LONG);
+});
+
+describe('the seven that are won over in their sleep', () => {
+  it.each(['wolf-spider', 'cane-spider', 'ant-mimic', 'grass-spider', 'black-widow', 'orb-weaver', 'cellar-spider'])('a %s comes along on foot, goes for whom she says, and comes back', async (species) => {
+    const p = await won(`i:${species}:12.-7.3`, 9, 0, undefined, 0.4, true);
+    p.pass(8, undefined, { speed: 3 });
+    p.pass(12);
+    expect(p.of().doing).toBe('follows');
+    expect(p.far()).toBeLessThan(16);
+    const { at } = p.her, x = at.wx - spot(0, 0).wx + 10, z = at.wz - spot(0, 0).wz;
+    p.brings(WILD, spot(x, z), { now: { at: spot(x, z), hunger: 0, heading: 1 } });
+    p.pass(0.5);
+    p.says({ who: 'creatures', order: 'attack', aim: foeAim(WILD, x, z) });
+    p.pass(40, () => p.asked.some((a) => a.ask === 'struck' && a.by === p.last.id));
+    expect(p.asked.filter((a) => a.ask === 'struck' && a.by === p.last.id).length).toBeGreaterThan(0);
+    p.out.length = 0;
+    p.wild.falls(WILD, p.t * 1000, p.settings);
+    p.prey = null;
+    p.says({ who: 'creatures', order: 'follow' });
+    p.pass(25);
+    expect(p.of().doing).toBe('follows');
+    expect(p.far()).toBeLessThan(16);
   }, LONG);
 });
 

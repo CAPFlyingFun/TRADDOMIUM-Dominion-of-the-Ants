@@ -123,7 +123,7 @@ afterEach(() => {
 
 describe('the hotbar', () => {
   it('has five slots under a thumb with what she can do, and turns its page', () => {
-    expect(words('.hotbar .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', '']);
+    expect(words('.hotbar .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', 'Sting']);
     expect(one('.hotbar-page span').textContent).toBe('Combat');
     tap('page');
     expect([one('.hotbar-page span').textContent, words('.hotbar .slot')]).toEqual(['Survival', ['Reserve', 'Rest', 'Travel', 'Sense', '']]);
@@ -190,7 +190,7 @@ describe('what goes in a slot', () => {
     clock += 400;
     controls.read();
     expect(one('.chooser').hidden).toBe(false);
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel']);
+    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel', 'Empty']);
     touch(window, 'pointerup');
     expect(one('.chooser').hidden).toBe(false);
     tap('pick-rest');
@@ -215,11 +215,11 @@ describe('what goes in a slot', () => {
     hold('slot-1', 600);
     touch(window, 'pointerup');
     tap('slot-3');
-    expect(words('.hotbar .slot')).toEqual(['Help', 'Grip', 'Bite', 'Sense', '']);
+    expect(words('.hotbar .slot')).toEqual(['Help', 'Grip', 'Bite', 'Sense', 'Sting']);
     hold('slot-2', 600);
     touch(window, 'pointerup');
     tap('pick-nothing');
-    expect(words('.hotbar .slot')).toEqual(['Help', '', 'Bite', 'Sense', '']);
+    expect(words('.hotbar .slot')).toEqual(['Help', '', 'Bite', 'Sense', 'Sting']);
   });
   it('is no question while holding it does something, and not in a fight', () => {
     cockpit.abilities.offer('grip', true, true);
@@ -238,7 +238,7 @@ describe('what goes in a slot', () => {
   it('the big button has a choice of its own, of what she can do', () => {
     hold('main', 600);
     touch(window, 'pointerup');
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense']);
+    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense']);
     tap('pick-grip');
     expect([bar.now.main, words('.thumb-main')]).toEqual(['grip', ['Grip']]);
   });

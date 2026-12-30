@@ -16,6 +16,7 @@ import { isHunter } from '../../src/game/hunters/acts';
 import { hitOf } from '../../src/game/hunters/blows';
 import { struckBy } from '../../src/game/hunters/mind/numbers';
 import type { Insects } from '../../src/game/insects/Insects';
+import { isFedAsleep } from '../../src/game/knock/numbers';
 import { statsOf } from '../../src/game/wild/numbers';
 import type { Ask } from '../../src/game/life/happenings';
 import { insectParts } from '../../src/game/life/names';
@@ -126,6 +127,12 @@ export class Pasture {
 
   /** One of the small ones there, or a wild spider or beetle that is there from now on; and it is hers at once. */
   wins(seat: string): Recruited {
+    // Those that are won over in their sleep (`knock/`) are hers when the last of it is eaten.
+    const it = this.wild.who(seat, this.settings);
+    if (it !== null && isFedAsleep(it.species)) {
+      this.tamer.wins(this.owner, it, 1, this.t * 1000);
+      return this.last;
+    }
     const species = insectParts(seat)?.species ?? '', gives = species === 'aphid' ? STROKE : species === 'jumping-spider' ? PIECE : DROP;
     for (let n = 1; n < 80; n += 1) {
       this.owner.life.crop.length = 0;

@@ -41,7 +41,8 @@ import { AimTag } from './AimTag';
 import { AnimalTags, type Box } from './AnimalTags';
 import type { CardRoom } from './cardSpot';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
-import { CARD, CreatureCard, LOOK, PIN, TRACK } from './CreatureCard';
+import type { CardDoes } from '../inspect/contract';
+import { ACT, CARD, CreatureCard, LOOK, PIN, TRACK } from './CreatureCard';
 import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
@@ -779,7 +780,7 @@ export class Controls {
       thumbs.lockAt = this.mine.now.lock && isStick ? spot.lockAt : 0;
       // Locked, or as a throttle, it goes by how far the thumb moves from wherever it was put down.
       thumbs.middle = isFixed && isStick ? spot : null;
-      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE) || id === LOOK || id === CARD || id === TRACK || id === PIN), id);
+      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE) || id === LOOK || id === CARD || id === TRACK || id === PIN || id.startsWith(ACT)), id);
       if (job === null) return;
       this.newest = e.pointerId;
       Object.assign(this.newestAt, { x, y });
@@ -846,7 +847,8 @@ export class Controls {
       else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
       else if (tapped === OPENS) this.signal();
       else if (tapped === LOOK) cockpit.looks.press(this.looked);
-      else if (tapped === CARD) cockpit.looks.close();
+      else if (tapped === CARD) cockpit.looks.dismiss();
+      else if (tapped.startsWith(ACT)) cockpit.looks.does = tapped.slice(ACT.length) as CardDoes;
       else if (tapped === TRACK) cockpit.looks.marks = true;
       else if (tapped === PIN) cockpit.looks.pins = this.looked;
       else if (tapped.startsWith(SIGNAL)) this.wheel.tap(tapped);
@@ -1087,7 +1089,7 @@ export class Controls {
       return;
     }
     // These wait for the finger to lift: it may only be on its way.
-    if (id === 'more' || id === 'view' || id.startsWith(SEES) || id === LOOK || id === CARD || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
+    if (id === 'more' || id === 'view' || id.startsWith(SEES) || id === LOOK || id === CARD || id.startsWith(ACT) || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
       if (id === `${DO}reserve`) this.use(id, 'reserve');
       return;
     }

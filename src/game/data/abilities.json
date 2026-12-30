@@ -14,9 +14,11 @@
     "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
   },
   "sting": {
-    "name": "Sting", "says": "", "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": false, "hold": 0, "gripping": true,
-    "stamina": null, "drain": 0, "needs": null, "cooldown": null, "range": null, "least": 0, "damage": null, "duration": null,
-    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": true, "ready": false
+    "name": "Sting",
+    "says": "A calm sting. It hardly hurts, but its venom puts an animal to sleep. Hold it down and you keep stinging.",
+    "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.04, "drain": 0, "needs": 0.08, "cooldown": 4, "range": 1.1, "least": 0.55, "damage": 1.2, "duration": 6,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
   },
   "fireball": {
     "name": "Fire Ball", "says": "", "stop": null, "category": "special", "nature": "fantasy", "press": "tap", "repeats": false, "hold": 0, "gripping": false,

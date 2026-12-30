@@ -15,6 +15,7 @@ import { readCarcass, type CarcassState } from '../harvest/carcass';
 import { isAttack } from '../hunters/blows';
 import type { AttackId } from '../hunters/mind/numbers';
 import { readHold, readPlaceSpot, type WireHold, type WireSpot } from '../net/things';
+import { isCm } from '../knock/state';
 import { sortOf } from './names';
 import type { Points } from './points';
 import { readSpending } from './spending';
@@ -78,6 +79,11 @@ export type Ask =
   | { readonly ask: 'feeds'; readonly who: string; readonly generation: number; readonly gives: Gift; readonly well: boolean }
   | { readonly ask: 'names'; readonly who: string; readonly name: string }
   | { readonly ask: 'frees'; readonly who: string }
+  /** One that sleeps (`knock/`): she lays something before it, what is in her jaws by its name or a drop out of her crop, or she calms it, so that it sleeps on. */
+  | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'food'; readonly gives: Gift }
+  | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'calm' }
+  /** Or it has got on for a while after the last sting, or come down out of its web, and lies there now, cm. */
+  | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'lies'; readonly x: number; readonly y: number; readonly z: number }
   | { readonly ask: 'walked'; readonly all: readonly OwnReport[] }
   /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
   | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
@@ -146,7 +152,7 @@ const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at, x, y, z } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -164,7 +170,7 @@ export function readAsk(raw: unknown): Ask | null {
       return dug === null && tunnel !== null ? null : { ask, tunnel: dug };
     }
     case 'deliver':
-      return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
+      return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || (sortOf(to) !== 'nest' && sortOf(to) !== 'insect') ? null : { ask, thing: thing as string, to: to as string };
     case 'rests': {
       const there = readPlaceSpot(at);
       return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || there === null ? null : { ask, thing: thing as string, at: there };
@@ -183,6 +189,8 @@ export function readAsk(raw: unknown): Ask | null {
       return (sortOf(by) === 'insect' || sortOf(by) === 'own') && (sortOf(prey) === 'insect' || sortOf(prey) === 'own') && prey !== by && isWhich(generation) ? { ask, by: by as string, prey: prey as string, generation } : null;
     case 'feeds':
       return (sortOf(who) === 'insect' || sortOf(who) === 'own') && isWhich(generation) && isGift(gives) ? { ask, who: who as string, generation, gives, well: well === true } : null;
+    case 'knock':
+      return sortOf(who) !== 'insect' || !isWhich(generation) ? null : does === 'calm' ? { ask, who: who as string, generation, does } : does === 'lies' ? (isCm(x) && isCm(y) && isCm(z) ? { ask, who: who as string, generation, does, x, y, z } : null) : does === 'food' && isGift(gives) && gives !== STROKE ? { ask, who: who as string, generation, does, gives } : null;
     case 'names':
       return sortOf(who) === 'own' && typeof name === 'string' && name.trim() !== '' ? { ask, who: who as string, name: name.slice(0, 200) } : null;
     case 'frees':

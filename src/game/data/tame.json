@@ -21,18 +21,18 @@
   },
 
   "kinds": {
-    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: that comes with step 9, and until then nobody can. never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every. follows: false for one that can't come along by itself",
+    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: put to sleep and fed while it sleeps (src/game/knock/). never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every. follows: false for one that can't come along by itself",
     "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"], "follows": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"] },
     "housefly": { "way": ["feeds", "Sweet things, and meat even more"], "size": ["small", "As the workbook has it"] },
     "stag-beetle": { "way": ["feeds", "Sap, and rotten leaves"], "size": ["large", "As the workbook has it"] },
     "jumping-spider": { "way": ["feeds", "Flies and meat. She may take whoever brings it for prey"], "size": ["large", "As the workbook has it"] },
-    "wolf-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
-    "cane-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
-    "ant-mimic": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it: it goes by the group, and a spider is large"] },
-    "black-widow": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
-    "orb-weaver": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
-    "cellar-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
-    "grass-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has all spiders: she isn't in it herself"] },
+    "wolf-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [50, "Runs all night, and is hungry. A guess"], "size": ["large", "As the workbook has it"] },
+    "cane-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [45, "The biggest eater of them. A guess"], "size": ["large", "As the workbook has it"] },
+    "ant-mimic": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [30, "Small, and soon hungry again. A guess"], "size": ["large", "As the workbook has it: it goes by the group, and a spider is large"] },
+    "black-widow": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [60, "Sits and waits, and takes her time. A guess"], "size": ["large", "As the workbook has it"] },
+    "orb-weaver": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [55, "Used to waiting. A guess"], "size": ["large", "As the workbook has it"] },
+    "cellar-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [40, "Thin, and eats little at a time. A guess"], "size": ["large", "As the workbook has it"] },
+    "grass-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [50, "As most of them. A guess"], "size": ["large", "As the workbook has all spiders: she isn't in it herself"] },
     "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
   },
 
@@ -75,6 +75,13 @@
     "aphid": ["Dew", "Pearl", "Clover", "Pip", "Honey", "Moss", "Bean", "Mint", "Drop", "Sprig", "Poppy", "Sugar"],
     "housefly": ["Buzz", "Zip", "Dart", "Hum", "Whirr", "Flick", "Breeze", "Fidget", "Dizzy", "Jet", "Loop", "Whisk"],
     "stag-beetle": ["Bruno", "Oak", "Tank", "Boulder", "Knight", "Koa", "Anvil", "Bark", "Rumble", "Stag", "Shield", "Timber"],
-    "jumping-spider": ["Hopper", "Pounce", "Velvet", "Spring", "Marble", "Jade", "Skip", "Ember", "Dancer", "Onyx", "Tango", "Leap"]
+    "jumping-spider": ["Hopper", "Pounce", "Velvet", "Spring", "Marble", "Jade", "Skip", "Ember", "Dancer", "Onyx", "Tango", "Leap"],
+    "wolf-spider": ["Shadow", "Dusk", "Fang", "Rook", "Storm", "Luna", "Ranger", "Smoke", "Howl", "Slate", "Bolt", "Tundra"],
+    "cane-spider": ["Sugar Cane", "Dash", "Strider", "Copper", "Comet", "Reed", "Amber", "Flash", "Kona", "Swift", "Maple", "Zephyr"],
+    "ant-mimic": ["Copycat", "Trick", "Mimi", "Echo", "Mask", "Riddle", "Twin", "Bluff", "Pixel", "Sly", "Double", "Jinx"],
+    "black-widow": ["Ruby", "Midnight", "Raven", "Scarlet", "Noir", "Hourglass", "Velvet", "Garnet", "Nyx", "Coal", "Rose", "Eclipse"],
+    "orb-weaver": ["Halo", "Goldie", "Wheel", "Sunny", "Weaver", "Spoke", "Lace", "Topaz", "Orbit", "Honeycomb", "Stripe", "Aura"],
+    "cellar-spider": ["Wisp", "Daddy", "Thread", "Whirl", "Feather", "Stilts", "Ghost", "Willow", "Spindle", "Breeze", "Noodle", "Twig"],
+    "grass-spider": ["Funnel", "Meadow", "Fern", "Rustle", "Clover", "Sage", "Drum", "Hazel", "Thistle", "Dew", "Blade", "Sprint"]
   }
 }

@@ -84,6 +84,23 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     return super.isAtEase && this.meal === null && this.missed <= 0;
   }
 
+  // ---- One of hers that has no web -------------------------------------------------------------
+
+  /** Whom it has been told to go for, if that one is there. For those who go after nobody on the ground of their own accord. */
+  protected toldOf(): Known | null {
+    if (this.seat.serves === undefined) return null;
+    for (const all of [this.near, this.small]) for (const k of all) if (this.isShown(k.who.name) && !this.isOn(k) && this.isThere(k)) return k;
+    return null;
+  }
+
+  /** It walks up to somebody it has been told to go for, until its fangs get there. False: it is near enough, or can't get any nearer, or nobody has told it to. */
+  protected walksUpTo(k: Known, gap: number, near: number, wants: number, dt: number): boolean {
+    if (gap <= near || !this.isShown(k.who.name)) return false;
+    this.begins('walks');
+    this.wants = wants;
+    return this.tread.walks(k.who.at, wants, this.n.turns, dt);
+  }
+
   // ---- Whom it goes for -----------------------------------------------------------------------
 
   /** Once in every moment in which nothing holds it. */

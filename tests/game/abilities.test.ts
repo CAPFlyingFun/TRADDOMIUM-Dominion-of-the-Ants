@@ -40,8 +40,8 @@ describe('the table', () => {
   });
 
   it('gives nobody what the game can’t do yet, or what has to be learned first', () => {
-    for (const kind of ANT_KIND_IDS) expect(ABILITY_IDS.filter((id) => isHers({ kind, growth: 0 }, id))).toEqual(['bite', 'grip', 'call', 'sense']);
-    expect(isHers(FIT, 'fireball') || isHers(FIT, 'sting')).toBe(false);
+    for (const kind of ANT_KIND_IDS) expect(ABILITY_IDS.filter((id) => isHers({ kind, growth: 0 }, id))).toEqual(['bite', 'grip', 'sting', 'call', 'sense']);
+    expect(isHers(FIT, 'fireball')).toBe(false);
   });
 
   it('reaches as far as she is long, and never less than a little', () => {
@@ -211,7 +211,9 @@ describe('what the host lets pass', () => {
 
   it('nothing the game can’t do yet', () => {
     const r = new Referee();
-    for (const id of ['sting', 'fireball'] as const) expect(r.judge(her(), id, 'does', at(3), 1, 0, S)).not.toBe('');
+    expect(r.judge(her(), 'fireball', 'does', at(3), 1, 0, S)).not.toBe('');
+    expect(r.judge(her(), 'sting', 'does', at(3), 1, 0, S)).toBe('');
+    expect(r.judge(her(), 'sting', 'does', at(3), 1, 2000, S)).toBe('Not so fast');
   });
 
   it('a grip that was held for long enough, each at a place of her own', () => {

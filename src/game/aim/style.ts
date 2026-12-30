@@ -12,8 +12,8 @@ import type { Stance } from './contract';
 export const CROSS_STYLES = [{ id: 'cross', label: 'Cross' }, { id: 'dot', label: 'Dot' }, { id: 'circle', label: 'Circle' }, { id: 'both', label: 'Cross + Dot' }, { id: 'brackets', label: 'Brackets' }] as const;
 export type CrossStyle = (typeof CROSS_STYLES)[number]['id'];
 
-/** Joshua's six. The last is for one that is knocked out, and nothing is that yet. */
-export const TONES: Readonly<Record<Stance, string>> = Object.freeze({ friend: '#74dc6c', neutral: '#f6e05a', foe: '#ff5d49', use: '#ffb02e', water: '#5fc0ff', asleep: '#c48bff' });
+/** Joshua's six. The last is for one that is knocked out, and is the colour of torpor wherever that is shown. */
+export const TONES: Readonly<Record<Stance, string>> = Object.freeze({ friend: '#74dc6c', neutral: '#f6e05a', foe: '#ff5d49', use: '#ffb02e', water: '#5fc0ff', asleep: '#a779ec' });
 
 /** To pick from at once. Any other can be mixed. */
 export const COLORS: readonly { readonly id: string; readonly label: string }[] = [

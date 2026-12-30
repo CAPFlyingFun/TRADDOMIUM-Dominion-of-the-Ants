@@ -10,6 +10,7 @@
     "hauls": 0.5,
     "harvests": 1.25,
     "fliesFrom": null,
+    "stinger": true,
     "foundsNests": false,
     "hop": "hopWorker"
   },
@@ -25,6 +26,7 @@
     "hauls": 1,
     "harvests": 1,
     "fliesFrom": null,
+    "stinger": true,
     "foundsNests": false,
     "hop": "hopSoldier"
   },
@@ -39,6 +41,7 @@
     "hauls": 1,
     "harvests": 1,
     "fliesFrom": "subadult",
+    "stinger": true,
     "foundsNests": true,
     "hop": "hopFlyer"
   }

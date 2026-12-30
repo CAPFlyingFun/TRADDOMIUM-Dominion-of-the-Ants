@@ -63,7 +63,7 @@ describe('what stands on the card', () => {
     expect(won('jumping-spider', 0.384)).toBe('Trusts you 38%. Likes flies and meat');
     // Not all of it before it is hers.
     expect(won('aphid', 0.9999)).toBe('Trusts you 99%. Stroke it with your feelers');
-    expect([won('wolf-spider'), won('black-widow'), won('earthworm')]).toEqual(['Can be won over later', 'Can be won over later', undefined]);
+    expect([won('wolf-spider'), won('black-widow'), won('earthworm')]).toEqual(['Can be tamed: knock it out with stings, then feed it', 'Can be tamed: knock it out with stings, then feed it', undefined]);
     // From afar there is none of it.
     expect(words(cardOf(wild('housefly', { trust: 0.5 }), false))).not.toMatch(/won|trusts/i);
   });

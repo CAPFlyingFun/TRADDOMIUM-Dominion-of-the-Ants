@@ -254,7 +254,7 @@ describe('one of hers', () => {
     expect(say({ who: 'one', one: 'o:1', order: 'mine' }).no).toBe(`${hers[0].name} is no fighter`);
     expect(say({ who: 'one', one: 'o:2', order: 'mine' })).toMatchObject({ creatures: 1, one: hers[1].name });
     expect(say({ order: 'gather' }).no).toBe('Only workers carry things home');
-    expect(say({ order: 'knockout' }).no).toMatch(/isn’t in the game yet/);
+    expect(say({ order: 'knockout' }).no).toMatch(/Point at/);
     expect(say({ order: 'stay' }, y.ben).no).toBe('You have no creatures of your own yet');
     // An ant is a she, and an animal is not.
     expect([say({ who: 'one', one: 'o:1', order: 'stay' }, y.ben).no, say({ who: 'one', one: 'g:a9:1', order: 'stay' }).no]).toEqual(['It doesn’t listen to you', 'She doesn’t listen to you']);

@@ -139,7 +139,8 @@ import { sound } from '../sound/Sound';
 import { NestWays } from '../nest/ways';
 import { ORDERS } from '../orders/contract';
 import { wordsOf } from '../orders/rules';
-import { isOwnName } from '../tame/contract';
+import { DROP, isOwnName } from '../tame/contract';
+import { needOf, OWN } from '../tame/trust';
 import { eatersOf, type Eaters } from '../tame/eaters';
 import type { PathWorld } from '../trail/path';
 import { Trails } from '../trail/Trails';
@@ -180,7 +181,8 @@ import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
 import { Feeding } from './Feeding';
-import { eyeOf, isInView, Names } from './Names';
+import { eyeOf, isInView, Names, sizeAt } from './Names';
+import { TRUNKS } from '../hunters/kinds';
 import { Whereabouts } from './Whereabouts';
 import { Inspector } from './Inspector';
 import { InWeb, isFriend } from './InWeb';
@@ -729,7 +731,7 @@ export class World {
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, companions: this.companions, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.feeding = new Feeding({ link, eaters: this.eaters, alive: () => this.pointer.alive(), loads: this.loads, fight: () => this.fight, still: this.still, won: (it) => this.hud.trusted(it) });
     const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
-    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, web: (name) => this.webFacts(name) });
+    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, tells: (name) => this.perils?.beasts.tells(name) ?? null, meat: () => this.feeding.inJaws?.of ?? null, web: (name) => this.webFacts(name) });
     this.sensing = new Sensing({
       link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
       lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
@@ -1105,6 +1107,7 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
+    this.me.stings = this.fight?.stings ?? 0;
     this.me.feels = Math.max(this.sensing.head, this.feeding.feels);
     this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.practice.work ?? this.feeding.work ?? this.fight?.work ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
@@ -1135,6 +1138,7 @@ export class World {
     this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, sees, signals: sees && this.closed === null, under: this.under, far: this.mine.now.glowFar });
     this.say(this.feeding.update({ body, view: this.me, length, dt, hunted: (this.perils?.beasts.hunter ?? '') !== '', idle: !sees || this.closed !== null || this.under || this.loads.taken || cockpit.caught }), 3000);
     this.inspector.update(body, dt, sees && this.closed === null);
+    this.seesToSleepers();
     this.say(this.sensing.update({ her: body, length, not: !sees ? 'Not now' : '', within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, dt }));
     if (sees && this.closed === null) this.hud.comesNear(this.near.update(body, this.journal?.quests ?? NO_QUESTS, this.hud.pinned, this.home.hasIn(body), this.loads.carrying !== '' || this.fight?.busy === true || body.mode === 'air', dt));
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
@@ -1414,6 +1418,47 @@ export class World {
       },
       does: { sense: this.sensing.isOn, mark: waypoints.all.length - tracked, track: tracked, tend: this.feeding.beside, ways: this.hud.travels, web: looks.whom?.sort === 'web' && looks.card !== null },
     };
+  }
+
+  /** Over those that sleep near her, that they do. Not over the one whose card is open, nor the one the crosshair is on: there it stands already. */
+  private sleepers(camera: THREE.PerspectiveCamera): readonly AnimalTag[] {
+    const { link } = this.options, high = 2 * Math.tan((camera.fov * Math.PI) / 360), out: AnimalTag[] = [];
+    for (const { name, at, height, species, size, act } of this.perils?.beasts.about ?? []) {
+      if (act !== 'sleeps' || cockpit.looks.whom?.name === name) continue;
+      const { middle, round } = TRUNKS[species], { lx, lz } = toLocal(at), p = new THREE.Vector3(lx, height + (middle + round) * size, lz), far = p.distanceTo(camera.position), look = sizeAt(far), r = (round * size) / (high * Math.max(1, far));
+      p.project(camera);
+      const x = (p.x + 1) / 2, y = (1 - p.y) / 2, now = link.drowsy.of(name, link.worldMs(), link.settings.now), trust = now?.d.attempt?.trust ?? 0;
+      if (look === null || now === null || p.z >= 1 || x < 0 || x > 1 || y < 0 || y > 1) continue;
+      out.push({ name, x, y, round: r, low: r, words: trust > 0 ? `Unconscious · ${Math.floor((100 * trust) / needOf(now.who.species, now.who.level))}%` : 'Unconscious', strong: false, player: { color: '#cdb2f8', ...look } });
+    }
+    return out;
+  }
+
+  /** Portions each of them has eaten, as far as it has been told. */
+  private readonly ate = new Map<string, number>();
+
+  /** A button on the card of one that sleeps was pressed. And whoever goes for one that is hers to feed is gone for by those who guard it. */
+  private seesToSleepers(): void {
+    const { looks } = cockpit, { link } = this.options, { does, whom } = looks, now = whom === null ? null : link.drowsy.of(whom.name, link.worldMs(), link.settings.now);
+    looks.does = null;
+    if (does !== null && now?.asleep === true) {
+      const { name, generation } = now.d;
+      link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.inJaws?.of === undefined ? DROP : this.feeding.inJaws.name });
+    }
+    if (link.drowsy.size === 0) {
+      this.ate.clear();
+      return;
+    }
+    // What the host says it has eaten its own hunger hears of.
+    for (const name of link.drowsy.names()) {
+      const ate = link.drowsy.written(name)?.attempt?.ate ?? 0, was = this.ate.get(name) ?? ate;
+      for (let i = was; i < ate; i += 1) this.perils?.beasts.had(name, OWN.fills);
+      this.ate.set(name, ate);
+    }
+    // Where it lies the host only knows from here.
+    for (const { name, generation, spot } of this.perils?.beasts.slept() ?? []) link.ask({ ask: 'knock', who: name, generation, does: 'lies', ...spot });
+    const by = this.perils?.beasts.after((name) => link.drowsy.of(name, link.worldMs(), link.settings.now)?.d.attempt?.mine === true) ?? null;
+    if (by !== null) this.fight?.calledAbout(by, 'attacked');
   }
 
   private followMarks(dt: number): void {
@@ -2228,7 +2273,8 @@ export class World {
   /** The names over other players. In a world of her own there are only her helpers. */
   private namesOf(camera: THREE.PerspectiveCamera): readonly AnimalTag[] {
     const { mine: { now: mine }, options: { link } } = this, { on } = cockpit.sees;
-    return !mine.playerNames || link.status.state === 'solo' ? [] : this.names.look(camera, link.others(), link.settings.now, mine.crosshair !== 'off' && on?.sort === 'player' ? on.name : null);
+    const names = !mine.playerNames || link.status.state === 'solo' ? [] : this.names.look(camera, link.others(), link.settings.now, mine.crosshair !== 'off' && on?.sort === 'player' ? on.name : null);
+    return link.drowsy.size === 0 || on?.stance === 'asleep' ? names : [...this.sleepers(camera), ...names];
   }
 
   /** Only what is in the picture is drawn. The rest is still there. */

@@ -55,7 +55,7 @@ import { countsFor, pointsOf } from './mind/numbers';
 import type { Webbed } from './threads';
 
 export interface BeastsOptions {
-  readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'>;
+  readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'> & Partial<Pick<WorldLink, 'drowsy'>>;
   readonly bodies: Hunters;
   /** Those who live within so many cm of there and are about (`seatsBy`, with `sitters`). */
   readonly seats: (sitters: Sitters) => (at: WorldPoint, within: number) => readonly HunterSeat[];
@@ -119,6 +119,8 @@ const OFF_SILK = 0.08;
 const SLIDES = 45;
 /** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. And so long one lies there that another animal has brought down. */
 const HEARS = 10, LIES = 40;
+/** s: so long the host has to hear where one lies that sleeps before it is told again, and cm: when that is farther than this from where it has it. */
+const SLEPT = 0.5, OFF = 1;
 /** What comes next is a blow, unless she gets out of its way. */
 const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'flattens', 'combs', 'drums']), COMES: ReadonlySet<Act> = new Set<Act>([...SIGNS, 'leaps', 'charges', 'darts', 'throws', 'lunges']);
 /** How high over its feet the middle of a small one's body is, of its length. And they have it by the neck, so that its middle is so far ahead of the jaws, of its length, and it lies there on its back, but for so much, rad. */
@@ -170,7 +172,7 @@ export class Beasts implements Fighters {
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
       ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), own: options.own?.seats,
-      seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]),
+      seats: (at, within) => [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))].map((seat) => this.lies(seat)),
     });
   }
 
@@ -204,7 +206,7 @@ export class Beasts implements Fighters {
     this.group.visible = true;
     const began = performance.now();
     this.meets(f, settings);
-    minds.update({ at: her.at, height: her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf });
+    minds.update({ at: her.at, height: her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf });
     for (const blow of minds.blows) this.lands(blow, her);
     this.buries();
     this.catches();
@@ -288,6 +290,41 @@ export class Beasts implements Fighters {
     const { link, own } = this.options;
     return isOwnName(name) ? own?.leftOf(name) ?? 0 : link.wild.leftOf(name, link.worldMs());
   };
+
+  /** What is left of its breath, and how full it is, 0..1, or null: it isn't here. */
+  tells(name: string): { readonly stamina: number; readonly food: number } | null {
+    const mind = this.minds.find(name);
+    return mind === null || mind.isDead ? null : { stamina: mind.breath, food: 1 - mind.hunger };
+  }
+
+  private readonly depthOf = (name: string): 0 | 1 | 2 => this.options.link.drowsy?.depth(name, this.options.link.worldMs(), this.options.link.settings.now) ?? 0;
+
+  /** One that sleeps is where it fell asleep, however long nobody has been there. */
+  private lies(seat: HunterSeat): HunterSeat {
+    const { link } = this.options, { drowsy } = link, now = drowsy === undefined || drowsy.size === 0 ? null : drowsy.of(seat.name, link.worldMs(), link.settings.now), spot = now?.d.spot;
+    return now?.asleep === true && spot !== undefined ? { ...seat, now: { ...seat.now, at: world(spot.x, spot.z) } } : seat;
+  }
+
+  /** Those that lie asleep somewhere else than the host has it, for it to be told. The same not said twice before it can have heard. */
+  slept(): readonly { readonly name: string; readonly generation: number; readonly spot: Vec3 }[] {
+    const { minds, seconds, options: { link } } = this, { drowsy } = link;
+    if (drowsy === undefined || drowsy.size === 0 || seconds < this.sleptAt) return [];
+    const all = drowsy.names().flatMap((name) => {
+      const now = drowsy.of(name, link.worldMs(), link.settings.now), mind = minds.find(name);
+      if (now?.asleep !== true || mind === null || mind.moved.act !== 'sleeps') return [];
+      const { at: { wx, wz }, height } = mind.moved, was = now.d.spot;
+      return was !== undefined && Math.hypot(was.x - wx, was.y - height, was.z - wz) < OFF ? [] : [{ name, generation: now.d.generation, spot: v3(wx, height, wz) }];
+    });
+    if (all.length > 0) this.sleptAt = seconds + SLEPT;
+    return all;
+  }
+  private sleptAt = 0;
+
+  /** One of those in whom somebody has begun to take an interest while it sleeps: whoever goes for it is somebody to keep off. Null: nobody does. */
+  after(isGuarded: (name: string) => boolean): string | null {
+    for (const { name, after } of this.threats) if (after !== null && isGuarded(after)) return name;
+    return null;
+  }
 
   // ---- What they do to somebody ---------------------------------------------------------------
 
@@ -459,7 +496,7 @@ export class Beasts implements Fighters {
     const { minds, options: { link } } = this;
     let best: Danger | null = null, least = within;
     for (const { name, species, at: there, height: y, size, act } of minds.moved) {
-      if (act === 'dies' || act === 'lies') continue;
+      if (act === 'dies' || act === 'lies' || act === 'sleeps') continue;
       const { middle, round } = TRUNKS[species], far = Math.max(0, Math.hypot(there.wx - at.wx, y - height, there.wz - at.wz) - round * size), who = far < least ? link.wild.who(name, link.settings.now) : null;
       if (who === null) continue;
       least = far;

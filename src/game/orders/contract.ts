@@ -16,7 +16,10 @@
  *
  * HELP IS NO ORDER. It is the colony's emergency call (`colony/calls.ts`) and commands nobody.
  *
- * CREATURES are whatever she has won over (`tame/`). FOR LATER: `knockout` is in the list, and refused. A group of her own making is one more `WhoId`; what an order
+ * KNOCK OUT puts an animal to sleep (`knock/`): ants bite it for that and not to kill, let go of it as soon as it sleeps, and then stand guard round it. Told so of one that sleeps already they only do that.
+ * GATHER with one that sleeps under the crosshair brings meat to it and not home.
+ *
+ * CREATURES are whatever she has won over (`tame/`). FOR LATER: a group of her own making is one more `WhoId`; what an order
  * does to a creature is up to whoever walks it, by the same `Told`.
  *
  * Pure. The server runs this file.
@@ -66,7 +69,7 @@ export interface Command {
 
 export type Duty = 'free' | 'follow' | 'stay';
 export interface Task {
-  readonly order: 'attack' | 'mine' | 'gather' | 'carry' | 'regroup';
+  readonly order: 'attack' | 'mine' | 'gather' | 'carry' | 'regroup' | 'knockout';
   readonly aim?: AimAt;
   /** Of what is to be carried: it is something for the store of a nest. And where to, once that has been said: there, or home. Left out: wherever she goes who said so. */
   readonly food?: true;
@@ -133,7 +136,7 @@ export function readCommand(raw: unknown): Command | null {
   };
 }
 
-const TASKS = ['attack', 'mine', 'gather', 'carry', 'regroup'] as const;
+const TASKS = ['attack', 'mine', 'gather', 'carry', 'regroup', 'knockout'] as const;
 /** Off the wire or out of a save, or null. */
 export function readTold(raw: unknown): Told | null {
   if (typeof raw !== 'object' || raw === null) return null;
