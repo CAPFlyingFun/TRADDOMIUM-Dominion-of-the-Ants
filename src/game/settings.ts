@@ -725,3 +725,21 @@ export class SettingsBox {
     };
   }
 }
+
+/**
+ * NIGHT VISION (`scene/nightLook.ts`). `curve`: how much of an edge there is, to the power of that, as in Joshua's Neon Borders lens. `ends`: how far something has to stand out before what is behind it, as a share of how far off it
+ * is, for an outline to begin and to be there wholly. `bends`: the same for where a thing only bends, in how much steeper it gets, with how `much` of an outline, and no farther off than `to`, cm. `light`: the same for what is so far
+ * that it goes by light and dark, against how light it is, and at least `dark`. `reach`: over that stretch, cm, the one goes over into the other. `fades`: an outline is whole up to `whole` cm, and at `faint` it has only `least` of it
+ * left. `dusk` and `dawn`: how high the sun is, degrees, when it comes on by itself
+ * and goes. `kinds`: how much of its outline each sort of thing gets, %, and for the sky how much of
+ * its own stars and moon shows. `step`: from an edge that is only a small step back, as a share of how far off it is, to one with nothing near behind it: `within` is how much is left of the small ones, for a plant to be one shape and not every
+ * leaf of it, and `ridge` how much more a hill's own edge gets than what lies about on the ground. `silk`: a web's outline is whole up to `from` cm and gone at `to`: it is a trap, not a banner.
+ */
+export const NIGHT = Object.freeze({
+  curve: 0.5, dusk: -4, dawn: -2,
+  ends: Object.freeze({ low: 0.008, high: 0.07 }), bends: Object.freeze({ low: 1.2, high: 4, much: 0.45, to: 60 }), light: Object.freeze({ low: 0.35, high: 1.4, dark: 0.02 }),
+  reach: Object.freeze({ from: 800, to: 1150 }), fades: Object.freeze({ whole: 12, faint: 400, least: 0.2 }), silk: Object.freeze({ from: 8, to: 120 }), step: Object.freeze({ from: 0.12, to: 0.5 }),
+  // As Joshua and ChatGPT set them out on 2026-12-29. Each has a slider on the DEV page.
+  kinds: Object.freeze({ sky: 50, insect: 100, rock: 90, resource: 85, anthill: 80, stem: 70, leaf: 50, ground: 25, silk: 12, water: 15 }),
+  within: Object.freeze({ stem: 0.5, leaf: 0.4 }), ridge: 3.2,
+});

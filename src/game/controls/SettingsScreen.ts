@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, REFLECTION_WORDS, REFLECTIONS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type Reflections, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { CANDIDATES, CHAT_NOTICES, type ChatNotice, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { CANDIDATES, CHAT_NOTICES, type ChatNotice, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, NIGHT_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import type { Fx } from '../sound/Fx';
 import { heardWords } from '../sound/heard';
@@ -33,7 +33,9 @@ import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
 import { TUNED, wordOf } from '../tune/autoRun';
 import { TunedPanel } from '../tune/TunedPanel';
-import { Choices, heading, OwnSlider, Picked, Press, saying, Slider, Switch } from './widgets';
+import { Choices, heading, OwnSlider, Picked, Press, saying, Slider, Swatches, Switch } from './widgets';
+import { COLORS } from '../aim/style';
+import { NEON } from '../scene/nightLook';
 import { WorldPage } from './WorldPage';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
@@ -88,7 +90,7 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
-  graphics: ['textures', 'depth', 'wetShine', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts', 'film', 'filmStrength', 'shafts'],
+  graphics: ['textures', 'depth', 'wetShine', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts', 'film', 'filmStrength', 'shafts', 'nightAuto', 'nightColor', 'nightStrength', 'nightLine'],
   detail: ['textureReach', 'materialReach', 'ownReach'],
   tune: ['holdFps', 'autoLocks'],
   water: ['water', 'reflections'],
@@ -270,6 +272,12 @@ export class SettingsScreen {
     const film = add(new Switch('Film finish', (on) => mine.change({ film: on }), 'Deeper darks, softer brights that never burn out to white, a glow round what is really bright, darker corners and fine grain.'));
     const filmIs = this.dial(into, 'filmStrength', '100% is how it was made to look.');
     const shafts = add(new Switch('Sun shafts', (on) => mine.change({ shafts: on }), 'Shafts of light between grass, leaves and stems when you look toward a low sun, and haze that fades far hills and the sea into the sky.'));
+    into.append(heading('Night Vision'));
+    const night = add(new Switch('Night Vision', (on) => mine.change({ night: on }), 'Everything black, with glowing outlines. It is under View too.'));
+    const nightAuto = add(new Switch('On by itself at night', (on) => mine.change({ nightAuto: on }), 'It comes on at nightfall and goes off at dawn. You can still turn it on and off yourself.'));
+    const nightColor = add(new Swatches('Outline color', [{ id: NEON, label: 'Neon green' }, ...COLORS.slice(1)], (id) => mine.change({ nightColor: id })));
+    this.dial(into, 'nightStrength');
+    this.dial(into, 'nightLine');
     const fine = (detail: AntDetail, words: string): string => {
       const count = this.options.antTriangles?.(detail) ?? null;
       return count === null ? words : `${count.toLocaleString('en-US')} triangles close up. ${words}`;
@@ -302,6 +310,9 @@ export class SettingsScreen {
       film.show(s.film);
       filmIs.hidden = !s.film;
       shafts.show(s.shafts);
+      night.show(s.night);
+      nightAuto.show(s.nightAuto);
+      nightColor.show(s.nightColor);
     });
   }
 
@@ -591,6 +602,14 @@ export class SettingsScreen {
   }
 
   /** Things to try out. The settings make way for them. */
+  /** How strong each kind of thing is in Night Vision, to be tried out while looking at it. */
+  private buildNight(into: HTMLElement): void {
+    const { mine } = this.options;
+    into.append(heading('Night Vision'), saying('How strong the outline of each kind of thing is, as a share of the Outline intensity on the Graphics page.'));
+    for (const id of NIGHT_DIALS) this.dial(into, id, id === 'nightSilk' ? 'Up close. It gets less with every step away. Antenna Sense lights webs up.' : id === 'nightSky' ? 'How bright they are. They have no outlines.' : '');
+    into.append(new Press('set-night', 'As it was made', 'Put back', () => mine.change(Object.fromEntries(NIGHT_DIALS.map((id) => [id, MY_DEFAULTS[id]])))).element);
+  }
+
   private buildDev(into: HTMLElement): void {
     const { onRecord, onSlow, onSlowGround, onStress, onWildlife, onResume, trials, before } = this.options, alone = onStress !== undefined || before !== undefined;
     if (before !== undefined) into.append(saying('The recorder, the tests that measure the game and those for growing and hunger are on this page while you play.'));
@@ -633,6 +652,7 @@ export class SettingsScreen {
       this.shows.push(say);
       this.offs.push(() => window.clearInterval(every));
     }
+    this.buildNight(into);
     this.buildGuards(into);
     this.buildStamina(into);
     this.buildFight(into);

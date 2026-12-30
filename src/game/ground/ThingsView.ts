@@ -84,7 +84,12 @@ export class ThingsView {
   constructor(private readonly store: ThingStore, private readonly paint: GroundPaint, private readonly see: SeeThrough['uniforms'] | null = null) {
     this.group.name = 'ground-things';
     this.sight.value.fromArray(SIGHT as unknown as number[]);
-    const [ball, stick, scrap, tuft] = (['ball', 'stick', 'scrap', 'tuft'] as const).map((kind) => [this.material(kind, false), this.material(kind, true)] as const);
+    const [ball, stick, scrap, tuft] = (['ball', 'stick', 'scrap', 'tuft'] as const).map((kind) => {
+      const pair = [this.material(kind, false), this.material(kind, true)] as const;
+      // By that Night Vision knows a stone from a straw (`scene/nightLook.ts`).
+      for (const each of pair) each.name = kind;
+      return pair;
+    });
     // Their shades are thrown by the simplest shape that has the outline.
     const ballShade = ballShape(2), stickShade = stickShape(5, false);
     BALLS.forEach(([cuts], i) => this.stamp(ballShape(cuts), ball, i === 0 ? 2700 : i === BALLS.length - 1 ? 216 : 1260, i === 0 ? null : ballShade));

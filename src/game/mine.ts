@@ -7,6 +7,8 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
+import { type Kind, NEON } from './scene/nightLook';
+import { NIGHT } from './settings';
 import { AMBER, CROSS_STYLES, PALE_GOLD, readColor, type CrossStyle } from './aim/style';
 import candidates from './data/candidates.json';
 import { isAntDetail, isFpsLimit, isLevel, isReflections, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics, type Reflections } from './graphics';
@@ -62,6 +64,20 @@ export interface MyDials {
   readonly glowFar: number;
   /** How much of the film finish there is, % (`scene/filmLook.ts`). */
   readonly filmStrength: number;
+  /** Night Vision's outlines (`scene/nightLook.ts`): how strong they are, %, and how wide, points. */
+  readonly nightStrength: number;
+  readonly nightLine: number;
+  /** And how much of it each kind of thing gets, %. On the DEV page. */
+  readonly nightInsect: number;
+  readonly nightRock: number;
+  readonly nightResource: number;
+  readonly nightAnthill: number;
+  readonly nightStem: number;
+  readonly nightLeaf: number;
+  readonly nightGround: number;
+  readonly nightSilk: number;
+  readonly nightWater: number;
+  readonly nightSky: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -72,6 +88,10 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly film: boolean;
   /** Shafts of sunlight between what stands before a low sun (`scene/Shafts.ts`), and haze over what is far (`world/haze.ts`). */
   readonly shafts: boolean;
+  /** Night Vision: is it on, does it come on by itself at nightfall and go at dawn, and which colour are its outlines? */
+  readonly night: boolean;
+  readonly nightAuto: boolean;
+  readonly nightColor: string;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
   /** Does the stick stand where it was put, or come to the thumb (`controls/thumbs.ts`)? */
@@ -231,14 +251,31 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('glowStrength', 'Brightness', '%', 100, 30, 200, 10),
   dial('glowFar', 'How near', 'cm', 7, 3, 15, 1),
   dial('filmStrength', 'Film finish strength', '%', 100, 25, 150, 5),
+  dial('nightStrength', 'Outline intensity', '%', 100, 30, 200, 10),
+  dial('nightLine', 'Outline thickness', 'px', 1.5, 0.5, 4, 0.5),
+  dial('nightInsect', 'Insects and spiders', '%', NIGHT.kinds.insect, 0, 100, 1),
+  dial('nightRock', 'Rocks', '%', NIGHT.kinds.rock, 0, 100, 1),
+  dial('nightResource', 'Things to carry', '%', NIGHT.kinds.resource, 0, 100, 1),
+  dial('nightAnthill', 'Anthills', '%', NIGHT.kinds.anthill, 0, 100, 1),
+  dial('nightStem', 'Trees and stems', '%', NIGHT.kinds.stem, 0, 100, 1),
+  dial('nightLeaf', 'Leaves and grass', '%', NIGHT.kinds.leaf, 0, 100, 1),
+  dial('nightGround', 'Ground', '%', NIGHT.kinds.ground, 0, 100, 1),
+  dial('nightSilk', 'Spider webs', '%', NIGHT.kinds.silk, 0, 100, 1),
+  dial('nightWater', 'Water', '%', NIGHT.kinds.water, 0, 100, 1),
+  dial('nightSky', 'Stars and moon', '%', NIGHT.kinds.sky, 0, 100, 1),
 ]);
+
+/** Those of Night Vision's kinds. */
+export const NIGHT_DIALS = ['nightInsect', 'nightRock', 'nightResource', 'nightAnthill', 'nightStem', 'nightLeaf', 'nightGround', 'nightSilk', 'nightWater', 'nightSky'] as const satisfies readonly DialId[];
+export const nightKinds = (s: MyDials): Readonly<Record<Kind, number>> =>
+  ({ insect: s.nightInsect, rock: s.nightRock, resource: s.nightResource, anthill: s.nightAnthill, stem: s.nightStem, leaf: s.nightLeaf, ground: s.nightGround, silk: s.nightSilk, water: s.nightWater, sky: s.nightSky });
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 /** Are the film finish, and the sun's shafts with the haze, on for whoever has never set them? */
 const FILM_ON = false, SHAFTS_ON = false;
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, film: FILM_ON, shafts: SHAFTS_ON, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, film: FILM_ON, shafts: SHAFTS_ON, night: false, nightAuto: false, nightColor: NEON, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, reflections: 'sky', sharpness: 'auto', maxFps: 'none', wetShine: true, myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, animalWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, footsteps: true, othersNear: true, foeSign: true, crosshair: 'on', followFar: 'normal',
   chatButton: true, chatTimes: true, chatNotice: 'off', chatComings: true,
@@ -280,6 +317,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.film === 'boolean') out.film = from.film;
   if (typeof from.shafts === 'boolean') out.shafts = from.shafts;
+  if (typeof from.night === 'boolean') out.night = from.night;
+  if (typeof from.nightAuto === 'boolean') out.nightAuto = from.nightAuto;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (STICKS.some((c) => c.id === from.stick)) out.stick = from.stick as StickKind;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
@@ -294,7 +333,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (CROSSHAIRS.some((c) => c.id === from.crosshair)) out.crosshair = from.crosshair;
   if (CROSS_STYLES.some((c) => c.id === from.crossStyle)) out.crossStyle = from.crossStyle;
   if (GLOWS.some((c) => c.id === from.glow)) out.glow = from.glow;
-  for (const id of ['crossColor', 'glowColor'] as const) out[id] = readColor(from[id]) ?? out[id];
+  for (const id of ['crossColor', 'glowColor', 'nightColor'] as const) out[id] = readColor(from[id]) ?? out[id];
   if ((FAR_IDS as readonly unknown[]).includes(from.followFar)) out.followFar = from.followFar;
   for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   return Object.freeze(out as unknown as MySettings);

@@ -223,6 +223,15 @@ Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effec
 | What the sea mirrors (Settings → Water → Reflections; `engine/sea/waterLook.ts`, `Island.drawMirrors`) | **Sky**: a picture of 256 dots painted every sixth frame, and one more picture read for a dot of water: 1 to 3 % of a frame on the test machine, which draws without a graphics chip. **Sky and land**: the island and its plants drawn once more, 480 dots wide, in every second frame: 49,000 to 61,000 triangles and 13 to 37 draws more in those frames, a fifth to two fifths on top of the picture's own, and 3 to 10 % of a frame there. No shader is built for it but the sea's two. Nothing of either while no sea is in sight. A phone's chip is not that machine: Joshua's phone decides |
 | A page or a button | nothing is written to the page unless it has changed |
 
+## Night Vision
+
+`scene/nightLook.ts` is what an edge is and how strong (pure), `scene/NightVision.ts` draws it, `NIGHT` in `settings.ts` has the numbers. The world is drawn once into a picture that keeps how far off each dot is. One pass over that makes black with outlines. There is no geometry for it, so it costs the same however much there is to see, and shadows, the sea's mirror, the film finish, shafts and blur are left out meanwhile.
+
+- **An edge goes by distance, not by light**, so it works at midnight and in a nest, and painted grains are no edges. Past the near picture (12 m) it goes by light and dark, as in Joshua's lens.
+- **Every kind of thing has its own strength** (`NIGHT.kinds`; sliders on the DEV page). The kind goes by the name of the material, the mesh or a group it is in (`kindOf`). Something new that isn't alive needs a name there, or it counts as an insect. The number travels in the stencil, which needs no new shader.
+- **What is to keep its own colour** is marked with `keepsColour` (`scene/ownColour.ts`): rings, trails, quest marks, Antenna Sense. It is drawn afterwards and is still hidden by what stands before it.
+- **A web is a trap**: next to no outline, and none from 1.2 m on. Antenna Sense shows it in its own light.
+
 ## After the picture
 
 Whatever is done to a picture once it is drawn (`scene/Shafts.ts`, `scene/Film.ts`, `scene/SpeedBlur.ts`) keeps to five rules.

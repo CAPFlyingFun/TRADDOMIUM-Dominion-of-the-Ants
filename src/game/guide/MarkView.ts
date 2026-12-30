@@ -13,6 +13,7 @@
  * One small shape for all of them, drawn twice for each: as much as can be seen of it, and faintly all of it.
  */
 import * as THREE from 'three';
+import { keepsColour } from '../scene/ownColour';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { hexagon } from '../controls/icons';
@@ -229,7 +230,7 @@ const between = ([a, b]: readonly [number, number], v: number): number => Math.m
 const stays = (a: Sign, b: Sign): boolean => a.sort === b.sort && a.look === b.look && Math.hypot(a.at.wx - b.at.wx, a.at.wz - b.at.wz) < 1;
 
 export class MarkView {
-  readonly group = new THREE.Group();
+  readonly group = keepsColour(new THREE.Group());
   private readonly shape = shape();
   private readonly badges = badges();
   private readonly marks: readonly Mark[];

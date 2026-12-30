@@ -14,7 +14,7 @@ import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
 import { type AntDetail, PRESETS, REFLECTION_WORDS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
-import { MineBox, MY_DEFAULTS, MY_DIALS, readMine } from '../../src/game/mine';
+import { MineBox, MY_DEFAULTS, MY_DIALS, NIGHT_DIALS, readMine } from '../../src/game/mine';
 import { REACHES } from '../../src/game/ground/reach';
 import { grownLife, newLife } from '../../src/game/life/life';
 import { putIn } from '../../src/game/life/crop';
@@ -200,11 +200,27 @@ describe('the buttons', () => {
     expect(c.read()).toMatchObject({ jump: false, lift: 0 });
   });
 
-  it('switch the look on a press', () => {
-    const c = thumbs();
-    touch(button('view'), 'pointerdown', 3, 700, 30);
+  it('open the two ways to see with a tap on View, and each is a tap more', () => {
+    const c = thumbs(), tray = document.querySelector('.view-tray') as HTMLElement;
+    const tap = (id: string): void => {
+      touch(button(id), 'pointerdown', 3, 700, 30);
+      touch(window, 'pointerup', 3, 700, 30);
+    };
+    expect(tray.hidden).toBe(true);
+    tap('view');
+    expect([tray.hidden, c.read().switchView]).toEqual([false, false]);
+    tap('sees-eyes');
     expect(c.read().switchView).toBe(true);
     expect(c.read().switchView).toBe(false);
+    // Night Vision goes on and off, the menu stays, and it is hers for next time.
+    tap('sees-night');
+    c.read();
+    expect([tray.hidden, button('sees-night').getAttribute('aria-pressed'), new MineBox().now.night]).toEqual([false, 'true', true]);
+    tap('sees-night');
+    c.read();
+    expect([button('sees-night').getAttribute('aria-pressed'), new MineBox().now.night]).toEqual(['false', false]);
+    tap('view');
+    expect(tray.hidden).toBe(true);
   });
 
   it('open the five paces with a tap, pick one, close them, and keep the choice for next time', () => {
@@ -997,9 +1013,9 @@ describe('the menu panel', () => {
     // How a worm fights, what XP that gives, what running costs and who goes with her are tried out on the DEV page, where there is one.
     expect(tried).toHaveLength(25);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
-    expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
+    expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length + NIGHT_DIALS.length);
     h.dispose();
-    expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune, .set-dev) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune, .set-dev) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length - NIGHT_DIALS.length);
     expect(ui.querySelectorAll('.set-detail .has-auto')).toHaveLength(REACHES.length);
     expect(ui.querySelectorAll('.set-later > div')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.set-later :is(input, button)')).toHaveLength(0);

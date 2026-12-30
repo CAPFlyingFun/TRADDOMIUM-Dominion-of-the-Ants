@@ -8,6 +8,7 @@
  * Only the nearest one is ever there. An ant sees it from three metres, and from six there is nothing left of it.
  */
 import * as THREE from 'three';
+import { keepsColour } from '../scene/ownColour';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
@@ -250,7 +251,7 @@ export class BeaconView implements SolidSource {
     this.stone = new THREE.Mesh(stoneShape(), stoneSkin(uniforms));
     this.stone.name = 'beacon-stone';
     this.stone.receiveShadow = true;
-    this.wisps = new THREE.Mesh(wispShape(), wispSkin(uniforms));
+    this.wisps = keepsColour(new THREE.Mesh(wispShape(), wispSkin(uniforms)));
     this.wisps.name = 'beacon-wisps';
     this.wisps.frustumCulled = false;
     this.wisps.renderOrder = 1;

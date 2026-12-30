@@ -177,14 +177,15 @@ describe('sun shafts as a setting', () => {
     expect([readMine({ shafts: 'on' }).shafts, readMine({ shafts: 1 }).shafts]).toEqual([false, false]);
   });
 
-  it('has a switch at the end of the graphics page, and Reset turns it off again', () => {
+  it('has a switch after the film finish on the graphics page, and Reset turns it off again', () => {
     const mine = new MineBox();
     const s = new SettingsScreen({ settings: new SettingsBox(), mine, changeSetting: () => {}, onResume: () => {}, onBack: () => {}, version: 'v' } as unknown as ConstructorParameters<typeof SettingsScreen>[0]);
     document.body.append(s.element);
     s.show(true);
     const page = s.element.querySelector('.set-graphics') as HTMLElement;
     const row = [...page.querySelectorAll<HTMLElement>('.set-row')].find((r) => r.querySelector('.set-name > :first-child')?.textContent === 'Sun shafts') as HTMLElement;
-    expect(page.lastElementChild).toBe(row);
+    const lines = [...page.querySelectorAll<HTMLElement>('.set-row')], film = lines.findIndex((r) => r.querySelector('.set-name > :first-child')?.textContent === 'Film finish');
+    expect(lines.indexOf(row)).toBeGreaterThan(film);
     (row.querySelector('[role=switch]') as HTMLElement).click();
     expect([mine.now.shafts, row.querySelector('[role=switch]')?.getAttribute('aria-checked')]).toEqual([true, 'true']);
     (s.element.querySelector('.set-reset') as HTMLElement).click();

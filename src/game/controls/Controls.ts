@@ -50,6 +50,7 @@ import { HotbarView } from './HotbarView';
 import { FACES, ICONS } from './icons';
 import { isButton, LayoutBox, type Movable } from './layout';
 import { DO, MoreMenu } from './MoreMenu';
+import { SEES, ViewMenu } from './ViewMenu';
 import { PacePicker } from './PacePicker';
 import { leadOf, Leading, NOTHING, WORDS, type Chance, type Verb } from './interact';
 import { Pills, SAMPLE } from './Pills';
@@ -203,6 +204,8 @@ export class Controls {
   private readonly bar: HotbarView;
   private readonly pills: Pills;
   private readonly more: MoreMenu;
+  /** What there is under View. */
+  private readonly ways = new ViewMenu((tray) => this.makeWay(tray));
   private readonly chooser: Chooser;
   /** What she can tell others to do, and what she points at (`orders/`). */
   private readonly wheel: Wheel;
@@ -510,11 +513,11 @@ export class Controls {
     }
     movable('rest', `${FACES}${ICONS.rest}<span>Rest</span>`, pad, { id: 'rest', label: 'Rest', groundOnly: true, only: 'each' });
     movable('travel', `${FACES}${ICONS.travel}<span>Travel</span>`, pad, { id: 'travel', label: 'Travel', groundOnly: true, only: 'each' });
-    movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
+    movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'How she sees');
     // Last, so they lie over a stick that was put down close to them.
     layer.append(this.bar.element, picker.element);
     off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
-    layer.append(this.creature.element, this.more.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
+    layer.append(this.creature.element, this.more.tray, this.ways.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
@@ -572,6 +575,11 @@ export class Controls {
       const box = trays.length === 0 || (isWheel ? id === 'stick' : id === 'paces' || id === 'hotbar') ? null : element.getBoundingClientRect();
       element.classList.toggle('is-behind', box !== null && trays.some((tray) => box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom));
     }
+    // The hint hangs under the quests, and its place isn't in the layout.
+    const hint = document.querySelector<HTMLElement>('.hud-lesson');
+    if (hint === null) return;
+    const box = isWheel || trays.length === 0 ? null : hint.getBoundingClientRect();
+    hint.classList.toggle('is-behind', box !== null && trays.some((tray) => box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom));
   }
 
   /** The stick stands where it was put, or it comes to the thumb. */
@@ -621,6 +629,7 @@ export class Controls {
       b.classList.toggle('is-absent', isGone && editing);
     };
     const panelOpen = hushed();
+    if (this.ways.isOpen) this.ways.show({ eyes: firstPerson, night: this.mine.now.night });
     if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: posing ? RUSH : cockpit.most, flying: flying && !posing });
     const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
@@ -777,6 +786,7 @@ export class Controls {
       // Any other touch puts the paces away, and does what it came for.
       if (!id.startsWith(PACE)) this.picker.open(false);
       if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
+      if (!id.startsWith(SEES) && id !== 'view') this.ways.open(false);
       if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
       if (id === LOOK) this.looked = cockpit.sees.on;
       this.aside = this.wheel.isOpen && job === 'look' ? { finger: e.pointerId, x, y, at: performance.now() } : null;
@@ -831,6 +841,8 @@ export class Controls {
       if (tapped === PICK) this.picker.open(!this.picker.isOpen && !cockpit.flying);
       else if (tapped.startsWith(PACE)) this.pick(tapped.slice(PACE.length) as PaceId);
       else if (tapped === 'more') this.openMore();
+      else if (tapped === 'view') this.openWays();
+      else if (tapped.startsWith(SEES)) this.sees(tapped.slice(SEES.length));
       else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
       else if (tapped === OPENS) this.signal();
       else if (tapped === LOOK) cockpit.looks.press(this.looked);
@@ -1074,7 +1086,7 @@ export class Controls {
       return;
     }
     // These wait for the finger to lift: it may only be on its way.
-    if (id === 'more' || id === LOOK || id === CARD || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
+    if (id === 'more' || id === 'view' || id.startsWith(SEES) || id === LOOK || id === CARD || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
       if (id === `${DO}reserve`) this.use(id, 'reserve');
       return;
     }
@@ -1141,10 +1153,25 @@ export class Controls {
     if (this.layout.fit.buttons === 'hotbar') this.more.open(!this.more.isOpen, cockpit.hands === 'keys');
   }
 
+  /** How she sees: her eyes or from behind, and with Night Vision or without. */
+  private openWays(): void {
+    this.chooser.close();
+    this.picker.open(false);
+    this.more.open(false);
+    this.ways.show({ eyes: cockpit.firstPerson, night: this.mine.now.night });
+    this.ways.open(!this.ways.isOpen, (this.buttons.get('view') as HTMLElement).getBoundingClientRect());
+  }
+
+  private sees(what: string): void {
+    if (what === 'night') this.mine.change({ night: !this.mine.now.night });
+    else if (what === 'eyes') this.view = true;
+  }
+
   /** Whatever has opened over a control. */
   private putAway(): void {
     this.picker.open(false);
     this.more.open(false);
+    this.ways.open(false);
     this.chooser.close();
     this.wheel.close();
   }

@@ -10,6 +10,7 @@
  * It comes from near to far, within a second, and goes evenly. Two draws, one for what stays where it is and is laid anew a few times a second, and one for whoever is alive and moves; one skin for both.
  */
 import * as THREE from 'three';
+import { keepsColour } from '../scene/ownColour';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
@@ -263,7 +264,7 @@ export const RIPPLE_PIECES: readonly { readonly x: number; readonly z: number; r
 export const RIPPLE_TAKES = RIPPLES.takes;
 
 export class SenseView {
-  readonly group = new THREE.Group();
+  readonly group = keepsColour(new THREE.Group());
   private readonly signs = signs();
   private readonly skins: readonly [THREE.ShaderMaterial, THREE.ShaderMaterial];
   private readonly field: Squares;

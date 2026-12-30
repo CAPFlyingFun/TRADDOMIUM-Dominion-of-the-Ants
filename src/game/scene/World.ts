@@ -72,7 +72,7 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { setShine, shineUniforms } from '../ground/shine';
 import { Wetness } from '../ground/wet';
 import { CombinedSurface, newHit } from '../ground/surface';
-import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
+import { GROUND_SHADERS, MineBox, POWER_CHOICES, nightKinds, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
 import { barsOf, heldOff } from '../fight/inTheWay';
 import type { Hunt } from '../fight/contract';
@@ -123,7 +123,7 @@ import { Legs } from '../school/Legs';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
-import { GUIDE, INSECT_DETAIL, OTHERS, SEA_MIRROR, WET, type SettingId, type WorldSettings } from '../settings';
+import { GUIDE, INSECT_DETAIL, OTHERS, NIGHT, SEA_MIRROR, WET, type SettingId, type WorldSettings } from '../settings';
 import type { Buried } from '../senses/contract';
 import { Beds } from '../sound/Beds';
 import { mixAt, nightAt } from '../sound/ambience';
@@ -185,6 +185,7 @@ import { Pointer } from './Pointer';
 import { Sensing } from './Sensing';
 import { Film } from './Film';
 import { filmStrength } from './filmLook';
+import { NightVision } from './NightVision';
 import { PictureCopy } from './PictureCopy';
 import { Shafts } from './Shafts';
 import { SpeedBlur } from './SpeedBlur';
@@ -440,6 +441,9 @@ export class World {
   private readonly copy: PictureCopy;
   private readonly film: Film;
   private readonly shafts: Shafts;
+  private readonly night: NightVision;
+  /** Whether it was dark when that was looked at last, for Night Vision that comes on by itself. Null: not yet, or it isn't to. */
+  private wasDark: boolean | null = null;
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
   private readonly mine: MineBox;
@@ -567,6 +571,7 @@ export class World {
       this.setGraphics(s);
       this.film.set(filmStrength(s));
       this.shafts.set(s.shafts);
+      this.nightly(s);
       island.hazy = s.shafts;
     });
     const { link, identity } = options;
@@ -581,6 +586,8 @@ export class World {
     this.shafts.set(mine.now.shafts);
     island.hazy = mine.now.shafts;
     this.blur = new SpeedBlur(options.gl, this.copy, this.film.shared);
+    this.night = new NightVision(options.gl);
+    this.nightly(mine.now);
     this.scene.fog = island.fog;
     this.scene.add(island.group);
     this.detail = new GroundDetail({
@@ -1077,6 +1084,7 @@ export class World {
     this.stayIn(dt);
     this.discovery.update(body, this.home, dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
+    this.duskAndDawn();
     this.beacon.update({ at: body.at, height: body.height, eye: this.passes.near.position, sun: this.island.sunElevation, under: this.under, dt });
     this.pictures.tick(dt);
 
@@ -1814,10 +1822,15 @@ export class World {
     // The sky that wet things show, every few seconds, and where the sea's edge is in this picture.
     if (this.mine.now.wetShine) this.island.mirror.ahead(this.options.gl);
     this.detail.paint.seaNow();
-    this.passes.render(this.scene, this.island.background, apart ? this.partOf : null, this.mirrors);
+    if (this.night.on) this.drawNight();
+    else this.passes.render(this.scene, this.island.background, apart ? this.partOf : null, this.mirrors);
     if (apart) this.recorder.drawn(this.passes.triangles.parts);
     this.copy.stale();
     const { island } = this;
+    if (this.night.on) {
+      this.took.draw = performance.now() - began;
+      return;
+    }
     // In a nest there is no sun to look at.
     this.film.draw(!this.under && this.shafts.draw(this.passes.near, island.sunWay, island.sun.color, island.sunElevation, island.sunThrough));
     if (this.blur.showing) {
@@ -1828,6 +1841,32 @@ export class World {
       });
     }
     this.took.draw = performance.now() - began;
+  }
+
+  private nightly(mine: MySettings): void {
+    this.night.weigh(nightKinds(mine));
+    this.night.set(mine.night, mine.nightColor, mine.nightStrength / 100, mine.nightLine);
+  }
+
+  /** Outlines on black. Whatever only makes light is not to be seen in it and is left out. */
+  private drawNight(): void {
+    const { passes } = this, { shades } = passes;
+    passes.shades = false;
+    this.night.draw(passes, this.scene, this.island.background, { stars: nightAt(this.island.sunElevation), feels: this.sensing.front?.reach ?? 0 });
+    passes.shades = shades;
+  }
+
+  /** At nightfall and at dawn, if she wants that. In between it is hers to turn on and off. */
+  private duskAndDawn(): void {
+    const { mine } = this, { sunElevation: sun } = this.island;
+    if (!mine.now.nightAuto) {
+      this.wasDark = null;
+      return;
+    }
+    const dark = this.wasDark === true ? sun < NIGHT.dawn : sun < NIGHT.dusk;
+    if (dark === this.wasDark) return;
+    this.wasDark = dark;
+    if (mine.now.night !== dark) mine.change({ night: dark });
   }
 
   /** Where she is for automatic settings. */
@@ -1966,6 +2005,10 @@ export class World {
         this.film.leaveOut(true);
         return () => this.film.leaveOut(false);
       } }] : []),
+      ...(this.night.on ? [{ label: 'Night Vision', without: () => {
+        this.night.set(false, this.mine.now.nightColor, 1, 1);
+        return () => this.nightly(this.mine.now);
+      } }] : []),
       ...(this.shafts.on ? [{ label: 'Sun shafts, when the sun is ahead', without: () => {
         this.shafts.leaveOut(true);
         return () => this.shafts.leaveOut(false);
@@ -2076,7 +2119,7 @@ export class World {
       ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body, link.settings.now), growth: body.growth, graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
       advancedDetail: Object.fromEntries(this.detailWords()), setUpWith: this.setUpWords,
-      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, filmFinish: mine.now.film ? mine.now.filmStrength : 0, sunShafts: mine.now.shafts, room: link.status.state !== 'solo',
+      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, filmFinish: mine.now.film ? mine.now.filmStrength : 0, nightVision: mine.now.night, sunShafts: mine.now.shafts, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: screenHigh(), dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
   }
@@ -2334,6 +2377,7 @@ export class World {
     this.auto.dispose();
     this.blur.dispose();
     this.shafts.dispose();
+    this.night.dispose();
     this.film.dispose();
     this.copy.dispose();
     hears(null);

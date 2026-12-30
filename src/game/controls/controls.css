@@ -251,6 +251,9 @@
 .pill.is-down > .use-icon svg { color: #24150a; }
 .more-tray, .chooser { position: fixed; z-index: 2; box-sizing: border-box; padding: 6px; border: 1.3px solid var(--amber); border-radius: 14px; background: rgba(28, 18, 10, 0.92); pointer-events: auto; animation: thumb-comes 0.12s; }
 .more-tray, .chooser-row { display: flex; gap: 5px; }
+.view-line { position: relative; width: 118px; height: 40px; flex-direction: row; gap: 7px; justify-content: center; font-size: 13px; }
+.view-line svg { width: 20px; height: 20px; flex: none; }
+.view-line.is-on { background: linear-gradient(to bottom, rgba(120, 66, 20, 0.95), rgba(84, 44, 12, 0.95)); border-color: var(--gold); box-shadow: inset 0 0 0 1.2px var(--gold); color: var(--ink); }
 .chooser { padding: 5px 9px 9px; }
 .chooser-row { flex-wrap: wrap; justify-content: center; max-width: 372px; }
 .chooser p { margin: 0 0 6px; font-size: 13px; line-height: 17px; font-weight: 600; text-align: center; color: var(--ink); }

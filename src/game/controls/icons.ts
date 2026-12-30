@@ -72,6 +72,7 @@ export const ICONS = Object.freeze({
   deposit: svg(`${line('M12 2.800v7.600M8.600 7.400 12 10.800l3.400-3.400', 2.1)}<g fill="currentColor"><circle cx="6.600" cy="18.600" r="2.900"/><circle cx="12" cy="17.200" r="2.900"/><circle cx="17.400" cy="18.600" r="2.900"/></g>`),
   more: svg('<g fill="currentColor"><circle cx="4.600" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19.400" cy="12" r="2.200"/></g>'),
   empty: svg('<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 3.200"/>'),
+  night: svg(`${line('M19.6 14.6A8.2 8.2 0 0 1 9.4 4.4a8.2 8.2 0 1 0 10.2 10.2Z', 1.9)}${line('M15.6 4.2v4.4M13.4 6.4h4.4', 1.7)}`),
   eye: svg(`${line('M2.4 12C5 7.6 8.2 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.8 6.4-9.6 6.4S5 16.4 2.4 12Z', 1.9)}<circle cx="12" cy="12" r="3.1" fill="currentColor"/>`),
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),

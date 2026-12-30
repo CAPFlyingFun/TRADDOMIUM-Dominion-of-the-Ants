@@ -6,6 +6,7 @@
  * A trail can be any length: what lies far behind her makes room for what is laid ahead.
  */
 import * as THREE from 'three';
+import { keepsColour } from '../scene/ownColour';
 import { stableHash } from '../../engine/world/random';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
@@ -95,7 +96,7 @@ function square(): THREE.InstancedBufferGeometry {
 }
 
 export class TrailView {
-  readonly group = new THREE.Group();
+  readonly group = keepsColour(new THREE.Group());
   private readonly laid: readonly Laid[];
   private time = 0;
 

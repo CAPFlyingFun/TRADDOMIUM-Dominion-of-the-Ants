@@ -3,6 +3,7 @@
  * A fine line with a soft light on either side of it, as fine round something big as round something small. It always faces the eye, and lies over everything.
  */
 import * as THREE from 'three';
+import { keepsColour } from '../scene/ownColour';
 import { world } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { Vec3 } from '../vec';
@@ -54,6 +55,7 @@ export class AimRing {
     }));
     this.mesh.onBeforeRender = (gl) => { this.uniforms.uDots.value = gl.getPixelRatio(); };
     this.mesh.renderOrder = 5;
+    keepsColour(this.mesh);
     this.mesh.visible = false;
   }
 

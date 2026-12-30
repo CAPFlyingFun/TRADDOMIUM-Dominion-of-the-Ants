@@ -185,13 +185,13 @@ describe('the mouse', () => {
   });
 
   it('only clicks what lies over the world', () => {
-    const { run, controls } = rig();
+    const { run } = rig();
     run(0.1);
     const button = host.querySelector<HTMLElement>('[data-button="view"]') as HTMLElement;
     mouse(button, true);
-    expect(controls.read().switchView).toBe(true);
     expect(run(0.2)).toEqual([]);
     mouse(button, false);
+    expect(host.querySelector<HTMLElement>('.view-tray')?.hidden).toBe(false);
     // Something on the screen that isn't the world's.
     mouse(document.getElementById('ui') as HTMLElement, true);
     expect(run(0.2)).toEqual([]);
