@@ -173,6 +173,8 @@ export interface Task {
 
 /** Seconds between two looks round for something to take, and how long the host has to answer. */
 const LOOK_EVERY = 0.1, ANSWER_WITHIN = 3;
+/** The same while her quest asks for seeds; and so far from a seed that was lit a moment ago she still gets it, cm. */
+const LOOK_SEEDS = 0.03, PASSED = 2.5;
 /** cm. Let go of from no higher than this, it is put down, not dropped. */
 const PUT_DOWN = 1;
 /** Seconds something has to be the likeliest before it is lit, and seconds the button stays lit after the last of them: running over gravel, both would flicker. */
@@ -238,6 +240,8 @@ export class Loads {
   /** The seed or the piece I have let go of, until it is heard where it lies. */
   private laying: string | null = null;
   private found: Found | null = null;
+  /** The seed her quest asks for that the button was lit for last, while it is lit. */
+  private passed: Found | null = null;
   private looked = LOOK_EVERY;
   /** Seconds the same thing has been the likeliest, and since there was anything she could lift. */
   private steady = 0;
@@ -423,6 +427,9 @@ export class Loads {
     const lit = this.state === 'ready';
     this.search(settings, lit ? this.lately : null);
     if (this.found === null && !lit) this.search(settings, null, false);
+    // A hatchling at a march is centimetres past a seed by the time a thumb comes down on the lit button: what it was lit for a moment ago is hers.
+    const { passed } = this;
+    if (this.found === null && lit && !this.cuts && passed !== null && this.link.things.get(passed.load.name)?.by === undefined && Math.hypot(passed.place.wx - this.me.body.at.wx, passed.place.height - this.me.body.height, passed.place.wz - this.me.body.at.wz) < PASSED) this.found = passed;
     if (this.cuts && this.carrion !== null) return this.cut(this.carrion, settings);
     const { found } = this, { body, view } = this.me, gauge = view.gauge(settings);
     if (found === null || gauge === null) return 'Nothing to grab here';
@@ -990,7 +997,8 @@ export class Loads {
     for (const r of [...this.rolling.values()]) if (this.rolls(r, dt)) movers.push(r);
     this.looked += dt;
     if (this.mine !== undefined || this.asked !== null || this.resting) this.found = null;
-    else if (this.looked >= LOOK_EVERY) this.search(settings);
+    // At a march a hatchling is past a seed between two looks. While it is seeds that are wanted she looks oftener.
+    else if (this.looked >= (this.wantsSeed ? LOOK_SEEDS : LOOK_EVERY)) this.search(settings);
     const { found } = this, takes = found !== null && this.canTake(found);
     this.since = takes ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
     this.steady += dt;
@@ -999,6 +1007,8 @@ export class Loads {
     const mark = takes && !this.cuts && (asks || this.steady >= STEADY) ? found : null;
     this.marked = mark?.load.name ?? null;
     if (takes && found !== null) this.lately = mark?.load.name ?? found.load.name;
+    if (asks && takes) this.passed = found;
+    else if (this.since >= LINGER) this.passed = null;
     if (mark === null) this.lit = null;
     else {
       const { load, place, grip, thick } = mark, whole = load.form === BALL;

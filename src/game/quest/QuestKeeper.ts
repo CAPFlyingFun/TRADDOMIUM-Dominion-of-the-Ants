@@ -58,6 +58,8 @@ interface Stay {
   /** Seconds she has been asleep there, or down for a rest, and whether she has been in the air since she last stood on something. */
   slept: number;
   aloft: boolean;
+  /** She has been right over it since she left the ground. */
+  over: boolean;
   /** She has been told of it. Only the lesson about dying waits for that: for its turn in the tutorial anthill, and out in the world until she has been badly hurt. */
   met: boolean;
 }
@@ -99,6 +101,8 @@ const begun = ({ id, revision }: Quest, nest: string): QuestState => ({ id, revi
 
 /** Asleep this far past the walls of the nursery she is still in it, and the raised soil she stands on is this much lower at its rim, cm. */
 const BESIDE = 1.5, RIM = 0.3;
+/** And who has hopped right over it may land so far beyond it, cm. */
+const ACROSS = 3;
 const far = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
 
 /** With no more than this share of what she can hold still to go she was full. */
@@ -286,11 +290,12 @@ export class QuestKeeper {
     return stay.slept >= ASLEEP_SECONDS;
   }
 
-  /** She comes down on it, wherever she has hopped from. */
+  /** She comes down on it, wherever she has hopped from. Or she has been in the air right over it and lands a little farther on: at a march one hop takes her across it, and she did what was asked. */
   private hops(stay: Stay, { mode, at, height }: Passed): boolean {
-    const landed = stay.aloft && mode === 'surface';
+    const landed = stay.aloft && mode === 'surface', away = far(at, stay.at), over = stay.over;
     stay.aloft = mode === 'air';
-    return landed && far(at, stay.at) < stay.wide && height > stay.height - RIM;
+    stay.over = stay.aloft && (over || away < stay.wide);
+    return landed && ((away < stay.wide && height > stay.height - RIM) || (over && away < stay.wide + ACROSS));
   }
 
   /** The places that counted are written down as `x_z`, cm. The first is where she set out. */
@@ -352,7 +357,7 @@ export class QuestKeeper {
     });
     this.of(her).stays = this.open(her).flatMap(({ quest, state }) => {
       const spot = this.spotOf(quest, state);
-      return spot === null ? [] : [{ quest, state, ...spot, slept: 0, aloft: false, met: false }];
+      return spot === null ? [] : [{ quest, state, ...spot, slept: 0, aloft: false, over: false, met: false }];
     });
   }
 

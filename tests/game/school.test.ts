@@ -293,6 +293,20 @@ describe('the lessons', () => {
     expect([body.stamina, asked.length]).toEqual([0.8, 2]);
   });
 
+  it('a hop counts that takes her onto the raised soil or right over it, and none that never came near', () => {
+    const { at: top, height, wide } = soilTop(), hop = (over: number, lands: number): number => {
+      const w = school(), p = begin(w);
+      p.put(rootFoot().at, rootFoot().height);
+      w.run(0.3);
+      p.put(world(top.wx + over, top.wz), height + 0.6, 'air');
+      w.run(0.2);
+      p.put(world(top.wx + lands, top.wz), height - 0.31);
+      w.run(0.3);
+      return p.finished('little-hop').length;
+    };
+    expect([hop(0, wide + 2), hop(wide + 2, wide + 2), hop(0, wide + 5)]).toEqual([1, 0, 0]);
+  });
+
   it('call for help is done when somebody has come, and also when nobody can', () => {
     for (const comes of [true, false]) {
       const w = school(), p = begin(w);

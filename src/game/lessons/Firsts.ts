@@ -20,7 +20,7 @@ export interface Around {
 }
 
 /** A hunter has to have been after her for so long, s, for it to count as something she got away from. */
-const CHASED = 1.5;
+const CHASED = 1;
 const DOES: readonly Exclude<Told, 'heed'>[] = ['sense', 'mark', 'track', 'tend', 'ways', 'web'];
 
 export class Firsts {

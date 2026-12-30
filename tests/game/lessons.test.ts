@@ -221,7 +221,10 @@ describe('the steps of a lesson', () => {
     expect(next({ quest: BITE, away: 6, leads: true })).toBe('bite-closer');
     pass(0.1, { away: 1, canBite: true });
     expect(next()).toBe('bite-here');
-    pass(0.1, { bites: 1, count: 1 });
+    // One bite isn't all that is asked for, and what to press stays until it is.
+    pass(2, { bites: 1, count: 1 });
+    expect([lessons.now?.id, lessons.praised]).toEqual(['bite-here', false]);
+    pass(0.1, { bites: 5, count: 5, finished: [BITE] });
     expect(lessons.praised).toBe(true);
     expect(next({ quest: CALL, count: 0, canCall: true })).toBe('call-here');
     pass(0.1, { canCall: false, called: true });

@@ -680,6 +680,8 @@ export class Hud {
       this.pins.set({ works: true });
       this.queen.say(QUEEN_WORKS);
     }
+    // The wheel is where her card is: whoever has opened it has understood.
+    if (cockpit.signals.isOpen && !this.queen.silent) this.queen.hush();
     this.done.pass(passed);
     this.queen.pass(passed);
   }

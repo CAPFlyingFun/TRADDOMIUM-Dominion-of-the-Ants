@@ -143,14 +143,14 @@ export class QueenCard {
   }
 
   /** What is next, and why an ant would do that. She waits until what is finished has been said, or `after` seconds. */
-  tell({ why, title, task, intro }: QuestRow, after = SHOWN): void {
+  tell({ why, title, task, intro, first }: QuestRow, after = SHOWN): void {
     const { element } = this, find = (what: string): HTMLElement => element.querySelector(what) as HTMLElement;
     find('p > span').textContent = why;
     find('div').hidden = false;
     find('strong').textContent = title;
     find('div > span').textContent = task;
     element.hidden = true;
-    this.left = after + (this.stays = intro ? BRIEF : STAYS);
+    this.left = after + (this.stays = intro || first !== undefined ? BRIEF : STAYS);
   }
 
   /** She has nothing to say, or has said it. */

@@ -186,7 +186,8 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'hop-now', quest: HOP, words: 'Walk at the raised soil and tap Hop', more: 'She keeps going while she’s in the air.', shown: 'hop', again: true, when: ({ away }) => away < HOPS, done: ({ count }) => count > 0 },
   follow('hop-follow', HOP, 'Follow the trail to the raised soil', 'Come down the way you went up. Falling doesn’t hurt you either.'),
 
-  { id: 'bite-here', quest: BITE, words: 'Tap Bite, or hold it to keep biting', more: 'In a real fight every bite costs stamina.', shown: 'bite', again: true, when: ({ canBite }) => canBite, done: ({ bitten }) => bitten > 0 },
+  // Five bites are asked for, and it says so until she has them all.
+  { id: 'bite-here', quest: BITE, words: 'Tap Bite, or hold it to keep biting', more: 'In a real fight every bite costs stamina.', shown: 'bite', again: true, upTo: 5, when: ({ canBite }) => canBite, done: until(BITE) },
   follow('bite-follow', BITE, 'Follow the trail to the old husk', 'It hangs by a thread, and nobody needs it any more.'),
   closer('bite-closer', BITE, 'Walk up to the husk, head first', 'Bite lights up when her jaws can reach it.', ({ canBite }) => canBite),
 

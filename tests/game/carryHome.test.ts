@@ -344,6 +344,23 @@ describe('the button', () => {
     expect(her.loads.carrying).toBe('seed');
   });
 
+  it('gives her a seed her quest asks for although she has run right over it, and nothing once the button is out', async () => {
+    for (const [late, has] of [[0.1, 'seed'], [0.9, '']] as const) {
+      const w = new World(), her = await w.join('p-anna', 'worker'), g = gaugeOf(her.body), [seed] = seedsFor(her), { now } = her.link.settings;
+      near(seed);
+      her.loads.wantsSeed = true;
+      await before(w, her, seed, g.length * 0.3);
+      expect(her.loads.offers).toBe('seed');
+      // At a march she is a centimetre and a half past it, and looks the other way.
+      her.body.at = world(seed.home.wx, seed.home.wz + 1.5);
+      await w.run(late);
+      expect(her.loads.offers).toBe('');
+      her.loads.press(now);
+      await w.run(0.6);
+      expect(her.loads.carrying, String(late)).toBe(has);
+    }
+  });
+
   it('isn’t lit for a crumb of soil while there is something better near, but one of its own takes one, and so does the crosshair right on the ground before her', async () => {
     const w = new World(), her = await w.join('p-anna', 'worker'), { now } = her.link.settings, [seed] = seedsFor(her);
     // Somewhere with soil in reach and nothing better.
