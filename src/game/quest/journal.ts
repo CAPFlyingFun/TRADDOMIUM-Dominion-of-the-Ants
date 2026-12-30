@@ -33,7 +33,9 @@ const soil = (): Seeks => {
 /** What to look for, or null: she is through with it. What she carries in her crop she needn't be shown. */
 function seeksOf({ goal, place }: Quest, { nest, status }: QuestState): Seeks | null {
   if (status === 'done') return null;
-  if (goal.do === 'deliver') return { sort: 'seed', nest };
+  if (goal.do === 'deliver' || goal.do === 'collect') return { sort: 'seed', nest };
+  // Out of her inventory this time.
+  if (goal.do === 'stow') return { sort: 'seed', nest, bagged: true };
   if (goal.do === 'eat' || goal.do === 'drink') return { sort: goal.do === 'eat' ? 'food' : 'water', of: goal.of.filter((what) => what !== 'crop'), ...(place === 'home' ? { nest } : {}) };
   switch (goal.do) {
     case 'explore':

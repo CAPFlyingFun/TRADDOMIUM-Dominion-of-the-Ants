@@ -30,7 +30,7 @@ export type Seeks =
   /** Something to drink or to eat: any of these (`forage/foods.ts`). */
   | { readonly sort: 'water' | 'food'; readonly of: readonly string[]; /** Only while there is nothing in her second stomach. */ readonly unlessSaved?: true; /** Only what this nest has in its own store: its pool, or its food. */ readonly nest?: string; readonly only?: Only; /** What is cut off it goes into the store of this nest. */ readonly bring?: string }
   /** Seeds, and then the store of this nest. `there`: those that lie near it, for it is a good way off. */
-  | { readonly sort: 'seed'; readonly nest: string; readonly there?: true }
+  | { readonly sort: 'seed'; readonly nest: string; readonly there?: true; readonly bagged?: true }
   /** The top of something, by its own name, cm above the sea. `foot`: where one begins to climb, for what stands in a nest: that is written down with it. */
   | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string; readonly nest?: string; readonly foot?: { readonly at: WorldPoint; readonly height: number } }
   /** A place in the nest of that name, `round` cm wide. `take`: something small right there, and not a room. */

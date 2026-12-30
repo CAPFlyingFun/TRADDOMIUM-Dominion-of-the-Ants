@@ -31,7 +31,7 @@ describe('what it takes', () => {
     expect([canBeWon('earthworm'), canBeWon('wolf-spider'), canBeWon('nobody')]).toEqual([false, false, false]);
     // Every number says what it is.
     const said = (v: unknown): boolean => (Array.isArray(v) ? v.length > 2 || (v.length === 2 && typeof v[1] === 'string' && v[1].length > 2) : typeof v === 'object' && v !== null ? Object.entries(v).every(([key, one]) => key === 'says' || said(one)) : false);
-    expect(Object.entries(raw).filter(([key]) => key !== 'says' && key !== 'names').every(([, part]) => said(part))).toBe(true);
+    expect(Object.entries(raw).filter(([key]) => key !== 'says' && key !== 'names' && key !== 'presets').every(([, part]) => said(part))).toBe(true);
   });
 
   it('comes to 8 good meals for a small one, 10 for a large one, and 17 and 25 at the highest level', () => {
@@ -135,7 +135,7 @@ describe('what it is worth how well it went', () => {
     const aphid = one('aphid', 60), hers = poolsFor(WORLD_SEED, aphid);
     expect([statsOf(aphid).health, aphid.wild, hers.wild.health]).toEqual([undefined, {}, aphid.level - 1]);
     expect(ownStats('aphid', aphid.level, 1, hers).health).toBeCloseTo(110 * (1 + 0.01 * (aphid.level - 1)), 6);
-    expect([spendable('aphid'), spendable('wolf-spider')]).toEqual([['health'], ['health', 'stamina', 'bite', 'pack']]);
+    expect([spendable('aphid'), spendable('wolf-spider')]).toEqual([['health'], ['health', 'stamina', 'bite', 'carry', 'pack']]);
   });
 
   it('it is called something that fits it, and no two alike', () => {

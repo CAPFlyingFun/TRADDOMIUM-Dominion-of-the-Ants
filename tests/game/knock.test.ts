@@ -218,7 +218,7 @@ describe('the host', () => {
   it('a hatchling’s venom is a hatchling’s, and the world’s own numbers count', () => {
     expect(stingOf({ kind: 'worker', growth: 0 }, S)).toBeLessThan(stingOf({ kind: 'worker', growth: 1 }, S) / 2);
     expect(stingOf({ kind: 'worker', growth: 1 }, { knockPower: 3 })).toBeCloseTo(540);
-    expect(takesOf(beingOf(WORLD_SEED, WOLF, 0, S)!, { knockFade: 0 })?.awake).toBe(0);
+    expect(takesOf(beingOf(WORLD_SEED, WOLF, 0, S)!, { knockFade: 0, sleepFade: 0 })?.awake).toBe(0);
   });
 
   it('saved and opened again it sleeps on where it was, with all there was', () => {

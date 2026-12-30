@@ -576,6 +576,60 @@ For the others she has to get her breath back, or call for help.
 
 *Studies: `wild-deal.ts` (levels, worms, XP), `first-days.ts` (level 1, 10 and 25), `progress-rounds.ts` (hours), `hunters.ts` (spider by level).*
 
+## Afterwards: what creatures carry
+
+*December 30. "Use our creature spreadsheet, species modifiers and existing progression formulas."*
+
+**Where the numbers come from.** The spreadsheet has a Carry for each group and a modifier for each species. A Worker has 24 there and lifts 40 mg in the game, so one of the spreadsheet's is 1.67 mg. Inventory is twice Carry for all of them; none needed an exception. A bigger or smaller one goes by the square of its size, as ants do.
+
+| Species | From the spreadsheet | Carry, mg | Inventory, mg |
+|---|---|---|---|
+| Wolf, jumping and orb spider | Spider 26 × 1 | 43 | 86 |
+| Stag beetle | Beetle 30 × 1.5 | 75 | 150 |
+| Housefly | Fly 4 × 1 | 6.7 | 13.4 |
+| Grass spider | not in it: a spider's weight, so 26 | 43 | 86 |
+| Cane spider | not in it: by weight 57, set to 43 after the simulation | 43 | 86 |
+| Black widow | not in it: 26 × 0.86 by weight | 37 | 74 |
+| Ant mimic | not in it: 26 × 0.67 by weight | 29 | 58 |
+| Cellar spider | not in it: 26 × 0.59 by weight | 25 | 50 |
+| Aphid | 1, but it doesn't walk | none | none |
+
+"By weight" is the spreadsheet's combat weight to the power of 2/3, which is how its own tarantula comes out (twice the weight, 1.6 times the Carry).
+
+**An hour of hauling, 10 m each way.** Out with nothing, home with a load. Ants at March with jaws and inventory loaded alike; creatures beside a player who marches. An ant's speeds are over the whole hour, in which she gets out of breath at March with or without a load.
+
+| | Full load, mg | cm/s home: nothing / half / full | Breath home: half / full | mg a minute, full |
+|---|---|---|---|---|
+| Worker | 120 | 8.4 / 6.4 / 5.0 | 18 / 28 | 22.5 |
+| Soldier | 180 | 6.7 / 3.7 / 2.2 | 31 / 75 | 17.7 |
+| Flyer on foot | 36 | 6.0 / 3.7 / 2.0 | 39 / 81 | 3.2 |
+| Wolf spider | 86 | 10 / 10 / 10 | 29 / 59 | 25.2 |
+| Cane spider | 86 | 10 / 10 / 10 | 13 / 37 | 25.2 |
+| Jumping spider | 86 | 10 / 10 / 9.1 | 61 / 95 | 24.0 |
+| Stag beetle | 150 | 8.0 / 6.2 / 4.8 | 105 / 140 | 26.7 |
+| Black widow | 74 | 6.5 / 4.8 / 3.8 | 125 / 166 | 10.4 |
+| Cellar spider | 50 | 5.0 / 3.5 / 2.7 | 154 / 206 | 5.3 |
+| Housefly | 13.4 | 45 / 38 / 31 | 10 / 28 | 13.6 |
+
+- **A full load is a real cost and cripples no creature.** It takes 30 % of a creature's top speed. A fast one still keeps up with a march and pays in breath, which it then lacks for a fight. A slow one gets out of breath on 10 m and has to take it easy; even so it keeps more than half its pace.
+- **A Soldier or a Flyer on foot with both jaws and inventory full crawls,** at a third of her pace. That is how ants were in v3.0.101 already, and it wasn't changed here.
+- **Workers keep their place.** On paper a wolf spider moves about as much as a Worker and a stag beetle a fifth more. But no creature gathers or hauls by itself, so what it brings comes on top of its player's: with a stag beetle beside her a Worker brings home 48 mg a minute, a Soldier 32, a Flyer on foot 17. The Worker is the best partner for nine of the ten. The cellar spider is so slow that everybody waits for her: a Soldier beside her brings home 22.6, a Worker 17.9, which is less than the 22.5 the Worker manages without her.
+- **The cane spider was set down from 57 to 43 mg.** With 57 she brought home 33 mg a minute, half as much again as a Worker.
+- **Big ones carry a lot.** A wolf spider 1.35 times the usual length takes 157 mg, and brings home twice what a Worker does.
+
+**What 30 points are worth,** always with as much as it has room for:
+
+| | Wolf: load, breath home, mg a minute | Stag beetle: load, cm/s, mg a minute |
+|---|---|---|
+| No points | 86 mg, 59, 25.2 | 150 mg, 4.8, 26.7 |
+| 30 in Carrying | 86 mg, 37, 25.2 | 150 mg, 6.0, 30.2 |
+| 30 in Inventory | 137 mg, 100, 37.4 | 239 mg, 3.4, 33.7 |
+| Transport: 15 and 15 | 117 mg, 59, 34.3 | 204 mg, 4.8, 36.4 |
+
+- **Both have a use.** Inventory makes room, Carrying makes the same load lighter. Transport takes a third more home for the same breath and at the same speed, and with a slow one it beats either alone.
+
+*Study: `load.ts`. Guessed: 2.5 s to load and to unload, and that nobody turns or waits. One that is far behind and out of sight still hurries after its player, only slower with a load.*
+
 ## How sure this is
 
 - **From the game's own code:** health, bite, speed, stamina, points, saves, XP, guardians' rules.

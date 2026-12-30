@@ -1,0 +1,21 @@
+who,points,lifts mg,room mg,full: cm/s home,full: breath home,full: mg a minute,the same load as without points: cm/s,its breath home,its mg a minute
+Wolf spider,no points,43,86,10,59,25.2,10,59,25.2
+Wolf spider,30 in Carrying,68.5,86,10,37.3,25.2,10,37.3,25.2
+Wolf spider,30 in Inventory,43,137,8.7,100,37.4,10,54.8,25.2
+Wolf spider,Transport: 15 and 15,58.6,117.2,10,59,34.3,10,41.2,25.2
+Wolf spider,Transport: 30 and 30,68.5,137,10,59,40.1,10,35.3,25.2
+Stag beetle,no points,75,150,4.84,140.4,26.7,4.84,140.4,26.7
+Stag beetle,30 in Carrying,119.5,150,5.96,121.1,30.2,5.96,121.1,30.2
+Stag beetle,30 in Inventory,75,239,3.39,185,33.7,4.84,130.5,26.7
+Stag beetle,Transport: 15 and 15,102.2,204.4,4.84,140.4,36.4,5.74,123,29.6
+Stag beetle,Transport: 30 and 30,119.5,239,4.84,140.4,42.6,5.95,114.5,30.2
+Cane spider,no points,43,86,10,37.1,25.2,10,37.1,25.2
+Cane spider,30 in Carrying,68.5,86,10,19.3,25.2,10,19.3,25.2
+Cane spider,30 in Inventory,43,137,10,82.2,40.1,10,34.5,25.2
+Cane spider,Transport: 15 and 15,58.6,117.2,10,37.1,34.3,10,22.8,25.2
+Cane spider,Transport: 30 and 30,68.5,137,10,37.1,40.1,10,18.2,25.2
+Housefly,no points,6.7,13.4,31.45,28.3,13.6,31.45,28.3,13.6
+Housefly,30 in Carrying,10.7,13.4,36.5,14.7,14.7,36.5,14.7,14.7
+Housefly,30 in Inventory,6.7,21.4,23.47,39.2,18.3,31.45,26.3,13.6
+Housefly,Transport: 15 and 15,9.1,18.3,31.45,28.3,18.5,35.09,17.4,14.4
+Housefly,Transport: 30 and 30,10.7,21.4,31.45,28.3,21.7,36.5,13.9,14.7

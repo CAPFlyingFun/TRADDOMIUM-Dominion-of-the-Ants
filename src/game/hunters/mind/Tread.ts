@@ -98,6 +98,8 @@ export class Tread {
   private floor = 0;
   /** It was put there, and hasn't felt anything yet. */
   private fresh = true;
+  /** The share of its speed that is left to it by what it carries. A leap or a rush through somebody is over too soon for that. */
+  slows = 1;
   /** It is in the air. */
   private isUp = false;
   /** How high the bare ground was a moment ago, and where that was. */
@@ -357,7 +359,7 @@ export class Tread {
   /** On that way over the ground, however it faces, one long. `through`: nobody holds it up. False: something is in its way, and it stays where it is. */
   goes(x: number, z: number, speed: number, dt: number, through = false): boolean {
     const { build: { long } } = this, most = long * 0.3;
-    let left = speed * dt;
+    let left = speed * (through ? 1 : this.slows) * dt;
     while (left > 1e-7) {
       const far = Math.min(left, most), { at: { wx, wz } } = this;
       if (!this.step(x, z, far)) return false;

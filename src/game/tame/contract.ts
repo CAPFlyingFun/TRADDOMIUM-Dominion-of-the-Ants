@@ -97,3 +97,8 @@ const NAME = /^o:[1-9]\d{0,11}$/;
 /** What one of somebody's own goes by, in the world and in every save: `o:3`, the third that was ever won over in this world. */
 export const ownName = (n: number): string => `o:${n}`;
 export const isOwnName = (name: unknown): name is string => typeof name === 'string' && NAME.test(name);
+
+/** Ways to spread the points of one that is hers (`spread.ts`): by what its species is good at, and those that are for later. */
+export const WAYS_TO_SPREAD = ['natural', 'balanced', 'combat', 'tank', 'scout', 'transport'] as const;
+export type Spread = (typeof WAYS_TO_SPREAD)[number];
+export const isSpread = (v: unknown): v is Spread => WAYS_TO_SPREAD.includes(v as Spread);

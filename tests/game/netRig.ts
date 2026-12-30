@@ -68,7 +68,7 @@ class Framed implements Transport {
     this.inner.send(frame);
   }
   onMessage(cb: (msg: unknown) => void): () => void {
-    return this.inner.onMessage((frame) => cb(readFrame(frame)));
+    return this.inner.onMessage((frame) => cb(readFrame(frame, Infinity)));
   }
   onClose(cb: () => void): () => void {
     return this.inner.onClose(cb);

@@ -12,6 +12,7 @@
  *
  * It looks a few times a second and goes on showing the same one until another is clearly nearer.
  */
+import { isFood } from '../bag/bag';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { SEED_HEAD_VARIANT } from '../../engine/world/ecology/derive';
 import type { Habitat } from '../../engine/world/habitat';
@@ -182,7 +183,7 @@ export class Guide {
         // In it she is there, unless it is a room of it that she is to go to. In another one she has to get out first.
         return within === seeks.nest ? (seeks.room === undefined ? null : this.roomSpot(seeks.nest, seeks.room, settings)) : within !== null ? OUT : { name: seeks.nest, what: 'Home', at: siteOf(seeks.nest)?.at ?? home.site.at, height: 0, round: 0, inside: seeks.nest };
       case 'seed': {
-        if (carries === 'seed') return this.roomSpot(seeks.nest, 'food', settings);
+        if (seeks.bagged === true ? (link.life.bag ?? []).some(({ look }) => isFood(look)) : carries === 'seed') return this.roomSpot(seeks.nest, 'food', settings);
         if (isSchool(within)) return nearestLaid(detail.lying, body, mostFor(body, settings), detail.heightAt(home.site.at) - DEEP, (name) => link.things.get(name)?.in !== undefined, within as string, last);
         if (within !== null) return OUT;
         const there = seeks.there === true ? siteOf(seeks.nest)?.at : undefined;

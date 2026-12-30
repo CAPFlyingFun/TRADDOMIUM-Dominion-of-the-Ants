@@ -54,6 +54,9 @@ export interface Serves {
   readonly isFree: boolean;
   /** It keeps out of every fight, and doesn't even bite whoever bites it. */
   readonly isMeek: boolean;
+  /** What it carries (`bag/laden.ts`): the share of its speed that leaves it, wherever it walks, and what becomes of its breath, points a second, going so fast, cm/s, when it would get `rate` back without a load and `recovers` standing. Left out: it has nothing on it. */
+  readonly slows?: number;
+  readonly breathes?: (pace: number, rate: number, recovers: number) => number;
 }
 
 /** The web one of them lives in, as it is just now. The same object for as long as she lives in it, and a `Snare` is one (`webs/snare.ts`): what of it is torn, who is in it and what shakes it changes from frame to frame. */

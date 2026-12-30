@@ -61,6 +61,16 @@
       "goal": { "do": "deliver", "count": 3 }, "xp": 100, "growth": 0, "after": []
     },
     {
+      "id": "many-at-once", "revision": 1, "late": true, "layer": "personal", "place": "school", "title": "Many at Once",
+      "why": "One seed at a time makes for sore feet, little one. Tuck a few away, and your jaws stay free.",
+      "task": "Collect two seeds", "goal": { "do": "collect", "count": 2 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "a-lighter-load", "revision": 1, "late": true, "layer": "personal", "place": "school", "title": "A Lighter Load",
+      "why": "Feel how heavy your legs get? All you carry weighs on you. Give our store what it needs, and keep what you like.",
+      "task": "Store your seeds", "goal": { "do": "stow", "count": 2 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
       "id": "up-the-root", "revision": 1, "layer": "personal", "place": "school", "title": "Up the Root",
       "why": "Walls, roots, even ceilings: our feet hold on to all of it. Climb up and have a look.",
       "task": "Climb the root",

@@ -141,6 +141,12 @@ export class Panel {
     this.options.onOpen(true);
   }
 
+  /** What an animal of hers can do, and its points. */
+  openAnimal(id: string): void {
+    this.bag?.turnTo(id);
+    this.open('bag');
+  }
+
   close(): void {
     if (!this.isOpen) return;
     this.settings.show(false);

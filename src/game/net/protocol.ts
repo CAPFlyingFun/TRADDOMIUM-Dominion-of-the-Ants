@@ -65,7 +65,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 23;
+export const PROTOCOL = 24;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -655,12 +655,12 @@ export function readView(view: DataView, scratch: WirePose, each: (seat: number,
 
 /**
  * One frame off a socket, as something the host can look at: bytes for a packed
- * message, an object for JSON, null for anything else. Never throws.
+ * message, an object for JSON, null for anything else. Never throws. `most`: only what comes from a phone has a limit. A welcome to a full room is longer than that.
  */
-export function readFrame(data: unknown): unknown {
+export function readFrame(data: unknown, most = MAX_TEXT): unknown {
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   if (data instanceof Uint8Array) return data;
-  if (typeof data !== 'string' || data.length > MAX_TEXT) return null;
+  if (typeof data !== 'string' || data.length > most) return null;
   try {
     return JSON.parse(data) as unknown;
   } catch {

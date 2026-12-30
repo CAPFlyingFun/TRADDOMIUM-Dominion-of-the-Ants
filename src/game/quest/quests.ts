@@ -48,14 +48,14 @@ export type Meets = 'out' | 'points' | 'hurt' | 'allies' | 'heavy' | 'hunter' | 
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
  * quest's nest, standing on top of that nest's landmark, places round about where she hasn't been, or falling asleep at home.
  * And in the tutorial anthill: walking into a room, picking another speed, lying down for a moment, putting some by in her second
- * stomach when she is full, having some of that, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
+ * stomach when she is full, having some of that, collecting something, putting it into the store out of her inventory, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
  * And `learn`: so many of these small things, each of them once.
  */
 export type Goal =
   | { readonly do: 'drink' | 'eat'; readonly of: readonly Taken[]; readonly count: number }
   | { readonly do: 'go'; readonly to: RoomName; readonly count: number }
   | { readonly do: 'learn'; readonly of: readonly Learnt[]; readonly count: number }
-  | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep' | 'save' | 'use' | 'hop' | 'bite' | 'call' | 'pace' | 'rest'; readonly count: number };
+  | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep' | 'save' | 'use' | 'hop' | 'bite' | 'call' | 'pace' | 'rest' | 'collect' | 'stow'; readonly count: number };
 
 export interface Quest {
   readonly id: string;
@@ -169,6 +169,12 @@ export function hasCome(profile: Profile, what: Learnt): boolean {
   if (!isIn(profile)) return true;
   const quest = LESSON_QUESTS.find(({ goal }) => goal.do === 'learn' && goal.of.includes(what));
   return quest === undefined || lessonNow(profile)?.id === quest.id || stateIn(profile, quest.id) !== undefined;
+}
+
+/** The same of any lesson, by its id. */
+export function hasReached(profile: Profile, id: string): boolean {
+  if (!isIn(profile) || !lessonsLeft(profile).some((q) => q.id === id)) return true;
+  return lessonNow(profile)?.id === id || stateIn(profile, id)?.done === 1;
 }
 
 /** How many quests of the introduction are still before her: those of the world that she is at, and those that come after them. `nest`: the one she lives in. */

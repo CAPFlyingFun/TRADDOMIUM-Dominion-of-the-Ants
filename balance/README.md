@@ -21,6 +21,7 @@ studies/hunters.ts       the animals that fight back against ants, with the game
 studies/webs.ts          caught in a black widow's web: who gets out of it, how, and with whose help, and who wins against her there. Real webs, the spider's own mind. Run it when `snare` in src/game/data/webs.json or the black widow's numbers in hunters.json are changed
 studies/webs-others.ts   the other spiders in their webs, each by her name: `npx vite-node balance/studies/webs-others.ts orb-weaver`. Who gets out, how soon the first bite can come, who drives her off, and what she is worth. Run it when her numbers in hunters.json are changed
 studies/tame.ts          winning animals over in peace, played out with the game's own meals, flies and minds: how long it takes by level, what goes wrong, and where the time goes. Run it when src/game/data/tame.json, or `gifts` in habits.json, are changed
+studies/load.ts          hauling: ants and the animals that are hers with a light, a half and a full load, and what points in carrying and in the inventory are worth. Run it when `creatures` or `tires` in src/game/data/bag.json, or `packed`, `slowest` and `tires` of `CARRY` in src/game/settings.ts are changed
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```

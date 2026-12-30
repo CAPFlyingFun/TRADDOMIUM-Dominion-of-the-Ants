@@ -20,7 +20,7 @@ import { isCm } from '../knock/state';
 import { sortOf } from './names';
 import type { Points } from './points';
 import { readSpending } from './spending';
-import { DROP, readReport, STROKE, type Gift, type OwnReport } from '../tame/contract';
+import { DROP, isSpread, readReport, STROKE, type Gift, type OwnReport, type Spread } from '../tame/contract';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 import { isRoundName } from '../quest/rounds';
 import { TOLD, type Told } from '../quest/quests';
@@ -82,6 +82,9 @@ export type Ask =
   | { readonly ask: 'frees'; readonly who: string }
   /** She puts points of one of hers into its stats (`Tamer.trains`). */
   | { readonly ask: 'train'; readonly who: string; readonly on: Points }
+  /** The same, and where they go the game works out (`tame/spread.ts`). And once, for one from before v3.0.101: what was dealt to it by chance then is hers to put somewhere now. */
+  | { readonly ask: 'train'; readonly who: string; readonly way: Spread }
+  | { readonly ask: 'train'; readonly who: string; readonly anew: true }
   /** One that sleeps (`knock/`): she lays something before it, what is in her jaws by its name or a drop out of her crop, or she calms it, so that it sleeps on. */
   | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'food'; readonly gives: Gift }
   | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'calm' }
@@ -163,7 +166,7 @@ const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at, x, y, z, names, mg, look, with: other } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at, x, y, z, names, mg, look, anew, with: other } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -213,6 +216,8 @@ export function readAsk(raw: unknown): Ask | null {
     case 'names':
       return sortOf(who) === 'own' && typeof name === 'string' && name.trim() !== '' ? { ask, who: who as string, name: name.slice(0, 200) } : null;
     case 'train': {
+      if (sortOf(who) === 'own' && anew === true) return { ask, who: who as string, anew };
+      if (sortOf(who) === 'own' && isSpread(way)) return { ask, who: who as string, way };
       const into = readSpending(on);
       return sortOf(who) === 'own' && into !== null ? { ask, who: who as string, on: into } : null;
     }

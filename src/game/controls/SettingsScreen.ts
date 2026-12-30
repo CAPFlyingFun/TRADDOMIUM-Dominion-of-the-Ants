@@ -563,7 +563,7 @@ export class SettingsScreen {
   private buildGuards(into: HTMLElement): void {
     const { settings, changeSetting, mine } = this.options, page = document.createElement('div');
     into.append(page);
-    const guards = new WorldPage(page, settings, changeSetting, ['guard', 'Guardians, companions and colony, for everyone in this world']);
+    const guards = new WorldPage(page, settings, changeSetting, ['guard', 'Guardians and colony, for everyone in this world']);
     const words = new Switch('Guardian info', (on) => mine.change({ guardWords: on }), 'What each of your guardians is doing and why, how far off she is, and her health. On your screen only.');
     this.shows.push((s) => words.show(s.guardWords));
     page.append(new Press('set-guard-reset', 'All six', 'As they were', () => guards.reset(), 'Guardians go with you from Juvenile on. The minutes are ones you play.').element, words.element);

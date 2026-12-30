@@ -80,7 +80,7 @@ function comesOut(w: Talk, kind?: AntKindId, nest?: string): Player {
 describe('the quests there are', () => {
   it('are the lessons, then those at home and then those of the world, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(LESSON_QUESTS.map((q) => [q.id, q.xp])).toEqual([
-      ['first-steps', 10], ['five-speeds', 10], ['catch-your-breath', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['feel-your-way', 10], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['grown-stronger', 10], ['where-you-wake', 10], ['sound-asleep', 40],
+      ['first-steps', 10], ['five-speeds', 10], ['catch-your-breath', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['feel-your-way', 10], ['stock-the-nursery', 100], ['many-at-once', 10], ['a-lighter-load', 10], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['grown-stronger', 10], ['where-you-wake', 10], ['sound-asleep', 40],
     ]);
     expect(HOME_QUESTS.map((q) => [q.id, q.xp])).toEqual([['home-water', 20], ['home-meal', 20]]);
     expect(WORLD_QUESTS.filter((q) => q.meets === undefined).map((q) => [q.id, q.title, q.xp])).toEqual([['morning-dew', 'Morning Dew', 40], ['wild-sweetness', 'Wild Sweetness', 40], ['above-the-grass', 'Above the Grass', 75], ['lay-of-the-land', 'The Lay of the Land', 50]]);

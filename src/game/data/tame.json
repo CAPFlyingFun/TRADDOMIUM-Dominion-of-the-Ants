@@ -36,6 +36,21 @@
     "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
   },
 
+  "natural": {
+    "says": "Where its points go when its player leaves that to the game: by what its species is better at than the others (src/game/tame/spread.ts)",
+    "least": [0.15, "the least weight anything it has gets, against 1 for what all of them are as good at"],
+    "load": [0.5, "of its weight has what it carries, and what it lifts. They are two stats for one thing"]
+  },
+
+  "presets": {
+    "says": "Other ways to spread them, for later: no button offers them yet. What a species doesn't have is left out, and the rest shared out among what it has. All of it is a guess",
+    "balanced": { "health": 1, "stamina": 1, "bite": 1, "carry": 1, "pack": 1 },
+    "combat": { "health": 3, "stamina": 1.5, "bite": 5, "carry": 0, "pack": 0 },
+    "tank": { "health": 7, "stamina": 1.5, "bite": 1.5, "carry": 0, "pack": 0 },
+    "scout": { "health": 2, "stamina": 6, "bite": 1, "carry": 0.5, "pack": 0.5 },
+    "transport": { "health": 1.5, "stamina": 2.5, "bite": 0, "carry": 3, "pack": 3 }
+  },
+
   "meal": {
     "says": "One meal, from when she puts her head forward until it has had enough",
     "worth": [100, "points of trust for a drop of what it likes best, and for being stroked"],

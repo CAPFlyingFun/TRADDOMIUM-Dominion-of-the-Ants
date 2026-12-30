@@ -466,7 +466,11 @@ try {
   // A long seed comes to lie a step ahead of her.
   await findSomething();
   await anna.page.keyboard.press('KeyG');
-  [hers, his] = await both(1200);
+  // On a busy computer the server's word can take longer than the frames that are played meanwhile.
+  for (let i = 0; i < 6; i += 1) {
+    [hers, his] = await both(1200);
+    if (hers.state === 'full' && held(his) === held(hers)) break;
+  }
   check(hers.state === 'full' && held(hers) !== undefined && held(his) === held(hers), 'and she takes it up again');
 
   // Ben comes and takes hold of it too: they carry it between them, Anna steers, and Ben goes along without touching a key.

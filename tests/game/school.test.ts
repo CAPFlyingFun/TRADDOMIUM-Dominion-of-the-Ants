@@ -53,6 +53,8 @@ function does(w: Talk, p: Player, id: string): void {
     case 'save-for-later': goTo(p, 'food'); life.food = 1; ask({ ask: 'eat', from: SCHOOL }); break;
     case 'first-drink': goTo(p, 'spring'); ask({ ask: 'drink', from: SPRING }); break;
     case 'stock-the-nursery': for (const seed of looseSeeds().slice(0, 3)) p.fetch(seed.name, seed.at, SCHOOL); break;
+    case 'many-at-once': for (const seed of looseSeeds().slice(5, 7)) { p.put(world(seed.at[0] / STEPS_PER_CM, seed.at[2] / STEPS_PER_CM), seed.at[1] / STEPS_PER_CM); ask({ ask: 'bag', does: 'in', thing: seed.name, mg: 2.5, look: 3 }); } break;
+    case 'a-lighter-load': goTo(p, 'food'); ask({ ask: 'bag', does: 'gives', names: (life.bag ?? []).map((i) => i.name), with: SCHOOL }); break;
     case 'up-the-root': { const { at: top, height } = SCHOOL_SITE.landmark!; p.put(top, height); break; }
     case 'little-hop': { const { at: top, height } = soilTop(); p.put(rootFoot().at, rootFoot().height); w.run(0.3); p.put(top, height + 1, 'air'); w.run(0.3); p.put(top, height); break; }
     case 'packed-lunch': goTo(p, 'climb'); ask({ ask: 'eat', from: p.own.life.name }); break;
@@ -458,6 +460,57 @@ describe('going out', () => {
     expect([a, b].map((p) => [isAt(p, 'n:41'), isIn(p.own.profile)])).toEqual([[true, false], [true, false]]);
     expect(Math.hypot(at(a)[0] - at(b)[0], at(a)[2] - at(b)[2])).toBeGreaterThan(0.3);
     expect(b.own.life.home).toBe('n:0');
+  });
+});
+
+describe('what she collects in there', () => {
+  const picks = (p: Player, n: number): void => { const { name, at: [x, y, z] } = looseSeeds()[n]; p.put(world(x / STEPS_PER_CM, z / STEPS_PER_CM), y / STEPS_PER_CM); p.ask({ ask: 'bag', does: 'in', thing: name, mg: 2.5, look: 3 }); };
+  const names = (p: Player): string[] => (p.own.life.bag ?? []).map(({ name }) => name);
+
+  it('is hers and no longer the seed that lay there, which is soon back for the next one', () => {
+    const w = school(), a = begin(w), b = begin(w, 'p-ben01');
+    const things = (w.host as unknown as { moved: Map<string, { at?: number[]; off?: true }> }).moved;
+    w.run(1);
+    picks(a, 0);
+    picks(b, 0);
+    w.run(1);
+    expect([names(a).length, names(b).length]).toEqual([1, 0]);
+    expect(looseSeeds().some(({ name }) => names(a).includes(name))).toBe(false);
+    w.run(22);
+    expect(things.get(looseSeeds()[0].name)?.at).toBeDefined();
+    picks(b, 0);
+    picks(a, 0);
+    w.run(1);
+    expect([names(a).length, names(b).length]).toEqual([1, 1]);
+    expect(names(a)[0]).not.toBe(names(b)[0]);
+  });
+
+  it('she still has when she comes out, after a break as well, and can put into the store of her own nest', () => {
+    const w = school(), p = begin(w);
+    learn(w, p);
+    picks(p, 8);
+    picks(p, 9);
+    w.run(1);
+    const had = names(p);
+    expect(had).toHaveLength(2);
+    p.ask({ ask: 'school', way: 'done' });
+    w.run(1);
+    w.restart(w.save());
+    expect([isIn(p.own.profile), names(p)]).toEqual([false, had]);
+    // The food store in there is out of reach now, and at home it is hers to use.
+    p.ask({ ask: 'bag', does: 'gives', names: had, with: SCHOOL });
+    expect(names(p)).toEqual(had);
+    p.put(siteOf(p.own.life.home!)!.at, 0);
+    p.ask({ ask: 'bag', does: 'gives', names: [had[0]], with: p.own.life.home! });
+    expect(names(p)).toEqual([had[1]]);
+  });
+
+  it('that is no food nobody keeps for her in there', () => {
+    const w = school(), p = begin(w);
+    p.own.life.bag = [{ name: '1.10.10.1', mg: 1, look: 2 }];
+    goTo(p, 'food');
+    p.ask({ ask: 'bag', does: 'gives', names: ['1.10.10.1'], with: SCHOOL });
+    expect([names(p), p.no]).toEqual([['1.10.10.1'], [expect.stringMatching(/Only food/)]]);
   });
 });
 

@@ -17,8 +17,12 @@ import { farOffWords, FarOff, hasOf, spanWords } from '../../src/game/guide/FarO
 import { die, live } from '../../src/game/life/needs';
 import { grownLife, readLife, xpFor, type Life } from '../../src/game/life/life';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
-import { countOf } from '../../src/game/life/points';
+import { countOf, type StatId } from '../../src/game/life/points';
 import { Tamer } from '../../src/game/tame/Tamer';
+import { spendable } from '../../src/game/tame/bonus';
+import { WAYS_TO_SPREAD } from '../../src/game/tame/contract';
+import { sharesOf, spread } from '../../src/game/tame/spread';
+import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { beingOf } from '../../src/game/wild/being';
 import type { Wilds } from '../../src/game/wild/Wilds';
 import { gainedBy, keptRecruited, readRecruited, spareOf, type Recruited } from '../../src/game/life/recruited';
@@ -69,13 +73,13 @@ describe('weight', () => {
     expect(why(LOOK.stone, 0.1, 1, 10, BAG.most)).toMatch(/full/);
   });
 
-  it('an animal bears by its size, and some nothing', () => {
-    const wolf = bearsOf({ species: 'wolf-spider', size: 1 });
-    expect(wolf).toBeGreaterThan(100);
-    expect(wolf).toBeCloseTo(2 * liftsOf({ species: 'wolf-spider', size: 1 }));
-    expect(bearsOf({ species: 'wolf-spider', size: 2 })).toBeCloseTo(8 * wolf);
-    expect(bearsOf({ species: 'wolf-spider', size: 1 }, { pack: 10 })).toBeGreaterThan(wolf);
-    expect([bearsOf({ species: 'aphid', size: 1 }), bearsOf({ species: 'dragon', size: 1 })]).toEqual([0, 0]);
+  it('an animal bears by the square of its size, as an ant does, and some nothing', () => {
+    const wolf = bearsOf({ species: 'wolf-spider', size: 1 }, {}, S);
+    expect(wolf).toBeGreaterThan(mostFor(her, S));
+    expect(wolf).toBeCloseTo(2 * liftsOf({ species: 'wolf-spider', size: 1 }, {}, S));
+    expect(bearsOf({ species: 'wolf-spider', size: 2 }, {}, S)).toBeCloseTo(4 * wolf);
+    expect(bearsOf({ species: 'wolf-spider', size: 1 }, { pack: 10 }, S)).toBeGreaterThan(wolf);
+    expect([bearsOf({ species: 'aphid', size: 1 }, {}, S), bearsOf({ species: 'dragon', size: 1 }, {}, S)]).toEqual([0, 0]);
   });
 
   it('is said in words', () => {
@@ -267,6 +271,54 @@ describe('points of one that is hers', () => {
     const none = tamed(50, 1, { ...S2, tameXp: 0 });
     none.one.at = { x: 0, y: 0, z: 0 };
     expect(none.tamer.learns(owner, 1e6, () => true, 0)).toEqual([]);
+  });
+
+  it('Joshua’s example: 100 in the wild, 90 % well, 45 on top, and 65 in all after twenty more', () => {
+    const { tamer, one } = tamed(100, 0.9);
+    expect([one.life.level, spareOf(one)]).toEqual([145, 45]);
+    grows(tamer, one, 20);
+    expect([one.life.level, spareOf(one), one.points.wild]).toEqual([165, 65, { health: 99 }]);
+  });
+
+  it('left to the game they go by what its species is good at, all of them and each once, and always alike', () => {
+    for (const species of CREATURE_KEYS) for (const way of WAYS_TO_SPREAD) for (const many of [0, 1, 7, 45, 150]) {
+      const on = spread(many, species, way);
+      expect(countOf(on), `${species} ${way} ${many}`).toBe(many);
+      expect(Object.keys(on).every((id) => spendable(species).includes(id as StatId))).toBe(true);
+      expect(spread(many, species, way)).toEqual(on);
+    }
+    const wolf = sharesOf('wolf-spider', 'natural'), stag = sharesOf('stag-beetle', 'natural'), scout = sharesOf('cane-spider', 'scout'), hauls = sharesOf('stag-beetle', 'transport');
+    expect(wolf.bite!).toBeGreaterThan(stag.bite!);
+    expect(stag.pack! + stag.carry!).toBeGreaterThan(wolf.pack! + wolf.carry!);
+    expect(scout.stamina!).toBeGreaterThan(0.5);
+    expect(hauls.pack!).toBeGreaterThan(sharesOf('stag-beetle', 'combat').pack!);
+    const { tamer, one } = tamed(50, 1);
+    expect(tamer.spreads(owner, one.id, 'natural', 0)).toBe('');
+    expect([spareOf(one), countOf(one.points.earned), one.points.wild, one.life.level]).toEqual([0, 25, { health: 49 }, 75]);
+    expect(tamer.spreads(owner, one.id, 'natural', 0)).toMatch(/No points/);
+  });
+
+  it('what was dealt by chance before v3.0.101 can be taken back once, and nothing else changes', () => {
+    const { tamer, one } = tamed(50, 1);
+    // As it stands in a save of v3.0.100, with three levels gained since then and spent.
+    Object.assign(one, { given: undefined, points: { wild: { health: 49 }, bonus: { bite: 20, stamina: 5 }, earned: { health: 3 } } });
+    one.life.level = 78;
+    one.life.xp = 12;
+    const who = [one.id, one.owner, one.name, one.species, one.born];
+    expect([spareOf(one), gainedBy(one)]).toEqual([0, 3]);
+    expect(tamer.anew(owner, one.id, 0)).toBe('');
+    expect([spareOf(one), gainedBy(one), one.points, one.life.level, one.life.xp]).toEqual([25, 3, { wild: { health: 49 }, bonus: {}, earned: { health: 3 } }, 78, 12]);
+    expect([one.id, one.owner, one.name, one.species, one.born]).toEqual(who);
+    expect(tamer.anew(owner, one.id, 0)).toMatch(/nothing/);
+    expect(tamer.anew({ ...owner, player: 'p-ben001' }, one.id, 0)).toMatch(/nothing/);
+    const again = readRecruited(JSON.parse(JSON.stringify(keptRecruited(one))))!;
+    expect([spareOf(again), again.life.level, gainedBy(again), again.points.bonus]).toEqual([25, 78, 3, {}]);
+    expect(tamer.trains(owner, one.id, { bite: 25 }, 0)).toBe('');
+    expect(tamer.trains(owner, one.id, { bite: 1 }, 0)).toMatch(/No points/);
+  });
+
+  it('a phone asks for either in a word', () => {
+    expect([readAsk({ ask: 'train', who: 'o:1', way: 'natural' }), readAsk({ ask: 'train', who: 'o:1', anew: true }), readAsk({ ask: 'train', who: 'o:1', way: 'all of it' }), readAsk({ ask: 'train', who: 'a1', way: 'natural' })]).toEqual([{ ask: 'train', who: 'o:1', way: 'natural' }, { ask: 'train', who: 'o:1', anew: true }, null, null]);
   });
 
   it('nothing goes into what it has no use for, and one from before keeps what was dealt to it and has nothing to spend', () => {

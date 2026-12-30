@@ -7,6 +7,7 @@
  * `update` is called every frame and compares before it writes. What moves (the
  * compass, the bars) moves by `transform`, which costs no layout.
  */
+import { isFood } from '../bag/bag';
 import type { FoeNow } from '../fight/Fight';
 import './controls.css';
 import type { AntBody } from '../ants/body';
@@ -162,6 +163,8 @@ export interface HudOptions {
   readonly maps?: Maps;
   /** One of hers is to be called that. */
   readonly onNamed?: (id: string, name: string) => void;
+  /** The points of an animal of hers go where the game thinks best. */
+  readonly onSpread?: (id: string) => void;
   /** What is said in the room she is in. Left out: it is a world of her own, and there is nobody to talk to. */
   readonly chat?: RoomChat;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -269,7 +272,7 @@ export class Hud {
   private readonly needs = new Needs();
   private readonly growth = new GrowthBar();
   private readonly grown = new GrownCard();
-  private readonly won = new WonCard((id, name) => this.options.onNamed?.(id, name));
+  private readonly won = new WonCard((id, name) => this.options.onNamed?.(id, name), (id, itself) => (itself ? this.options.onSpread?.(id) : this.panel.openAnimal(id)));
   private readonly chat: ChatView;
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
@@ -508,11 +511,12 @@ export class Hud {
     if (id === 'call' && cockpit.signals.isOpen) return find('.wheel .is-help');
     if (id === 'eat') return does('eat', 'drink');
     if (id === 'grab') return does('drop', 'deposit', 'grab', 'harvest');
+    if (id === 'collect') return does('collect');
     if (id === 'land') return does('land');
     if (id === 'rest' && cockpit.repose !== 'up') return does('sleep') ?? does('wake');
     // The big one before the small one, what is open before what isn't, and what is on another page behind the name of this one.
     const slot = find(`.hotbar .slot[data-use="${id}"]:not([hidden])`), line = find(`.more-tray:not([hidden]) [data-button="do-${id}"]`);
-    if (id === 'rest' || id === 'reserve') return line ?? slot ?? find('.more:not([hidden])');
+    if (id === 'rest' || id === 'reserve' || id === 'bag') return line ?? slot ?? find('.more:not([hidden])');
     return find(`.thumb-main[data-use="${id}"]:not([hidden])`) ?? slot ?? call ?? (hotbar.choices.includes(id as SlotUse) || Object.values(hotbar.now.pages).some((page) => page.includes(id as SlotUse)) ? find('.hotbar-page') : null);
   }
 
@@ -765,7 +769,7 @@ export class Hud {
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
         there: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
         bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
-        mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries,
+        mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries, collects: cockpit.collects, bagged: (life.bag ?? []).filter(({ look }) => isFood(look)).length,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
         canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,

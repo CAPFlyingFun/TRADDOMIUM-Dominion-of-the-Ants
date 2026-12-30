@@ -77,7 +77,7 @@ export interface Cockpit {
   testing: boolean;
   /** The same: what she has before her or in her jaws could go into her bag. And written by the thumbs: Collect was pressed, or the bag is to be opened. */
   collects: boolean;
-  /** She has an inventory where she is: not in the tutorial anthill. */
+  /** In the tutorial anthill there is no word of her inventory until its lesson comes. */
   hasBag: boolean;
   collect: boolean;
   wantsBag: boolean;

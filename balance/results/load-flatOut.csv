@@ -1,0 +1,41 @@
+who,load,cm away,mg,out s,home s,cm/s home,breath home,least breath,mg a minute
+Jumping spider,nothing,1000,0,77,77,12.99,0,1,0
+Jumping spider,light,1000,17.2,77,81.9,12.21,0,1,6.3
+Jumping spider,half,1000,43,77,90.5,11.05,68.6,0.43,15
+Jumping spider,full,1000,86,77,109.9,9.1,95.2,0.21,26.9
+Wolf spider,nothing,1000,0,58.9,58.9,16.98,0,1,0
+Wolf spider,light,1000,17.2,58.9,62.6,15.97,0,1,8.2
+Wolf spider,half,1000,43,58.9,69.3,14.43,52.6,0.47,19.4
+Wolf spider,full,1000,86,58.9,84.1,11.89,72.9,0.27,34.9
+Orb weaver,nothing,1000,0,153.9,153.9,6.5,0,1,0
+Orb weaver,light,1000,17.2,153.9,163.7,6.11,0,1,3.2
+Orb weaver,half,1000,43,153.9,208,4.81,125,0,7
+Orb weaver,full,1000,86,153.9,266.7,3.75,166.1,0,12.1
+Stag beetle,nothing,1000,0,125.1,125.1,7.99,0,1,0
+Stag beetle,light,1000,30,125.1,133,7.52,0,1,6.8
+Stag beetle,half,1000,75,125.1,161,6.21,105.3,0,15.5
+Stag beetle,full,1000,150,125.1,206.4,4.84,140.4,0,26.7
+Housefly,nothing,1000,0,22.3,22.3,44.84,0,1,0
+Housefly,light,1000,2.7,22.3,23.7,42.19,3.4,0.97,3.2
+Housefly,half,1000,6.7,22.3,26.2,38.17,10.2,0.9,7.5
+Housefly,full,1000,13.4,22.3,31.8,31.45,28.3,0.72,13.6
+Cane spider,nothing,1000,0,50,50,20,0,1,0
+Cane spider,light,1000,17.2,50,53.2,18.8,0,1,9.5
+Cane spider,half,1000,43,50,58.9,16.98,44.7,0.63,22.7
+Cane spider,full,1000,86,50,71.5,13.99,62,0.48,40.8
+Grass spider,nothing,1000,0,62.5,62.5,16,0,1,0
+Grass spider,light,1000,17.2,62.5,66.5,15.04,0,1,7.7
+Grass spider,half,1000,43,62.5,73.6,13.59,55.8,0.49,18.3
+Grass spider,full,1000,86,62.5,89.3,11.2,77.4,0.3,32.9
+Black widow,nothing,1000,0,153.9,153.9,6.5,0,1,0
+Black widow,light,1000,14.8,153.9,163.7,6.11,0,1,2.8
+Black widow,half,1000,37,153.9,208,4.81,125,0,6.1
+Black widow,full,1000,74,153.9,266.7,3.75,166.1,0,10.4
+Ant mimic,nothing,1000,0,77,77,12.99,0,1,0
+Ant mimic,light,1000,11.6,77,81.9,12.21,0,1,4.2
+Ant mimic,half,1000,29,77,90.5,11.05,68.6,0.38,10.1
+Ant mimic,full,1000,58,77,109.9,9.1,95.2,0.13,18.1
+Cellar spider,nothing,1000,0,200,200,5,0,1,0
+Cellar spider,light,1000,10,200,212.8,4.7,0,1,1.4
+Cellar spider,half,1000,25,200,288.5,3.47,154.2,0,3
+Cellar spider,full,1000,50,200,365.5,2.74,206.2,0,5.3

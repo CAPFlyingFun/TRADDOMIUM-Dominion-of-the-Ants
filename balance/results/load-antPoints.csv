@@ -1,0 +1,16 @@
+points,who,load,cm away,mg,out s,home s,cm/s home,breath home,least breath,mg a minute
+no points,Worker,full,1000,120,115.1,199.7,5.01,27.8,0,22.5
+30 in Carrying,Worker,full,1000,143.7,115.1,199.7,5.01,27.8,0,27
+30 in Inventory,Worker,full,1000,167.5,115.1,199.7,5.01,27.8,0,31.4
+Transport: 15 and 15,Worker,full,1000,163.5,115.1,199.7,5.01,27.8,0,30.7
+Transport: 30 and 30,Worker,full,1000,191.2,115.1,199.7,5.01,27.8,0,35.9
+no points,Soldier,full,1000,180,142.4,464.2,2.15,75,0,17.7
+30 in Carrying,Soldier,full,1000,215.6,142.4,464.2,2.15,75,0,21.2
+30 in Inventory,Soldier,full,1000,251.2,142.4,464.2,2.15,75,0,24.6
+Transport: 15 and 15,Soldier,full,1000,245.2,142.4,464.2,2.15,75,0,24.1
+Transport: 30 and 30,Soldier,full,1000,286.8,142.4,464.2,2.15,75,0,28.1
+no points,Flyer,full,1000,36,161.6,506.8,1.97,81.3,0,3.2
+30 in Carrying,Flyer,full,1000,43.1,161.6,506.8,1.97,81.3,0,3.8
+30 in Inventory,Flyer,full,1000,50.2,161.6,506.8,1.97,81.3,0,4.5
+Transport: 15 and 15,Flyer,full,1000,49,161.6,506.8,1.97,81.3,0,4.4
+Transport: 30 and 30,Flyer,full,1000,57.4,161.6,506.8,1.97,81.3,0,5.1

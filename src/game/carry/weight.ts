@@ -11,7 +11,7 @@
  * ChatGPT, 2026-12-28; played out in `balance/studies/work.ts`).
  *
  * HER INVENTORY (`bag/`) has a limit of its own, and she can have both full. What is in it slows her as well, less than what is in her jaws (`packed`), and both together
- * make running cost more breath.
+ * make running cost more breath. What a load does to an animal that is hers: `bag/laden.ts`.
  *
  * Pure.
  */
@@ -20,9 +20,9 @@ import { statOf } from '../life/stats';
 import { CARRY, type WorldSettings } from '../settings';
 
 /** The heaviest she can lift in her jaws, mg. Strength goes by how thick a muscle is, so a bigger world ant's by the square of her size. */
-export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * statOf(ant, 'carry');
+export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * settings.carryTimes * statOf(ant, 'carry');
 /** And the most she can have in her inventory (`bag/`), mg. A stat of its own. */
-export const packFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * statOf(ant, 'pack');
+export const packFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * settings.packTimes * statOf(ant, 'pack');
 /** What is in it, mg. */
 const bagOf = (ant: Ant): number => (typeof ant === 'string' ? 0 : ant.bag ?? 0);
 const share = (mg: number, most: number): number => (mg <= 0 ? 0 : most > 0 ? Math.min(1, mg / most) : 1);

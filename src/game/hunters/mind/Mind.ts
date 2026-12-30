@@ -483,6 +483,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.since += dt;
     this.flinched -= dt;
     this.wants = 0;
+    tread.slows = this.seat.serves?.slows ?? 1;
     tread.begins(this.around);
     this.notices(dt);
     if ((this.dead || this.asleep) && !this.aloft) this.falls(dt);
@@ -490,7 +491,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
       this.does(dt);
       // Standing, all of it comes back that can.
       const share = EFFORT.has(this.act) ? 0 : tread.pace > STILL ? this.n.going : 1;
-      this.breath = Math.min(1, this.breath + (this.n.recovers * share * dt) / this.seat.stats.stamina);
+      const { n: { recovers }, seat: { serves, stats: { stamina } } } = this, rate = share === 0 ? 0 : serves?.breathes?.(tread.pace, recovers * share, recovers) ?? recovers * share;
+      this.breath = Math.max(0, Math.min(1, this.breath + (rate * dt) / stamina));
     }
     if (!this.aloft) tread.settles(dt);
   }

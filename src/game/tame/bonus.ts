@@ -34,8 +34,8 @@ export function poolsFor(seed: number, { name, generation, species, level, wild 
 /** What it can do: all three sets of points together. */
 export const ownStats = (species: CreatureKey, level: number, size: number, { wild, bonus, earned }: PointPools): BeingStats => statsOf({ species, level, size, wild: sumOf(wild, bonus, earned) }, statsIn(species));
 
-/** What its player can put points into: what its species has, and its inventory if it bears anything. */
-export const spendable = (species: CreatureKey): readonly StatId[] => [...statsIn(species), ...((BAG.creatures[species] ?? 0) > 0 ? (['pack'] as const) : [])];
+/** What its player can put points into: what its species has, and if it bears anything what it lifts and what it has room for (`bag/bag.ts`), each by itself. */
+export const spendable = (species: CreatureKey): readonly StatId[] => [...statsIn(species), ...((BAG.creatures[species] ?? 0) > 0 ? (['carry', 'pack'] as const) : [])];
 
 const NAMES = data.names as unknown as Readonly<Record<string, readonly string[] | string | undefined>>;
 /** What it could be called: the first of its own lot that none of hers is called yet, or, when all of those are, one with a number behind it. */

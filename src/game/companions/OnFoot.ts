@@ -5,6 +5,7 @@
  *   AT HER PACE   as long as somebody can see it, it goes no faster than its legs can. A beetle falls behind a player who marches, and comes after. When nobody sees it and it is far behind, it hurries
  *   LEFT BEHIND   it is set down behind her, where nobody looks, once she is on the ground again (`behind` in `data/companions.json`): she has flown off or been on a journey, or something stands in its way
  *   WITH HER ON ITS BACK it stands still
+ *   WITH A LOAD it is slower and short of breath sooner (`bag/laden.ts`). Its mind slows it wherever it walks, and here it is told how fast it goes before that
  *
  * Pure.
  */
@@ -16,6 +17,7 @@ import { isHunter } from '../hunters/acts';
 import type { Recruited } from '../life/recruited';
 import { sortOf } from '../life/names';
 import { ORDERS } from '../orders/contract';
+import { breathWith, easyShare } from '../bag/laden';
 import { statsOfOwn } from '../tame/own';
 import { kindFor } from '../wildlife/kinds';
 import { Companion, type Begins, type Round } from './Companion';
@@ -42,7 +44,7 @@ export class OnFoot extends Companion {
   seat: HunterSeat | null = null;
   /** Whom it is to go for, set from outside before every step. */
   foe: Somebody | null = null;
-  readonly serves: Writes<Serves> = { spares: isOurs, foe: null, to: null, near: BESIDE.near, pace: 1, faces: null, isFree: false, isMeek: false };
+  readonly serves: Writes<Serves> = { spares: isOurs, foe: null, to: null, near: BESIDE.near, pace: 1, faces: null, isFree: false, isMeek: false, slows: 1, breathes: (pace, rate, recovers) => breathWith(this.laden, pace / (this.top * this.laden.slows), rate, recovers, this.o.link.settings.now) };
   private readonly species: HunterKey;
   private readonly beside = new Beside();
   /** The middle of its own place, as its mind has it. And where it goes beside her, or null: it doesn't just now. */
@@ -107,6 +109,8 @@ export class OnFoot extends Companion {
     this.place = follows ? her.at : this.own;
     this.goesTo = null;
     this.seesToHunger();
+    this.getsTired();
+    serves.slows = this.laden.slows;
     serves.foe = foe;
     serves.isMeek = this.mode === 'passive';
     serves.isFree = foe === null && task === undefined && !this.isGone && (!follows || this.starves);
@@ -168,8 +172,14 @@ export class OnFoot extends Companion {
 
   /** At so many cm/s, no slower and no faster than one of its kind and its size goes: by the root of its size, as everything on legs. */
   private pace(wants: number): number {
-    const [least, most] = PACES[this.species] as readonly [number, number], big = Math.sqrt(this.r.size);
-    return Math.min(most * big, Math.max(least * big, wants));
+    const { top, laden: { slows }, isTired } = this, [least] = PACES[this.species] as readonly [number, number];
+    // As fast as she wants it to be, if it can with that load.
+    return Math.min(isTired ? top * easyShare(this.o.link.settings.now) : top, Math.max(least * Math.sqrt(this.r.size), wants / slows));
+  }
+
+  /** As fast as its legs can keep up, without a load, cm/s. */
+  private get top(): number {
+    return (PACES[this.species] as readonly [number, number])[1] * Math.sqrt(this.r.size);
   }
 
   /** It stands there looking about, one way for a while and then another. */

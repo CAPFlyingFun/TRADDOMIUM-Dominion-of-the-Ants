@@ -17,8 +17,6 @@ import { addressOf } from '../ground/thingName';
 import { LOOK } from '../ground/things';
 import { isPiece } from '../harvest/contract';
 import { readPiece, type Piece } from '../harvest/piece';
-import { kindFor } from '../wildlife/kinds';
-import { isCreature } from '../wild/species';
 import { trained } from '../life/stats';
 import type { Points } from '../life/points';
 import type { WorldSettings } from '../settings';
@@ -42,6 +40,8 @@ export interface BagNumbers {
   readonly drops: number;
   readonly eats: number;
   readonly pack: number;
+  readonly tires: number;
+  /** What one of the mean size of each species lifts, mg. */
   readonly creatures: Readonly<Partial<Record<string, number>>>;
   readonly far: { readonly below: number; readonly again: number; readonly walk: number; readonly left: number; readonly round: number; readonly shows: number; readonly rests: number };
 }
@@ -64,15 +64,19 @@ export function whyNotIn({ look, size, mg }: { readonly look: number; readonly s
 /** mg: sums of many small weights are never quite even. */
 export const EDGE = 1e-3;
 
-/** How much one of the animals lifts, mg, by its own weight. None of them carries anything in its jaws yet: what it has in its inventory goes by it. */
-export function liftsOf({ species, size }: { readonly species: string; readonly size: number }): number {
-  const times = BAG.creatures[species];
-  return times === undefined || !isCreature(species) ? 0 : times * DENSE * (kindFor(species).lengthMm[1] * size) ** 3;
+interface Beast {
+  readonly species: string;
+  readonly size: number;
 }
-/** And how much it has room for, mg: so many times that (`pack`), and what its points have made of it, each a little less than the one before as with an ant's. */
-export const bearsOf = (it: { readonly species: string; readonly size: number }, points: Points = {}): number => liftsOf(it) * BAG.pack * trained({ points }, 'pack');
-/** mg to a cubic millimetre of the cube as wide as an animal is long, as in `webs/bodies.ts`. */
-const DENSE = 0.018;
+/** What one of its species and size lifts before any points, mg: by the square of its size, as with an ant (`mostFor`), for that is how thick its muscles are. */
+const basisOf = ({ species, size }: Beast): number => (BAG.creatures[species] ?? 0) * size ** 2;
+/**
+ * How much one of the animals lifts, mg, with what its points in `carry` have made of it, each worth a little less than the one before as with an ant's. NONE OF THEM HOLDS ANYTHING IN ITS JAWS YET. What this does for them now: what is in its
+ * inventory is held against it (`laden.ts`), so whoever lifts more is slowed less by the same load and tires later.
+ */
+export const liftsOf = (it: Beast, points: Points, { carryTimes }: Pick<WorldSettings, 'carryTimes'>): number => basisOf(it) * carryTimes * trained({ points }, 'carry');
+/** And how much it has room for, mg: `pack` times what it lifts to begin with, and by its points in `pack`. A stat of its own: points in `carry` make no room. */
+export const bearsOf = (it: Beast, points: Points, { packTimes }: Pick<WorldSettings, 'packTimes'>): number => basisOf(it) * BAG.pack * packTimes * trained({ points }, 'pack');
 
 /** Those of these names, and the rest. */
 export function parted(bag: readonly Item[], names: readonly string[]): { readonly out: Item[]; readonly stay: Item[] } {

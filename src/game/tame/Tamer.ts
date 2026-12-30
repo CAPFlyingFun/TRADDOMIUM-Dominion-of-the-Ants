@@ -28,7 +28,8 @@ import { isCreature } from '../wild/species';
 import type { Wilds } from '../wild/Wilds';
 import { bonusFor, nameFor, poolsFor, spendable } from './bonus';
 import { readAllTrusting, TrustBook } from './book';
-import { DROP, ownName, STROKE, type Gift, type OwnReport, type Trusting } from './contract';
+import { DROP, ownName, STROKE, type Gift, type OwnReport, type Spread, type Trusting } from './contract';
+import { spread } from './spread';
 import { along, eatsOwn, canFollow, fillsOf, isHurt, isUp, passes, whyNotIt } from './own';
 import { canBeWon, MEAL, needOf, OWN, waitsFor, wellOf, worthOf } from './trust';
 
@@ -145,7 +146,7 @@ export class Tamer {
       return false;
     }
     if (well) this.takes(her, gives);
-    const now = book.fed(who, generation, player, worth, well, worldMs);
+    const now = book.fed(who, generation, player, worth * this.options.settings().tameSpeed, well, worldMs);
     if (well && now.trust >= needOf(it.species, it.level)) this.wins(her, it, wellOf(now), worldMs);
     else this.tellTrust(now);
     return true;
@@ -314,6 +315,25 @@ export class Tamer {
     if (left <= 0 || many > left) return left <= 0 ? 'No points left. Every level gives it one' : `It has only ${left} to spend`;
     for (const stat of STAT_IDS) if ((on[stat] ?? 0) > 0 && !can.includes(stat)) return `${r.name} has no use for that`;
     r.points = { ...r.points, earned: sumOf(r.points.earned, on) };
+    this.tell(player, [r], worldMs);
+    return '';
+  }
+
+  /** All the points it has left go where the game thinks best (`spread.ts`). Why not, in words, or ''. */
+  spreads(her: Owner, id: string, way: Spread, worldMs: number): string {
+    const r = this.find(id, her.player);
+    return r === null || !isCreature(r.species) ? 'You can’t do that now' : this.trains(her, id, spread(spareOf(r), r.species, way), worldMs);
+  }
+
+  /**
+   * Up to v3.0.100 what it got for being won over was dealt by chance. Once, and for nothing, its player takes that back and puts it where she wants: just as many points, out of the one set and into those that are left to spend.
+   * What it had in the wild, what she has spent and its level stay as they are. After that there is nothing left that was dealt so, and that is why it is only once.
+   */
+  anew({ player }: Owner, id: string, worldMs: number): string {
+    const r = this.find(id, player), dealt = r === null ? 0 : countOf(r.points.bonus);
+    if (r === null || dealt <= 0) return 'There is nothing to take back';
+    r.points = { ...r.points, bonus: {} };
+    r.given = (r.given ?? 0) + dealt;
     this.tell(player, [r], worldMs);
     return '';
   }

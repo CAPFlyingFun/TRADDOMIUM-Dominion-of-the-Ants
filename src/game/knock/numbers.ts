@@ -40,7 +40,7 @@ interface Numbers {
 export const TORPOR = plain(raw) as Numbers;
 
 /** What of the world's settings has a say in it. */
-export type KnockSettings = Pick<WorldSettings, 'knockPower' | 'knockFade' | 'tameSpeed' | 'tameBonus'>;
+export type KnockSettings = Pick<WorldSettings, 'knockPower' | 'knockFade' | 'sleepFade' | 'sedative' | 'tameSpeed' | 'tameLoss' | 'tameBonus'>;
 
 /** What this very one takes until it sleeps, and how much of that goes again in a second, awake and asleep. Null: it can't be put to sleep. */
 export interface Takes {
@@ -48,12 +48,12 @@ export interface Takes {
   readonly awake: number;
   readonly asleep: number;
 }
-export function takesOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>, { knockFade }: Pick<KnockSettings, 'knockFade'>): Takes | null {
+export function takesOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>, { knockFade, sleepFade }: Pick<KnockSettings, 'knockFade' | 'sleepFade'>): Takes | null {
   const { torpor: { capacity, recovers } } = CREATURES[who.species], most = statsOf(who).torpor;
   if (most === null || capacity === null || most <= 0) return null;
   // A strong one takes more, and comes round in the same time.
-  const awake = ((recovers ?? 0) / capacity) * most * knockFade;
-  return { most, awake, asleep: awake * TORPOR.fades.asleep };
+  const plain = ((recovers ?? 0) / capacity) * most, awake = plain * knockFade;
+  return { most, awake, asleep: plain * TORPOR.fades.asleep * sleepFade };
 }
 
 /** So much torpor one sting of hers is worth, all of it. */

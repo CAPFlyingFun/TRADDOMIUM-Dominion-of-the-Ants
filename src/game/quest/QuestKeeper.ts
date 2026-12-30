@@ -92,7 +92,7 @@ const TAKES = {
 
 /** What each lesson is about that has a place in there. */
 const ABOUT: Readonly<Partial<Record<string, Thing>>> = {
-  'sweet-discovery': 'store', 'save-for-later': 'store', 'first-drink': 'spring', 'stock-the-nursery': 'seeds', 'up-the-root': 'root', 'little-hop': 'soil', 'first-bites': 'husk', 'never-alone': 'husk', 'where-you-wake': 'nursery', 'sound-asleep': 'nursery',
+  'sweet-discovery': 'store', 'save-for-later': 'store', 'first-drink': 'spring', 'stock-the-nursery': 'seeds', 'many-at-once': 'seeds', 'up-the-root': 'root', 'little-hop': 'soil', 'first-bites': 'husk', 'never-alone': 'husk', 'where-you-wake': 'nursery', 'sound-asleep': 'nursery',
 };
 const isSpending = (quest: Quest | null): boolean => quest?.goal.do === 'learn' && quest.goal.of.includes('spend');
 /** Seconds between two looks at what she is near. */
@@ -220,6 +220,14 @@ export class QuestKeeper {
   /** She has called, and they have come, or nobody could. */
   answered(her: Quester): void {
     this.counts(her, 'call');
+  }
+
+  /** Something has gone into her inventory, or out of it into the food store. */
+  collected(her: Quester): void {
+    this.counts(her, 'collect');
+  }
+  stowed(her: Quester): void {
+    this.counts(her, 'stow');
   }
 
   /** She has picked another speed: only her phone knows that. */

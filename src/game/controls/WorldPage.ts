@@ -11,7 +11,7 @@ import { heading, saying, Slider, valueText } from './widgets';
 /** Milliseconds between two changes sent while a slider is dragged, and how long the room has to agree. */
 const SEND_EVERY = 90;
 const ANSWER_WITHIN = 1500;
-const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['wild', 'Wild animals'], ['world', 'The world']];
+const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['wild', 'Wild animals'], ['tame', 'Taming, companions and loads'], ['world', 'The world']];
 
 export class WorldPage {
   private readonly rows: Slider<SettingSpec>[] = [];

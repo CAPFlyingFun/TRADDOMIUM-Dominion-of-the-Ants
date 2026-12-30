@@ -16,6 +16,7 @@ import type { Life } from '../life/life';
 import type { Recruited } from '../life/recruited';
 import type { WorldSettings } from '../settings';
 import { sumOf } from '../life/points';
+import { isSchool } from '../school/contract';
 import { BAG, bearsOf, EDGE, isFood, mgOf, parted, readBag, type Item } from './bag';
 
 /** Whoever asks. */
@@ -39,6 +40,8 @@ export interface BagsOptions {
   readonly no: (player: string, words: string) => void;
 }
 
+/** The tutorial anthill keeps nothing for anybody: whoever comes out of it never gets at that again. */
+const ONLY_FOOD = 'Only food is kept here. Take the rest with you';
 const some = (n: number): string => `${n} thing${n === 1 ? '' : 's'}`;
 
 export class Bags {
@@ -89,6 +92,10 @@ export class Bags {
     }
     const mine = her.life.bag ?? [], from = back ? there.bag : mine, { out, stay } = parted(from, names), into = [...(back ? mine : there.bag)];
     const most = back ? { mg: packFor(her.ant, this.options.settings()), many: BAG.most } : there.most;
+    if (!back && there.onlyFood && !out.some(({ look }) => isFood(look))) {
+      no(her.player, ONLY_FOOD);
+      return false;
+    }
     let mg = mgOf(into), left = 0;
     for (const item of out) {
       // Seeds and meat are eaten at home: they go where all food goes, and are no longer things.
@@ -98,7 +105,7 @@ export class Bags {
         left += 1;
         continue;
       }
-      if (into.length >= most.many || mg + item.mg > most.mg + EDGE) {
+      if ((!back && there.onlyFood) || into.length >= most.many || mg + item.mg > most.mg + EDGE) {
         stay.push(item);
         left += 1;
         continue;
@@ -118,6 +125,7 @@ export class Bags {
     const there = this.placeOf(her, other);
     if (typeof there === 'string') return there;
     if (there.isStore && isFood(item.look)) return this.options.feeds(her.player, item, other) ? null : 'That can’t go in the food store';
+    if (there.onlyFood) return ONLY_FOOD;
     if (there.bag.length >= there.most.many || mgOf(there.bag) + item.mg > there.most.mg + EDGE) return `${there.name} has no room for that`;
     there.keep([...there.bag, item]);
     return null;
@@ -136,16 +144,16 @@ export class Bags {
     this.options.tellOwn(one);
   }
 
-  private placeOf(her: Bearer, other: string): { readonly name: string; readonly isStore: boolean; readonly bag: readonly Item[]; readonly most: { readonly mg: number; readonly many: number }; readonly keep: (bag: readonly Item[]) => void } | string {
+  private placeOf(her: Bearer, other: string): { readonly name: string; readonly isStore: boolean; readonly onlyFood: boolean; readonly bag: readonly Item[]; readonly most: { readonly mg: number; readonly many: number }; readonly keep: (bag: readonly Item[]) => void } | string {
     if (other.startsWith('n:')) {
       const why = this.options.atNest(her.player, other);
       if (why !== '') return why;
-      return { name: 'The store', isStore: true, bag: this.storeOf(other), most: { mg: Infinity, many: BAG.stored }, keep: (bag) => this.setStore(other, [...bag]) };
+      return { name: 'The store', isStore: true, onlyFood: isSchool(other), bag: this.storeOf(other), most: { mg: Infinity, many: BAG.stored }, keep: (bag) => this.setStore(other, [...bag]) };
     }
     const one = this.options.own(her.player, other);
     if (typeof one === 'string') return one;
-    const mg = bearsOf(one, sumOf(one.points.wild, one.points.bonus, one.points.earned));
-    return mg <= 0 ? `${one.name} can’t carry anything` : { name: one.name, isStore: false, bag: one.bag ?? [], most: { mg, many: BAG.most }, keep: (bag) => this.setOwn(one, bag) };
+    const mg = bearsOf(one, sumOf(one.points.wild, one.points.bonus, one.points.earned), this.options.settings());
+    return mg <= 0 ? `${one.name} can’t carry anything` : { name: one.name, isStore: false, onlyFood: false, bag: one.bag ?? [], most: { mg, many: BAG.most }, keep: (bag) => this.setOwn(one, bag) };
   }
 
   private setStore(nest: string, bag: Item[]): void {

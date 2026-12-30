@@ -7,6 +7,8 @@
  *   HUNGRY              when it is free, or starving, it goes to what any other fly would go to (`Meals.seeks`), eats there and comes back
  *   SHE COMES UP TO IT  gently, and it waits for her where it sits, or she could never give it anything. What she gives it it stays for, as a wild one does (`Meals.offers`)
  *
+ *   WITH A LOAD         it is slower and flying takes its breath (`bag/laden.ts`). Out of breath it sits down, wherever she goes, until it has got some back
+ *
  * It goes round nothing: a push away from whatever is near keeps it out of the stems. There is nothing in the air to get lost among, and when it is far behind it is fast.
  *
  * Pure.
@@ -21,6 +23,7 @@ import { ORDERS } from '../orders/contract';
 import { isOwnName } from '../tame/contract';
 import { copy, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { GIFTS } from '../wildlife/habits';
+import { fliesWith, sitsBack } from '../bag/laden';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsOptions } from './contract';
 import { blocks, roundHer } from './places';
@@ -32,6 +35,8 @@ const LEAPS = 0.25, SETS_OFF = 0.4;
 const CLEAR = 0.8, OVER = 1.1, THERE = 0.05;
 /** cm/s: slower than this it looks the way the player goes, and faster the way it flies. */
 const LOOKS = 5;
+/** It climbs when it goes up so much as fast as along. */
+const CLIMBS = 0.5;
 /** So many places are looked at when it wants to sit down, and s until it looks again when none would do. */
 const TRIES = 12, AGAIN = 0.6;
 /** The first so many of them where she sees it (`sight`). */
@@ -153,6 +158,7 @@ export class OnWings extends Companion {
       this.moved();
       return;
     }
+    this.breathes(dt);
     this.seesToHunger();
     this.shies(dt);
     if (this.follows && far > BEHIND.far && her.mode === 'surface') {
@@ -177,6 +183,13 @@ export class OnWings extends Companion {
     this.heading = heading;
   }
 
+  /** Without a load it never gets tired. */
+  private breathes(dt: number): void {
+    const { c, laden, o: { link: { settings: { now } } } } = this;
+    this.breath = Math.min(1, Math.max(0, this.breath + dt * (SITS.has(c.behaviour) || laden.felt === 0 ? sitsBack(now) : -fliesWith(laden, this.v.y > CLIMBS * Math.hypot(this.v.x, this.v.z) && this.v.y > LOOKS, now))));
+    this.getsTired();
+  }
+
   /** Somebody who hunts is so near that it could be caught. */
   private shies(dt: number): void {
     const { at, height, o: { beasts: { stirs } } } = this;
@@ -187,7 +200,7 @@ export class OnWings extends Companion {
   /** She goes somewhere, or is too far off, and it is to be with her. Up in the air it stays there until she has stood for a while. */
   private isWanted(round: Round): boolean {
     const { her, going, still } = round;
-    if (!this.follows || (this.starves && this.farFrom(her.at) < HUNGER.within)) return false;
+    if (!this.follows || this.isTired || (this.starves && this.farFrom(her.at) < HUNGER.within)) return false;
     if (!SITS.has(this.c.behaviour) && this.spot === null) return her.mode === 'air' || still < FLY.rests;
     return her.mode === 'air' || (going > SETS_OFF && !this.isMet(round)) || Math.hypot(this.farFrom(her.at), this.height - her.height) > FLY.leaves;
   }
@@ -232,7 +245,7 @@ export class OnWings extends Companion {
       c.up = UP;
     } else if (!down && c.behaviour !== 'fly' && c.behaviourS > LEAPS) c.behaviour = 'fly';
     const dx = there.x - c.at.wx, dy = there.y - c.height, dz = there.z - c.at.wz, far = Math.hypot(dx, dy, dz), hers = this.follows ? Math.hypot(goes.x, goes.y, goes.z) : 0;
-    const top = Math.max(most, down ? FLY.sinks : far > LAGS ? FLY.hurries : Math.max(FLY.pace, hers * 1.4)), k = far > 1e-6 ? Math.min(top, far * FLY.draws) / far : 0, along = this.follows && !down ? 1 : 0;
+    const top = Math.max(most, down ? FLY.sinks : far > LAGS ? FLY.hurries : Math.max(FLY.pace, hers * 1.4)) * this.laden.slows, k = far > 1e-6 ? Math.min(top, far * FLY.draws) / far : 0, along = this.follows && !down ? this.laden.slows : 0;
     const wx = dx * k + goes.x * along - v.x, wy = dy * k + goes.y * along - v.y, wz = dz * k + goes.z * along - v.z, more = Math.min(1, (FLY.quickens * dt) / (Math.hypot(wx, wy, wz) || 1));
     set(v, v.x + wx * more, v.y + wy * more, v.z + wz * more);
     let x = c.at.wx + v.x * dt, y = c.height + v.y * dt, z = c.at.wz + v.z * dt;

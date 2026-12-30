@@ -121,7 +121,7 @@ export class Knocks {
   hurt(name: string, share: number, worldMs: number): void {
     const now = this.drowsy.size === 0 ? null : this.drowsy.of(name, worldMs, this.options.settings()), attempt = now?.d.attempt;
     if (now === null || !now.asleep || attempt === undefined || !(share > 0)) return;
-    this.write({ ...now.d, attempt: { ...attempt, well: Math.max(0, attempt.well - TORPOR.quality.hurt * share) } }, true, worldMs);
+    this.write({ ...now.d, attempt: { ...attempt, well: Math.max(0, attempt.well - TORPOR.quality.hurt * share * this.options.settings().tameLoss) } }, true, worldMs);
   }
 
   // ---- While it sleeps ---------------------------------------------------------------------------------
@@ -207,7 +207,7 @@ export class Knocks {
       this.options.no(her.player, `Your venom is used up. Again in ${Math.ceil(left)} s`);
       return false;
     }
-    this.write({ ...d, torpor: Math.min(takes.most, d.torpor + TORPOR.calm.worth * takes.most * Math.min(1, jawsOf(by)) * this.options.settings().knockPower), attempt: { ...attempt, calmed: Math.round(worldMs) } }, true, worldMs);
+    this.write({ ...d, torpor: Math.min(takes.most, d.torpor + TORPOR.calm.worth * takes.most * Math.min(1, jawsOf(by)) * this.options.settings().sedative), attempt: { ...attempt, calmed: Math.round(worldMs) } }, true, worldMs);
     return true;
   }
 
@@ -244,7 +244,7 @@ export class Knocks {
     const { species, level, name } = who, { won, settings } = this.options, best = attempt.bag.reduce((a, b) => (wantsMeat(species, b.of) > wantsMeat(species, a.of) ? b : a)), wants = wantsMeat(species, best.of);
     const bag = attempt.bag.flatMap((p) => (p !== best ? [p] : p.many > 1 ? [{ ...p, many: p.many - 1 }] : []));
     const next: Attempt = {
-      ...attempt, bag, ate: attempt.ate + 1, trust: attempt.trust + MEAL.worth * (MEAL.least + (1 - MEAL.least) * wants), well: Math.max(0, attempt.well - TORPOR.quality.poor * (1 - wants)),
+      ...attempt, bag, ate: attempt.ate + 1, trust: attempt.trust + MEAL.worth * (MEAL.least + (1 - MEAL.least) * wants), well: Math.max(0, attempt.well - TORPOR.quality.poor * (1 - wants) * this.options.settings().tameLoss),
       next: Math.round(worldMs + (tamingOf(species).every * 1000) / Math.max(0.01, settings().tameSpeed)),
     };
     if (next.trust >= needOf(species, level) - 1e-6 && next.by !== undefined && won(next.by, who, next.well, worldMs)) {

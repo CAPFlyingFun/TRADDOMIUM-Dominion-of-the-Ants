@@ -10,7 +10,7 @@
  * It shows what the host has said and asks for everything else. Nothing changes because it was tapped.
  */
 import { weightWords } from '../aim/words';
-import { BAG, bearsOf, heapsOf, mgOf, type Heap, type Item } from '../bag/bag';
+import { BAG, bearsOf, heapsOf, liftsOf, mgOf, type Heap, type Item } from '../bag/bag';
 import { wordOfLook } from '../ground/load';
 import { pictureOfLook } from '../map/pictured';
 import { CREATURES, isCreature } from '../wild/species';
@@ -20,6 +20,7 @@ import { gainedBy, spareOf, type Recruited } from '../life/recruited';
 import { pointsWords } from '../life/spending';
 import { spendable } from '../tame/bonus';
 import { statsOfOwn } from '../tame/own';
+import type { WorldSettings } from '../settings';
 import { ICONS } from './icons';
 import { numberWords } from './StatsPage';
 import { PAINTED } from './painted';
@@ -37,6 +38,8 @@ export interface BagOther {
   readonly why: string;
   /** Of an animal of hers all there is to know. */
   readonly own?: Recruited;
+  /** The store of the tutorial anthill: it takes food and nothing else, and there is nothing to be had from it. */
+  readonly onlyFood?: true;
   /** Something more to say of it. */
   readonly says?: string;
 }
@@ -50,6 +53,7 @@ export interface BagNow {
   readonly food: number;
   readonly water: number;
   readonly others: readonly BagOther[];
+  readonly settings: WorldSettings;
 }
 
 export type BagDoes =
@@ -58,11 +62,14 @@ export type BagDoes =
   | { readonly does: 'drop'; readonly names: readonly string[]; readonly with?: string }
   | { readonly does: 'gives' | 'takes'; readonly names: readonly string[]; readonly with: string }
   | { readonly does: 'train'; readonly stat: StatId; readonly with: string }
+  /** All its points where the game thinks best, or back what was dealt to it by chance once. */
+  | { readonly does: 'spreads' | 'anew'; readonly with: string }
   | { readonly does: 'share'; readonly what: 'honeydew' | 'water'; readonly with: string };
 
 export interface BagOptions {
-  /** Null: she is in the tutorial anthill, or asleep, and has no bag there. */
-  readonly now: () => BagNow | null;
+  /** Null: she lies there without any health left. */
+  /** `wants`: the animal of hers whose page is open. It is there however far off it is. */
+  readonly now: (wants: string) => BagNow | null;
   readonly on: (what: BagDoes) => void;
 }
 
@@ -114,6 +121,12 @@ export class BagPage {
     else this.body.replaceChildren();
   }
 
+  /** The next time it opens, on what this animal of hers can do. */
+  turnTo(id: string): void {
+    this.other = id;
+    this.stats = true;
+  }
+
   /** A few times a second while it is open. */
   pass(): void {
     if (!this.element.hidden) this.draw();
@@ -126,7 +139,7 @@ export class BagPage {
   // ---- What it says ----------------------------------------------------------------------------------
 
   private draw(): void {
-    const now = this.options.now(), html = now === null ? '<p class="bag-none">You can’t collect anything in here yet</p>' : this.page(now);
+    const now = this.options.now(this.other), html = now === null ? '<p class="bag-none">You can’t do that now</p>' : this.page(now);
     if (html === this.shown) return;
     this.shown = html;
     const [mine, theirs] = [...this.body.querySelectorAll('.bag-heaps')].map((e) => e.scrollTop);
@@ -150,12 +163,12 @@ export class BagPage {
         ${this.mineDoes(now, other)}
         <p class="bag-reserve">${ICONS.crop}<span>Reserve stomach: ${Math.floor(food)} food, ${Math.floor(water)} water</span>${this.shares(now, other)}</p>
       </div>`;
-    if (other === null) return `${left}<div class="bag-side"><p class="bag-none">Go up to an animal of yours, or into your nest, to give something</p></div>`;
+    if (other === null) return `${left}<div class="bag-side"><p class="bag-none">Go up to an animal of yours, or to the food store at home, to give something</p></div>`;
     const tabs = others.length < 2 ? '' : `<div class="bag-tabs">${others.map(({ id, title }) => `<button type="button" data-bag="to ${id}" aria-pressed="${id === other.id}">${safe(title)}</button>`).join('')}</div>`, has = mgOf(other.bag);
-    if (other.own !== undefined && this.stats) return `${left}<div class="bag-side">${tabs}${headOf(other, true)}${statsOf(other.own)}</div>`;
-    const bar = other.sort === 'sleeper' ? `<p class="bag-says"><span>${safe(other.says ?? '')}</span></p>` : other.sort === 'ant' || other.most === 0 ? '' : other.sort === 'store' ? `<p class="bag-says"><b>${other.bag.length} / ${BAG.stored} things</b><span>${has > 0 ? `${weightWords(has)} · ` : ''}${safe(other.says ?? '')}</span></p>`
+    if (other.own !== undefined && this.stats) return `${left}<div class="bag-side">${tabs}${headOf(other, true)}${statsOf(other.own, now.settings)}</div>`;
+    const bar = other.sort === 'sleeper' ? `<p class="bag-says"><span>${safe(other.says ?? '')}</span></p>` : other.sort === 'ant' || other.most === 0 ? '' : other.onlyFood === true ? '' : other.sort === 'store' ? `<p class="bag-says"><b>${other.bag.length} / ${BAG.stored} things</b><span>${has > 0 ? `${weightWords(has)} · ` : ''}${safe(other.says ?? '')}</span></p>`
       : `<div class="bag-bars">${barOf('Inventory', has, other.most)}</div>`;
-    const none = other.sort === 'sleeper' ? 'No food lies before it. Give it meat, and it eats by itself' : other.sort === 'ant' ? 'She carries nothing. Give her food or water from your reserve' : other.most === 0 ? 'It can’t carry anything' : other.sort === 'store' ? 'Nothing is stored here yet. Food goes straight into the colony’s food' : 'It carries nothing. Give it meat, and it eats by itself when it is hungry';
+    const none = other.sort === 'sleeper' ? 'No food lies before it. Give it meat, and it eats by itself' : other.sort === 'ant' ? 'She carries nothing. Give her food or water from your reserve' : other.most === 0 ? 'It can’t carry anything' : other.onlyFood === true ? 'Seeds go to your little sisters. Tap yours, then Store. What you keep goes out into the world with you' : other.sort === 'store' ? 'Nothing is stored here yet. Food goes straight into the colony’s food' : 'It carries nothing. Give it meat, and it eats by itself when it is hungry';
     return `${left}
       <div class="bag-side">
         ${tabs}${headOf(other, false)}
@@ -183,7 +196,7 @@ export class BagPage {
   }
 
   private shares({ food, water }: BagNow, other: BagOther | null): string {
-    if (other === null || other.why !== '' || other.sort === 'creature') return '';
+    if (other === null || other.why !== '' || other.sort === 'creature' || other.onlyFood === true) return '';
     if (other.sort === 'sleeper') return food >= TORPOR.food.portion ? '<button type="button" data-bag="share honeydew">Feed it</button>' : '';
     return `${food >= 1 ? '<button type="button" data-bag="share honeydew">Give food</button>' : ''}${water >= 1 ? '<button type="button" data-bag="share water">Give water</button>' : ''}`;
   }
@@ -191,13 +204,14 @@ export class BagPage {
   // ---- What is tapped --------------------------------------------------------------------------------
 
   private press(what: string): void {
-    const now = this.options.now();
+    const now = this.options.now(this.other);
     if (now === null) return;
     const [verb, ...more] = what.split(' '), arg = more.join(' '), other = this.beside(now), { on } = this.options;
     if (verb === 'pick') this.chosen = this.chosen === arg ? '' : arg;
     else if (verb === 'to') this.other = arg;
     else if (verb === 'stats') this.stats = arg === 'on';
     else if (verb === 'train' && other !== null && isStatId(arg)) on({ does: 'train', stat: arg, with: other.id });
+    else if ((verb === 'spreads' || verb === 'anew') && other !== null) on({ does: verb, with: other.id });
     else if (verb === 'collect') on({ does: 'collect' });
     else if (verb === 'lays' && other !== null) on({ does: 'lays', with: other.id });
     else if (verb === 'share' && other !== null) on({ does: 'share', what: arg === 'water' ? 'water' : 'honeydew', with: other.id });
@@ -205,7 +219,8 @@ export class BagPage {
       const theirs = verb === 'takes' || verb === 'shed', heap = theirs ? (other === null ? null : this.heap(other.id, other.bag)) : this.heap('me', now.bag);
       if (heap === null) return;
       // One of them: the lightest things aren't worth a choice, so it is the last that was put there.
-      const names = arg === 'all' ? heap.names : heap.names.slice(-1);
+      // No more at once than anybody has room for: a longer list the host wouldn't read.
+      const names = arg === 'all' ? heap.names.slice(0, BAG.most) : heap.names.slice(-1);
       if (verb === 'drop') on({ does: 'drop', names });
       else if (verb === 'shed' && other !== null) on({ does: 'drop', names, with: other.id });
       else if ((verb === 'gives' || verb === 'takes') && other !== null) on({ does: verb, names, with: other.id });
@@ -221,22 +236,24 @@ const barOf = (what: string, has: number, most: number, look = ''): string =>
 function headOf({ title, sort, bag, most, own }: BagOther, stats: boolean): string {
   if (own === undefined) return `<h3>${safe(title)}</h3>`;
   const spare = spareOf(own), page = (on: boolean, words: string): string => `<button type="button" data-bag="stats ${on ? 'on' : 'off'}" aria-pressed="${on === stats}">${words}</button>`;
-  return `<h3>${safe(title)}<small>Level ${own.life.level}${sort === 'creature' && most > 0 && !stats ? ` · ${bag.length} / ${BAG.most}` : ''}</small></h3><div class="bag-tabs">${page(false, 'Inventory')}${page(true, spare > 0 ? `Stats · ${pointsWords(spare)}` : 'Stats')}</div>`;
+  return `<h3>${safe(title)}<small>Level ${own.life.level}${sort === 'creature' && most > 0 && !stats ? ` · ${bag.length} / ${BAG.most}` : ''}</small></h3><div class="bag-tabs">${page(false, 'Inventory')}${page(true, spare > 0 ? `Stats · ${pointsWords(spare)}` : countOf(own.points.bonus) > 0 ? 'Stats · free reset' : 'Stats')}</div>`;
 }
 
-const STATS: Readonly<Partial<Record<StatId, readonly [string, string]>>> = { health: ['Health', ICONS.heart], stamina: ['Stamina', ICONS.bolt], bite: ['Bite', ICONS.bite], pack: ['Inventory', ICONS.bag] };
+const STATS: Readonly<Partial<Record<StatId, readonly [string, string]>>> = { health: ['Health', ICONS.heart], stamina: ['Stamina', ICONS.bolt], bite: ['Bite', ICONS.bite], carry: ['Carrying', ICONS.grab], pack: ['Inventory', ICONS.bag] };
 
 /** What it can do, what a point more would make of that, and where its points came from. */
-function statsOf(own: Recruited): string {
+function statsOf(own: Recruited, settings: WorldSettings): string {
   const { species, points } = own, spare = spareOf(own);
   if (!isCreature(species)) return '';
-  const at = (it: Recruited, id: StatId): number => (id === 'pack' ? bearsOf(it, sumOf(it.points.wild, it.points.bonus, it.points.earned)) : statsOfOwn(it)?.[id] ?? 0), all = sumOf(points.wild, points.bonus, points.earned);
+  const at = (it: Recruited, id: StatId): number => (id === 'pack' || id === 'carry' ? (id === 'pack' ? bearsOf : liftsOf)(it, sumOf(it.points.wild, it.points.bonus, it.points.earned), settings) : statsOfOwn(it)?.[id] ?? 0), all = sumOf(points.wild, points.bonus, points.earned);
   const rows = spendable(species).map((id) => {
-    const more = { ...own, points: { ...points, earned: sumOf(points.earned, { [id]: 1 }) } }, [now, then] = numberWords(at(own, id), at(more, id)), [name, icon] = STATS[id] ?? [id, ''], unit = id === 'pack' ? ' mg' : '';
+    const more = { ...own, points: { ...points, earned: sumOf(points.earned, { [id]: 1 }) } }, [now, then] = numberWords(at(own, id), at(more, id)), [name, icon] = STATS[id] ?? [id, ''], unit = id === 'pack' || id === 'carry' ? ' mg' : '';
     return `<div class="stat">${icon}<div><b>${name}</b><i>${(all[id] ?? 0) > 0 ? pointsWords(all[id] as number) : ''}</i></div><output><b>${now}${unit}</b>${spare > 0 ? `<span>→ ${then}</span>` : ''}</output><span></span>${spare > 0 ? `<button type="button" class="stat-more" data-bag="train ${id}" aria-label="One point more in ${name}">+</button>` : '<span></span>'}</div>`;
   }).join('');
   const wild = countOf(points.wild), given = countOf(points.bonus) + (own.given ?? 0), gained = gainedBy(own);
-  return `<div class="bag-heaps is-stats">${rows}<p class="bag-none">${spare > 0 ? `${pointsWords(spare)} to spend. ` : 'No points to spend. '}Level ${wild + 1} in the wild${given > 0 ? `, ${given} more for how well you tamed it` : ''}${gained > 0 ? `, ${gained} gained with you` : ''}. What it was born with stays as it is</p></div>`;
+  const dealt = countOf(points.bonus), again = dealt === 0 ? '' : `<p class="bag-spare"><span>${pointsWords(dealt)} went where chance put them when you tamed it. Take them back once, for free, and place them yourself</span><button type="button" data-bag="anew">Take back</button></p>`;
+  const auto = spare === 0 ? '' : `<p class="bag-spare"><span>${pointsWords(spare)} to spend. Tap + yourself, or leave it to what a ${CREATURES[species].name.toLowerCase()} is good at</span><button type="button" data-bag="spreads">Auto-allocate</button></p>`;
+  return `<div class="bag-heaps is-stats">${auto}${again}${rows}<p class="bag-none">Level ${wild + 1} in the wild${given > 0 ? `, ${given} more for how well you tamed it` : ''}${gained > 0 ? `, ${gained} gained with you` : ''}. What it was born with stays as it is</p></div>`;
 }
 
 const safe = (words: string): string => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

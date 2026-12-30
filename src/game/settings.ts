@@ -98,10 +98,18 @@ export interface WorldSettings {
   /** Putting animals to sleep and winning them over that way (`knock/`): how strong her venom is against the table, how fast torpor fades, how fast one is won over, and the levels on top for a perfect one, % of its level in the wild. */
   readonly knockPower: number;
   readonly knockFade: number;
+  /** The same while it sleeps, and how much a dose of the sedative puts back. */
+  readonly sleepFade: number;
+  readonly sedative: number;
   readonly tameSpeed: number;
+  /** Times as much comes off how well it goes when it is hurt, or fed what it hardly likes. */
+  readonly tameLoss: number;
   readonly tameBonus: number;
   readonly tameLevels: number;
   readonly tameXp: number;
+  /** What everybody lifts, and what everybody has room for in an inventory, ants and the animals that are theirs alike, against the tables (Joshua, 2026-12-30: “Inventory and carrying multipliers”). */
+  readonly carryTimes: number;
+  readonly packTimes: number;
   /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
   readonly xpOwn: number;
   readonly xpBeside: number;
@@ -149,7 +157,7 @@ export interface WorldSettings {
 export type SettingId = keyof WorldSettings;
 
 /** Where a setting is listed. Those of a fight, of the XP from it, of guardians, of her breath and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'wild' | 'fight' | 'merit' | 'guard' | 'stamina' | 'tutorial';
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'wild' | 'fight' | 'merit' | 'guard' | 'tame' | 'stamina' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -231,16 +239,21 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardGathers', 'Guardians gather nearby while she needs no help', '', 1, 0, 1, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
-  // Joshua and ChatGPT, 2026-12-28: "Make active combat companion limits configurable by world/server."
-  spec('guard', 'companions', 'Companions that come along', 'animals', 2, 0, 6, 1, true),
-  spec('guard', 'companionsFight', 'Companions that fight', 'animals', 1, 0, 6, 1, true),
-  // Joshua and ChatGPT, 2026-12-30: "Make these mechanics configurable in world/server settings".
-  spec('guard', 'knockPower', 'Knockouts: how strong venom is', '×', 1, 0.1, 10, 0.1, true),
-  spec('guard', 'knockFade', 'Knockouts: how fast torpor fades', '×', 1, 0, 5, 0.1, true),
-  spec('guard', 'tameSpeed', 'Taming asleep: how soon it eats again', '×', 1, 0.1, 20, 0.1, true),
-  spec('guard', 'tameBonus', 'Taming: bonus levels when it goes perfectly', '%', 50, 0, 200, 5, true),
-  spec('guard', 'tameLevels', 'Tamed creatures: levels they can gain with you', '', 50, 0, 150, 5, true),
-  spec('guard', 'tameXp', 'Tamed creatures: XP from fights beside you', '×', 1, 0, 20, 0.1, true),
+  // Joshua and ChatGPT, 2026-12-28: "Make active combat companion limits configurable by world/server." And 2026-12-30: "Move appropriate DEV settings into configurable solo world and private server settings".
+  spec('tame', 'knockPower', 'Knockouts: how strong venom is', '×', 1, 0.1, 10, 0.1, true),
+  spec('tame', 'knockFade', 'Torpor: how fast it fades while awake', '×', 1, 0, 5, 0.1, true),
+  spec('tame', 'sleepFade', 'Torpor: how fast it fades asleep', '×', 1, 0, 5, 0.1, true),
+  spec('tame', 'sedative', 'Sedation: how much one dose puts back', '×', 1, 0, 5, 0.1, true),
+  spec('tame', 'tameSpeed', 'Taming speed', '×', 1, 0.1, 20, 0.1, true),
+  spec('tame', 'tameLoss', 'Taming effectiveness: how much mistakes cost', '×', 1, 0, 5, 0.1, true),
+  spec('tame', 'tameBonus', 'Taming: bonus levels when it goes perfectly', '%', 50, 0, 200, 5, true),
+  spec('tame', 'tameLevels', 'Companions: levels they can gain with you', '', 50, 0, 150, 5, true),
+  spec('tame', 'tameXp', 'Companions: XP from fights beside you', '×', 1, 0, 20, 0.1, true),
+  spec('tame', 'companions', 'Companions that come along', 'animals', 2, 0, 6, 1, true),
+  spec('tame', 'companionsFight', 'Companions that fight', 'animals', 1, 0, 6, 1, true),
+  // Joshua, 2026-12-30: "Inventory and carrying multipliers".
+  spec('tame', 'carryTimes', 'Carrying: how much ants and creatures lift', '×', 1, 0.25, 5, 0.25, true),
+  spec('tame', 'packTimes', 'Inventory: how much ants and creatures have room for', '×', 1, 0.25, 5, 0.25, true),
   // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the others.
   spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
   spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),

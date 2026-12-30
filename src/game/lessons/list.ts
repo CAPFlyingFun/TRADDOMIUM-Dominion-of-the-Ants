@@ -48,6 +48,9 @@ export interface Doing {
   /** What a press of Grab would pick up now, and what she has in her jaws, in a word: `seed`, `twig`, or ''. */
   readonly grabs: string;
   readonly carries: string;
+  /** Collect would put something away now, and so many things she could store are in her inventory. */
+  readonly collects: boolean;
+  readonly bagged: number;
   /** She has had all she can hold herself: what a press would give her goes into her second stomach. */
   readonly full: boolean;
   /** She stands in the room she is led to. */
@@ -92,7 +95,7 @@ export interface Doing {
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'main' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | 'sense' | 'map' | 'menu' | 'ask' | 'travel' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'main' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | 'sense' | 'map' | 'menu' | 'ask' | 'travel' | 'collect' | 'bag' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -127,7 +130,7 @@ const closer = (id: string, quest: string, words: string, more: string, there: (
 });
 const at = (verb: 'eat' | 'drink') => ({ mouth, mouthFrom }: Doing): boolean => mouth === verb && mouthFrom === 'here';
 
-const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', USE = 'packed-lunch', CLIMB = 'up-the-root', HOP = 'little-hop', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
+const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', USE = 'packed-lunch', MANY = 'many-at-once', STOW = 'a-lighter-load', CLIMB = 'up-the-root', HOP = 'little-hop', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** What was not taught until v3.0.90: her feelers, her points and where she wakes, in the tutorial anthill; and what she meets for the first time out in the world. */
 const SENSE = 'feel-your-way', POINTS = 'grown-stronger', WAKE = 'where-you-wake', WAY = 'know-your-way', ROADS = 'scent-roads', SPEAK = 'speak-up', JAWS = 'many-jaws', RUN = 'know-when-to-run', GENTLE = 'gentle-ways', SILK = 'silk-ahead';
 /** A step that stays until the lesson it belongs to is behind her. */
@@ -175,6 +178,15 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'seed-over', quest: SEEDS, words: 'You ran past it. Pick Forage here, then walk up to it again', more: 'Slow feet stop where you want them to. Come up head first, until the seed’s outline glows.', shown: 'paces', again: true, upTo: 3, when: ({ leads, away, grabs, carries }) => leads && away <= OVER && carries === '' && !isSeed(grabs), done: ({ away, grabs }) => away > OVER * 2 || isSeed(grabs) },
   follow('seed-follow', SEEDS, 'Follow the gold trail to a seed', 'It leads to the nearest one she can lift.'),
   closer('seed-closer', SEEDS, 'Slowly now, right up to the seed, head first', 'When its outline glows, she can reach it. Push the joystick only a little, or pick a slower speed.', ({ grabs, carries }) => isSeed(grabs) || carries !== ''),
+
+  { id: 'many-wrong', quest: MANY, words: 'That’s no seed. Tap Drop', more: 'This time it’s seeds that are wanted.', shown: 'grab', again: true, when: ({ carries }) => carries !== '' && !isSeed(carries), done: ({ carries }) => carries === '' },
+  { id: 'many-collect', quest: MANY, words: 'Tap Carry, then the menu, Inventory, and Collect', more: 'Carrying keeps it in your jaws. Collecting puts it in your inventory, with room for more.', shown: 'menu', bar: { words: 'Tap Collect to put the seed in your inventory', shown: 'collect' }, again: true, upTo: 2, when: ({ collects }) => collects, done: ({ bagged, collects }) => bagged > 0 && !collects },
+  follow('many-follow', MANY, 'Follow the gold trail to a seed', 'What is too long or too heavy for your inventory you can still carry in your jaws.'),
+  closer('many-closer', MANY, 'Slowly now, right up to the seed, head first', 'When its outline glows, she can reach it.', ({ collects }) => collects),
+
+  { id: 'stow-now', quest: STOW, words: 'Tap the menu, then Inventory. Tap your seeds, then Store', more: 'You are on the left, whoever you give something to is on the right. An animal of yours or your nest can be there too.', shown: 'menu', bar: { words: 'Tap ••• and Items. Tap your seeds, then Store', shown: 'bag' }, again: true, upTo: 2, when: ({ there, bagged }) => there && bagged > 0, done: until(STOW) },
+  { id: 'stow-go', quest: STOW, words: 'Now take them to the food store', more: 'Your load is on the plate at the top left. Jaws and inventory together slow you down and use more stamina.', shown: null, again: true, when: ({ there, bagged }) => !there && bagged > 0, done: ({ there }) => there },
+  { id: 'stow-more', quest: STOW, words: 'You have no seeds left. Collect one more', more: 'The gold trail leads to the nearest.', shown: null, again: true, when: ({ bagged }) => bagged === 0, done: ({ bagged }) => bagged > 0 },
 
   { id: 'use-now', quest: USE, words: 'Tap Eat to use your reserve', more: 'That works anywhere. It’s never used by itself.', shown: 'eat', bar: { words: 'Tap ••• and hold Reserve', shown: 'reserve' }, again: true, when: ({ mouth, mouthFrom, saved }) => saved ?? (mouth !== null && mouthFrom === 'flask'), done: ({ fromFlask }) => fromFlask, teaches: ['flask'] },
   { id: 'use-away', quest: USE, words: 'Step away from the honeydew first', more: 'With food right before her she eats that and not what she has saved.', shown: null, again: true, when: ({ mouth, mouthFrom, flask, saved }) => saved === undefined && flask > 0 && mouth !== null && mouthFrom === 'here', done: ({ mouthFrom }) => mouthFrom === 'flask' },

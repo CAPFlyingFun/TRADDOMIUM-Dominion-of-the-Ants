@@ -115,7 +115,7 @@ import { hasCome, HOME_WIDE, isThrough } from '../quest/quests';
 import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
-import { LooseSeeds } from '../school/seeds';
+import { isLoose, LooseSeeds, spareSeed } from '../school/seeds';
 import { ANT, type Ask, type Happened } from '../life/happenings';
 import { isHunter } from '../hunters/acts';
 import { hitOf } from '../hunters/blows';
@@ -1431,7 +1431,7 @@ export class Host {
       return;
     }
     if (ask.ask === 'train') {
-      const why = tamer.trains(m, ask.who, ask.on, worldMs);
+      const why = 'anew' in ask ? tamer.anew(m, ask.who, worldMs) : 'way' in ask ? tamer.spreads(m, ask.who, ask.way, worldMs) : tamer.trains(m, ask.who, ask.on, worldMs);
       if (why !== '') m.link?.port.send({ kind: 'no', words: why });
       else this.mustSave += 1;
       return;
@@ -1461,8 +1461,12 @@ export class Host {
     },
     atNest: (player, nest) => {
       const her = this.members.get(player), site = siteOf(nest);
-      if (her === undefined || site === null || isSchool(nest) || her.life.home !== nest) return 'That isn’t your nest';
+      if (her === undefined || site === null || (isIn(her.profile) ? !isSchool(nest) : her.life.home !== nest)) return 'That isn’t your nest';
       const at = spotOf(her);
+      if (isSchool(nest)) {
+        const { at: store, wide } = roomIn('food');
+        return Math.hypot(at.wx - store.wx, at.wz - store.wz) > wide + NEARLY ? 'Go to the food store for that' : '';
+      }
       return Math.hypot(at.wx - site.at.wx, at.wz - site.at.wz) > BAG.near + NEARLY ? 'Go to your nest for that' : '';
     },
     tellOwn: (one) => this.tamer.tellOf(one.owner, new Set([one.id]), this.worldMs(this.steppedAt)),
@@ -1475,6 +1479,7 @@ export class Host {
       // The seed is eaten: it lies nowhere any more, and what grew it grows another one there.
       if (piece === undefined) this.change({ name }, her);
       this.stocks(her, name, nest, piece?.worth, this.steppedAt);
+      this.quests.stowed(her);
       return true;
     },
     no: (player, words) => this.members.get(player)?.link?.port.send({ kind: 'no', words }),
@@ -1486,19 +1491,22 @@ export class Host {
 
   /** She puts something into her bag or takes it out, or gives it to one of hers or into the store. */
   private onBag(m: Member, ask: Ask & { readonly ask: 'bag' }): void {
-    if (isDead(m.life) || !m.placed || isIn(m.profile)) return;
-    const { bags } = this, no = (words: string): void => m.link?.port.send({ kind: 'no', words });
+    if (isDead(m.life) || !m.placed) return;
+    const { bags } = this, spare = ask.does === 'in' && isLoose(ask.thing) ? spareSeed(this.moved) : undefined, no = (words: string): void => m.link?.port.send({ kind: 'no', words });
     if (ask.does === 'in' || ask.does === 'lays') {
       const { thing: name, look } = ask, now = this.moved.get(name), isHeld = m.holding === name && now?.by?.length === 1;
       if (!isHeld && (ask.does === 'lays' || m.holding !== null || now?.by !== undefined || now?.in !== undefined || !this.canReach(m, name, now))) {
         m.link?.around.putRight(now ?? { name, n: this.changes });
         return;
       }
-      const piece = now?.piece, item: Item = { name, look: piece === undefined ? look : LOOK.meat, mg: piece?.mg ?? ask.mg, ...(piece === undefined ? {} : { piece }) }, her = this.bearer(m);
+      if (spare === null) return no('Leave some for the others');
+      const piece = now?.piece, item: Item = { ...(spare ?? { name }), look: piece === undefined ? look : LOOK.meat, mg: piece?.mg ?? spare?.mg ?? ask.mg, ...(piece === undefined ? {} : { piece }) }, her = this.bearer(m);
       const why = ask.does === 'in' ? bags.puts(her, item) : bags.lays(her, item, ask.with);
       if (why !== null) return no(why);
       if (isHeld) m.holding = null;
       this.change(piece === undefined && !(ask.does === 'lays' && isFood(look) && ask.with.startsWith('n:')) ? { name, off: true } : { name }, m);
+      if (spare !== undefined) this.change({ name: spare.name, off: true }, m);
+      if (ask.does === 'in') this.quests.collected(m);
     } else if (ask.does === 'out') {
       const one = ask.with === undefined ? null : this.tamer.find(ask.with, m.player);
       this.falls(ask.with === undefined ? bags.takes(this.bearer(m), ask.names) : one === null || !isUp(one) ? [] : bags.sheds(one, ask.names), ask.at, m);
@@ -1983,7 +1991,7 @@ export class Host {
       this.poseVersion += 1;
       m.version = this.poseVersion;
     }
-    if (taught) for (const { name, at } of [...this.looseSeeds.due(this.moved, nowMs)]) this.change({ name, at });
+    if (taught) for (const { name, at } of [...this.looseSeeds.due(this.moved, nowMs)]) this.change(at === undefined ? { name } : { name, at });
   }
 
   /** She is dead. What she had in her jaws falls out of them, and in a little while she wakes at home. */

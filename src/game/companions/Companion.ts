@@ -21,6 +21,8 @@ import type { OwnDoing, OwnReport } from '../tame/contract';
 import { canFight } from '../tame/own';
 import type { Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
+import { SECOND_WIND } from '../life/stats';
+import { ladenOf, UNLADEN, type Laden } from '../bag/laden';
 import { COMPANIONS, type CompanionsFrame, type CompanionsOptions, type Fellow } from './contract';
 import type { Leader } from './places';
 
@@ -77,6 +79,11 @@ export abstract class Companion {
   protected starves = false;
   /** Of its hunger, 0..1: what it has eaten by itself and the host hasn't heard of. */
   protected ate = 0;
+  /** A load has taken all of its breath, and it hasn't got its second wind yet. */
+  protected isTired = false;
+  /** What its load does to it, and what that was worked out from. */
+  private load: Laden = UNLADEN;
+  private loadBy: readonly unknown[] = [];
   /** One of as many as the world lets come along. */
   private comes = false;
   /** Since when nobody is near, ms of the world. Null: it was never left. */
@@ -154,6 +161,22 @@ export abstract class Companion {
 
   protected get task(): Task | undefined {
     return this.obeys.task;
+  }
+
+  /** What it carries and what that does to it. Worked out anew only when something of it has changed. */
+  protected get laden(): Laden {
+    const { r, o: { link }, loadBy: [bag, points, by] } = this, settings = link.settings.now;
+    if (r.bag === undefined) return UNLADEN;
+    if (r.bag !== bag || r.points !== points || settings !== by) {
+      this.load = ladenOf(r, settings);
+      this.loadBy = [r.bag, r.points, settings];
+    }
+    return this.load;
+  }
+
+  /** With a load and no breath left it has to take it easy, until it has some again. Without one nothing it does by itself tires it. */
+  protected getsTired(): void {
+    this.isTired = this.laden.felt > 0 && (this.breath <= 1e-3 || (this.isTired && this.breath < SECOND_WIND));
   }
 
   protected farFrom(at: WorldPoint): number {
