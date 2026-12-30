@@ -40,6 +40,7 @@ import { seaLevels, SHADOWS, type Level, type MyGraphics } from '../graphics';
 import { seaTier } from '../ground/materials';
 import { WET_SAND } from '../settings';
 import { DrawnSky } from './drawnSky';
+import { hazy } from './haze';
 import { makeSeaGround, type SeaGround } from './seaGround';
 
 export interface IslandOptions {
@@ -69,6 +70,14 @@ export class Island {
   weather: WeatherNow;
   /** Degrees above the horizon. */
   sunElevation = 45;
+  /** The way to the sun, wherever it is, in the drawing frame. */
+  get sunWay(): THREE.Vector3 {
+    return this.drawnSky.uniforms.uSunDir.value;
+  }
+  /** How much of the sun comes through the weather: 1 a clear sky, 0 closed over. */
+  sunThrough = 1;
+  /** Does what is far fade from the eye on, and less higher up (`haze.ts`)? */
+  hazy = false;
 
   /** Is any sea within the near picture's reach? Far from the shore that one skips it. */
   seaNear = true;
@@ -206,7 +215,11 @@ export class Island {
     const sun = sunPosition(heldHourMs(Date.now(), hour), worldToGeo(eye));
     this.sunElevation = (sun.elevation * 180) / Math.PI;
     this.drawnSky.update(sun, this.weather, dt);
-    this.sky.update(skyLook(this.weather, sun), camera);
+    const look = skyLook(this.weather, sun);
+    this.sunThrough = Math.min(1, Math.max(0, 1 - look.gloom));
+    this.sky.update(look, camera);
+    // The sky has just set the fog's two distances.
+    hazy(this.fog, this.hazy);
     this.keepCasting();
     this.objects.update(eye, eyeHeight);
   }

@@ -60,12 +60,18 @@ export interface MyDials {
   /** The light round what she could use (`aim/Highlight.ts`): how strong it is, %, and how near to her that has to be, cm. */
   readonly glowStrength: number;
   readonly glowFar: number;
+  /** How much of the film finish there is, % (`scene/filmLook.ts`). */
+  readonly filmStrength: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** The pace the stick builds up to and no further. It changes when she picks another, and never otherwise. */
   readonly pace: PaceId;
   readonly blur: boolean;
+  /** The film finish over the finished picture (`scene/Film.ts`): a film's curve of light and dark, a glow round what is bright, darker corners, grain. */
+  readonly film: boolean;
+  /** Shafts of sunlight between what stands before a low sun (`scene/Shafts.ts`), and haze over what is far (`world/haze.ts`). */
+  readonly shafts: boolean;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
   /** Does the stick stand where it was put, or come to the thumb (`controls/thumbs.ts`)? */
@@ -220,12 +226,15 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('crossEdge', 'Dark outline', 'px', 1, 0, 3, 0.5),
   dial('glowStrength', 'Brightness', '%', 100, 30, 200, 10),
   dial('glowFar', 'How near', 'cm', 7, 3, 15, 1),
+  dial('filmStrength', 'Film finish strength', '%', 100, 25, 150, 5),
 ]);
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
+/** Are the film finish, and the sun's shafts with the haze, on for whoever has never set them? */
+const FILM_ON = false, SHAFTS_ON = false;
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, film: FILM_ON, shafts: SHAFTS_ON, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, animalWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, footsteps: true, othersNear: true, foeSign: true, crosshair: 'on', followFar: 'normal',
   chatButton: true, chatTimes: true, chatNotice: 'off', chatComings: true,
@@ -263,6 +272,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
     out.autoLocks = locks.length === 0 ? NO_LOCKS : Object.freeze(locks);
   }
   if (typeof from.blur === 'boolean') out.blur = from.blur;
+  if (typeof from.film === 'boolean') out.film = from.film;
+  if (typeof from.shafts === 'boolean') out.shafts = from.shafts;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (STICKS.some((c) => c.id === from.stick)) out.stick = from.stick as StickKind;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;

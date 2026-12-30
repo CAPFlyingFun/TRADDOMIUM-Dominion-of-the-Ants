@@ -12,11 +12,17 @@
  * On open ground that is about 63% of the picture walking and 70% sprinting.
  *
  * One copy and one full picture of drawing, and only while it shows. Off, it
- * costs nothing.
+ * costs nothing. The copy is the one the film finish reads too (`PictureCopy`),
+ * and when that is on, or the sun's shafts are in the picture, what is smeared
+ * here goes through the same `finished()`, or the blurred part of the picture
+ * would be the only part without them.
  */
 import * as THREE from 'three';
 import type { MySettings } from '../mine';
 import type { Vec3 } from '../vec';
+import type { FilmUniforms } from './Film';
+import { FILM_GLSL, FILM_UNIFORMS } from './filmLook';
+import type { PictureCopy } from './PictureCopy';
 
 /** How long the "shutter" stays open, s. Longer smears more. */
 const SHUTTER = 1 / 85;
@@ -60,6 +66,8 @@ uniform vec4 uHer;
 uniform float uShutter;
 uniform float uStrength;
 varying vec2 vAt;
+${FILM_UNIFORMS}
+${FILM_GLSL}
 
 /** 0 on her, 1 clear of her. */
 float clearOf(vec2 at) {
@@ -93,7 +101,9 @@ void main() {
     sum += texture2D(uPicture, clamp(at, vec2(0.001), vec2(0.999))).rgb * w;
     weight += w;
   }
-  gl_FragColor = vec4(sum / weight, show);
+  vec3 smeared = sum / weight;
+  if (isFinished()) smeared = finished(smeared, vAt);
+  gl_FragColor = vec4(smeared, show);
 }`;
 
 export interface BlurView {
@@ -118,17 +128,16 @@ export class SpeedBlur {
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly material: THREE.ShaderMaterial;
   private readonly quad: THREE.Mesh;
-  private picture: THREE.FramebufferTexture | null = null;
   private strength = 0;
-  private readonly size = new THREE.Vector2();
   private readonly still: boolean;
 
-  constructor(private readonly gl: THREE.WebGLRenderer) {
+  /** `film`: what `finished()` reads on the chip. While there is nothing to finish it says so, and this is the blur it always was. */
+  constructor(private readonly gl: THREE.WebGLRenderer, private readonly copy: PictureCopy, film: FilmUniforms) {
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
       uniforms: {
         uPicture: { value: null }, uHalf: { value: new THREE.Vector2(1, 1) }, uGoing: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) },
-        uAbove: { value: 1 }, uHer: { value: new THREE.Vector4() }, uShutter: { value: SHUTTER }, uStrength: { value: 0 },
+        uAbove: { value: 1 }, uHer: { value: new THREE.Vector4() }, uShutter: { value: SHUTTER }, uStrength: { value: 0 }, ...film,
       },
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
@@ -171,19 +180,12 @@ export class SpeedBlur {
     } else her.set(-10, -10, 0.01, 0.01);
     u.uStrength.value = this.strength;
 
-    this.gl.getDrawingBufferSize(this.size);
-    if (this.picture === null || this.picture.image.width !== this.size.x || this.picture.image.height !== this.size.y) {
-      this.picture?.dispose();
-      this.picture = new THREE.FramebufferTexture(this.size.x, this.size.y);
-      this.picture.minFilter = this.picture.magFilter = THREE.LinearFilter;
-    }
-    this.gl.copyFramebufferToTexture(this.picture);
-    u.uPicture.value = this.picture;
+    // With the film finish on, this is the copy from before it: the finish is done to the smear, not the smear to the finish.
+    u.uPicture.value = this.copy.take();
     this.gl.render(this.scene, this.camera);
   }
 
   dispose(): void {
-    this.picture?.dispose();
     this.material.dispose();
     this.quad.geometry.dispose();
   }

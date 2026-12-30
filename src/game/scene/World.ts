@@ -177,6 +177,10 @@ import { InWeb, isFriend } from './InWeb';
 import { Perils } from './Perils';
 import { Pointer } from './Pointer';
 import { Sensing } from './Sensing';
+import { Film } from './Film';
+import { filmStrength } from './filmLook';
+import { PictureCopy } from './PictureCopy';
+import { Shafts } from './Shafts';
 import { SpeedBlur } from './SpeedBlur';
 import { screenHigh } from '../app/fullScreen';
 import type { Shelf } from '../app/shelf';
@@ -409,6 +413,10 @@ export class World {
   private readonly whereabouts: Whereabouts;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
+  /** What is done to a picture once it is drawn: all of it reads one copy. */
+  private readonly copy: PictureCopy;
+  private readonly film: Film;
+  private readonly shafts: Shafts;
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
   private readonly mine: MineBox;
@@ -532,13 +540,22 @@ export class World {
       this.passes.setFov(s.fov);
       island.setGraphics(s);
       this.setGraphics(s);
+      this.film.set(filmStrength(s));
+      this.shafts.set(s.shafts);
+      island.hazy = s.shafts;
     });
     const { link, identity } = options;
     document.addEventListener('visibilitychange', this.onAway);
     this.passes = new TwoPass(options.gl, island.seam.value);
     this.passes.setFov(mine.now.fov);
     this.sharpen();
-    this.blur = new SpeedBlur(options.gl);
+    this.copy = new PictureCopy(options.gl);
+    this.film = new Film(options.gl, this.copy);
+    this.film.set(filmStrength(mine.now));
+    this.shafts = new Shafts(options.gl, this.copy, this.film.shared);
+    this.shafts.set(mine.now.shafts);
+    island.hazy = mine.now.shafts;
+    this.blur = new SpeedBlur(options.gl, this.copy, this.film.shared);
     this.scene.fog = island.fog;
     this.scene.add(island.group);
     this.detail = new GroundDetail({
@@ -1734,6 +1751,10 @@ export class World {
     this.detail.paintAhead(this.options.gl, this.passes.near.position);
     this.passes.render(this.scene, this.island.background, apart ? this.partOf : null);
     if (apart) this.recorder.drawn(this.passes.triangles.parts);
+    this.copy.stale();
+    const { island } = this;
+    // In a nest there is no sun to look at.
+    this.film.draw(!this.under && this.shafts.draw(this.passes.near, island.sunWay, island.sun.color, island.sunElevation, island.sunThrough));
     if (this.blur.showing) {
       const { body } = this;
       this.blur.draw(this.passes.near, {
@@ -1860,6 +1881,17 @@ export class World {
         passes.shades = false;
         return () => { passes.shades = !this.under; };
       } },
+      ...(this.film.on ? [{ label: 'The film finish', without: () => {
+        this.film.leaveOut(true);
+        return () => this.film.leaveOut(false);
+      } }] : []),
+      ...(this.shafts.on ? [{ label: 'Sun shafts, when the sun is ahead', without: () => {
+        this.shafts.leaveOut(true);
+        return () => this.shafts.leaveOut(false);
+      } }, { label: 'Haze over what is far', without: () => {
+        island.hazy = false;
+        return () => { island.hazy = this.mine.now.shafts; };
+      } }] : []),
       { label: 'Only the close ground’s colors', way: true, without: this.plainGround },
       { label: 'All colors, textures and light', way: true, without: () => {
         scene.overrideMaterial = PLAIN;
@@ -1963,7 +1995,7 @@ export class World {
       ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body, link.settings.now), growth: body.growth, graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
       advancedDetail: Object.fromEntries(this.detailWords()), setUpWith: this.setUpWords,
-      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
+      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, filmFinish: mine.now.film ? mine.now.filmStrength : 0, sunShafts: mine.now.shafts, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: screenHigh(), dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
   }
@@ -2206,6 +2238,9 @@ export class World {
     this.slowGround.dispose();
     this.auto.dispose();
     this.blur.dispose();
+    this.shafts.dispose();
+    this.film.dispose();
+    this.copy.dispose();
     hears(null);
     this.beds.dispose();
     this.hearing.dispose();

@@ -205,6 +205,24 @@ Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effec
 | Drawing the webs near her | next to nothing while nothing moves in them, up to 1.4 ms while somebody hangs in one. 5,000 to 25,000 triangles each |
 | A page or a button | nothing is written to the page unless it has changed |
 
+## After the picture
+
+Whatever is done to a picture once it is drawn (`scene/Shafts.ts`, `scene/Film.ts`, `scene/SpeedBlur.ts`) keeps to five rules.
+
+- **One copy.** It asks `PictureCopy.take()` for the picture and never copies for itself. A frame in which nobody asks copies nothing.
+- **Off costs nothing**: no copy, no drawing, no memory kept on the chip. Nor does something that is on and has nothing to show, as the shafts with the sun behind her.
+- **Small pictures for soft things.** A glow and the shafts are worked out a quarter as wide and as high and only looked up in the whole picture. Every picture drawn on is wiped first, though all of it is drawn: a phone fetches what was there otherwise.
+- **Light is added in one place**, `finished()` in `scene/filmLook.ts`, which the whole picture and the blur's dots both go through. Something new that adds light adds it there, before the curve, so it can never take anything over white.
+- **The screen's own things are never in it.** They are HTML over the picture.
+
+The film finish's colours are one formula with its numbers in `FILM` (`settings.ts`): light is what the screen shows times itself; `low = light·(light + 0.78·toe)/(light + toe)·gain` with a toe of 0.045, and over the knee `knee + (1 − knee)·(1 − e^(−(low − knee)/(1 − knee)))`, which never gets to 1. Then every colour is up to 22% farther from its own grey (less in the dark), the dark is cooled and what is bright and not blue is warmed. The glow takes `((light − 0.8)/0.2)²` of a spot's light and nothing under 0.8. Her strength moves toe, gain and knee, so the curve stays a curve at 25% and at 150%.
+
+Shafts: a dot lets light through by `smoothstep(0.2, 0.48, light)`, times `cos(angle to the sun)^31` (half at 12°), and only over the horizon. A dot shows their light by `1 − smoothstep(0.06, 0.26, light)` (what is dark) times `smoothstep(−0.12, 0.02, rise)` (what she doesn't look down on). How much of them there is: `through the weather · risen(−2°..3°) · thinned(30°..65°, to 0.45) · in the picture(to 0.7 half-heights outside)` (`shaftShare`).
+
+Fog is asked for in one place too: `hazed(depth, height over the eye)` in the fog text that `world/haze.ts` hands three. `hazeShare` is the same in plain arithmetic.
+
+What they take, drawn in software at 932 × 430 points on a machine that others were using too, so each is a span over three runs (a phone's chip is another thing, and only "What's slow?" on it says what they take there). At 1x a picture takes 390 to 450 ms, the film finish 16 to 29, the shafts by themselves 16 to 28, both 18 to 20. At 2x a picture takes 860 to 1,450 ms, the film finish 55 to 97, the shafts by themselves 59 to 78, both 64 to 86. That is 4 to 9% of a picture for either, and little more for both, since the copy (under 2 ms) and the whole picture drawn anew are shared. With the sun behind her the shafts take 0.4 ms. Haze takes nothing that can be measured. Marching through the shadow maps instead would first need everything drawn once more to know how far off each dot is: 220 to 350 ms of a picture's 880 to 1,330, a quarter, before the first step of the march.
+
 ## Screens
 
 Landscape, 932 × 430 points on Joshua’s iPhone 15 Plus and down to 667 × 375. Brown and amber, as in `controls/controls.css`. Nothing to tap is smaller than about 40 points. Words are short and plain, and a dimmed button says why when it is tapped.

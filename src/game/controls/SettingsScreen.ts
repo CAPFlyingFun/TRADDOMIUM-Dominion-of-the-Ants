@@ -88,7 +88,7 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
-  graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts'],
+  graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts', 'film', 'filmStrength', 'shafts'],
   detail: ['textureReach', 'materialReach', 'ownReach'],
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
@@ -265,6 +265,10 @@ export class SettingsScreen {
     const mineIs = add(new Choices<AntDetail>('Your ant', ANT_DETAILS, (id) => mine.change({ myAnt: id })));
     const othersAre = add(new Choices<AntDetail>('Other ants', ANT_DETAILS, (id) => mine.change({ otherAnts: id })));
     into.append(new Press('set-open-detail', SECOND.detail as string, 'Open', () => this.turnTo('detail'), 'How far from you the textures and the ground’s small details reach.').element);
+    // Done to the finished picture, so they come after everything that makes it.
+    const film = add(new Switch('Film finish', (on) => mine.change({ film: on }), 'Deeper darks, softer brights that never burn out to white, a glow round what is really bright, darker corners and fine grain.'));
+    const filmIs = this.dial(into, 'filmStrength', '100% is how it was made to look.');
+    const shafts = add(new Switch('Sun shafts', (on) => mine.change({ shafts: on }), 'Shafts of light between grass, leaves and stems when you look toward a low sun, and haze that fades far hills and the sea into the sky.'));
     const fine = (detail: AntDetail, words: string): string => {
       const count = this.options.antTriangles?.(detail) ?? null;
       return count === null ? words : `${count.toLocaleString('en-US')} triangles close up. ${words}`;
@@ -293,6 +297,9 @@ export class SettingsScreen {
       mineIs.say(fine(s.myAnt, 'Always simpler when she looks small.'));
       othersAre.show(s.otherAnts);
       othersAre.say(fine(s.otherAnts, 'Matters most with several ants close to you.'));
+      film.show(s.film);
+      filmIs.hidden = !s.film;
+      shafts.show(s.shafts);
     });
   }
 

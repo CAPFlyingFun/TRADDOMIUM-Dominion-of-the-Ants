@@ -559,6 +559,59 @@ export const SHARPNESS_AUTO = Object.freeze({
 export const SHARPER_INSIDE = Object.freeze({ after: 8, up: Object.freeze({ step: 0.05, every: 0.5 }), back: Object.freeze({ step: 0.1, every: 0.2 }) });
 
 /**
+ * THE FILM FINISH (`scene/filmLook.ts`, `scene/Film.ts`), the last thing done to a finished picture. Brightness here is light,
+ * 0 to 1, which is what is on the screen times itself. All of it is at 100% of the player's strength.
+ * `toe`: under about `at` the dark gets darker, down to `slope` of what it was and no further, so that what is in the dark
+ * can still be told apart, in a nest and at night too. `grey` comes out as it went in, so what is brighter than grey gets
+ * brighter. From `knee` on the bright is bent over so that nothing gets to white by itself: white comes out at 0.94, which is
+ * 247 of 255 on the screen. `rich`: how much farther a colour is from grey than it was, all of that from a light of
+ * `richFrom` on and less the darker it is, or a nest's brown would turn orange.
+ * `cool` and `warm`: what red, green and blue are multiplied by in the dark (wholly under `shadows[0]`, not at all over
+ * `shadows[1]`) and in the bright (from `lights[0]`, wholly at `lights[1]`); each leaves the brightness as it was. Only what
+ * isn't blue is warmed, or a sky would lose its blue: `warms` is red less blue, over the brightness, from where there is none
+ * of it to where there is all.
+ * `glow`: only what is brighter than `from` glows, and wholly only at white; `strength` is how much of it is added, and `wide`
+ * how far it reaches, as a share of the picture's height. `corners`: how much light the very corner loses, and from how far
+ * out of the middle (1 is the corner) that begins. `grain`: the most a dot is moved, of the screen's 0 to 1, which is two steps
+ * of its 255; it also hides the steps in a sky. `fringe`: how far red and blue part at the very corner, as a share of the
+ * picture's height: one dot of a phone's screen.
+ */
+export const FILM = Object.freeze({
+  toe: Object.freeze({ at: 0.045, slope: 0.78 }), grey: 0.18, knee: 0.8, rich: 0.22, richFrom: 0.25,
+  cool: Object.freeze([0.97, 1.0, 1.05] as const), warm: Object.freeze([1.06, 1.0, 0.9] as const), warms: Object.freeze([-0.1, 0.15] as const),
+  shadows: Object.freeze([0.0, 0.3] as const), lights: Object.freeze([0.3, 0.8] as const),
+  glow: Object.freeze({ from: 0.8, strength: 0.7, wide: 0.012 }),
+  corners: Object.freeze({ dark: 0.14, from: 0.55 }),
+  grain: 0.008, fringe: 0.0011,
+});
+
+/**
+ * SHAFTS OF SUNLIGHT (`scene/shaftLook.ts`, `scene/Shafts.ts`), worked out in the picture itself and only while the sun is in it
+ * or just outside. What lets light through is what is bright (`bright`: nothing under the first, all of it from the second,
+ * as light) and near the sun (`round`: half as much at so many degrees from it; no wider, or a whole bright evening sky
+ * lays a grey veil over everything under it and there are no shafts to be seen in it). A shaft is at most `long` of the picture's
+ * height, and `strength` is the most light it adds, in the sun's colour. `outside`: so far out of the picture, in halves of its
+ * height, the sun still throws them; they fade over that. Who gets the light: what is `dark` (all of it under the first, as
+ * light, none from the second on, so neither sky nor sand is washed over) and stands up against the sky (`ground`: none at
+ * the first, all from the second, in how steeply the eye looks up at it, 0 level; what she looks down on is the ground close
+ * before her, with no air to speak of in between). `rises`, in degrees over the horizon: none under the first, all from
+ * the second. `high`: from the first on they thin out, down to `highShare` of themselves at the second.
+ */
+export const SHAFTS = Object.freeze({
+  bright: Object.freeze([0.2, 0.48] as const), round: 12, long: 0.42, strength: 0.28, outside: 0.7,
+  dark: Object.freeze([0.06, 0.26] as const), ground: Object.freeze([-0.12, 0.02] as const),
+  rises: Object.freeze([-2, 3] as const), high: Object.freeze([30, 65] as const), highShare: 0.45,
+});
+
+/**
+ * HAZE (`world/haze.ts`): with it, what is far fades into the sky's colour from the eye on, as air does, and no longer only
+ * from a quarter of the way to where the fog is whole. It leaves a twentieth of a thing at the very distance the sky's fog
+ * does (the visibility), so the two are one fog. `high`: the air is thinner higher up, a third of itself every so many cm, so
+ * a ridge's top fades less than its foot. `share`: how much of the air's true haze there is; 1 is what the visibility says.
+ */
+export const HAZE = Object.freeze({ high: 120_000, share: 1 });
+
+/**
  * THE CHAT IN A ROOM (`chat/`). One thing that is said has `letters` at the most, and one player says `most` of them `within` so many ms. The room remembers the last `kept`, none older than `lasts` ms, and of those no more than `comings` are about who came and went.
  * A phone has the last `shown`. A small message at the top `stays` for so many s, and there are never more than `toasts` of them. After an @ no more than `names` are offered.
  */

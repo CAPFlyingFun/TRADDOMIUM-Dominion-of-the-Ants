@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { toLocal } from '../../engine/world/origin';
 import { world } from '../../engine/world/coords';
+import { HAZED_GLSL } from '../world/haze';
 import { cross, normalize, v3 } from '../vec';
 import type { Lies } from './bodies';
 import type { WebFrame } from './WebView';
@@ -121,11 +122,8 @@ void main() {
   if ( there < 0.3 ) discard;
   gl_FragColor = vec4( shown( light / there ) * there + uFeltTint * vFelt * there * 0.35, there );
   #ifdef USE_FOG
-    #ifdef FOG_EXP2
-      float misty = 1.0 - exp( -fogDensity * fogDensity * vFogDepth * vFogDepth );
-    #else
-      float misty = smoothstep( fogNear, fogFar, vFogDepth );
-    #endif
+    // With the haze, when there is one, as everything else is fogged.
+    float misty = ${HAZED_GLSL};
     gl_FragColor.rgb = mix( gl_FragColor.rgb, shown( fogColor ) * gl_FragColor.a, misty );
   #endif
 }`;

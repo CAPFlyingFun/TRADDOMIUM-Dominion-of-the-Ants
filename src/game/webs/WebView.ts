@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { stableHash } from '../../engine/world/random';
 import { toLocal } from '../../engine/world/origin';
 import { world } from '../../engine/world/coords';
+import { HAZED_GLSL } from '../world/haze';
 import { dot, set, v3, type Vec3 } from '../vec';
 import { ClothView } from './ClothView';
 import { GLUE, SILK, SORTS, threadsIn, type Web } from './contract';
@@ -235,11 +236,8 @@ void main() {
   if ( gl_FragColor.a < 0.003 ) discard;
   #ifdef USE_FOG
     // The colours have their share in them already, so what the air takes of them it gives back in the same measure.
-    #ifdef FOG_EXP2
-      float misty = 1.0 - exp( -fogDensity * fogDensity * vFogDepth * vFogDepth );
-    #else
-      float misty = smoothstep( fogNear, fogFar, vFogDepth );
-    #endif
+    // With the haze, when there is one, as everything else is fogged.
+    float misty = ${HAZED_GLSL};
     gl_FragColor.rgb = mix( gl_FragColor.rgb, shown( fogColor ) * gl_FragColor.a, misty );
   #endif
 }`;

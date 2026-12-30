@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import type { Web } from './contract';
+import { HAZED_GLSL } from '../world/haze';
 import { KNOTS } from './swaying';
 
 const vertexShader = /* glsl */ `
@@ -88,11 +89,8 @@ void main() {
   } else covers = mix( covers, 0.94, 0.7 * smoothstep( 0.0, 0.1, deep ) );
   gl_FragColor = vec4( ( shown( light ) + uFeltTint * vHow.z * 0.3 ) * covers, covers ) * uThere;
   #ifdef USE_FOG
-    #ifdef FOG_EXP2
-      float misty = 1.0 - exp( -fogDensity * fogDensity * vFogDepth * vFogDepth );
-    #else
-      float misty = smoothstep( fogNear, fogFar, vFogDepth );
-    #endif
+    // With the haze, when there is one, as everything else is fogged.
+    float misty = ${HAZED_GLSL};
     gl_FragColor.rgb = mix( gl_FragColor.rgb, shown( fogColor ) * gl_FragColor.a, misty );
   #endif
 }`;
