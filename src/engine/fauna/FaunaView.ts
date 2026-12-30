@@ -1375,6 +1375,11 @@ export class FaunaView {
     return this.pick.set(this.drawnPos[o], this.drawnPos[o + 1], this.drawnPos[o + 2]);
   }
 
+  /** All of the body lent to this one, joints too, or null: it has none just now. */
+  rootOf(id: string): THREE.Object3D | null {
+    return this.byHolder.get(id)?.root ?? null;
+  }
+
   /** What an animal is drawn with now, or nothing. The rig's own: a caller may have it throw a shadow, and no more. */
   skinsOf(id: string): readonly { readonly mesh: THREE.Mesh }[] {
     return this.byHolder.get(id)?.skins ?? [];

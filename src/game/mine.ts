@@ -268,7 +268,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 /** Those of Night Vision's kinds. */
 export const NIGHT_DIALS = ['nightInsect', 'nightRock', 'nightResource', 'nightAnthill', 'nightStem', 'nightLeaf', 'nightGround', 'nightSilk', 'nightWater', 'nightSky'] as const satisfies readonly DialId[];
 export const nightKinds = (s: MyDials): Readonly<Record<Kind, number>> =>
-  ({ insect: s.nightInsect, rock: s.nightRock, resource: s.nightResource, anthill: s.nightAnthill, stem: s.nightStem, leaf: s.nightLeaf, ground: s.nightGround, silk: s.nightSilk, water: s.nightWater, sky: s.nightSky });
+  ({ insect: s.nightInsect, rock: s.nightRock, resource: s.nightResource, anthill: s.nightAnthill, stem: s.nightStem, leaf: s.nightLeaf, ground: s.nightGround, silk: s.nightSilk, water: s.nightWater, sky: s.nightSky, hunter: s.nightInsect });
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 /** Are the film finish, and the sun's shafts with the haze, on for whoever has never set them? */

@@ -733,13 +733,14 @@ export class SettingsBox {
  * left. `dusk` and `dawn`: how high the sun is, degrees, when it comes on by itself
  * and goes. `kinds`: how much of its outline each sort of thing gets, %, and for the sky how much of
  * its own stars and moon shows. `step`: from an edge that is only a small step back, as a share of how far off it is, to one with nothing near behind it: `within` is how much is left of the small ones, for a plant to be one shape and not every
- * leaf of it, and `ridge` how much more a hill's own edge gets than what lies about on the ground. `silk`: a web's outline is whole up to `from` cm and gone at `to`: it is a trap, not a banner.
+ * leaf of it, and `ridge` how much more a hill's own edge gets than what lies about on the ground. `flat`: with every step away the ground has so much `less` of it.
+ * `comes`: turned on it spreads from her in so many seconds, `from` so far off `to` so far, cm. `silk`: a web's outline is whole up to `from` cm and gone at `to`: it is a trap, not a banner.
  */
 export const NIGHT = Object.freeze({
   curve: 0.5, dusk: -4, dawn: -2,
   ends: Object.freeze({ low: 0.008, high: 0.07 }), bends: Object.freeze({ low: 1.2, high: 4, much: 0.45, to: 60 }), light: Object.freeze({ low: 0.35, high: 1.4, dark: 0.02 }),
-  reach: Object.freeze({ from: 800, to: 1150 }), fades: Object.freeze({ whole: 12, faint: 400, least: 0.2 }), silk: Object.freeze({ from: 8, to: 120 }), step: Object.freeze({ from: 0.12, to: 0.5 }),
+  reach: Object.freeze({ from: 800, to: 1150 }), fades: Object.freeze({ whole: 12, faint: 400, least: 0.2 }), silk: Object.freeze({ from: 8, to: 120 }), flat: Object.freeze({ from: 25, to: 220, less: 0.6 }), comes: Object.freeze({ in: 0.6, from: 4, to: 1300 }), step: Object.freeze({ from: 0.12, to: 0.5 }),
   // As Joshua and ChatGPT set them out on 2026-12-29. Each has a slider on the DEV page.
-  kinds: Object.freeze({ sky: 50, insect: 100, rock: 90, resource: 85, anthill: 80, stem: 70, leaf: 50, ground: 25, silk: 12, water: 15 }),
+  kinds: Object.freeze({ sky: 50, insect: 100, rock: 90, resource: 85, anthill: 80, stem: 70, leaf: 50, ground: 25, silk: 12, water: 15, hunter: 100 }),
   within: Object.freeze({ stem: 0.5, leaf: 0.4 }), ridge: 3.2,
 });

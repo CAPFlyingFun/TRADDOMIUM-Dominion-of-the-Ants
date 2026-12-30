@@ -108,8 +108,10 @@ const LESS = { common: 0.16, stored: 0.4, wanted: -0.15 }, COMMON_WITHIN = 0.65;
 const FARTHER = 1.2;
 /** A thread is as good as on the line that runs so near by it, cm. */
 const THREAD = 0.32, WHOLE = (): boolean => false;
-/** How big the ring is, as a share of how far off it is: a spot on the ground, and the least and the most for anything else. */
-const MARK = { spot: 0.028, least: 0.036, most: 0.16 };
+/** How big the ring is, as a share of how far off it is: a spot on the ground, and the least and the most for anything else. And on the ground under somebody, against how big that one is. */
+/** A spider's or a beetle's legs stand about so many times as far out as its body goes. */
+const LEGS = 3;
+const MARK = { spot: 0.028, least: 0.036, most: 0.16, under: 1.7 };
 /** Its colour round what she has locked on to. */
 const LOCKED = 0xf6ae45;
 /** Why nobody brings that home, and what is in a store. */
@@ -122,6 +124,7 @@ const titleOf = (load: Load): string => (load.look === LOOK.meat ? 'Piece of mea
 
 export class Pointer {
   private readonly ring = new AimRing(LOCKED);
+  private readonly under = new AimRing(LOCKED, true);
   private readonly sight: Sight;
   private her!: AntBody;
   private wait = 0;
@@ -134,7 +137,7 @@ export class Pointer {
   private loose: Load | null = null;
 
   constructor(private readonly options: PointerOptions) {
-    options.scene.add(this.ring.mesh);
+    options.scene.add(this.ring.mesh, this.under.mesh);
     this.sight = new Sight({ surface: () => options.surface, all: () => this.all(), lying: (at) => this.lying(at) });
   }
 
@@ -244,12 +247,22 @@ export class Pointer {
     return far(from, was.eye) < MOVED && far(at, was.her) < MOVED && far(way, was.way) < TURNED;
   }
 
-  /** Before the picture is taken: the ring round what she points at. What lies about has a light of its own (`aim/Highlight.ts`). */
+  /** Before the picture is taken: the ring on the ground under whom she points at, who has a shining line round herself (`Outline.ts`), and the one round a spot she has chosen on the wheel. What lies about has a light of its own (`aim/Highlight.ts`). */
   look(camera: THREE.Camera, mine: Pick<MySettings, 'crosshair' | 'crossColor' | 'crossTones'>): void {
-    const { signals, sees } = cockpit, { ring } = this, { isOpen } = signals, aim = isOpen ? signals.target : sees.on;
-    if (aim === null || !(isOpen || (mine.crosshair !== 'off' && ALIVE.has(aim.sort)))) return ring.look(null, 0, camera);
+    const { signals, sees } = cockpit, { ring, under } = this, { isOpen } = signals, aim = isOpen ? signals.target : sees.on;
+    if (aim === null || !(isOpen || (mine.crosshair !== 'off' && ALIVE.has(aim.sort)))) {
+      under.look(null, 0, camera);
+      return ring.look(null, 0, camera);
+    }
     // As big as it is, but never too small to be seen from there, nor so big that it is all over the picture.
     const { lx, lz } = toLocal(world(aim.at.x, aim.at.z)), far = Math.hypot(lx - camera.position.x, aim.at.y - camera.position.y, lz - camera.position.z);
+    if (aim.foot !== undefined) {
+      ring.look(null, 0, camera);
+      under.color = isOpen ? LOCKED : toneOf(mine, aim.stance);
+      under.look(aim.foot, Math.max(far * MARK.least, aim.legs ?? aim.round * MARK.under), camera, isOpen ? 1 : 0.85, aim.up);
+      return;
+    }
+    under.look(null, 0, camera);
     ring.color = isOpen ? LOCKED : toneOf(mine, aim.stance);
     // What she fights already she has to see, and not a ring over it.
     ring.look(aim.at, Math.min(far * MARK.most, Math.max(far * (aim.sort === 'spot' ? MARK.spot : MARK.least), aim.sort === 'spot' ? 0 : aim.round * 1.35)), camera, isOpen ? 0.95 : aim.name === this.options.fight()?.foeName ? 0.18 : 0.5);
@@ -286,14 +299,14 @@ export class Pointer {
   *alive(): Generator<Target> {
     const { link, insects, beasts, guards, colony, companions } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '', held = companions?.carries ?? null;
     // Hers are nobody to be fought, and go by the name she knows them by.
-    const own = (name: string, at: Vec3, round: number): Target => {
+    const own = (name: string, at: Vec3, round: number, foot: Vec3, up?: Vec3): Target => {
       const title = link.hers.of(name)?.name ?? '';
-      return { sort: 'insect', name, title, at, round, foe: `${title} is yours`, food: 'It’s alive', stance: 'friend' };
+      return { sort: 'insect', name, title, at, round, foot, ...(up === undefined ? {} : { up }), foe: `${title} is yours`, food: 'It’s alive', stance: 'friend' };
     };
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
       // What she has in her jaws isn't before her: it can only be put down.
-      if (sortOf(c.id) === 'own' && c.id !== held) yield own(c.id, v3(c.at.wx, c.height + c.lengthMm * 0.02, c.at.wz), c.lengthMm * 0.05);
+      if (sortOf(c.id) === 'own' && c.id !== held) yield own(c.id, v3(c.at.wx, c.height + c.lengthMm * 0.02, c.at.wz), c.lengthMm * 0.05, v3(c.at.wx, c.height, c.at.wz));
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
@@ -302,23 +315,23 @@ export class Pointer {
       const about = { sort: 'insect' as const, name, title: who === null ? title : calledOf(who), foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
       if (c.species !== 'earthworm') {
         const long = c.lengthMm / 10;
-        yield { ...about, at: v3(c.at.wx, c.height + long * 0.2, c.at.wz), round: long * 0.5 };
+        yield { ...about, at: v3(c.at.wx, c.height + long * 0.2, c.at.wz), round: long * 0.5, foot: v3(c.at.wx, c.height, c.at.wz) };
         continue;
       }
       const worm = insects?.worms.jointsOf(c.id) ?? null;
       if (worm === null || worm.shown < 0.5 || insects?.worms.led.get(c.id)?.limp === true) continue;
-      for (let i = 1; i < worm.x.length - 1; i += 2) yield { ...about, at: v3(worm.x[i], worm.y[i], worm.z[i]), round: worm.r[i] };
+      for (let i = 1; i < worm.x.length - 1; i += 2) yield { ...about, at: v3(worm.x[i], worm.y[i], worm.z[i]), round: worm.r[i], foot: v3(worm.x[i], worm.y[i] - worm.r[i], worm.z[i]) };
     }
     // These do, whether she has done anything to them or not. As big as the body is, without the legs.
     for (const { name, species, at, height, up, size, act } of beasts?.about ?? []) {
       if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
       const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), { middle, round } = TRUNKS[species], high = middle * size;
-      if (sortOf(name) === 'own') yield own(name, v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round * size);
-      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
+      if (sortOf(name) === 'own') yield own(name, v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round * size, v3(at.wx, height, at.wz), up);
+      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foot: v3(at.wx, height, at.wz), up, legs: round * size * LEGS, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);
-      return { sort, name, title, at: v3(at.wx + up.x * long * 0.3, height + up.y * long * 0.3, at.wz + up.z * long * 0.3), round: long * 0.5, foe: '', food: '', stance: friend ? 'friend' : 'neutral' };
+      return { sort, name, title, at: v3(at.wx + up.x * long * 0.3, height + up.y * long * 0.3, at.wz + up.z * long * 0.3), round: long * 0.5, foot: v3(at.wx, height, at.wz), up, foe: '', food: '', stance: friend ? 'friend' : 'neutral' };
     };
     // In a world of her own the others are her helpers. In a room nobody is anybody's friend until there are groups, as on the map.
     const alone = link.status.state === 'solo';
@@ -430,6 +443,7 @@ export class Pointer {
 
   dispose(): void {
     this.ring.dispose();
+    this.under.dispose();
   }
 }
 

@@ -454,6 +454,24 @@ export class GroundDetail implements SolidSource {
     this.movedView.light(one, shine);
   }
 
+  /** Goes up when something lies elsewhere. */
+  get movedVersion(): number {
+    return this.moved.version;
+  }
+
+  /** And round those she tracks. */
+  trace(all: readonly Mover[], shine: Shine): void {
+    this.movedView.trace(all, shine);
+  }
+
+  /** What goes by this name and how it lies just now, wherever that is, or null: somebody has it, or there is no such thing. */
+  lies(name: string): Mover | null {
+    const { lying: moved } = this, laid = moved.lying.get(name);
+    if (laid !== undefined) return { load: laid.load, place: laid.at };
+    const load = moved.load(name);
+    return load === null ? null : { load, place: load.home };
+  }
+
   /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */
   clearTheView(camera: THREE.PerspectiveCamera, body: AntBody, length: number, seen: boolean, dt: number): void {
     this.see.update(camera, body, length, seen, dt);

@@ -41,7 +41,7 @@ import { AimTag } from './AimTag';
 import { AnimalTags, type Box } from './AnimalTags';
 import type { CardRoom } from './cardSpot';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
-import { CARD, CreatureCard, LOOK, TRACK } from './CreatureCard';
+import { CARD, CreatureCard, LOOK, PIN, TRACK } from './CreatureCard';
 import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
@@ -779,7 +779,7 @@ export class Controls {
       thumbs.lockAt = this.mine.now.lock && isStick ? spot.lockAt : 0;
       // Locked, or as a throttle, it goes by how far the thumb moves from wherever it was put down.
       thumbs.middle = isFixed && isStick ? spot : null;
-      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE) || id === LOOK || id === CARD || id === TRACK), id);
+      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE) || id === LOOK || id === CARD || id === TRACK || id === PIN), id);
       if (job === null) return;
       this.newest = e.pointerId;
       Object.assign(this.newestAt, { x, y });
@@ -788,7 +788,7 @@ export class Controls {
       if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
       if (!id.startsWith(SEES) && id !== 'view') this.ways.open(false);
       if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
-      if (id === LOOK) this.looked = cockpit.sees.on;
+      if (id === LOOK || id === PIN) this.looked = cockpit.sees.on;
       this.aside = this.wheel.isOpen && job === 'look' ? { finger: e.pointerId, x, y, at: performance.now() } : null;
       // With the wheel open she can walk and look round. Any other button is for something else.
       if (id !== '' && id !== 'lock' && !id.startsWith(SIGNAL) && !this.isSignal(id)) this.wheel.close();
@@ -848,6 +848,7 @@ export class Controls {
       else if (tapped === LOOK) cockpit.looks.press(this.looked);
       else if (tapped === CARD) cockpit.looks.close();
       else if (tapped === TRACK) cockpit.looks.marks = true;
+      else if (tapped === PIN) cockpit.looks.pins = this.looked;
       else if (tapped.startsWith(SIGNAL)) this.wheel.tap(tapped);
       else if (tapped.startsWith(DO)) this.does(tapped.slice(DO.length));
       else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.does(this.landed.use);

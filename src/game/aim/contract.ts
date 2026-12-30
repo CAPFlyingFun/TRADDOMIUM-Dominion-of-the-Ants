@@ -30,6 +30,11 @@ export interface Target extends Omit<AimAt, 'sort'> {
   readonly sort: AimSort | 'web';
   /** How far round its middle it goes, cm. */
   readonly round: number;
+  /** Where somebody alive stands, and how the ground lies there: for the ring under it. */
+  readonly foot?: Vec3;
+  readonly up?: Vec3;
+  /** How far its legs stand apart, from its middle, cm, where that is far more than `round`. */
+  readonly legs?: number;
   /** Why nobody can attack it, or bring it home, in words, or ''. */
   readonly foe: string;
   readonly food: string;

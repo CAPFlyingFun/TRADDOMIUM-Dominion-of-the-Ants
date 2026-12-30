@@ -153,6 +153,12 @@ export class Hunters implements HunterBodies {
     this.threads = new Floor({ nearest: (at, height, out) => threadBy(this.web as Webbed, (this.under as Moved<BodyKey>).up, at, height, out) }, true);
   }
 
+  /** What this one is seen as, or null: it isn't there, or too far off to be drawn. */
+  meshOf(name: string): THREE.Mesh | null {
+    const b = this.living.get(name);
+    return b?.seen === true ? b.drawn?.mesh ?? null : null;
+  }
+
   // ---- What they are drawn with ----------------------------------------------------------------
 
   /** These can be drawn. Left out: all that live out there. Any other kind is made as soon as one of it is seen. */

@@ -102,13 +102,25 @@ export class Waypoints {
     return this.list.length >= MAPS.waypoints;
   }
 
+  /** What is on something and has no picture yet gets one: those of before v3.0.99, and somebody whom nobody here knew yet. */
+  paint(picture: (on: string) => Painted | null): void {
+    if (this.list.every((w) => w.on === null || w.picture !== null)) return;
+    const next = this.list.map((w) => (w.on === null || w.picture !== null ? w : { ...w, picture: picture(w.on) }));
+    if (next.some((w, i) => w.picture !== this.list[i].picture)) this.change(next, this.chosen);
+  }
+
+  /** One of this name right there that is on nothing: what lies dead has no name of its own to be found by. */
+  at(name: string, { wx, wz }: WorldPoint): Waypoint | null {
+    return this.list.find((w) => w.on === null && w.name === name && Math.hypot(w.at.wx - wx, w.at.wz - wz) < ON) ?? null;
+  }
+
   /** The one that is on this, if there is one. */
   onto(name: string): Waypoint | null {
     return this.list.find((w) => w.on === name) ?? null;
   }
 
   /** Null: there is room for no more, or that is no place. `mark`: what it is set on. `one`: which one of a wild animal's seat. */
-  add(at: WorldPoint, height: number, name = '', mark: Pick<MapMark, 'id' | 'kind' | 'picture'> | null = null, one?: number): Waypoint | null {
+  add(at: WorldPoint, height: number, name = '', mark: (Pick<MapMark, 'kind' | 'picture'> & { readonly id: string | null }) | null = null, one?: number): Waypoint | null {
     if (this.full || !isPlace(at.wx) || !isPlace(at.wz)) return null;
     // The lowest number that is free, so that the names stay short.
     let n = 1;

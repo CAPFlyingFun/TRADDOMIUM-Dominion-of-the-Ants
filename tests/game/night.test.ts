@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
 import { MineBox, MY_DEFAULTS, NIGHT_DIALS, nightKinds, readMine } from '../../src/game/mine';
-import { fades, KINDS, kindOf, nearness, NEON, NIGHT_GLSL, ramp, standsOut, strengths } from '../../src/game/scene/nightLook';
+import { fades, KINDS, kindOf, nearness, NEON, NIGHT_GLSL, ramp, spreads, standsOut, strengths } from '../../src/game/scene/nightLook';
 import { NightVision } from '../../src/game/scene/NightVision';
 import { NIGHT, SettingsBox } from '../../src/game/settings';
 
@@ -94,6 +94,29 @@ describe('while it is on', () => {
     expect(glow.stencilWrite).toBe(false);
     night.set(false, NEON, 1, 1.5);
     expect(look()).toEqual(before);
+    night.dispose();
+  });
+});
+
+describe('coming on', () => {
+  it('spreads from her, faster and faster, and is everywhere in less than a second', () => {
+    const { comes } = NIGHT;
+    expect(spreads(0)).toBeCloseTo(comes.from, 9);
+    expect(spreads(comes.in * 0.5)).toBeGreaterThan(spreads(comes.in * 0.25) * 2);
+    expect(spreads(comes.in)).toBe(Infinity);
+    expect(comes.in).toBeLessThan(1);
+  });
+
+  it('shows whoever has noticed her in another colour, and as an insect again once that is over', () => {
+    const night = new NightVision({} as THREE.WebGLRenderer), world = new THREE.Scene(), skin = new THREE.MeshBasicMaterial(), spider = new THREE.Mesh(new THREE.BufferGeometry(), skin), sort = (): void => (night as unknown as { sort(world: THREE.Scene): void }).sort(world);
+    world.add(spider);
+    night.set(true, NEON, 1, 1.5);
+    spider.userData.hunts = true;
+    sort();
+    expect(skin.stencilRef).toBe(KINDS.indexOf('hunter'));
+    spider.userData.hunts = false;
+    sort();
+    expect(skin.stencilRef).toBe(KINDS.indexOf('insect'));
     night.dispose();
   });
 });

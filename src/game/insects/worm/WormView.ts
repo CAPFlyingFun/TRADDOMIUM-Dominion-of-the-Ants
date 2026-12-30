@@ -272,6 +272,12 @@ export class WormView implements Quarry, BodyView {
     });
   }
 
+  /** What this one is seen as, or null: it is down in the ground. */
+  meshOf(id: string): THREE.Mesh | null {
+    const mesh = this.worms.get(id)?.drawn.mesh;
+    return mesh?.visible === true ? mesh : null;
+  }
+
   // ---- Holding on to one ------------------------------------------------------------
 
   /** The nearest place on any of the living to a point, no farther from its skin than `most`, cm. `only`: this one alone. */

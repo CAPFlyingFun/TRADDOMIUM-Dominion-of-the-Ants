@@ -101,11 +101,15 @@ import { hasPrey } from '../insects/wild';
 import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
-import { aimOf } from '../map/waypoints';
+import { aimOf, goesAbout, WAYPOINT_TINT, type Waypoint } from '../map/waypoints';
+import { pictureOf as picturedAs, type PictureAsk } from '../map/pictured';
+import { toneOf } from '../aim/style';
+import { isTrackable } from '../controls/Crosshair';
+import type { Mover, Shine } from '../ground/MovedView';
 import { middleOf } from '../map/plants';
 import { MyLife } from '../life/MyLife';
 import { pointsLeft } from '../life/life';
-import { insectParts, sortOf } from '../life/names';
+import { insectIdOf, insectParts, sortOf } from '../life/names';
 import type { Known, NestKnown } from '../map/contract';
 import { wordsFor } from '../merit/words';
 import { HomeNest } from '../nest/HomeNest';
@@ -186,6 +190,7 @@ import { Sensing } from './Sensing';
 import { Film } from './Film';
 import { filmStrength } from './filmLook';
 import { NightVision } from './NightVision';
+import { MOST_OUTLINED, Outline, type Outlined } from './Outline';
 import { PictureCopy } from './PictureCopy';
 import { Shafts } from './Shafts';
 import { SpeedBlur } from './SpeedBlur';
@@ -280,6 +285,8 @@ const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 const NOT_IN_HERE = 'Not in the tutorial anthill';
 
 const NOWHERE: readonly Aim[] = [];
+/** The rim round a thing that is tracked. */
+const TRACED: Shine = { color: new THREE.Color(WAYPOINT_TINT), over: 0.05, edge: 0.85 };
 const NO_WORDS: readonly string[] = [];
 const NO_QUESTS: readonly QuestRow[] = [];
 /** It lies about, and says how many ants it takes. */
@@ -426,6 +433,12 @@ export class World {
   /** Whom she is winning over, and what is hers and hungry (`tame/`). */
   private readonly feeding: Feeding;
   private readonly highlight: Highlight;
+  private readonly outline: Outline;
+  private readonly lines: Outlined[] = [];
+  /** Her marks that are shown in the world, and as they were with what quests are about. */
+  private tracks: { readonly version: number; readonly moves: number; readonly aims: readonly Aim[] } = { version: -1, moves: -1, aims: NOWHERE };
+  private shownMarks: { readonly marked: readonly Aim[]; readonly tracks: readonly Aim[]; readonly all: readonly Aim[] } = { marked: NOWHERE, tracks: NOWHERE, all: NOWHERE };
+  private readonly lay = { version: -1, all: new Map<string, Mover | null>() };
   /** Whom she looks at closely (`inspect/`). */
   private readonly inspector: Inspector;
   /** Her feelers down on the ground, and what they tell her (`senses/`). */
@@ -710,6 +723,8 @@ export class World {
       link, beasts, insects, still: this.still, country: this.colony, hunt: () => this.hunt, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), bleeds: (at, within) => pantry.finds('sap', at, within) !== null, sees: this.sees, isLaidOut: this.detail.isLaidOut,
     });
     this.highlight = new Highlight(this.detail, this.scene);
+    this.outline = new Outline(options.gl);
+    this.scene.add(this.outline.group);
     this.watch = insects === null ? null : new AnimalWatch({ link, insects, beasts, groundAt: (at) => this.detail.heightAt(at) });
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, companions: this.companions, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.feeding = new Feeding({ link, eaters: this.eaters, alive: () => this.pointer.alive(), loads: this.loads, fight: () => this.fight, still: this.still, won: (it) => this.hud.trusted(it) });
@@ -1123,7 +1138,7 @@ export class World {
     this.say(this.sensing.update({ her: body, length, not: !sees ? 'Not now' : '', within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, dt }));
     if (sees && this.closed === null) this.hud.comesNear(this.near.update(body, this.journal?.quests ?? NO_QUESTS, this.hud.pinned, this.home.hasIn(body), this.loads.carrying !== '' || this.fight?.busy === true || body.mode === 'air', dt));
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
-    this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
+    this.guideMarks.update({ aims: this.inWorld(marked), her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
     this.trailView.update(this.trails.all, length, dt);
     if (this.stress?.on === true || this.wildlife?.on === true) {
@@ -1402,17 +1417,116 @@ export class World {
   }
 
   private followMarks(dt: number): void {
-    const { maps: { waypoints }, whereabouts } = this, { looks } = cockpit, { whom } = looks;
+    const { maps: { waypoints }, whereabouts } = this, { looks, sees: { on } } = cockpit, { whom } = looks;
     for (const { name, how } of waypoints.follow(whereabouts.of, dt)) this.say(`${name} is ${how}, and so is your mark`, 3500);
-    looks.marked = whom !== null && waypoints.onto(whom.name) !== null;
-    if (!looks.marks) return;
+    waypoints.paint((name) => picturedAs(name, this.pictured));
+    if (looks.marks && whom !== null && whom.sort !== 'web') this.mark(whom);
+    if (looks.pins !== null && isTrackable(looks.pins)) this.mark(looks.pins);
     looks.marks = false;
-    if (whom === null || whom.sort === 'web') return;
-    const had = waypoints.onto(whom.name), at = whereabouts.of(whom.name);
-    if (had !== null) waypoints.remove(had.id);
+    looks.pins = null;
+    looks.marked = whom !== null && waypoints.onto(whom.name) !== null;
+    looks.tracked = on !== null && this.markOn(on) !== null;
+    if (this.tracks.version === waypoints.version && this.tracks.moves === waypoints.moves) return;
+    // What goes about, or can be carried off, is shown where it is. A place on the map stays on the map.
+    this.tracks = { version: waypoints.version, moves: waypoints.moves, aims: waypoints.all.filter((w) => goesAbout(w.on) || (w.on !== null && w.picture !== null && w.picture !== 'mouth' && w.picture !== 'beacon') || w.picture === 'meat').map((w) => ({ ...aimOf(w), round: w.on === null ? 0.4 : this.bulkOf(w.on) })) };
+  }
+
+  /** Her mark on that. What lies dead goes by the name of an animal that will be there again, and so its mark is on the place. */
+  private markOn({ sort, name, title, at }: Pick<Target, 'sort' | 'name' | 'title'> & Partial<Pick<Target, 'at'>>): Waypoint | null {
+    const { waypoints } = this.maps;
+    return sort === 'food' && sortOf(name) === 'insect' ? (at === undefined ? null : waypoints.at(title, worldPoint(at.x, at.z))) : waypoints.onto(name);
+  }
+
+  /** She tracks that from now on, or not any more. */
+  private mark(it: Pick<Target, 'sort' | 'name' | 'title'> & Partial<Pick<Target, 'at'>>): void {
+    const { maps: { waypoints }, whereabouts } = this, had = this.markOn(it), { sort, name, title, at } = it, dead = sort === 'food' && sortOf(name) === 'insect';
+    if (had !== null) {
+      waypoints.remove(had.id);
+      return;
+    }
+    const now = dead ? 'still' : whereabouts.of(name), there = typeof now === 'object' ? now : now === 'still' && at !== undefined ? { at: worldPoint(at.x, at.z), height: at.y } : null;
     // How strong a wild one is stands behind its name, and there is no room for that on the compass.
-    else if (typeof at === 'object' && waypoints.add(at.at, at.height, whom.title.split(' · ')[0], { id: whom.name, kind: 'colony', picture: null }, whereabouts.which(whom.name)) === null) this.say('No room for more waypoints. Remove one on the map first', 3000);
-    looks.marked = waypoints.onto(whom.name) !== null;
+    if (there !== null && waypoints.add(there.at, there.height, dead ? title : title.split(' · ')[0], { id: dead ? null : name, kind: 'colony', picture: dead ? 'meat' : picturedAs(name, this.pictured) }, dead ? undefined : whereabouts.which(name)) === null) this.say('No room for more waypoints. Remove one on the map first', 3000);
+  }
+
+  /** What only the world knows of whoever is marked. */
+  private readonly pictured: PictureAsk = {
+    ant: (name) => {
+      const { link } = this.options, all = [...link.others(), ...this.colony.ants(), ...this.guards.ants(), ...link.matesAbout(), ...link.guardsAbout()];
+      return all.find(({ id }) => id === name)?.kind ?? null;
+    },
+    species: (name) => this.options.link.hers.of(name)?.species ?? null,
+    look: (name) => this.detail.lies(name)?.load.look ?? null,
+  };
+
+  /** How far round its middle the most of it goes, without the legs, cm: so far out is the ring of its mark, and over that hangs the badge. */
+  private bulkOf(name: string): number {
+    return LIVING.has(sortOf(name)) ? (this.bodyOf(name)?.round ?? 0.6) * 0.36 : sortOf(name) === 'thing' || sortOf(name) === 'piece' ? (this.lies(name)?.load.size ?? 0.3) * 0.6 : 0.3;
+  }
+
+  /** What somebody is seen as, and how far round its middle that goes, cm, or null: there is nothing of it to be seen. */
+  private bodyOf(name: string): { readonly body: THREE.Object3D; readonly round: number } | null {
+    const { settings } = this.options.link, other = this.others.get(name);
+    if (other !== undefined) return other.view.group.visible ? { body: other.view.group, round: bodyLength(other.view, settings.now) } : null;
+    const beast = this.perils?.beasts.quarry.meshOf(name) ?? null;
+    if (beast !== null) return { body: beast, round: (beast as THREE.SkinnedMesh).boundingSphere?.radius ?? 3 };
+    const id = sortOf(name) === 'insect' ? insectIdOf(name) ?? name : name, body = this.insects?.bodyOf(id) ?? null;
+    if (body === null) return null;
+    const { boundingSphere: ball } = body as THREE.SkinnedMesh;
+    return { body, round: ball?.radius ?? ((this.insects?.about.find((c) => c.id === id)?.lengthMm ?? 5) / 10) * 1.2 };
+  }
+
+  /** Whom she looks at and whom she tracks has a shining line round it, and a thing she tracks a rim. And in Night Vision whoever has noticed her has a warmer outline than the others. */
+  private outlineThem(camera: THREE.PerspectiveCamera): void {
+    const { mine: { now: mine }, maps: { waypoints }, outline, lines, detail, perils } = this, { sees, signals } = cockpit, on = signals.isOpen ? signals.target : sees.on, add = (name: string, color: string, much: number): void => {
+      const it = this.bodyOf(name);
+      if (it === null) return;
+      const { body, round } = it, ball = (body as THREE.SkinnedMesh).boundingSphere, at = new THREE.Vector3();
+      body.updateWorldMatrix(true, false);
+      if (ball !== undefined && ball !== null) at.copy(ball.center);
+      lines.push({ body, at: at.applyMatrix4(body.matrixWorld), round, color, much });
+    };
+    lines.length = 0;
+    const rims: Mover[] = [];
+    if (!cockpit.testing) {
+      if (on !== null && on.foot !== undefined && (signals.isOpen || mine.crosshair !== 'off')) add(on.name, toneOf(mine, on.stance), on.name === this.fight?.foeName ? 0.4 : 0.95);
+      for (const { on: name, lost } of waypoints.all) {
+        if (name === null || lost === true) continue;
+        if (LIVING.has(sortOf(name))) {
+          if (name !== on?.name && lines.length < MOST_OUTLINED) add(name, WAYPOINT_TINT, 0.8);
+        } else if ((sortOf(name) === 'thing' || sortOf(name) === 'piece') && this.options.link.things.get(name)?.by === undefined) {
+          const it = this.lies(name);
+          if (it !== null) rims.push(it);
+        }
+      }
+    }
+    detail.trace(rims, TRACED);
+    outline.draw(lines, camera);
+    if (perils === null || !this.night.on) return;
+    const { beasts } = perils;
+    for (const { name } of beasts.about) {
+      const mesh = beasts.quarry.meshOf(name);
+      if (mesh !== null) mesh.userData.hunts = beasts.coming.some((c) => c.name === name) || beasts.nearing.some((c) => c.name === name) || beasts.hunter === name;
+    }
+  }
+
+  /** The same until something lies elsewhere: to make one anew as nature made it takes a while. */
+  private lies(name: string): Mover | null {
+    const { detail, lay } = this, version = detail.movedVersion;
+    if (lay.version !== version) {
+      lay.version = version;
+      lay.all.clear();
+    }
+    let it = lay.all.get(name);
+    if (it === undefined) lay.all.set(name, it = detail.lies(name));
+    return it;
+  }
+
+  /** What quests are about, and what she tracks. The same list until something in it changes. */
+  private inWorld(marked: readonly Aim[]): readonly Aim[] {
+    const { shownMarks: was, tracks: { aims } } = this, tracks = cockpit.testing ? NOWHERE : aims;
+    if (was.marked !== marked || was.tracks !== tracks) this.shownMarks = { marked, tracks, all: tracks.length === 0 ? marked : [...marked, ...tracks] };
+    return this.shownMarks.all;
   }
 
   /** The same with the place she has marked and is on the way to: that is on the compass alone. The same list until something in it changes. */
@@ -2129,6 +2243,7 @@ export class World {
     this.fight?.look(near, length);
     this.pointer.look(near, this.mine.now);
     const { aims, sees } = cockpit, tastes = aims.food ? this.forage.at : null;
+    this.outlineThem(near);
     this.controls.tag(this.highlight.look({
       camera: near, her: this.body, length, most: mostFor(this.body, this.options.link.settings.now), sees, mine: this.mine.now, wantsSeed: this.loads.wantsSeed,
       grabs: aims.things ? this.loads.lit : null, tastes: tastes === null ? null : { offer: tastes, title: nameOfFood(tastes.food, tastes.name), touch: this.forage.touches },
@@ -2343,6 +2458,7 @@ export class World {
     this.sensing.dispose();
     this.feeding.dispose();
     this.highlight.dispose();
+    this.outline.dispose();
     this.offFelled();
     this.helpers?.dispose();
     this.colony.dispose();

@@ -25,6 +25,9 @@ export class Looking {
   /** Track was pressed on the card: written by the thumbs, and read and taken back by the world, which says whether that one is marked (`map/waypoints.ts`). */
   marks = false;
   marked = false;
+  /** The pin beside the words under the crosshair was pressed, on this. The same as Track on the card, for anything that is lit. And whether what the crosshair is on is tracked. */
+  pins: Target | null = null;
+  tracked = false;
 
   /** The words were tapped, or the key was pressed, with the crosshair on this. On the one whose card is open already, or on nobody, it closes the card. */
   press(on: Target | null): void {

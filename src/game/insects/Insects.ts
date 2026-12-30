@@ -520,6 +520,11 @@ export class Insects {
     }
   }
 
+  /** What this one is seen as, or null: it isn't there, or no more than a dot. */
+  bodyOf(id: string): THREE.Object3D | null {
+    return this.worms.meshOf(id) ?? this.view.rootOf(id);
+  }
+
   // ---- What she bumps into -----------------------------------------------------------
 
   /** What of them is near her can be stood on and walked round. Once a frame, and before she comes back to where she stood. */

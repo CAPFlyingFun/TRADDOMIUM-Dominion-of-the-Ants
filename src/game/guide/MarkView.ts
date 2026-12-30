@@ -18,8 +18,9 @@ import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { hexagon } from '../controls/icons';
 import { PAINTED, type Painted } from '../controls/painted';
+import { WAYPOINT_TINT } from '../map/waypoints';
 import { MOST_PINNED } from '../controls/pins';
-import { GUIDE } from '../settings';
+import { GUIDE, MAPS } from '../settings';
 import type { Vec3 } from '../vec';
 import { signsOf, type Look, type Sign } from './signs';
 import { farTo, TINTS, type Aim, type Sort, type Standing } from './aims';
@@ -28,7 +29,7 @@ import { farTo, TINTS, type Aim, type Sort, type Standing } from './aims';
 const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb', 'prey', 'explore'], WAYS: readonly Sort[] = [...SORTS, 'home'];
 /** Which ring each has, and how much there is of its ring, its beam and its badge. */
 const LOOKS: Readonly<Record<Look, { readonly ring: number; readonly has: readonly [number, number, number] }>> = {
-  take: { ring: 0, has: [1, 1, 1] }, go: { ring: 1, has: [1, 1, 1] }, mouth: { ring: 3, has: [1, 0.8, 1] }, tip: { ring: 0, has: [0, 0, 1] }, high: { ring: 0, has: [1, 0, 1] }, foot: { ring: 2, has: [1, 1, 0] },
+  take: { ring: 0, has: [1, 1, 1] }, go: { ring: 1, has: [1, 1, 1] }, mouth: { ring: 3, has: [1, 0.8, 1] }, tip: { ring: 0, has: [0, 0, 1] }, high: { ring: 0, has: [1, 0, 1] }, foot: { ring: 2, has: [1, 1, 0] }, pin: { ring: 3, has: [1, 0.3, 1] },
 };
 /** Dots to a badge, both ways. */
 const DOTS = 128;
@@ -39,21 +40,30 @@ const COMES = 0.35;
 
 // ---- The badges ------------------------------------------------------------------
 
-/** Which there are: for each sort what is there, and then the mouth of a nest. */
-const BADGES: readonly { readonly sort: Sort; readonly picture: Painted }[] = [...SORTS.map((sort) => ({ sort, picture: sort })), ...WAYS.map((sort) => ({ sort, picture: 'mouth' as const }))];
+/** Which there are for quests: for each sort what is there, and then the mouth of a nest. */
+const BADGES: readonly { readonly tint: string; readonly picture: Painted }[] = [...SORTS.map((sort) => ({ tint: TINTS[sort], picture: sort })), ...WAYS.map((sort) => ({ tint: TINTS[sort], picture: 'mouth' as const }))];
+/** And after those, for what she tracks, every picture there is, in the colour of her pins. */
+const PICTURES = Object.keys(PAINTED) as readonly Painted[], ALL = [...BADGES, ...PICTURES.map((picture) => ({ tint: WAYPOINT_TINT, picture }))], ACROSS = 8, DOWN = Math.ceil(ALL.length / ACROSS);
+const badgeOf = ({ sort, look, pin }: Sign): number => (pin !== undefined ? BADGES.length + PICTURES.indexOf(pin.picture ?? 'place') : look === 'mouth' ? SORTS.length + WAYS.indexOf(sort) : SORTS.indexOf(sort));
 
-/** All of them side by side: a plate like the buttons', with a rim and a point in the colour of its sort. */
+/** All of them, `ACROSS` in a row: a plate like the buttons', with a rim and a point in the colour of its sort. */
 function badges(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
-  canvas.width = DOTS * BADGES.length;
-  canvas.height = DOTS;
+  canvas.width = DOTS * ACROSS;
+  canvas.height = DOTS * DOWN;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 2;
-  if (c !== null) BADGES.forEach(({ sort, picture }, i) => {
-    const tint = TINTS[sort], wide = DOTS * 0.68, high = DOTS * 0.76, left = i * DOTS + (DOTS - wide) / 2, top = DOTS * 0.03;
+  let waits = ALL.length;
+  // Sent once all of them are painted, and not once for each.
+  const done = (): void => {
+    waits -= 1;
+    if (waits === 0) texture.needsUpdate = true;
+  };
+  if (c !== null) ALL.forEach(({ tint, picture }, i) => {
+    const wide = DOTS * 0.68, high = DOTS * 0.76, x = (i % ACROSS) * DOTS, y = Math.floor(i / ACROSS) * DOTS, top = DOTS * 0.03;
     c.save();
-    c.translate(left, top);
+    c.translate(x + (DOTS - wide) / 2, y + top);
     const plate = new Path2D(hexagon(wide, high));
     c.fillStyle = 'rgba(26, 17, 10, 0.86)';
     c.fill(plate);
@@ -63,16 +73,17 @@ function badges(): THREE.CanvasTexture {
     c.restore();
     c.fillStyle = tint;
     c.beginPath();
-    c.moveTo(i * DOTS + DOTS * 0.4, DOTS * 0.83);
-    c.lineTo(i * DOTS + DOTS * 0.5, DOTS * 0.87);
-    c.lineTo(i * DOTS + DOTS * 0.6, DOTS * 0.83);
-    c.lineTo(i * DOTS + DOTS * 0.5, DOTS * 0.99);
+    c.moveTo(x + DOTS * 0.4, y + DOTS * 0.83);
+    c.lineTo(x + DOTS * 0.5, y + DOTS * 0.87);
+    c.lineTo(x + DOTS * 0.6, y + DOTS * 0.83);
+    c.lineTo(x + DOTS * 0.5, y + DOTS * 0.99);
     c.fill();
     const size = DOTS * 0.46, image = new Image();
     image.onload = () => {
-      c.drawImage(image, i * DOTS + (DOTS - size) / 2, top + (high - size) / 2, size, size);
-      texture.needsUpdate = true;
+      c.drawImage(image, x + (DOTS - size) / 2, y + top + (high - size) / 2, size, size);
+      done();
     };
+    image.onerror = done;
     image.src = PAINTED[picture];
   });
   return texture;
@@ -190,7 +201,7 @@ void main() {
     solid = 0.5 * smoothstep( 0.86, 1.0, across ) * fade * uThere.y;
     light = 0.75 * across * across * fade * rises * uThere.y;
   } else {
-    vec4 b = texture2D( uBadges, vec2( ( uSort + vAt.x * 0.5 + 0.5 ) / ${BADGES.length.toFixed(1)}, vAt.y * 0.5 + 0.5 ) );
+    vec4 b = texture2D( uBadges, vec2( ( mod( uSort, ${ACROSS.toFixed(1)} ) + vAt.x * 0.5 + 0.5 ) / ${ACROSS.toFixed(1)}, 1.0 - ( floor( uSort / ${ACROSS.toFixed(1)} ) + 0.5 - vAt.y * 0.5 ) / ${DOWN.toFixed(1)} ) );
     gl_FragColor = vec4( b.rgb * b.a, b.a ) * uThere.z * uAlpha;
     #include <colorspace_fragment>
     return;
@@ -227,7 +238,7 @@ export interface MarkFrame {
 const between = ([a, b]: readonly [number, number], v: number): number => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
 /** The same mark, though the thing may have moved by a hair. */
-const stays = (a: Sign, b: Sign): boolean => a.sort === b.sort && a.look === b.look && Math.hypot(a.at.wx - b.at.wx, a.at.wz - b.at.wz) < 1;
+const stays = (a: Sign, b: Sign): boolean => a.pin !== undefined || b.pin !== undefined ? a.pin?.id === b.pin?.id : a.sort === b.sort && a.look === b.look && Math.hypot(a.at.wx - b.at.wx, a.at.wz - b.at.wz) < 1;
 
 export class MarkView {
   readonly group = keepsColour(new THREE.Group());
@@ -240,7 +251,7 @@ export class MarkView {
 
   constructor(private readonly heightAt: (at: WorldPoint) => number) {
     this.group.name = 'quest marks';
-    this.marks = Array.from({ length: MOST_PINNED * 2 + 1 }, () => this.mark());
+    this.marks = Array.from({ length: MOST_PINNED * 2 + 1 + MAPS.waypoints }, () => this.mark());
   }
 
   private mark(): Mark {
@@ -298,7 +309,7 @@ export class MarkView {
     const { ring, beam, badge, share } = GUIDE;
     u.uTime.value = this.time;
     // The line round a hole is on its rim, however far off.
-    u.uRing.value = look === 'mouth' ? now.round * 1.08 : Math.max(ring + now.round, share.ring * off * (look === 'foot' ? 1.6 : 1));
+    u.uRing.value = look === 'mouth' ? now.round * 1.08 : look === 'pin' ? Math.max(0.3 + now.round * 1.2, share.ring * off) : Math.max(ring + now.round, share.ring * off * (look === 'foot' ? 1.6 : 1));
     u.uBeam.value.set(Math.max(beam[0], share.beam * off), Math.max(beam[1] + 0.12 * off, now.up));
     const half = Math.max(badge, share.badge * off);
     u.uBadge.value.set(half, now.round * 1.7 + 0.25 + half * 1.1);
@@ -310,8 +321,8 @@ export class MarkView {
     const { uniforms: u } = mark;
     if (mark.sign === sign) return;
     mark.sign = sign;
-    u.uTint.value.set(TINTS[sign.sort]);
-    u.uSort.value = sign.look === 'mouth' ? SORTS.length + WAYS.indexOf(sign.sort) : SORTS.indexOf(sign.sort);
+    u.uTint.value.set(sign.pin !== undefined ? WAYPOINT_TINT : TINTS[sign.sort]);
+    u.uSort.value = badgeOf(sign);
     u.uShape.value = LOOKS[sign.look].ring;
     // High up there is no ground to lie on.
     const { wx, wz } = sign.at, d = GUIDE.ring, h = (x: number, z: number): number => this.heightAt({ wx: wx + x, wz: wz + z } as WorldPoint);

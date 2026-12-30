@@ -12,6 +12,26 @@ const down = (id: string, ...all: readonly [number, string][]): string => `<line
 const across = (id: string, ...all: readonly [number, string][]): string => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0.35">${stops(...all)}</linearGradient>`;
 const ball = (id: string, ...all: readonly [number, string][]): string => `<radialGradient id="${id}" cx="0.36" cy="0.3" r="0.85">${stops(...all)}</radialGradient>`;
 
+/** Drawn on the left side, and once more turned over on the right. */
+const both = (inside: string): string => `${inside}<g transform="matrix(-1 0 0 1 32 0)">${inside}</g>`;
+const legs = (d: string, colour: string, edge: string, wide: number): string => both(`<path d="${d}" fill="none" stroke="${edge}" stroke-width="${wide + 1.3}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${colour}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"/>`);
+const egg = (x: number, y: number, rx: number, ry: number, fill: string, edge: string): string => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
+
+/** A spider from above, its head up: how long its legs are (`reach`), how big behind, and what is painted on its back. */
+function spider({ light, body, dark, leg, reach = 1, back = [6, 7], on = '' }: { readonly light: string; readonly body: string; readonly dark: string; readonly leg: string; readonly reach?: number; readonly back?: readonly [number, number]; readonly on?: string }): string {
+  const x = (far: number): string => (16 - far * reach).toFixed(1), [rx, ry] = back;
+  const d = `M14 12L${x(6.5)} 6.600L${x(9.5)} 1.800M13.600 13L${x(10)} 9.600L${x(14)} 8.600M13.600 14.400L${x(10)} 17L${x(14)} 21.400M14 15.400L${x(7.500)} 21L${x(10.500)} 29.400`;
+  return svg(ball('a', [0, light], [0.45, body], [1, dark]), `${legs(d, leg, dark, 1.5)}${egg(16, 21.6, rx, ry, 'url(#a)', dark)}${egg(16, 12.8, 3.9, 4.1, 'url(#a)', dark)}${on}<g fill="#fff"><circle cx="14.700" cy="10.200" r=".8"/><circle cx="17.300" cy="10.200" r=".8"/></g>`);
+}
+
+/** An ant from above. `head`: how wide. `more`: what this kind has besides. */
+const ant = (head: number, behind: readonly [number, number], more = '', under = ''): string => svg(
+  ball('a', [0, '#ffc08a'], [0.4, '#c9592a'], [1, '#6a2410']) + ball('z', [0, '#d98a5a'], [0.4, '#7c2c17'], [1, '#2c0d08']),
+  `${under}${legs('M14.400 13.600L7.400 9.800L4.200 5.200M14.200 15.200L6.200 15.600L2 19.400M14.600 16.600L8 20.800L5.600 28', '#a8431f', '#4a180b', 1.4)}${legs(`M${16 - head * 0.5} 5L10.400 2.600L6.600 3.400`, '#a8431f', '#4a180b', 0.9)}${egg(16, 24, behind[0], behind[1], 'url(#z)', '#2c0d08')}${egg(16, 18, 1.700, 1.600, 'url(#a)', '#4a180b')}${egg(16, 14, 2.700, 3.600, 'url(#a)', '#4a180b')}${more}${egg(16, 7.400, head, 3.600, 'url(#a)', '#4a180b')}${both(`<circle cx="${16 - head * 0.62}" cy="7" r=".9" fill="#1c0a05"/>`)}`,
+);
+const JAWS = both('<path d="M12.200 5.600C9.200 3.200 10.400 .4 15 .9" fill="none" stroke="#4a180b" stroke-width="3.200" stroke-linecap="round"/><path d="M12.200 5.600C9.200 3.200 10.400 .4 15 .9" fill="none" stroke="#ffb27a" stroke-width="1.700" stroke-linecap="round"/>');
+const WINGS = both('<path d="M14.800 13.600C9 15.600 4.200 21.600 5.400 29.400C10.800 28.200 14.800 21 15.600 15Z" fill="#dff1ff" fill-opacity=".78" stroke="#6f9ab8" stroke-width=".9"/><path d="M14.400 15.600C11 19 8.600 23 7.400 27.400" fill="none" stroke="#7fa9c4" stroke-width=".7"/>');
+
 const DRAWN = {
   water: svg(
     ball('w', [0, '#e9f9ff'], [0.35, '#8fd6ff'], [0.75, '#2f93e6'], [1, '#1259a8']),
@@ -58,6 +78,69 @@ const DRAWN = {
   mouth: svg(
     down('m', [0, '#e0a566'], [0.5, '#a3683a'], [1, '#5c3417']) + ball('o', [0, '#000'], [0.7, '#170c05'], [1, '#3a200e']),
     '<path d="M1.4 27.2C5.2 24.6 7.4 17.6 10.6 12.2c2.2-3.6 8.6-3.6 10.8 0 3.2 5.4 5.4 12.4 9.2 15-6.4 2.4-22.8 2.4-29.2 0Z" fill="url(#m)" stroke="#3c200d" stroke-width="1.1" stroke-linejoin="round"/><ellipse cx="16" cy="14.6" rx="5.8" ry="3.7" fill="url(#o)" stroke="#f1c48c" stroke-width="1.3"/><g fill="#f4d1a0" opacity=".75"><circle cx="8.8" cy="22.6" r="1"/><circle cx="13.4" cy="24.8" r="1.2"/><circle cx="19" cy="22.4" r="1"/><circle cx="23.8" cy="24.6" r="1.1"/><circle cx="15.6" cy="20.6" r=".7"/></g><path d="M16 11V3.4M12.8 6.2 16 3l3.2 3.2" fill="none" stroke="#fff3da" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // ---- Whoever and whatever can be tracked (Joshua, 2026-12-30) ----
+  worker: ant(3.4, [4.2, 5.4]),
+  soldier: ant(5.8, [4.2, 5.2], '', JAWS),
+  flyer: ant(3.3, [3.9, 5.6], WINGS),
+  queen: ant(3.8, [5.4, 6.8], '<path d="M12.600 2.600l1.700 1.700L16 1.200l1.700 3.100 1.700-1.700.2 3.400h-7.200Z" fill="#ffd35c" stroke="#7a4d08" stroke-width=".8" stroke-linejoin="round"/>'),
+  aphid: svg(
+    ball('a', [0, '#f1ffb8'], [0.4, '#a6d64a'], [1, '#4d7d1c']),
+    `${legs('M12.600 12L7.600 8.800L5 4.600M11.600 16L5.800 16.600L2.800 20.600M12 20L7.800 23.400L6.400 28.400', '#8fbf3c', '#38590f', 1.3)}${legs('M14 6.400L10.600 2.800L6.600 2.200', '#8fbf3c', '#38590f', 0.9)}${legs('M12.400 25.600L10.600 30', '#5d8426', '#38590f', 1.6)}<path d="M16 5.200c4.600 0 8 7 8 13.200 0 5.600-3.400 9.400-8 9.400s-8-3.800-8-9.400C8 12.200 11.400 5.200 16 5.200Z" fill="url(#a)" stroke="#38590f" stroke-width="1.100"/><path d="M10 17.200c4 1.400 8 1.400 12 0M10.400 21.600c3.800 1.300 7.400 1.300 11.200 0M11.600 12.800c3 1 5.800 1 8.800 0" fill="none" stroke="#4d7d1c" stroke-width=".9" opacity=".6"/>${both('<circle cx="13.400" cy="8.400" r="1.100" fill="#7a1420"/>')}`,
+  ),
+  fly: svg(
+    ball('a', [0, '#d5dde6'], [0.4, '#7c8794'], [1, '#2e343d']) + ball('r', [0, '#ff9a80'], [0.5, '#c22a22'], [1, '#5e0f10']),
+    `${legs('M13 12.600L7.600 9L5.400 5M12.600 15.400L6 15.800M13.400 18L8.600 23.400L8 28.600', '#3c434d', '#15181d', 1.1)}${egg(16, 21.6, 4.600, 6.400, 'url(#a)', '#15181d')}${both('<path d="M14.200 13C8 15.400 2.600 21 3 27.600c6 .4 11-6 12.400-13Z" fill="#e6f3ff" fill-opacity=".8" stroke="#6b8496" stroke-width=".9"/><path d="M13.600 15.200C9.800 18.600 6.800 22.600 5.200 26.600" fill="none" stroke="#7f9aac" stroke-width=".7"/>')}${egg(16, 13.400, 4.200, 4.400, 'url(#a)', '#15181d')}${both('<ellipse cx="13" cy="7.600" rx="2.900" ry="3.300" fill="url(#r)" stroke="#3a0a0b" stroke-width=".9"/>')}`,
+  ),
+  beetle: svg(
+    across('a', [0, '#b9774a'], [0.45, '#6b3418'], [1, '#2a1108']),
+    `${legs('M11.600 15.600L6 12.600L3 14.600M10.600 19.600L5 20.600L3 24.600M11.600 24L7.600 27.600L7.400 30.600', '#3a1a0c', '#160805', 1.5)}${both('<path d="M13.200 8.800C8.400 7.800 7 3.600 10.200 .9c-.4 2.400.6 3.200 2.200 2.500-.6 2 .8 3.400 2.600 4.200Z" fill="#8a3a18" stroke="#2a0f06" stroke-width="1" stroke-linejoin="round"/>')}<path d="M16 13.600c5 0 7.200 3.600 7.200 8.200 0 5-3.200 8.800-7.200 8.800s-7.200-3.800-7.200-8.800c0-4.600 2.200-8.200 7.200-8.200Z" fill="url(#a)" stroke="#160805" stroke-width="1.100"/><path d="M16 14v16.400" stroke="#160805" stroke-width="1"/>${egg(16, 12.600, 6, 2.800, 'url(#a)', '#160805')}${egg(16, 8.800, 4.200, 2.600, 'url(#a)', '#160805')}`,
+  ),
+  /** Any spider that has no picture of its own. */
+  spider: spider({ light: '#c9a27a', body: '#7a5232', dark: '#2e1a0d', leg: '#8a6240' }),
+  jumper: spider({ light: '#d8d0c4', body: '#6a6058', dark: '#1f1a17', leg: '#857a6f', reach: 0.8, back: [5, 5.8], on: '<path d="M12.600 21.600h6.800M13.400 24.400h5.200" stroke="#f3ece0" stroke-width="1.500" stroke-linecap="round"/><g fill="#0c1a14" stroke="#7fe0b0" stroke-width=".7"><circle cx="14.200" cy="10.400" r="1.500"/><circle cx="17.800" cy="10.400" r="1.500"/></g>' }),
+  wolf: spider({ light: '#c2a688', body: '#6e543c', dark: '#251a10', leg: '#7d6148', reach: 1.02, on: '<path d="M16 15.400v12.400" stroke="#e8d3b0" stroke-width="1.700" stroke-linecap="round"/><path d="M13 19l3 1.600 3-1.600M12.800 23l3.200 1.600 3.200-1.600" fill="none" stroke="#2c1c10" stroke-width="1"/>' }),
+  cane: spider({ light: '#e6c49a', body: '#a8743f', dark: '#46290f', leg: '#b98750', reach: 1.08, back: [4.6, 5.8] }),
+  widow: spider({ light: '#6a6a74', body: '#26262d', dark: '#08080a', leg: '#74748a', reach: 1.02, back: [6.400, 6.800], on: '<path d="M13.200 18.200h5.600L16 21.600l2.800 3.400h-5.600l2.800-3.400Z" fill="#ff3426" stroke="#7a0a05" stroke-width=".6" stroke-linejoin="round"/>' }),
+  orb: spider({ light: '#fff2a8', body: '#e8b32c', dark: '#4a3006', leg: '#a07a3c', reach: 1.04, back: [5.200, 7.400], on: '<path d="M11.600 18.600h8.800M11 22h10M12 25.400h8" stroke="#3a2404" stroke-width="1.400" stroke-linecap="round"/>' }),
+  cellar: spider({ light: '#f2e6cf', body: '#c0a77f', dark: '#5a4829', leg: '#c9b48e', reach: 1.1, back: [3.200, 6.200] }),
+  grass: spider({ light: '#d3b98f', body: '#87673f', dark: '#33230f', leg: '#94744a', reach: 1.04, back: [4.800, 7], on: '<path d="M14.200 16.400v10M17.800 16.400v10" stroke="#3a2812" stroke-width="1.200" stroke-linecap="round"/>' }),
+  mimic: spider({ light: '#e59a66', body: '#8a3517', dark: '#300f06', leg: '#a14a24', reach: 0.86, back: [3.700, 7.200], on: '<path d="M12.800 19h6.400" stroke="#300f06" stroke-width="1.600"/>' }),
+  stone: svg(
+    across('k', [0, '#e2dccf'], [0.45, '#9b9284'], [1, '#544c42']),
+    '<path d="M3 21.600C2.600 15 7.800 8 14.600 6.600c7-1.400 13.600 4 14.600 11.200.7 5-2.600 8.200-8.200 8.800-5 .5-9.400.6-13 .1C4.800 26.200 3.200 24.600 3 21.600Z" fill="url(#k)" stroke="#352f28" stroke-width="1.200"/><path d="M7.600 16.400c1.400-3.400 4-5.800 7.400-6.600" fill="none" stroke="#fffaf0" stroke-width="1.700" stroke-linecap="round" opacity=".8"/><g fill="#4b4339" opacity=".55"><circle cx="19" cy="15" r="1"/><circle cx="23.600" cy="19.600" r="1.200"/><circle cx="14.600" cy="21" r=".9"/></g>',
+  ),
+  twig: svg(
+    across('t', [0, '#d9a56c'], [0.5, '#8d5a30'], [1, '#4b2b13']),
+    '<g stroke-linecap="round" fill="none"><path d="M4 27.400C10.400 21.600 17.600 13.800 28 4.600M15.400 16.200C15 11.800 13.600 9 10.800 6.800M20.600 11.200c3.600.6 6 1.800 8 4" stroke="#3a200d" stroke-width="5.400"/><path d="M4 27.400C10.400 21.600 17.600 13.800 28 4.600" stroke="url(#t)" stroke-width="3.600"/><path d="M15.400 16.200C15 11.800 13.600 9 10.800 6.800M20.600 11.200c3.600.6 6 1.800 8 4" stroke="#a87343" stroke-width="2.800"/><path d="M6.600 24c5-4.800 10.400-10.600 17-16.600" stroke="#f1cd9b" stroke-width=".9" opacity=".7"/></g>',
+  ),
+  straw: svg(
+    across('t', [0, '#fff0b0'], [0.5, '#dfbf62'], [1, '#97762a']),
+    '<g stroke-linecap="round" fill="none"><path d="M3.600 26.400 28.400 5.600" stroke="#5e4714" stroke-width="5.600"/><path d="M3.600 26.400 28.400 5.600" stroke="url(#t)" stroke-width="3.800"/><path d="M5 24.200 27 5.800" stroke="#fffbe0" stroke-width=".9" opacity=".8"/><path d="M13.600 15.400l3.400 4" stroke="#6d5318" stroke-width="1.300"/></g>',
+  ),
+  leaf: svg(
+    across('l', [0, '#e6b569'], [0.5, '#a8662c'], [1, '#5c2f12']),
+    '<path d="M4 28C3 15.600 11 4.600 28.400 3.600 28.800 19 19.600 28.600 4 28Z" fill="url(#l)" stroke="#3a1b08" stroke-width="1.200" stroke-linejoin="round"/><path d="M4 28C11.600 20.400 18 13.400 25.600 6.600M10.600 21.400c-.6-3.600-.4-6.600.6-9.600M15.800 16.200c-.2-3.200.3-5.600 1.600-8M12.400 19.600c3.600.8 6.600.8 9.600.2M17.400 14.600c3 .5 5.400.4 8-.3" fill="none" stroke="#f3d29a" stroke-width="1.100" stroke-linecap="round" opacity=".85"/>',
+  ),
+  moss: svg(
+    ball('m', [0, '#dcf59a'], [0.45, '#7fae3a'], [1, '#33561a']),
+    '<g stroke="#27430f" stroke-width="1"><circle cx="9.600" cy="19" r="6" fill="url(#m)"/><circle cx="22.400" cy="18.600" r="6.200" fill="url(#m)"/><circle cx="16" cy="13" r="6.600" fill="url(#m)"/><circle cx="16" cy="22.600" r="6" fill="url(#m)"/></g><path d="M13 9.600l1.600 2.400M18.600 9.400l-1 2.600M8 16.600l1.600 2M23.600 15.600l-1.600 2.200M16 19.600v2.600" stroke="#f0ffc4" stroke-width="1.100" stroke-linecap="round" opacity=".8"/>',
+  ),
+  shell: svg(
+    across('s', [0, '#fff6e4'], [0.5, '#e4bd92'], [1, '#97643c']),
+    '<path d="M16 28.600C8 25.600 3.400 18.800 4.400 11.600 7.600 5.800 11.600 3.600 16 3.600s8.400 2.200 11.600 8C28.600 18.800 24 25.600 16 28.600Z" fill="url(#s)" stroke="#57341a" stroke-width="1.200" stroke-linejoin="round"/><path d="M16 28V4.200M15 27.600C11 21 9.200 14 9.800 6.600M17 27.600c4-6.600 5.800-13.600 5.200-21M13.600 26.800C8.800 22.400 6.200 17.400 5 11.600M18.400 26.800c4.800-4.400 7.400-9.400 8.600-15.200" fill="none" stroke="#7d4e2a" stroke-width="1" opacity=".7"/>',
+  ),
+  bark: svg(
+    across('b', [0, '#b98c62'], [0.5, '#6d4a2e'], [1, '#33200f']),
+    '<path d="M5.600 5.600 13 3.400l7.400 1.800 5.600-.6 1.600 9.800-1.200 7.200.6 5.600-8.400 1.400-6.200-1.600-6.800 1-1.400-9.600 1.200-6.400Z" fill="url(#b)" stroke="#24150a" stroke-width="1.200" stroke-linejoin="round"/><path d="M10 6.600c-1 6 .6 12-.4 19M15 5.600c1.200 7-1 13 .4 20.600M20.600 7c-.8 6.400 1 12.600.2 19.400M24.200 8.600c.6 5-.6 9.600.2 14.400" fill="none" stroke="#2a180b" stroke-width="1.200" stroke-linecap="round" opacity=".75"/>',
+  ),
+  crumb: svg(
+    ball('c', [0, '#e0ad74'], [0.45, '#97602f'], [1, '#432512']),
+    '<path d="M6 20.600 4.800 14l5-6.200 6.800-1.400 7.400 2.600 3.400 6.800-2 7.200-7 3.800-8-.8Z" fill="url(#c)" stroke="#2c1709" stroke-width="1.200" stroke-linejoin="round"/><g fill="#f4d1a0" opacity=".8"><circle cx="11.600" cy="13" r="1.300"/><circle cx="17.400" cy="11.600" r="1"/><circle cx="14.600" cy="18.400" r="1.100"/></g><g fill="#2c1709" opacity=".55"><circle cx="21" cy="17" r="1.300"/><circle cx="17.600" cy="22" r="1"/><circle cx="9.800" cy="18.600" r=".9"/></g>',
+  ),
+  meat: svg(
+    ball('m', [0, '#ffd9cc'], [0.4, '#e58674'], [1, '#8c2f2c']),
+    '<path d="M6 11C9 5.600 16 4 22 6.600c5.600 2.400 7.200 8.400 4.600 13.400-2.600 5-9 7.800-14.600 6C5.400 24 3 16.600 6 11Z" fill="url(#m)" stroke="#54140f" stroke-width="1.200"/><path d="M9.600 13.600c3-4 8.400-5 12.600-2.600M9.800 18.600c4-3.400 9.400-3.800 14-.8M13 23c3-1.800 6.400-1.800 9.400-.2" fill="none" stroke="#fff0e8" stroke-width="1.400" stroke-linecap="round" opacity=".8"/>',
   ),
 } as const;
 

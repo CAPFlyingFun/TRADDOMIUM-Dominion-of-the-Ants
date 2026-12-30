@@ -10,7 +10,7 @@
  * are hidden by what stands before them just as they always are.
  */
 import * as THREE from 'three';
-import { KINDS, type Kind, kindOf, NIGHT_GLSL, strengths } from './nightLook';
+import { KINDS, type Kind, kindOf, NIGHT_GLSL, spreads, strengths } from './nightLook';
 import type { TwoPass } from './TwoPass';
 
 /** Whatever is drawn in its own colours over the outlines. */
@@ -28,21 +28,31 @@ precision highp sampler2D;
 uniform sampler2D uPicture, uKept;
 /** Half a line, in shares of the picture, and slantwise; one dot, for what is far off; how wide that is an arm's length off; and by what to tell how far off a dot is. */
 uniform vec2 uDot, uSlant, uFine, uRange;
-uniform float uWide, uMuch, uStars, uFeels;
-uniform vec3 uColor;
+uniform float uWide, uMuch, uStars, uFeels, uFront;
+uniform vec3 uColor, uWarm;
 varying vec2 vAt;
 ${NIGHT_GLSL}
 void main() {
   int kind = kindAt(vAt);
-  vec3 seen = uColor * min(1.0, edgeAt(vAt) * uMuch);
+  vec3 was = texture2D(uPicture, vAt).rgb, seen = (kind == HUNTER ? uWarm : uColor) * min(1.0, edgeAt(vAt) * uMuch);
+  // Where there is light on water a little of it glints.
+  if (kind == WATER) seen += uColor * 0.45 * smoothstep(0.5, 0.95, lightAt(vAt));
   // The sky has no outlines. What stars and moon there are show as they are.
-  if (kind == 0) seen = texture2D(uPicture, vAt).rgb * uStars;
+  if (kind == 0) seen = was * uStars;
   // A web she feels shines in the colour her feelers give it, though she can hardly see it.
-  if (kind == SILK && nearnessAt(vAt) * uFeels > 1.0) seen = max(seen, texture2D(uPicture, vAt).rgb);
+  if (kind == SILK && nearnessAt(vAt) * uFeels > 1.0) seen = max(seen, was);
+  // It has only just been turned on: it spreads from her, with a bright line where it has got to.
+  if (uFront > 0.0) {
+    float ahead = log(1.0 / nearnessAt(vAt) / uFront);
+    seen = mix(seen, was, smoothstep(0.0, 0.06, ahead)) + uColor * 0.8 * exp(-abs(ahead) * 14.0);
+  }
   gl_FragColor = vec4(seen, 1.0);
   // For whatever is drawn over it, and is to be hidden by what stands before it.
   gl_FragDepth = texture2D(uKept, vAt).r;
 }`;
+
+/** What the outline of somebody who is after her goes over into. */
+const WARM = new THREE.Vector3(1, 0.36, 0.1), HUNTER = KINDS.indexOf('hunter'), INSECT = KINDS.indexOf('insect');
 
 /** See-through things that are thin or small enough to be all outline: kept with how far off they are, as long as this is on. */
 const THIN: ReadonlySet<string> = new Set(['web', 'bundle']);
@@ -71,11 +81,13 @@ export class NightVision {
   /** Whom it has looked at. */
   private known = new WeakSet<THREE.Material>();
   private isOn = false;
+  /** When it was turned on, ms. */
+  private since = -Infinity;
 
   constructor(private readonly gl: THREE.WebGLRenderer) {
     this.material = new THREE.ShaderMaterial({
       name: 'night-vision', vertexShader: VERTEX, fragmentShader: FRAGMENT, depthFunc: THREE.AlwaysDepth, toneMapped: false,
-      uniforms: { uPicture: { value: null }, uKept: { value: null }, uDot: { value: new THREE.Vector2() }, uSlant: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uWide: { value: 1 }, uMuch: { value: 1 }, uStars: { value: 0 }, uFeels: { value: 0 }, uStrong: { value: KINDS.map(() => new THREE.Vector2(1, 1)) }, uColor: { value: new THREE.Vector3() } },
+      uniforms: { uPicture: { value: null }, uKept: { value: null }, uDot: { value: new THREE.Vector2() }, uSlant: { value: new THREE.Vector2() }, uFine: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uWide: { value: 1 }, uMuch: { value: 1 }, uStars: { value: 0 }, uFeels: { value: 0 }, uFront: { value: 0 }, uWarm: { value: new THREE.Vector3() }, uStrong: { value: KINDS.map(() => new THREE.Vector2(1, 1)) }, uColor: { value: new THREE.Vector3() } },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     quad.frustumCulled = false;
@@ -98,9 +110,11 @@ export class NightVision {
 
   /** `width`: how wide an outline is, points. `strength`: 1 for as it was made. */
   set(on: boolean, color: string, strength: number, width: number): void {
+    if (on && !this.isOn) this.since = performance.now();
     this.isOn = on;
     const c = new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace);
     (this.material.uniforms.uColor.value as THREE.Vector3).set(c.r, c.g, c.b);
+    (this.material.uniforms.uWarm.value as THREE.Vector3).set(c.r, c.g, c.b).lerp(WARM, 0.8);
     this.material.uniforms.uMuch.value = strength;
     this.width = width;
     if (on) return;
@@ -139,6 +153,8 @@ export class NightVision {
     u.uPicture.value = target.texture;
     u.uStars.value = stars * this.sky;
     u.uFeels.value = feels;
+    const front = spreads((performance.now() - this.since) / 1000);
+    u.uFront.value = Number.isFinite(front) ? front : 0;
     u.uKept.value = target.depthTexture;
     (u.uDot.value as THREE.Vector2).set(half / size.x, half / size.y);
     (u.uSlant.value as THREE.Vector2).set(slant / size.x, slant / size.y);
@@ -179,7 +195,11 @@ export class NightVision {
     world.traverse((o: THREE.Object3D & { material?: THREE.Material | THREE.Material[] }) => {
       const { material } = o;
       if (o.userData.keepsColour === true) this.own.push(o);
-      for (const m of Array.isArray(material) ? material : material === undefined ? [] : [material]) if (!this.known.has(m)) this.stamp(m, o);
+      for (const m of Array.isArray(material) ? material : material === undefined ? [] : [material]) {
+        if (!this.known.has(m)) this.stamp(m, o);
+        // Whether it is after her may be another thing with every picture, and its skin is its own.
+        if (o.userData.hunts !== undefined && this.stamped.has(m)) m.stencilRef = o.userData.hunts === true ? HUNTER : INSECT;
+      }
     });
   }
 

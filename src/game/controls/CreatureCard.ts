@@ -10,7 +10,7 @@ import { cardSpot, isClear, type CardRoom } from './cardSpot';
 import { ICONS } from './icons';
 
 /** What the words under the crosshair are pressed as, and the card. */
-export const LOOK = 'look-closer', CARD = 'look-card', TRACK = 'look-track';
+export const LOOK = 'look-closer', CARD = 'look-card', TRACK = 'look-track', PIN = 'look-pin';
 
 const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal };
 /** A place is looked for for a card at least so high, points, and so much less of one without the line about its kind: it grows when she gets to know more, and is to stay where it is then. */

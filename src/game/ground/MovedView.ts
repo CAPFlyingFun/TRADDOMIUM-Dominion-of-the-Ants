@@ -54,17 +54,22 @@ export function quaternionOf({ up, forward }: Pick<Place, 'up' | 'forward'>, out
   return out.setFromRotationMatrix(basis.makeBasis(X.crossVectors(Y, Z), Y, Z));
 }
 
+/** So many pieces of one shape have a rim: of the one thing, and of all that are tracked. */
+const ROUND = [4, 16] as const, NONE: readonly Mover[] = [];
+
 export class MovedView {
   readonly group = new THREE.Group();
   /** The rim, apart, or it would be sorted and shaded with the rest. */
   readonly rim = new THREE.Group();
   private readonly stamps: Stamp[] = [];
-  private readonly rims: THREE.InstancedMesh[] = [];
+  /** Round the one she could use, and round those she tracks. */
+  private readonly rims: readonly [THREE.InstancedMesh[], THREE.InstancedMesh[]] = [[], []];
   private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private readonly made: { dispose(): void }[] = [];
   private readonly uniforms: ThingUniforms = { ant: { value: new THREE.Vector3() }, eye: { value: new THREE.Vector3() } };
   /** For all the rims: the colour, and how strong it is in the middle and at the edge. */
   private readonly shine = { uColor: { value: new THREE.Color() }, uGlow: { value: new THREE.Vector2() } };
+  private readonly traced = { uColor: { value: new THREE.Color() }, uGlow: { value: new THREE.Vector2() } };
   private readonly base = { wx: NaN, height: 0, wz: NaN };
   private wrote = { version: -1, moving: false };
   /** Goes up whenever the lists were written anew. */
@@ -109,15 +114,17 @@ export class MovedView {
     this.worn.push({ mesh, whole, thinned });
     this.stamps.push({ mesh, thing, turn });
 
-    const line = new THREE.InstancedMesh(shape.clone(), rimMaterial(kind, this.shine), 4);
-    line.geometry.setAttribute('aThing', new THREE.InstancedBufferAttribute(new Float32Array(16), 4));
-    line.geometry.deleteAttribute('aTurn');
-    line.count = 0;
-    line.visible = false;
-    line.frustumCulled = false;
-    this.rim.add(line);
-    this.rims.push(line);
-    this.made.push(line.geometry, line.material as THREE.Material, line);
+    this.rims.forEach((rims, which) => {
+      const line = new THREE.InstancedMesh(shape.clone(), rimMaterial(kind, which === 0 ? this.shine : this.traced), ROUND[which]);
+      line.geometry.setAttribute('aThing', new THREE.InstancedBufferAttribute(new Float32Array(ROUND[which] * 4), 4));
+      line.geometry.deleteAttribute('aTurn');
+      line.count = 0;
+      line.visible = false;
+      line.frustumCulled = false;
+      this.rim.add(line);
+      rims.push(line);
+      this.made.push(line.geometry, line.material as THREE.Material, line);
+    });
   }
 
   /** Put on the materials that can thin, or take them off. */
@@ -161,9 +168,16 @@ export class MovedView {
 
   /** After that, and before the picture is taken: the light round this one, or round none. */
   light(one: Mover | null, { color, over, edge }: Shine): void {
-    this.outline(one);
+    this.outline(this.rims[0], one === null ? NONE : [one]);
     this.shine.uColor.value.copy(color);
     this.shine.uGlow.value.set(over, edge);
+  }
+
+  /** And round those she tracks. */
+  trace(all: readonly Mover[], { color, over, edge }: Shine): void {
+    this.outline(this.rims[1], all);
+    this.traced.uColor.value.copy(color);
+    this.traced.uGlow.value.set(over, edge);
   }
 
   /** One thing's matrix, piece by piece, from the base. */
@@ -202,20 +216,20 @@ export class MovedView {
     });
   }
 
-  private outline(one: Mover | null): void {
-    for (const r of this.rims) r.count = 0;
-    if (one !== null) {
-      this.pieces(one.load, one.place, (which, o, write) => {
-        const line = this.rims[which], i = line.count;
-        if (i >= 4) return;
+  private outline(rims: readonly THREE.InstancedMesh[], all: readonly Mover[]): void {
+    for (const r of rims) r.count = 0;
+    for (const { load, place } of all) {
+      this.pieces(load, place, (which, o, write) => {
+        const line = rims[which], i = line.count;
+        if (i >= line.instanceMatrix.count) return;
         write(line.instanceMatrix.array as Float32Array, i * 16);
         const thing = line.geometry.getAttribute('aThing') as THREE.InstancedBufferAttribute;
-        thing.setW(i, one.load.pieces[o + AT_EXTRA]);
+        thing.setW(i, load.pieces[o + AT_EXTRA]);
         thing.needsUpdate = line.instanceMatrix.needsUpdate = true;
         line.count = i + 1;
       });
     }
-    for (const r of this.rims) r.visible = r.count > 0;
+    for (const r of rims) r.visible = r.count > 0;
   }
 
   dispose(): void {

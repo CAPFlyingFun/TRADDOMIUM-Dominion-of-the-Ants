@@ -34,8 +34,8 @@ export function fades(far: number): number {
   return 1 + (least - 1) * t;
 }
 
-/** What a thing is, for how strong its outline is. In this order they are numbered: 0 is where nothing is drawn, and that is the sky. */
-export const KINDS = ['sky', 'insect', 'rock', 'resource', 'anthill', 'stem', 'leaf', 'ground', 'silk', 'water'] as const;
+/** What a thing is, for how strong its outline is. In this order they are numbered: 0 is where nothing is drawn, and that is the sky. A `hunter` is an insect or a spider that has noticed her: nothing is called that, it is said of one while it is so. */
+export const KINDS = ['sky', 'insect', 'rock', 'resource', 'anthill', 'stem', 'leaf', 'ground', 'silk', 'water', 'hunter'] as const;
 export type Kind = (typeof KINDS)[number];
 
 const NAMED: Readonly<Record<string, Kind>> = {
@@ -57,12 +57,18 @@ export function strengths(kind: Kind, much: number): readonly [number, number] {
   return [share * ((NIGHT.within as Partial<Record<Kind, number>>)[kind] ?? 1), share];
 }
 
+/** Coming on, it spreads from her: how far it has got after so long, cm. As far again always takes as long. Infinity: it is everywhere. */
+export const spreads = (seconds: number): number => (seconds >= NIGHT.comes.in ? Infinity : NIGHT.comes.from * (NIGHT.comes.to / NIGHT.comes.from) ** Math.max(0, seconds / NIGHT.comes.in));
+
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const { fades: FADES } = NIGHT;
 
 /** The same on the chip. */
 export const NIGHT_GLSL = /* glsl */ `
 #define SILK ${KINDS.indexOf('silk')}
+#define GROUND ${KINDS.indexOf('ground')}
+#define WATER ${KINDS.indexOf('water')}
+#define HUNTER ${KINDS.indexOf('hunter')}
 uniform vec2 uStrong[${KINDS.length}];
 /** One over how far off that dot is, 1/cm. */
 float nearnessAt(vec2 at) {
@@ -95,6 +101,8 @@ float edgeAt(vec2 at) {
   vec2 strong = uStrong[kind];
   float here = nearnessAt(at), far = 1.0 / here;
   if (kind == SILK) strong *= 1.0 - smoothstep(${f(NIGHT.silk.from)}, ${f(NIGHT.silk.to)}, far);
+  // Seen flat, every wrinkle of the ground is a line, and toward the horizon they lie one upon another.
+  if (kind == GROUND) strong *= 1.0 - ${f(NIGHT.flat.less)} * smoothstep(${f(NIGHT.flat.from)}, ${f(NIGHT.flat.to)}, far);
   // Where the near picture ends the ground ends too, and that is no edge.
   float reaches = 1.0 - smoothstep(${f(NIGHT.reach.from)}, ${f(NIGHT.reach.to)}, far), edge = 0.0;
   if (reaches > 0.0) {

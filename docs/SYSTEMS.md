@@ -223,6 +223,13 @@ Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effec
 | What the sea mirrors (Settings → Water → Reflections; `engine/sea/waterLook.ts`, `Island.drawMirrors`) | **Sky**: a picture of 256 dots painted every sixth frame, and one more picture read for a dot of water: 1 to 3 % of a frame on the test machine, which draws without a graphics chip. **Sky and land**: the island and its plants drawn once more, 480 dots wide, in every second frame: 49,000 to 61,000 triangles and 13 to 37 draws more in those frames, a fifth to two fifths on top of the picture's own, and 3 to 10 % of a frame there. No shader is built for it but the sea's two. Nothing of either while no sea is in sight. A phone's chip is not that machine: Joshua's phone decides |
 | A page or a button | nothing is written to the page unless it has changed |
 
+## Tracking, and the shining line
+
+- **One kind of mark for everything** (`map/waypoints.ts`). The pin under the crosshair (`Crosshair.ts`), Track on the card and a waypoint on the map all make one. It follows whatever it is on (`scene/Whereabouts.ts`), and never tells more than this phone may know.
+- **The picture** goes by the name of the thing (`map/pictured.ts`). A new species needs a line there and a drawing in `controls/painted.ts`; a test says so if one is missing.
+- **In the world** it has a fine ring, a faint beam and a badge (`guide/MarkView.ts`, look `pin`).
+- **The shining line** (`scene/Outline.ts`) goes round whom the crosshair is on and round everybody alive who is tracked. They are drawn once more as nothing but a shape, into a small picture at half the sharpness, and its edge is the line. With nobody to go round nothing is drawn. It lies as far off as its body, so what hides that one hides the line. Things that lie about have a rim instead (`ground/MovedView.ts`).
+
 ## Night Vision
 
 `scene/nightLook.ts` is what an edge is and how strong (pure), `scene/NightVision.ts` draws it, `NIGHT` in `settings.ts` has the numbers. The world is drawn once into a picture that keeps how far off each dot is. One pass over that makes black with outlines. There is no geometry for it, so it costs the same however much there is to see, and shadows, the sea's mirror, the film finish, shafts and blur are left out meanwhile.
@@ -230,6 +237,7 @@ Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effec
 - **An edge goes by distance, not by light**, so it works at midnight and in a nest, and painted grains are no edges. Past the near picture (12 m) it goes by light and dark, as in Joshua's lens.
 - **Every kind of thing has its own strength** (`NIGHT.kinds`; sliders on the DEV page). The kind goes by the name of the material, the mesh or a group it is in (`kindOf`). Something new that isn't alive needs a name there, or it counts as an insect. The number travels in the stencil, which needs no new shader.
 - **What is to keep its own colour** is marked with `keepsColour` (`scene/ownColour.ts`): rings, trails, quest marks, Antenna Sense. It is drawn afterwards and is still hidden by what stands before it.
+- **A hunter that has noticed her** is orange: `userData.hunts` on what it is drawn with, written by the world.
 - **A web is a trap**: next to no outline, and none from 1.2 m on. Antenna Sense shows it in its own light.
 
 ## After the picture

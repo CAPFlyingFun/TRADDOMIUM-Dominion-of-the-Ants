@@ -131,6 +131,8 @@ class Light {
 
 export class Highlight {
   private readonly ring = new AimRing(PALE_GOLD);
+  /** Round a thing that lies there it lies on the ground as well. */
+  private readonly under = new AimRing(PALE_GOLD, true);
   private readonly rim = new Light();
   private readonly round = new Light();
   /** Where the ring is, x = wx, y = height, z = wz, and how big. */
@@ -139,8 +141,8 @@ export class Highlight {
   private readonly color = new THREE.Color();
   private last = 0;
 
-  constructor(private readonly detail: Pick<GroundDetail, 'lightUp'>, scene: THREE.Object3D) {
-    scene.add(this.ring.mesh);
+  constructor(private readonly detail: Pick<GroundDetail, 'lightUp'> & Partial<Pick<GroundDetail, 'heightAt'>>, scene: THREE.Object3D) {
+    scene.add(this.ring.mesh, this.under.mesh);
   }
 
   /** Before the picture is taken, when the camera is in its place. Returns what there is to say on the screen. */
@@ -166,15 +168,28 @@ export class Highlight {
     if (about === null) {
       round.name = '';
       ring.look(null, 0, camera);
+      this.under.look(null, 0, camera);
       return null;
     }
     const { name, at: to, out } = about, moves = name === round.name ? 1 - Math.exp(-dt / MOVES) : 1, { spot } = this, widest = farFrom(camera, to) * RING.widest;
     set(spot, spot.x + (to.x - spot.x) * moves, spot.y + (to.y - spot.y) * moves, spot.z + (to.z - spot.z) * moves);
     this.wide += (Math.min(out, widest) - this.wide) * moves;
     round.to(name, levelOf(about.has, name === on), k);
-    ring.color = gold && tastes === null ? WANTED : this.color;
-    ring.look(spot, this.wide, camera, Math.min(1, round.ring * more) * Math.min(1, widest / out) ** 2);
+    const flat = lifts !== null && lifts.load.name === name ? this.groundUnder(spot, lifts) : null, shows = flat === null ? ring : this.under, strong = Math.min(1, round.ring * more) * Math.min(1, widest / out) ** 2;
+    (flat === null ? this.under : ring).look(null, 0, camera);
+    shows.color = gold && tastes === null ? WANTED : this.color;
+    shows.look(flat?.at ?? spot, this.wide, camera, strong, flat?.up);
     return name === on && mine.crosshair !== 'off' ? null : this.say(f, about);
+  }
+
+  /** The ground it lies on, or null: it lies on something else, or in a nest, or is on its way. */
+  private groundUnder({ x, y, z }: Vec3, { load }: Mover): { readonly at: Vec3; readonly up: Vec3 } | null {
+    const { heightAt } = this.detail;
+    if (heightAt === undefined) return null;
+    const h = (dx: number, dz: number): number => this.detail.heightAt?.(world(x + dx, z + dz)) ?? 0, here = h(0, 0), d = Math.max(0.2, load.size * 0.5);
+    if (Math.abs(y - here) > load.size + 0.4) return null;
+    const sx = (h(d, 0) - h(-d, 0)) / (2 * d), sz = (h(0, d) - h(0, -d)) / (2 * d), k = 1 / Math.hypot(sx, 1, sz);
+    return { at: v3(x, here, z), up: v3(-sx * k, k, -sz * k) };
   }
 
   /** What the ring and the words are for. A mouthful comes before something to pick up: that is what the big button does then (`controls/interact.ts`). */
@@ -205,6 +220,7 @@ export class Highlight {
 
   dispose(): void {
     this.ring.dispose();
+    this.under.dispose();
   }
 }
 

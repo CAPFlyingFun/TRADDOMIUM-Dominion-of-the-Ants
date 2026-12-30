@@ -268,7 +268,15 @@
 .crosshair > span, .aim-tag { padding: 1px 9px 2px; border-radius: 9px; background: rgba(28, 18, 10, 0.72); color: var(--ink); font-size: 12.5px; line-height: 16px; font-weight: 600; white-space: nowrap; text-shadow: var(--shade); font-variant-numeric: tabular-nums; }
 /* As long as it has to be, but not so long that it ends under what stands at the right rim (`.hud-side`): on a small phone what an animal likes takes a second line. */
 .crosshair > span { position: absolute; left: 50%; top: calc(50% + var(--across) / 2 + 3px); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 344px - 2 * var(--safe-r)); white-space: normal; text-align: center; text-wrap: balance; }
-.crosshair > span:empty { display: none; }
+.crosshair > span[hidden], .crosshair > span > u[hidden] { display: none; }
+/* The pin that marks it (`Crosshair.ts`), in the violet of her pins; filled, it is tracked. To the touch it is 44 points high. */
+.crosshair > span.is-pin { display: flex; align-items: center; gap: 5px; padding-right: 3px; }
+.crosshair > span > u { position: relative; z-index: 2; order: 2; flex: none; box-sizing: border-box; width: 19px; height: 19px; margin: 0 0 0 1px; border-radius: 50%; border: 1.2px solid #b98be0; color: #dcb6ff; text-decoration: none; pointer-events: auto; touch-action: none; }
+.crosshair > span > u svg { display: block; width: 13px; height: 13px; margin: 1.8px; }
+.crosshair > span > u::after { content: ''; position: absolute; inset: -9px -16px -20px -5px; }
+.crosshair.is-eyes:not(.is-button) > span > u::after { inset: -20px -16px -9px -5px; }
+.crosshair > span > u.is-on { background: #d9a4ff; border-color: #d9a4ff; color: #2c1440; }
+.crosshair > span > u.is-down { background: var(--ember); border-color: var(--ember); color: #24150a; }
 /* What is too heavy for her alone. */
 :is(.crosshair > span, .aim-tag) em { font-style: normal; color: #ff9f6e; }
 /* Out of her own eyes what she looks at lies right under it. */
