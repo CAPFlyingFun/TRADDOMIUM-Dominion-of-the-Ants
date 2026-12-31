@@ -138,8 +138,7 @@ export class Minds {
   /** The threads of their own that some of them hang on just now, from where to where: x = wx, y = height, z = wz (`webs/WebsView.ts`). */
   *lines(): Generator<{ readonly web: string; readonly from: Vec3; readonly to: Vec3 }> {
     for (const [web, { mind, led }] of this.all) {
-      if (led !== null) continue;
-      const from = mind instanceof WebMind ? mind.line : null, { at, height } = mind.moved;
+      const from = led !== null ? mind.hangsFrom : mind instanceof WebMind ? mind.line : null, { at, height } = mind.moved;
       if (from !== null) yield { web, from, to: v3(at.wx, height, at.wz) };
     }
   }
@@ -237,12 +236,12 @@ export class Minds {
     if (mind.threat !== null) this.threats.push(mind.threat);
   }
 
-  /** From here on this phone thinks for it. It goes on from where it is, with a mind of its own: what the other one had in mind nobody knows. */
+  /** From here on this phone thinks for it. It goes on from where it is, with a mind of its own, and eats on what it has in its jaws: what else the other one had in mind nobody knows. */
   private takesOver(one: One, left: number): void {
     const { mind: was, wounds } = one;
     one.led = null;
     if (was.isDead) return;
-    const { seat, moved: { at, forward }, hunger } = was, mind = mindOf({ ...seat, now: { at, hunger, heading: Math.atan2(forward.x, forward.z) } });
+    const { seat, moved: { at, forward }, hunger } = was, mind = mindOf({ ...seat, now: { at, hunger, heading: Math.atan2(forward.x, forward.z), ...(was.carries === null ? {} : { doing: 'eats' as const, on: was.carries.name }) } });
     one.mind = mind;
     wounds.goesOnWith(mind);
     if (left <= 0) wounds.step(0, left);

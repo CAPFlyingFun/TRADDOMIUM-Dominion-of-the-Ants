@@ -168,6 +168,9 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   holds: string | null = null;
   /** Whom it has caught and carries off to eat her, or null. */
   carries: Carried | null = null;
+  /** Another phone thinks for it: to whom its silk goes just now, and where the thread begins it hangs on. Null: neither. */
+  protected spun: Somebody | null = null;
+  hangsFrom: Vec3 | null = null;
   /** What somebody has to be kept from: from when it has picked her. Null: it is after nobody. */
   threat: Threat | null = null;
 
@@ -371,11 +374,14 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.breath = 1 - led.weary;
     this.after = led.after;
     this.holds = led.holds ? led.after : null;
-    this.eyes = this.carries = this.gone = null;
+    this.eyes = this.gone = null;
+    this.carries = led.carries;
+    this.hangsFrom = led.line;
     this.aloft = false;
     this.asleep = led.act === 'sleeps';
     this.shows();
     const who = led.after === null ? undefined : around.all.find(({ name }) => name === led.after);
+    this.spun = led.spins ? who ?? null : null;
     now.looks = who === undefined ? null : set(looks, who.at.wx, who.height, who.at.wz);
   }
 

@@ -7,6 +7,9 @@
  *   WHAT HANGS THERE  when it wakes: what its spider has put by while nobody was there and what she is eating (`stores`), or, if somebody was there only just now, what was left of that
  *   WHO IS IN ONE     anybody with a body: her, her guardians and nestmates, a fly, a spider that isn't at home there. In one web at a time. Whoever was put somewhere else, home or into another's jaws, is out of it
  *
+ * WITH OTHERS IN THE ROOM (docs/ARCHITECTURE.md, "Webs in a room") each phone says how those are held whom it walks, and what is bitten, pulled and shaken here, ten times a second at the most and only when there is something (`shares`). What
+ * others say is taken in before anybody moves (`listens`). What its spider has put by says the phone that thinks for her.
+ *
  * ONCE A FRAME: `begins`, then `meets` for everybody who has moved, `ends` last. What each of them may do besides is in `Snare`.
  *
  * Pure.
@@ -15,8 +18,9 @@ import type { WorldLink } from '../net/link';
 import { copy, v3, type Vec3 } from '../vec';
 import type { Body } from './bodies';
 import type { Web } from './contract';
-import { placesIn, type Put } from './larder';
-import { Snare, type Held, type Moment, type Touch } from './snare';
+import { NO_WORD, WORD_MOST } from '../net/webWords';
+import { BUNDLED, placesIn, whatOf, type Put } from './larder';
+import { Snare, type Held, type HeldThere, type Moment, type Touch } from './snare';
 import { inOrder, mendedBy, tornBy } from './state';
 import { touching } from './touching';
 
@@ -29,21 +33,21 @@ export interface Hung {
 export interface SnaresOptions {
   /** Those that are near enough for anybody to walk into. */
   readonly near: () => readonly Hung[];
-  readonly link: Pick<WorldLink, 'webs' | 'worldMs' | 'settings' | 'ask'>;
+  readonly link: Pick<WorldLink, 'webs' | 'worldMs' | 'settings' | 'ask'> & Partial<Pick<WorldLink, 'nets' | 'beasts'>>;
   /** What hangs in one when it wakes up, by its spider's seat: what she is eating just then, and what she keeps for later. Left out: nothing. */
   readonly stores?: (name: string) => { readonly meal: Put | null; readonly keeps: readonly Put[] };
   /** How far a web has moved there in the picture, cm, for the wind and for what shakes it (`WebsView.ts`). Left out: it doesn't. */
   readonly sways?: (web: Web, at: Vec3, out: Vec3) => Vec3;
   /** What somebody is to a web whom none was told of just now, for she hangs on to something else, by name. Null: she isn't here. */
   readonly bodyOf?: (who: string) => Body | null;
+  /** Does this phone walk her, by name? Left out: everybody. */
+  readonly walks?: (who: string) => boolean;
 }
 
 /** So many windings of silk are round what hangs there for later. */
 const BUNDLE = 6;
 /** ms of the world: for so long what hangs in a web that has gone to sleep is as it was left. After that it is as the clockwork says. */
 const AS_LEFT = 600_000;
-/** What a bundle goes by that has no name of its own: one after the other in each web. */
-const BUNDLED = 'x:';
 /** s between two times the host is told of one web. */
 const TELLS = 1;
 /** ms of the world from one look at a web nobody lives in to the next: it falls to pieces by itself. */
@@ -51,13 +55,21 @@ const FALLS = 6000;
 /** cm, and cm/s besides: whoever is farther than that from where she was a frame ago was put there by somebody else. */
 const PUT = 6, FASTEST = 250;
 
+/** s between two words about one web, in a room. */
+const SAYS = 0.1;
+
 /** Nothing of it is torn. */
 const WHOLE = { next: null, until: Infinity };
 
 /** So many webs are remembered as they were left. */
 const KEPT = 40;
-/** What is in a bundle: an animal by its name, or a word (`ant`). */
-export const whatOf = (who: string): string => (who.startsWith(BUNDLED) ? who.slice(who.indexOf('.') + 1) : who);
+export { whatOf } from './larder';
+
+/** cm: nobody is told that somebody has moved by less than this in it. */
+const MOVED = 0.2;
+const asTold = ({ spots, wound, silk, at: { x, y, z }, hangs, lift }: HeldThere): string => `${spots.map(([thread]) => thread).join()}|${wound}|${silk.toFixed(2)}|${hangs}|${lift}|${[x, y, z].map((v) => Math.round(v / MOVED)).join()}`;
+/** What is put by has changed when somebody has come or gone, or hangs elsewhere. */
+const asKept = ({ who, at: { x, y, z } }: HeldThere): string => `${who}@${[x, y, z].map((v) => Math.round(v)).join()}`;
 
 interface Awake {
   readonly snare: Snare;
@@ -72,6 +84,10 @@ interface Awake {
   book: ReadonlySet<number>;
   read: number;
   until: number;
+  /** In a room: s until something may be said of it again, how each was held when that was said last, by name, and what was put by. */
+  quiet: number;
+  readonly told: Map<string, string>;
+  kept: string;
 }
 
 interface Somebody {
@@ -88,6 +104,10 @@ export class Snares {
   private readonly touches: Touch[] = [];
   /** What hung in a web when it went to sleep, and when that was, ms of the world. */
   private readonly left = new Map<string, { readonly at: number; readonly all: readonly Put[] }>();
+
+  /** Silk that was thrown on another phone round somebody whom this one walks, since that was asked last. */
+  private thrown: { readonly web: string; readonly who: string; readonly threads: number }[] = [];
+  private visit = 0;
 
   constructor(private readonly options: SnaresOptions) {}
 
@@ -162,14 +182,23 @@ export class Snares {
   /** Before anybody moves. */
   begins(dt: number): void {
     const { awake, options: { near, link } } = this, here = near(), worldMs = link.worldMs();
+    if (link.nets !== undefined && link.nets.visits !== this.visit) {
+      // Let in, for the first time or again: all of it has to be said once more.
+      this.visit = link.nets.visits;
+      for (const a of awake.values()) {
+        a.told.clear();
+        a.kept = '';
+      }
+    }
     for (const [name, a] of awake) {
       // The same web, or made anew: that is another one, once nobody is in it who could mind.
-      if (a.snare.held.every((h) => h.isStill) && !here.some((h) => h.name === name && h.web === a.snare.web)) {
+      if (a.snare.held.every((h) => h.isStill || a.snare.isTheirs(h.who)) && !here.some((h) => h.name === name && h.web === a.snare.web)) {
         this.sleeps(name, a, worldMs);
         continue;
       }
       a.snare.begins(dt);
       this.reads(a, worldMs);
+      this.listens(a);
     }
     for (const { name, web } of here) if (!awake.has(name)) this.wakes(name, web, worldMs);
     for (const s of this.all.values()) s.seen = false;
@@ -218,8 +247,21 @@ export class Snares {
   winds(name: string, who: string, threads: number): boolean {
     const snare = this.of(name), body = this.all.get(who)?.body ?? this.options.bodyOf?.(who) ?? null;
     if (snare === null || body === null) return false;
-    snare.winds(who, body, threads);
+    snare.winds(who, body, threads, this.options.walks?.(who) === false);
     return true;
+  }
+
+  /** Silk another phone's spider has thrown round somebody here: whoever asks throws it (`winds`). */
+  takeThrown(): readonly { readonly web: string; readonly who: string; readonly threads: number }[] {
+    const { thrown } = this;
+    if (thrown.length > 0) this.thrown = [];
+    return thrown;
+  }
+
+  /** From now on another phone walks this one, and says how it is held. */
+  handsOver(who: string): void {
+    this.webOf(who)?.handsOver(who);
+    this.all.delete(who);
   }
 
   /** She is out of it: carried off, dead and gone, or home. */
@@ -234,6 +276,7 @@ export class Snares {
     for (const a of this.awake.values()) {
       a.snare.ends();
       this.tells(a, worldMs, dt);
+      this.shares(a, dt);
     }
     for (const [who, { seen }] of this.all) if (!seen) this.all.delete(who);
   }
@@ -256,13 +299,67 @@ export class Snares {
     const snare = new Snare(name, web, book), was = this.left.get(name), { meal = null, keeps = [] } = this.options.stores?.(name) ?? {}, kept = was !== undefined && worldMs - was.at < AS_LEFT ? was.all : keeps;
     // What she is at comes first, and once: it may be one of those she had put by.
     const one = meal === null ? -1 : kept.findIndex(({ what }) => what === meal.what), puts = meal === null ? kept : [meal, ...kept.filter((_, i) => i !== one)];
-    this.awake.set(name, { snare, wide, mine: new Set(), news: false, wait: 0, changes: 0, book, read: -1, until: 0 });
+    this.awake.set(name, { snare, wide, mine: new Set(), news: false, wait: 0, changes: 0, book, read: -1, until: 0, quiet: 0, told: new Map(), kept: '' });
     placesIn(web, snare.isTorn, puts.length).forEach((at, i) => snare.stores(`${BUNDLED}${i}.${puts[i].what}`, puts[i].body, at, BUNDLE));
+    const { nets } = link;
+    if (nets?.isShared !== true) return;
+    snare.notes();
+    // Somebody was here before, and it is as that one has it.
+    nets.takes(name);
+    const there = nets.of(name);
+    if (there === null) return;
+    if (there.keeps !== null) snare.keepsAll(there.keeps);
+    for (const h of there.held.values()) if (this.options.walks?.(h.who) !== true) snare.mirrors(h);
+    for (const [thread, by] of there.wear) snare.worst(thread, by);
+  }
+
+  // ---- With others in the room ------------------------------------------------------------------
+
+  /** What other phones have said of it since the last frame. */
+  private listens({ snare }: Awake): void {
+    const { link: { nets }, walks } = this.options;
+    if (nets?.isShared !== true) return;
+    snare.notes();
+    for (const { held, free, keeps, wear, silk, shakes, winds, whole } of nets.takes(snare.name)) {
+      if (keeps !== undefined) snare.keepsAll(keeps);
+      if (whole) {
+        const here = new Set(held.map(({ who }) => who));
+        for (const { who } of [...snare.held]) if (!here.has(who)) snare.lost(who);
+        for (const [thread, by] of wear) snare.worst(thread, by);
+      } else snare.hears({ wear: new Map(wear), silk: new Map(silk), shakes: shakes.map((s) => ({ ...s, web: snare.name })) });
+      for (const h of held) if (walks?.(h.who) !== true) snare.mirrors(h);
+      for (const who of free) snare.lost(who);
+      for (const [who, threads] of winds) if (walks?.(who) !== false) this.thrown.push({ web: snare.name, who, threads });
+    }
+  }
+
+  /** And what they have to hear of it from here. */
+  private shares(a: Awake, dt: number): void {
+    const { nets, beasts } = this.options.link, { snare, told } = a, { name, web: { at: mid } } = snare;
+    if (nets?.isShared !== true || (a.quiet -= dt) > 0) return;
+    const now = new Map([...snare.told(false)].map((h) => [h.who, h] as const)), news = [...now.values()].filter((h) => told.get(h.who) !== asTold(h)).slice(0, WORD_MOST.held), free = [...told.keys()].filter((who) => !now.has(who)).slice(0, WORD_MOST.few);
+    const kept = beasts?.isMine(name) === false ? null : [...snare.told(true)], said = kept === null ? a.kept : kept.map(asKept).join('|'), isKept = kept !== null && said !== a.kept, did = snare.takes();
+    if (news.length + free.length === 0 && !isKept && did === null) return;
+    a.quiet = SAYS;
+    a.kept = said;
+    for (const h of news) told.set(h.who, asTold(h));
+    for (const who of free) told.delete(who);
+    const each = <T>(all: readonly T[], most: number): readonly T[][] => Array.from({ length: Math.ceil(all.length / most) }, (_, i) => all.slice(i * most, (i + 1) * most));
+    // One who hangs in many threads fills a message by herself.
+    for (const some of each(news, 1)) nets.send({ ...NO_WORD, web: name, mid, held: some });
+    if (isKept) nets.send({ ...NO_WORD, web: name, mid, keeps: kept });
+    // Of many jolts in one moment the hardest are felt.
+    const shakes = [...did?.shakes ?? []].sort((p, q) => q.hard - p.hard).slice(0, WORD_MOST.shakes), wear = each([...did?.wear ?? []], WORD_MOST.wear), silk = [...did?.silk ?? []].slice(0, WORD_MOST.few), winds = [...did?.winds ?? []].slice(0, WORD_MOST.few);
+    if (shakes.length + silk.length + winds.length + wear.length + free.length > 0) nets.send({ ...NO_WORD, web: name, mid, free, wear: wear[0] ?? [], silk, winds, shakes });
+    for (const some of wear.slice(1)) nets.send({ ...NO_WORD, web: name, mid, wear: some });
   }
 
   /** Nobody is near it any more. */
   private sleeps(name: string, a: Awake, worldMs: number): void {
     this.tells(a, worldMs, Infinity);
+    // Whoever was still said to hang there is told of as free.
+    a.quiet = 0;
+    this.shares(a, 0);
     this.awake.delete(name);
     this.left.delete(name);
     this.left.set(name, { at: worldMs, all: a.snare.held.filter((h) => h.isStill).map(({ who, body }) => ({ what: whatOf(who), body })) });

@@ -2,7 +2,7 @@
  * WORMS IN A ROOM. The engine of each phone moves its own, so two phones would have the same worm in two places. One phone thinks for each that is awake (`net/BeastLine.ts`), and all others lay it where that one has it; the one that is
  * fought goes by the fight of whoever leads it (`fight/Fight.ts`).
  *
- * Aphids and flies each phone has by itself: who sits where is the same for all, and what becomes of one the host says, but where a fly is just now nobody has to agree on.
+ * Aphids and flies go another way (`SharedSmall.ts`): nobody fights those.
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import type { Fight } from '../fight/Fight';

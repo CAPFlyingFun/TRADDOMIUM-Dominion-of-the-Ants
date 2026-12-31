@@ -4,21 +4,24 @@
  * WHO THINKS FOR ONE isn't agreed on beforehand. Each phone thinks for every animal near its ant that nobody else is known to walk, and says so. If somebody was quicker the host says where that one has it, and from then on it is led from there
  * (`of`). As soon as nobody walks it any more this phone goes on with it from where it was, and says so again.
  *
- * HOW OFTEN: one that is at something, or that runs, ten times a second, one that goes about four times, and one that stands there once. With no other player anywhere near all of them once a second, for only the host has to know.
+ * HOW OFTEN: one that is at something, or that runs, ten times a second, one that goes about four times, and one that stands there once. With no other player anywhere near all of them once a second, for only the host has to know. Of one
+ * nobody else has near, only a third as often: from there it looks the same. In between each phone draws them on their way from one place to the next (`Track`). Flies and aphids nobody else is near to aren't told of at all.
  *
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { Act } from '../hunters/contract';
 import type { OwnSeen } from '../tame/contract';
-import type { Vec3 } from '../vec';
-import { BEASTS, BEASTS_AT_ONCE, writeBeasts, type Walked } from './beasts';
+import { v3, type Vec3 } from '../vec';
+import { BEASTS, BEASTS_AT_ONCE, writeBeasts, type InTheirJaws, type Walked } from './beasts';
 import type { MateLineOptions } from './MateLine';
 import { Track } from './Others';
 import { newWirePose, packTurn, SPEED_STEPS, STEPS_PER_CM } from './pose';
 
 /** ms between two words of one, by what it is at. */
 const BUSY_MS = 95, GOES_MS = 240, STANDS_MS = 1_000;
+/** cm: to somebody farther off than this from one it is told of so many times less often. And ms: a small one that sits there. */
+const CLOSE = 350, FAR_LESS = 3, SITS_MS = 1_800;
 /** ms without a word until it is taken for free. The host frees it sooner, if it is still there. */
 const SILENT = 4_500;
 /** So many are remembered; then those that are free are forgotten. */
@@ -47,10 +50,16 @@ export interface Mine {
   readonly under?: boolean;
   readonly limp?: boolean;
   readonly wants?: boolean;
+  readonly spins?: boolean;
+  readonly carries?: InTheirJaws;
+  /** Where the thread begins it hangs on, x = wx, y = height, z = wz. */
+  readonly line?: Vec3;
+  /** A fly or an aphid. */
+  readonly isSmall?: boolean;
 }
 
 /** One that another phone walks, as it is to be shown now. The same object every time. */
-export type Led = { -readonly [K in keyof Required<Mine>]: Required<Mine>[K] };
+export type Led = { -readonly [K in keyof Required<Omit<Mine, 'carries' | 'line' | 'isSmall'>>]: Required<Mine>[K] } & { carries: InTheirJaws | null; line: Vec3 | null };
 
 /** Somebody was thrown by an animal another phone walks: me, or one of those my phone walks. */
 export interface Flung {
@@ -89,6 +98,7 @@ const round = Math.round, pose = newWirePose();
 const toWire = (m: Mine, free = false): Walked => ({
   name: m.name, x: round(m.at.wx * STEPS_PER_CM), z: round(m.at.wz * STEPS_PER_CM), height: round(m.height * STEPS_PER_CM), turn: packTurn(m.up, m.forward), speed: round(Math.min(1000, m.speed) * SPEED_STEPS), act: m.act, since: m.since, weary: m.weary,
   after: m.after, holds: m.holds, inWeb: m.inWeb, free, under: m.under === true, limp: m.limp === true, wants: m.wants === true,
+  ...(m.spins === true ? { spins: true } : {}), ...(m.carries === undefined ? {} : { carries: m.carries }), ...(m.line === undefined ? {} : { line: [round(m.line.x * STEPS_PER_CM), round(m.line.y * STEPS_PER_CM), round(m.line.z * STEPS_PER_CM)] as const }),
 });
 
 export class BeastLine {
@@ -102,8 +112,8 @@ export class BeastLine {
   private bits: Bit[] = [];
   private toldAt = -Infinity;
 
-  /** `hostNow`: the host's clock, ms. `isNear`: is another player so near to my ant, cm? */
-  constructor(private readonly options: MateLineOptions, private readonly hostNow: () => number, private readonly isNear: (within: number) => boolean) {}
+  /** `hostNow`: the host's clock, ms. `isNear`: is another player so near to my ant, or to that place, cm? */
+  constructor(private readonly options: MateLineOptions, private readonly hostNow: () => number, private readonly isNear: (within: number, from?: WorldPoint) => boolean) {}
 
   /** In a world of one's own there is nobody else to walk them, and nothing of this is said. The host says which it is. */
   isShared = false;
@@ -119,8 +129,13 @@ export class BeastLine {
     for (const m of mine()) {
       if (this.of(m.name) !== null) continue;
       here.add(m.name);
-      const was = told.get(m.name), gap = m.wants === true && (company || was?.w.wants !== true) ? BUSY_MS : !company && (m.after === null || STILL.has(m.act)) ? STANDS_MS : !CALM.has(m.act) || m.speed > 12 || m.after !== null ? BUSY_MS : m.speed > 0.05 ? GOES_MS : STANDS_MS;
-      if (was !== undefined && was.act === m.act && was.w.wants === (m.wants === true) && now - was.at < gap - 5 && !(was.w.speed > 0 && m.speed === 0 && company)) continue;
+      if (m.isSmall === true && !company) {
+        here.delete(m.name);
+        continue;
+      }
+      const was = told.get(m.name), often = m.wants === true && (company || was?.w.wants !== true) ? BUSY_MS : !company && (m.after === null || STILL.has(m.act)) ? STANDS_MS : !CALM.has(m.act) || m.speed > 12 || m.after !== null ? BUSY_MS : m.speed > 0.05 ? GOES_MS : m.isSmall === true ? SITS_MS : STANDS_MS;
+      const gap = !company || m.wants === true || often >= STANDS_MS || this.isNear(CLOSE, m.at) ? often : Math.min(STANDS_MS, often * FAR_LESS);
+      if (was !== undefined && was.act === m.act && was.w.wants === (m.wants === true) && (was.w.spins === true) === (m.spins === true) && was.w.carries?.name === m.carries?.name && now - was.at < gap - 5 && !(was.w.speed > 0 && m.speed === 0 && company)) continue;
       const w = toWire(m);
       told.set(m.name, { at: now, act: m.act, w });
       news.push(w);
@@ -150,7 +165,7 @@ export class BeastLine {
         continue;
       }
       if (one === undefined || one.free) {
-        this.all.set(w.name, one = { track: new Track(w.name), said: [], now: w, from: -Infinity, heardAt, free: false, led: { name: w.name, at: world(0, 0), height: 0, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, speed: 0, act: w.act, since: 0, weary: 0, after: null, holds: false, inWeb: false, under: false, limp: false, wants: false } });
+        this.all.set(w.name, one = { track: new Track(w.name), said: [], now: w, from: -Infinity, heardAt, free: false, led: { name: w.name, at: world(0, 0), height: 0, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, speed: 0, act: w.act, since: 0, weary: 0, after: null, holds: false, inWeb: false, under: false, limp: false, wants: false, spins: false, carries: null, line: null } });
         one.from = stamp;
       } else one.said.push({ t: stamp, w });
       if (w.wants) this.claimed.delete(w.name);
@@ -194,12 +209,17 @@ export class BeastLine {
     led.under = now.under;
     led.limp = now.limp;
     led.wants = now.wants;
+    led.spins = now.spins === true;
+    led.carries = now.carries ?? null;
+    led.line = now.line === undefined ? null : v3(now.line[0] / STEPS_PER_CM, now.line[1] / STEPS_PER_CM, now.line[2] / STEPS_PER_CM);
     return led;
   };
 
   /** She has begun to fight this one: from now on it goes by that, whoever thought for it until then. If somebody else was quicker the host says so. */
   claims(name: string): void {
-    if (this.of(name)?.wants !== true) this.claimed.set(name, this.options.now() + CLAIMED);
+    // What was heard last counts, though it isn't seen to be so yet: or two who want it would take it from one another without end.
+    const one = this.all.get(name), heard = one === undefined || one.free ? undefined : one.said.at(-1)?.w ?? one.now;
+    if (heard?.wants !== true) this.claimed.set(name, this.options.now() + CLAIMED);
   }
 
   /** The names of all of them. */

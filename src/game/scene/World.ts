@@ -110,6 +110,7 @@ import type { HunterSeat } from '../hunters/mind/contract';
 import { seatsBy } from '../hunters/mind/lairs';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import type { WebFacts } from '../inspect/contract';
+import { SharedSmall } from '../insects/SharedSmall';
 import { SharedWorms } from '../insects/SharedWorms';
 import { hasPrey } from '../insects/wild';
 import { seePast } from '../insects/worm/skin';
@@ -407,6 +408,7 @@ export class World {
   private readonly theirs: Theirs;
   /** Which of the worms another phone thinks for or fights. */
   private readonly sharedWorms: SharedWorms | null;
+  private readonly sharedSmall: SharedSmall | null;
   /** What all of them do where nobody is. */
   private readonly clockwork: Clockwork;
   /** Those that fight back, and what their blows leave with her. */
@@ -686,7 +688,7 @@ export class World {
     });
     this.insects = this.insectsHere({
       bump: (solids) => this.detail.setMoving(solids), others: (at, height, near, into) => this.perils?.beasts.harden(at, height, near, into) ?? 0,
-      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()), wakes, told }, settings: () => link.settings.now, wildlife, budget,
+      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()), wakes, told }, settings: () => link.settings.now, wildlife, budget, claims: (name) => link.beasts.claims(name),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
     const { insects } = this;
@@ -703,7 +705,7 @@ export class World {
       ground: new SpinGround({ seed: WORLD_SEED, land, cleared, shapes: plantShapes(), heightAt: (at) => this.detail.heightAt(at) }),
     });
     this.snares = spinners === null ? null : new Snares({
-      link, near: () => spinners.near, bodyOf: this.toWeb, sways: (web, at, out) => this.websView?.sways(web, at, out, false) ?? set(out, 0, 0, 0), stores: (name) => {
+      link, near: () => spinners.near, bodyOf: this.toWeb, walks: this.walksHer, sways: (web, at, out) => this.websView?.sways(web, at, out, false) ?? set(out, 0, 0, 0), stores: (name) => {
         const { doing, on = null, keeps = [] }: Partial<Told> = (wakes(name) ? told(name) : null) ?? {};
         return { meal: doing === 'eats' && on !== null ? put(on) : null, keeps: keeps.map(put) };
       },
@@ -729,6 +731,7 @@ export class World {
     });
     this.theirs = new Theirs(link);
     this.sharedWorms = insects === null ? null : new SharedWorms({ link, insects, fight: () => this.fight });
+    this.sharedSmall = insects === null ? null : new SharedSmall({ link, insects, her: () => this.body.at });
     // In a room somebody else may have seen it fall, or come upon it first.
     this.offLeft = link.onLeft(({ carcass, tunnel }) => {
       if (tunnel !== undefined) this.fight?.hearsTunnel(tunnel);
@@ -1031,6 +1034,8 @@ export class World {
       // The sheet of a funnel web is something to stand on, from the moment it hangs near her.
       if (this.spinners !== null && this.sheets.sees(this.spinners.near)) this.detail.setSheets(this.sheets.all.length > 0 ? this.sheets : null);
       this.snares?.begins(dt);
+      // A spider on somebody else's phone has thrown silk round her, or round one of hers.
+      for (const { web, who, threads } of this.snares?.takeThrown() ?? []) this.winds(web, who, threads);
     }
     if (down) this.lieStill();
     const input = this.controls.read(dt);
@@ -1274,8 +1279,20 @@ export class World {
 
   /** What one of hers, or she herself, is to a web, by name. Null: she isn't here. */
   private readonly toWeb = (who: string): Body | null => {
-    const { link } = this.options, body = who === link.me ? this.body : this.guards.bodyOf(who) ?? this.colony.bodyOf(who);
+    const { link } = this.options, body = who === link.me ? this.body : this.guards.bodyOf(who) ?? this.colony.bodyOf(who) ?? this.elsewhere(who);
     return body === null ? null : antBody(body, link.settings.now);
+  };
+
+  /** An ant that another phone walks, or null: there is none of that name near. */
+  private elsewhere(who: string): RemoteAnt | null {
+    const { link } = this.options, is = ({ id }: RemoteAnt): boolean => id === who;
+    return link.others().find(is) ?? link.guardsAbout().find(is) ?? link.matesAbout().find(is) ?? null;
+  }
+
+  /** Does this phone say how that one is held in a web: she herself, whoever goes with her, and every animal it thinks for? */
+  private readonly walksHer = (who: string): boolean => {
+    const { link } = this.options;
+    return who === link.me || (sortOf(who) === 'insect' ? link.beasts.isMine(who) : isOwnName(who) ? link.beasts.ownOf(who) === null : this.guards.bodyOf(who) !== null || this.colony.bodyOf(who) !== null);
   };
 
   /** How somebody with silk round her lies there, as she is drawn. Null: nobody here knows. */
@@ -1284,6 +1301,11 @@ export class World {
     if (body !== null) {
       const long = bodyLength(body, settings.now);
       return { at: middleOfHer(body, long, v3()), up: body.up, ahead: body.forward, long };
+    }
+    const ant = this.elsewhere(who);
+    if (ant !== null) {
+      const { pose: { at, height, up, forward } } = ant, long = bodyLength(ant, settings.now);
+      return { at: middleOfHer({ at, height, up }, long, v3()), up, ahead: forward, long };
     }
     return this.strays?.lies(who) ?? null;
   };
@@ -1901,11 +1923,9 @@ export class World {
 
   /** Those this phone thinks for, in a room: whoever fights back, and worms. */
   private *walkedHere(): Generator<Mine> {
-    // Whoever hangs in its web has its spider on her own phone: only that one knows what holds her, and how she pulls at it.
-    const { link: { beasts, me } } = this.options, web = this.inWeb?.isCaught === true ? this.snares?.webOf(me)?.name ?? null : null;
-    if (web !== null && beasts.of(web)?.wants === false) beasts.claims(web);
-    for (const one of this.perils?.beasts.mine() ?? NO_MINE) yield one.name === web ? { ...one, wants: true } : one;
+    yield* this.perils?.beasts.mine() ?? NO_MINE;
     yield* this.sharedWorms?.mine() ?? NO_MINE;
+    yield* this.sharedSmall?.mine() ?? NO_MINE;
     if (this.companions !== null) yield* smallOnes(this.companions.small, this.companions.lying);
   }
 
@@ -1943,6 +1963,7 @@ export class World {
       her: body, length: bodyLength(body, settings), isHere: !this.life.down && this.life.journey === null && !cockpit.testing, mouth: this.mouthAt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y },
       fellows: () => others.filter(({ pose: { at } }) => Math.hypot(at.wx - body.at.wx, at.wz - body.at.wz) < FELLOWS).map((ant) => ({ at: ant.pose.at, length: bodyLength(ant, settings) })), standsOn: this.fight?.standsOn(link.me) ?? null, dt,
     });
+    this.sharedSmall?.update(dt);
     // What strays into a web pulls at it before its spider listens.
     this.strays?.update(insects.about, perils?.beasts.about ?? [], dt);
     this.fears(others, dt);
@@ -1953,7 +1974,7 @@ export class World {
         const { at, height, speed } = 'pose' in ant ? ant.pose : ant;
         return { at, height, speed, length: bodyLength(ant, settings), isHers: 'id' in ant && this.goesWith(ant.id) };
       }),
-      stirs: perils?.beasts.stirs, carried: [...(perils?.beasts.carried ?? []), ...(companions?.lying ?? [])], own: this.theirs.small.length === 0 ? companions?.small : [...(companions?.small ?? []), ...this.theirs.small], held: this.strays?.held,
+      stirs: perils?.beasts.stirs, carried: [...(perils?.beasts.carried ?? []), ...(companions?.lying ?? [])], own: this.theirs.small.length === 0 ? companions?.small : [...(companions?.small ?? []), ...this.theirs.small], held: this.strays?.held, led: this.sharedSmall?.led,
       eye: toWorld(local(x, z)), eyeHeight: y, dt,
     });
     companions?.after();

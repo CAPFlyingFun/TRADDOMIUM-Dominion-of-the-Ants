@@ -2,6 +2,8 @@
  * ANIMALS THAT STRAY INTO A WEB. A fly that is on its wings, or an aphid, is caught like anybody else and pulls until nothing holds it any more, or until its spider is there. It stays about for everybody else: whoever hunts sees it, and
  * for whoever draws it (`insects/Insects.ts`) here is where it is and how. The big ones, a beetle or another spider, go through and tear what is in their way.
  *
+ * In a room only the phone that thinks for one of them says how a web has it (`isLed`): on all others it is where that phone has it, and is held as it is there.
+ *
  * Whose web it is walks there as she likes (`hunters/mind/Climb.ts`): of her nothing is said here.
  *
  * Pure.
@@ -46,7 +48,14 @@ export class Strays {
   readonly held = new Map<string, InJaws>();
   private readonly all = new Map<string, One>();
 
-  constructor(private readonly snares: Snares, private readonly link: Pick<WorldLink, 'wild' | 'settings'>) {}
+  constructor(private readonly snares: Snares, private readonly link: Pick<WorldLink, 'wild' | 'settings'> & Partial<Pick<WorldLink, 'beasts'>>) {}
+
+  /** Another phone thinks for this one. If it was held here until now that one says from now on how. */
+  private isLed(name: string): boolean {
+    if (this.link.beasts?.isShared !== true || this.link.beasts.isMine(name)) return false;
+    if (this.all.delete(name)) this.snares.handsOver(name);
+    return true;
+  }
 
   /** Once a frame, before anybody hunts and before they are drawn. `small`: as the engine has them. `big`: those that fight back, as they were in the last frame. */
   update(small: readonly CreatureState[], big: readonly Moved[], dt: number): void {
@@ -84,7 +93,9 @@ export class Strays {
     const { snares, held: poses } = this, species = c.species as WildCreatureId, long = unitsOfMm(c.lengthMm), high = MIDDLE[species] * long;
     set(middle, c.at.wx + c.up.x * high, c.height + c.up.y * high, c.at.wz + c.up.z * high);
     if (!snares.isBy(middle, long)) return;
-    const name = nameOf(c.id) ?? '', one = this.one(name, c.lengthMm);
+    const name = nameOf(c.id) ?? '';
+    if (this.isLed(name)) return;
+    const one = this.one(name, c.lengthMm);
     if (one === null) return;
     one.seen = true;
     if (!SITTING.has(c.behaviour)) one.isLoose = false;
@@ -121,7 +132,7 @@ export class Strays {
   /** One that goes where it likes. */
   private goes({ name, act, at, height, up, speed }: Moved, dt: number): void {
     const { snares } = this;
-    if (act === 'dies' || act === 'lies' || snares.of(name) !== null || !snares.isBy(set(middle, at.wx, height, at.wz), BIG)) return;
+    if (act === 'dies' || act === 'lies' || snares.of(name) !== null || !snares.isBy(set(middle, at.wx, height, at.wz), BIG) || this.isLed(name)) return;
     const one = this.one(name);
     if (one === null) return;
     const high = HIGH * one.own.round;

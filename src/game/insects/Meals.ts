@@ -66,6 +66,8 @@ export interface MealsOptions {
   readonly isDamp: () => boolean;
   /** Can a worm of that size crawl from the one place to the other? */
   readonly isClear: (c: Readonly<CreatureState>, to: WorldPoint) => boolean;
+  /** Where others sit that another phone thinks for. Left out: nowhere. */
+  readonly taken?: () => Iterable<Pick<CreatureState, 'at'>>;
 }
 
 interface Eater {
@@ -123,6 +125,8 @@ const KEPT = 400;
 const REACH = Math.max(...Object.entries(FINDS.housefly).map(([what, cm]) => (what === 'carrion' ? 0 : cm)));
 /** Nearer to her than this nobody is set down who has only just woken up, cm. */
 const UNSEEN = 100;
+/** cm: no two sit nearer to one another than this, if one of them is another phone's. */
+const TAKEN = 0.5;
 /** Whoever comes nearer to a fly than this it feels, cm, however slowly she comes. */
 const FEELS = unitsOfMm(contactMmOf(WILD.housefly) ?? WILD.housefly.senses.alarmMm);
 const NO_SITES: readonly ResourceSite[] = Object.freeze([]);
@@ -348,6 +352,12 @@ export class Meals {
     return by;
   }
 
+  /** She has given it something lately, and it knows her. */
+  knowsHer(c: Readonly<CreatureState>): boolean {
+    const e = this.eaters.get(c.id);
+    return e !== undefined && this.seconds - e.fed <= FORGETS.after * 60;
+  }
+
   // ---- Those that are hers (`companions/`) ------------------------------------------------------
 
   /** One that is hers is here from now on, so hungry, 0..1. */
@@ -487,7 +497,8 @@ export class Meals {
 
   /** Nobody else sits there, it is no nest's, and no ant is beside it. */
   private isFree({ id, at: { wx, wz }, at, on }: Place, c: CreatureState): boolean {
-    const { passers, groundAt, isKept } = this.options;
+    const { passers, groundAt, isKept, taken } = this.options;
+    for (const o of taken?.() ?? []) if (distance(o.at, at) < TAKEN) return false;
     if (isKept(at) || this.here.some((o) => o !== c && o.hostId === id)) return false;
     return !passers().some(({ at: there, height, radius }) => {
       const aside = Math.hypot(there.wx - wx, there.wz - wz), near = radius + RULES.beside;

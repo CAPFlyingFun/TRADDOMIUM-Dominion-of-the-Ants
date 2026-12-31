@@ -270,9 +270,9 @@ export class WebMind extends HunterMind<WebNumbers> {
   }
 
   override get spins(): Spun | null {
-    const { prey, act, aloft, since, lasts, n: { ways: { silk, winds }, casts } } = this;
-    if (prey === null || !aloft || (act !== silk.does && act !== winds)) return null;
-    return { who: prey.who, far: act === winds ? 1 : Math.min(1, Math.max(0, since / (lasts * casts) - FLUNG) / (1 - FLUNG)) };
+    const { prey, spun, act, aloft, since, lasts, n: { ways: { silk, winds }, casts } } = this, who = spun ?? (aloft ? prey?.who ?? null : null);
+    if (who === null || (act !== silk.does && act !== winds)) return null;
+    return { who, far: act === winds ? 1 : Math.min(1, Math.max(0, since / (lasts * casts) - FLUNG) / (1 - FLUNG)) };
   }
 
   /** Where the thread of her own begins that she has let herself down on, x = wx, y = height, z = wz. Null: she is on none. */

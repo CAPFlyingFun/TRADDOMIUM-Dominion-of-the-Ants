@@ -219,6 +219,16 @@ describe('a thread to the ground', () => {
 });
 
 describe('on her feet', () => {
+  it('a Soldier who trips over it keeps her breath, gets it back, and pulls herself loose', () => {
+    const her = atFoot('soldier').runs(0.2);
+    expect(her.inWeb.pace).toBe(0);
+    her.body.stamina = 0.5;
+    her.runs(3);
+    expect(her.body.stamina).toBeGreaterThan(0.5);
+    expect(her.until(30, taps(0.7))).toBeLessThan(30);
+    expect(her.body.stamina).toBeGreaterThan(0);
+  });
+
   it('a Soldier only loses her footing: she is slower, and by going on she tears it', () => {
     const her = atFoot('soldier').runs(0.2);
     expect([her.inWeb.held?.threads.length, her.inWeb.hangs, her.body.mode]).toEqual([1, false, 'surface']);

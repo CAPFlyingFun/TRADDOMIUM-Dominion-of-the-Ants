@@ -90,4 +90,8 @@ export function allowedSpeed(ant: Ant, level: number, spent: boolean, settings: 
 }
 
 /** The share of her top speed that this is, 0 .. 1. `slowed`: the share of it that is left to her, swimming or with something heavy in her jaws. */
-export const shareOfTop = (ant: Ant, speed: number, settings: WorldSettings, slowed = 1): number => Math.min(1, Math.max(0, speed / (sprintSpeedOf(ant, settings) * slowed)));
+export const shareOfTop = (ant: Ant, speed: number, settings: WorldSettings, slowed = 1): number => {
+  const top = sprintSpeedOf(ant, settings) * slowed;
+  // Where she can't go at all, she stands: a black widow's foot thread trips a Soldier for a moment, and 0 of 0 was no number at all, from which her breath never came back.
+  return top > 0 ? Math.min(1, Math.max(0, speed / top)) : 0;
+};

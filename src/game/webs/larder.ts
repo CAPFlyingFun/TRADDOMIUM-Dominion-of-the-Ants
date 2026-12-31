@@ -9,6 +9,11 @@ import { v3, type Vec3 } from '../vec';
 import type { Body } from './bodies';
 import { knotAt, sortOf, threadsIn, type Sort, type Web } from './contract';
 
+/** What a bundle goes by that has no name of its own: one after the other in each web. */
+export const BUNDLED = 'x:';
+/** What is in a bundle: an animal by its name, or a word (`ant`). */
+export const whatOf = (who: string): string => (who.startsWith(BUNDLED) ? who.slice(who.indexOf('.') + 1) : who);
+
 /** One of them: what it is, an animal by its name or a word (`ant`), and how big. */
 export interface Put {
   readonly what: string;

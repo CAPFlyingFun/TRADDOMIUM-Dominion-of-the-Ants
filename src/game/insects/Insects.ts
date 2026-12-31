@@ -47,6 +47,7 @@ import { Larder, type Dead, type LarderOptions } from '../wildlife/larder';
 import type { Wildlife } from '../wildlife/Wildlife';
 import { Meals, type Meal } from './Meals';
 import { Seats } from './seats';
+import type { Shown } from './SharedSmall';
 import { awayFromNest, beginningOf, disturbanceOf, manyOf, nameOf, NAPS, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type InJaws, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
 import { WormView, type Led } from './worm/WormView';
@@ -95,6 +96,8 @@ export interface InsectsOptions {
   /** How many live in a square (`wildlife/`), and how many of all wild animals may be awake at once. Left out: as many as were laid out, and as many as there may be of a kind. */
   readonly wildlife?: Pick<Wildlife, 'expected'>;
   readonly budget?: Pick<Budget, 'room'>;
+  /** She gives this one something, by name: from now on this phone thinks for it. Left out: it does anyway. */
+  readonly claims?: (name: string) => void;
 }
 
 export interface InsectsFrame {
@@ -108,6 +111,8 @@ export interface InsectsFrame {
   readonly own?: readonly CreatureState[];
   /** Those that a spider's web holds, by their number, and where (`webs/Strays.ts`). They are alive and about, and that is where they are, whatever they want. Left out: none is. */
   readonly held?: ReadonlyMap<string, InJaws>;
+  /** Flies and aphids that another phone thinks for, by their number, and where that one has them (`SharedSmall.ts`). Left out: there are none. */
+  readonly led?: ReadonlyMap<string, Shown>;
   readonly eye: WorldPoint;
   readonly eyeHeight: number;
   readonly dt: number;
@@ -134,6 +139,7 @@ const NEAR = 6, SHADES = 10;
 const HEARS = 10_000;
 /** So many names of theirs are kept, so that they aren't put together anew in every frame. */
 const NAMES = 1000;
+const NO_LED: ReadonlyMap<string, Shown> = new Map();
 /** How thick they are against how long, and where their middle is over their feet. */
 const FLY = { wide: 0.17, high: 0.17, up: 0.24 }, APHID = { wide: 0.23, high: 0.19, up: 0.35 };
 
@@ -151,6 +157,9 @@ export class Insects {
   private folk: readonly Passer[] = [];
   /** Those that a spider's web holds. */
   private webbed: InsectsFrame['held'] = undefined;
+  /** Those another phone thinks for, and of these whoever isn't about here by itself. */
+  private led: ReadonlyMap<string, Shown> = NO_LED;
+  private readonly strangers = new Map<string, CreatureState>();
   /** Where flies sat last, and how high that is: they mostly sit still. */
   private readonly tops = new Map<string, number>();
   private readonly hit = newHit();
@@ -214,7 +223,7 @@ export class Insects {
     });
     this.meals = new Meals({
       larder: this.larder, passers: () => this.passers, folk: () => this.folk, groundAt, isKept: (at) => onNest(nest(), at), topAt: (at) => this.topAt(at, groundAt(at)), isDamp: () => weather().night || weather().rainMmHr >= RAINING_MM_HR,
-      isClear: (c, to) => isClear(under, c, to),
+      isClear: (c, to) => isClear(under, c, to), taken: () => this.led.values(),
     });
     /** Whoever asks about the ground may be about to ask what there is to eat. */
     const asks = (at: WorldPoint): WorldPoint => {
@@ -281,12 +290,38 @@ export class Insects {
   moodOf(name: string): Mood | null {
     const c = this.named(name), mood = c === null ? null : this.meals.moodOf(c);
     // Whoever hangs in a spider's web takes nothing from anybody.
-    return c === null || mood === null ? null : { ...mood, calm: mood.calm && this.webbed?.has(c.id) !== true, at: spotOn(this.shown.find(({ id }) => id === c.id) ?? c) };
+    return c === null || mood === null ? null : { ...mood, calm: mood.calm && !this.isHung(c.id), at: spotOn(this.shown.find(({ id }) => id === c.id) ?? c) };
   }
 
   offers(name: string, seconds: number): boolean {
+    const c = this.named(name), takes = c !== null && !this.isHung(c.id) && this.meals.offers(c, seconds);
+    if (takes) this.options.claims?.(name);
+    return takes;
+  }
+
+  private isHung(id: string): boolean {
+    return this.webbed?.has(id) === true || this.led.get(id)?.inWeb === true;
+  }
+
+  /** She gives this one something just now. And: it knows her, and shies at her no more as long as she goes gently. */
+  isServed(name: string): boolean {
     const c = this.named(name);
-    return c !== null && this.webbed?.has(c.id) !== true && this.meals.offers(c, seconds);
+    return c !== null && this.meals.isAtTable(c);
+  }
+
+  knowsHer(name: string): boolean {
+    const c = this.named(name);
+    return c !== null && this.meals.knowsHer(c);
+  }
+
+  /** The flies and aphids that are awake, as they are drawn, for the phones of others. Not those that are somebody's own. */
+  *seen(): Generator<Shown> {
+    const sits = new Map(this.shown.map((c) => [c.id, c] as const));
+    for (const { id, species, tier, lengthMm, behaviour, behaviourS } of this.all) {
+      if ((species !== 'aphid' && species !== 'housefly') || tier === 'far' || sortOf(id) === 'own') continue;
+      const hung = this.webbed?.get(id), at = hung ?? sits.get(id);
+      if (at !== undefined) yield { id, species, lengthMm, at: at.at, height: at.height, heading: at.heading, up: at.up, behaviour, behaviourS, inWeb: hung !== undefined };
+    }
   }
 
   had(name: string, fills: number): void {
@@ -322,13 +357,14 @@ export class Insects {
   }
 
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
-  update({ passers, stirs, carried, own, held, eye, eyeHeight, dt }: InsectsFrame): void {
+  update({ passers, stirs, carried, own, held, led = NO_LED, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
     this.pieces = PIECES;
     this.her = her.at;
     this.group.visible = true;
     this.folk = passers;
     this.webbed = held;
+    this.led = led;
     this.passers = [...passers.map(disturbanceOf), ...(stirs ?? [])];
     this.count();
     this.larder.nears(her.at);
@@ -343,6 +379,7 @@ export class Insects {
     }
     awake.clear();
     for (const { id } of this.all) awake.add(id);
+    this.follow();
     this.all.push(...(own ?? []));
     for (const c of held === undefined || held.size === 0 ? [] : this.all) {
       const to = held?.get(c.id);
@@ -357,11 +394,17 @@ export class Insects {
       c.behaviourS = c.behaviourUntilS = 0;
     }
     // Whoever hangs in a web neither looks for food nor eats: it would be set down at its flower.
-    this.meals.update(held === undefined || held.size === 0 ? this.all : this.all.filter(({ id }) => !held.has(id)), dt);
+    this.meals.update((held === undefined || held.size === 0) && led.size === 0 ? this.all : this.all.filter(({ id }) => held?.has(id) !== true && !led.has(id)), dt);
     this.makeWay();
     this.shown.length = 0;
     // Whoever else a test puts here walks about, and doesn't sit on anything.
-    for (const c of this.all) if (c.species !== 'earthworm' && held?.has(c.id) !== true) this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
+    for (const c of this.all) {
+      const there = led.get(c.id);
+      // As it sits there: this phone's own ground isn't asked again.
+      if (there !== undefined && !there.inWeb) this.shown.push({ ...c, up: there.up, pitch: 0 });
+      if (there !== undefined || c.species === 'earthworm' || held?.has(c.id) === true) continue;
+      this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
+    }
     this.seats.forget(this.all);
     this.drawn.length = 0;
     this.drawn.push(...this.shown);
@@ -371,10 +414,42 @@ export class Insects {
       const to = held?.get(c.id);
       if (to !== undefined) this.drawn.push({ ...c, up: to.up, pitch: 0, behaviour: c.species === 'housefly' ? 'fly' : 'idle', tier: 'full' });
     }
+    for (const c of led.size === 0 ? [] : this.all) {
+      const there = led.get(c.id);
+      if (there?.inWeb === true) this.drawn.push({ ...c, up: there.up, pitch: 0, behaviour: c.species === 'housefly' ? 'fly' : 'idle', tier: 'full' });
+    }
     this.view.update(this.drawn, eye, dt, eyeHeight);
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(her);
     this.harden(her);
+  }
+
+  /** Those another phone thinks for are where that one has them, whatever they would do here. One nobody has awake here is there all the same. */
+  private follow(): void {
+    const { led, strangers, all } = this;
+    if (led.size === 0 && strangers.size === 0) return;
+    const about = new Map(all.map((c) => [c.id, c] as const));
+    for (const [id, { species, lengthMm, at, height, heading, behaviour, behaviourS }] of led) {
+      let c = about.get(id);
+      if (c !== undefined) strangers.delete(id);
+      else {
+        c = strangers.get(id);
+        if (c === undefined) strangers.set(id, c = newCreature({ id, species, cellKey: '', at, height, heading, lengthMm, phase: (id.length * 0.618 + id.charCodeAt(id.length - 1) * 0.37) % 1 }));
+        all.push(c);
+      }
+      c.at = at;
+      c.height = height;
+      c.heading = heading;
+      c.pitch = 0;
+      c.target = c.hostId = null;
+      c.alarm = 0;
+      c.behaviour = behaviour;
+      c.behaviourS = behaviourS;
+      // Let go of, it soon thinks of something by itself.
+      c.behaviourUntilS = behaviourS + 1;
+      if (c.tier === 'far') c.tier = 'near';
+    }
+    for (const id of strangers.keys()) if (!led.has(id)) strangers.delete(id);
   }
 
   /** As many as the world has by now. One that is in a fight would be gone by it, so then that waits. */

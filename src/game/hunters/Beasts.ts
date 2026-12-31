@@ -33,7 +33,7 @@ import type { SolidList } from '../ground/solidBox';
 import type { IsLaidOut, SurfaceWorld } from '../ground/surface';
 import type { Insects } from '../insects/Insects';
 import { nameOf, seemsTo, SITTING, WILD_IDS, type InJaws } from '../insects/wild';
-import { insectIdOf, insectName } from '../life/names';
+import { insectIdOf, insectName, sortOf } from '../life/names';
 import type { Mine } from '../net/BeastLine';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
@@ -53,7 +53,7 @@ import type { Hunters } from './Hunters';
 import { TRUNKS } from './kinds';
 import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
-import type { Nears } from './mind/Mind';
+import type { Carried, Nears } from './mind/Mind';
 import { Minds, type MindsOptions } from './mind/Minds';
 import { countsFor, pointsOf } from './mind/numbers';
 import type { Webbed } from './threads';
@@ -371,11 +371,17 @@ export class Beasts implements Fighters {
   *mine(): Generator<Mine> {
     const { minds } = this;
     if (!this.isOut) return;
+    const threads = new Map([...minds.lines()].map(({ web, from }) => [web, from]));
     for (const m of minds.moved) {
       const mind = minds.find(m.name);
       // One of hers that lies there without any health the others see lie.
       if (mind === null || !(minds.isMine(m.name) || mind.seat.serves !== undefined)) continue;
-      yield { name: m.name, at: m.at, height: m.height, up: m.up, forward: m.forward, speed: m.speed, act: m.act, since: m.since, weary: m.weary, after: mind.holds ?? mind.after, holds: mind.holds !== null, inWeb: mind.web !== null };
+      // Only what is drawn in its jaws, and what a message can say.
+      const spun = mind.holds === null ? mind.spins : null, line = threads.get(m.name), small = mind.carries !== null && WILD_IDS.some((id) => id === mind.carries?.what) && (sortOf(mind.carries.name) === 'insect' || isOwnName(mind.carries.name));
+      yield {
+        name: m.name, at: m.at, height: m.height, up: m.up, forward: m.forward, speed: m.speed, act: m.act, since: m.since, weary: m.weary, after: mind.holds ?? spun?.who.name ?? mind.after, holds: mind.holds !== null, inWeb: mind.web !== null,
+        ...(spun === null ? {} : { spins: true }), ...(small ? { carries: mind.carries as Carried } : {}), ...(line === undefined ? {} : { line }),
+      };
     }
   }
 

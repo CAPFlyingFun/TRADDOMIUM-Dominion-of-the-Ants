@@ -31,6 +31,7 @@ import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
 import type { BeastLine } from './BeastLine';
+import type { WebLine } from './WebLine';
 import type { GuardLine } from './GuardLine';
 import type { MateLine } from './MateLine';
 import type { Feet } from './Others';
@@ -102,6 +103,8 @@ export interface WorldLink {
   guardsAbout(): readonly RemoteAnt[];
   /** Wild animals in a room, and those that are somebody's own: which of them my phone thinks for, and where those are that another one does. */
   readonly beasts: BeastLine;
+  /** What goes on in spiders' webs near me, in a room (`webWords.ts`). */
+  readonly nets: WebLine;
   /** An animal that was brought down lies like this, somebody near it says; or a worm has dug, and so far. */
   onLeft(cb: (left: { readonly carcass?: CarcassState; readonly tunnel?: TunnelState | null }) => void): () => void;
   /** The host said no and this is where she really is. */

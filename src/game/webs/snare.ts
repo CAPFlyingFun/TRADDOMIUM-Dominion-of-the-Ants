@@ -15,6 +15,9 @@
  *
  * THE SPIDER KNOWS BY THE SHAKING and by nothing else. Each `Shake` is ONE JOLT, never a value for every frame, or a slow phone would feel less than a fast one. How much of it comes to where she sits is `felt.ts`.
  *
+ * WITH OTHERS IN A ROOM each of them is held on one phone, the one that walks her, and all others have her as she is there (`mirrors`). What is done to threads and to silk everybody does, so what was done here is noted (`did`), and what was
+ * done elsewhere is done here too (`hears`). Who passes it on is `webs/SharedWebs.ts`.
+ *
  * WHOEVER HAS ALL BODIES says once a frame who is near it and what she touches (`meets`), puts her where she can be (`keeps`), and lets her go as fast as she still is (`pace`). It says nothing of health, of the host or of how it looks: those
  * read it. All numbers are in `data/webs.json`, each with a line beside it.
  *
@@ -79,6 +82,29 @@ export interface Moment {
   readonly clumsy?: boolean;
 }
 
+/** What was done here since it was asked last, for other phones: how far threads are through by it, so much of a winding round somebody, each jolt, and silk its spider has thrown round one who is held on another phone. */
+export interface Did {
+  readonly wear: Map<number, number>;
+  readonly silk: Map<string, number>;
+  readonly shakes: Shake[];
+  readonly winds: Map<string, number>;
+}
+
+/** How one is held on the phone that walks her. */
+export interface HeldThere {
+  readonly who: string;
+  readonly body: Body;
+  /** The threads that have her, and where each does. */
+  readonly spots: readonly (readonly [number, Vec3])[];
+  readonly wound: number;
+  /** How far the outermost winding is through, 0..1. */
+  readonly silk: number;
+  readonly at: Vec3;
+  readonly hangs: boolean;
+  /** The thread that has pulled her up, or null. */
+  readonly lift: number | null;
+}
+
 interface Numbers {
   readonly sticks: Readonly<Partial<Record<Sort, number>>>;
   readonly tangles: { readonly webs: readonly Pattern[]; readonly after: number; readonly holds: number; readonly gives: number };
@@ -108,6 +134,8 @@ const MORE = 0x5_a11e;
 const FEET = 0.2 / 0.55, OVER = 0.3;
 /** A thread is through when so little of it is left. */
 const THROUGH = 1 - 1e-9;
+/** s: so long her own phone has to say that silk has caught her there as well. */
+const GUESSED = 1.5;
 
 class Caught implements Held {
   readonly threads: number[] = [];
@@ -128,6 +156,10 @@ class Caught implements Held {
   trips = 0;
   rests = Infinity;
   pulled = 0;
+  /** Another phone walks her: here she is only as she was told of. */
+  theirs = false;
+  /** s since this phone has thrown silk round her by itself, and hers hasn't said yet that it is so. Or null: that isn't it. */
+  guess: number | null = null;
   constructor(readonly who: string, readonly web: string, public body: Body) {}
 }
 
@@ -155,6 +187,8 @@ export class Snare {
   /** Where somebody was who goes on among dry threads that tangle, and how far she has got there since the last one had her, cm. */
   private readonly among = new Map<string, { readonly at: Vec3; gone: number }>();
   private seconds = 0;
+  /** Left empty by whoever takes it (`takes`). Null: nobody else has to know. */
+  private did: Did | null = null;
   private readonly isLoose: boolean;
   /** Its sheet, if it has one that bears whoever walks on it, or null. */
   readonly sheet: Sheet | null;
@@ -194,6 +228,112 @@ export class Snare {
     return this.all.has(who) || this.clear.has(who);
   }
 
+  // ---- With others in the room -------------------------------------------------------------------
+
+  /** From now on what is done here is noted for others. */
+  notes(): void {
+    this.did ??= { wear: new Map(), silk: new Map(), shakes: [], winds: new Map() };
+  }
+
+  /** What was done here since the last time, or null: nothing. */
+  takes(): Did | null {
+    const { did } = this;
+    if (did === null || did.wear.size + did.silk.size + did.shakes.length + did.winds.size === 0) return null;
+    this.did = null;
+    this.notes();
+    return did;
+  }
+
+  private jolts(shake: Shake): void {
+    this.shakes.push(shake);
+    this.did?.shakes.push(shake);
+  }
+
+  /** Is she held on another phone? */
+  isTheirs(who: string): boolean {
+    return this.all.get(who)?.theirs === true;
+  }
+
+  /** How those are held whom this phone walks, or, `still`, what its spider has put by. */
+  *told(still: boolean): Generator<HeldThere> {
+    for (const { who, theirs, isStill, body, spots, wound, silk, at, hangs, lift } of this.all.values()) if (isStill === still && !theirs && at !== null) yield { who, body, spots: [...spots], wound, silk, at: hangs ?? at, hangs: hangs !== null, lift: lift?.thread ?? null };
+  }
+
+  /** Somebody whom another phone walks is held like this. */
+  mirrors({ who, body, spots, wound, silk, at, hangs, lift }: HeldThere): void {
+    let h = this.all.get(who);
+    // What hangs there dead, or is held here, is no other phone's to say.
+    if (h !== undefined && !h.theirs) return;
+    if (h === undefined) {
+      h = this.comes(who, body);
+      h.theirs = true;
+    }
+    h.guess = null;
+    h.body = body;
+    h.threads.length = 0;
+    h.spots.clear();
+    for (const [thread, spot] of spots) if (!this.torn.has(thread) && thread < threadsIn(this.web)) {
+      h.threads.push(thread);
+      h.spots.set(thread, copy(v3(), spot));
+    }
+    h.wound = wound;
+    h.silk = silk;
+    h.at = copy(h.at ?? v3(), at);
+    if (!hangs) h.hangs = h.lift = null;
+    else {
+      h.hangs = copy(h.hangs ?? v3(), at);
+      h.lift = lift === null || !h.spots.has(lift) ? null : { thread: lift, from: copy(v3(), at), to: copy(v3(), at), since: SNARE.lifts.takes };
+    }
+    this.settles(h);
+  }
+
+  /** What another phone says of it is over: she is free there. */
+  lost(who: string): void {
+    const h = this.all.get(who);
+    if (h?.theirs !== true) return;
+    this.all.delete(who);
+    this.lists();
+  }
+
+  /** Another phone walks her from now on, as she is held: this one has let go of her. */
+  handsOver(who: string): void {
+    const h = this.all.get(who);
+    if (h !== undefined && !h.isStill) h.theirs = true;
+  }
+
+  /** What its spider has put by is this, whatever hung here before. */
+  keepsAll(all: readonly HeldThere[]): void {
+    const here = new Set(all.map(({ who }) => who));
+    for (const h of [...this.all.values()]) if (h.isStill && !here.has(h.who)) this.all.delete(h.who);
+    for (const { who, body, at, wound, silk } of all) {
+      const h = this.all.get(who) ?? this.comes(who, body);
+      h.theirs = false;
+      h.wound = 0;
+      this.stores(who, body, at, wound);
+      h.silk = silk;
+      this.shifts(who, at);
+    }
+    this.lists();
+  }
+
+  /** The same was done on another phone. `silk` is for whoever walks her, and for what hangs there dead. */
+  hears({ wear, silk, shakes }: Omit<Did, 'winds'>): void {
+    const { did } = this;
+    this.did = null;
+    for (const [thread, by] of wear) if (thread >= 0 && thread < threadsIn(this.web) && !this.torn.has(thread)) this.wears(thread, by, 0, null);
+    for (const [who, by] of silk) {
+      const h = this.all.get(who);
+      if (h !== undefined) this.comesOff(h, by);
+    }
+    for (const shake of shakes) this.shakes.push(shake);
+    this.did = did;
+  }
+
+  /** How far threads are through that aren't whole: for whoever comes to it only now. */
+  worst(thread: number, by: number): void {
+    if (thread >= 0 && thread < threadsIn(this.web) && !this.torn.has(thread) && by < THROUGH) this.wear.set(thread, Math.max(by, this.worn(thread)));
+  }
+
   // ---- Once a frame ----------------------------------------------------------------------------
 
   /** Before anybody is told of. */
@@ -206,7 +346,8 @@ export class Snare {
       if (left > dt) this.tripped.set(who, left - dt);
       else this.tripped.delete(who);
     }
-    for (const h of this.all.values()) {
+    for (const h of [...this.all.values()]) {
+      if (h.guess !== null && (h.guess += dt) > GUESSED) this.lost(h.who);
       h.rests += dt;
       h.trips = Math.max(0, h.trips - dt);
       if (h.lift === null || h.hangs === null) continue;
@@ -219,7 +360,10 @@ export class Snare {
   /** Somebody is near it. What holds her from now on, or null: nothing does. */
   meets(who: string, body: Body, { at, touching, wants, stands, flies, clumsy = false }: Moment, dt: number): Held | null {
     this.here.add(who);
-    const had = this.all.get(who), moves = wants > 0 || flies, onSheet = this.steps(who, body, at, wants, stands && had?.hangs == null);
+    const had = this.all.get(who);
+    // Whoever tells of her here walks her.
+    if (had !== undefined) had.theirs = false;
+    const moves = wants > 0 || flies, onSheet = this.steps(who, body, at, wants, stands && had?.hangs == null);
     if (this.sheet !== null && flies && had === undefined && this.stumbles(who, body, at, touching, clumsy)) return this.of(who);
     // Whoever is farther off than that has been thrown, and it didn't hold.
     if (had !== undefined && had.hangs === null) for (const [thread, spot] of [...had.spots]) if (apart(at, spot) > this.reaches(thread) + SNARE.snaps) this.tears(thread, spot, SNARE.jolts.tears, who);
@@ -254,7 +398,7 @@ export class Snare {
 
   /** When everybody has been told of: whoever isn't near it any more is out of it. What hangs there dead stays. */
   ends(): void {
-    for (const h of [...this.all.values()]) if (!h.isStill && !this.here.has(h.who)) this.frees(h.who);
+    for (const h of [...this.all.values()]) if (!h.isStill && !h.theirs && !this.here.has(h.who)) this.frees(h.who);
     for (const who of this.among.keys()) if (!this.here.has(who)) this.among.delete(who);
     for (const who of this.brushed.keys()) if (!this.here.has(who)) this.brushed.delete(who);
     for (const who of this.clear.keys()) if (!this.here.has(who)) this.clear.delete(who);
@@ -293,7 +437,7 @@ export class Snare {
     const isWild = h.rests < pull.wild, { pulls } = h.body, gathers = Math.min(1, h.rests / pull.holds), does = pull.does * gathers * gathers;
     h.rests = 0;
     h.pulled += 1;
-    this.shakes.push({ web: this.name, at: this.placeOf(h), hard: Math.min(1, jolts.pull * (pulls < 1 ? pulls : Math.sqrt(pulls))), who });
+    this.jolts({ web: this.name, at: this.placeOf(h), hard: Math.min(1, jolts.pull * (pulls < 1 ? pulls : Math.sqrt(pulls))), who });
     const weakest = this.weakestOf(h);
     if (weakest !== null) this.wears(weakest, (does * pulls) / SNARE.bears[sortOf(this.web, weakest)], jolts.tears, who);
     else this.comesOff(h, (does * pulls) / wound.bears);
@@ -338,7 +482,7 @@ export class Snare {
   /** A bite at a thread, of so many points, by whoever is at it, held or from outside. True: it has parted. */
   bites(thread: number, points: number, who: string | null): boolean {
     if (!(thread >= 0 && thread < threadsIn(this.web)) || this.torn.has(thread)) return false;
-    this.shakes.push({ web: this.name, at: this.middleOf(thread), hard: SNARE.jolts.bite, who });
+    this.jolts({ web: this.name, at: this.middleOf(thread), hard: SNARE.jolts.bite, who });
     this.wears(thread, points / SNARE.tough[sortOf(this.web, thread)], SNARE.jolts.parts, who);
     return this.torn.has(thread);
   }
@@ -347,13 +491,19 @@ export class Snare {
   bitesSilk(whose: string, points: number, who: string | null): boolean {
     const h = this.all.get(whose);
     if (h === undefined || h.wound <= 0) return false;
-    this.shakes.push({ web: this.name, at: this.placeOf(h), hard: SNARE.jolts.bite, who });
+    this.jolts({ web: this.name, at: this.placeOf(h), hard: SNARE.jolts.bite, who });
     return this.comesOff(h, points / SNARE.wound.tough);
   }
 
   /** The spider has thrown silk round her, as much as so many threads. Whoever was free until then is in it now, for as long as that holds her. */
-  winds(who: string, body: Body, threads: number): void {
-    const h = this.all.get(who) ?? this.comes(who, body);
+  winds(who: string, body: Body, threads: number, isTheirs = false): void {
+    const known = this.all.get(who), h = known ?? this.comes(who, body);
+    if (known === undefined && isTheirs) {
+      h.theirs = true;
+      h.guess = 0;
+    }
+    // Her own phone hears of it, and says how it is with her then.
+    if (h.theirs) this.did?.winds.set(who, (this.did.winds.get(who) ?? 0) + Math.max(0, threads));
     // She may not have touched anything of it until now.
     this.here.add(who);
     h.wound += Math.max(0, threads);
@@ -364,6 +514,7 @@ export class Snare {
   stores(who: string, body: Body, at: Vec3, threads: number): void {
     const h = this.all.get(who) ?? this.comes(who, body);
     for (const thread of [...h.threads]) this.lets(h, thread);
+    h.theirs = false;
     h.isStill = h.caught = true;
     h.pace = 0;
     h.wound = Math.max(h.wound, threads);
@@ -381,7 +532,7 @@ export class Snare {
 
   /** She shakes all of it herself, so hard. */
   quakes(who: string, at: Vec3, hard: number): void {
-    this.shakes.push({ web: this.name, at: copy(v3(), at), hard, who });
+    this.jolts({ web: this.name, at: copy(v3(), at), hard, who });
   }
 
   /** She is out of it: carried off, dead or gone. A thread that had pulled her up is torn. */
@@ -466,7 +617,7 @@ export class Snare {
   private holds(h: Caught, { thread, at }: Touch, hard: number): void {
     h.threads.push(thread);
     h.spots.set(thread, copy(v3(), at));
-    this.shakes.push({ web: this.name, at: copy(v3(), at), hard, who: h.who });
+    this.jolts({ web: this.name, at: copy(v3(), at), hard, who: h.who });
     this.weighs(h);
   }
 
@@ -536,10 +687,10 @@ export class Snare {
     this.treads.add(who);
     if (fell) {
       this.brushed.set(who, this.seconds);
-      this.shakes.push({ web: this.name, at: copy(v3(), at), hard: Math.min(1, SHEET.lands * Math.sqrt(body.weighs / WORKER)), who });
+      this.jolts({ web: this.name, at: copy(v3(), at), hard: Math.min(1, SHEET.lands * Math.sqrt(body.weighs / WORKER)), who });
     } else if (wants > 0 && this.seconds - (this.brushed.get(who) ?? -Infinity) >= SNARE.jolts.every) {
       this.brushed.set(who, this.seconds);
-      this.shakes.push({ web: this.name, at: copy(v3(), at), hard: stepOn(body, wants), who });
+      this.jolts({ web: this.name, at: copy(v3(), at), hard: stepOn(body, wants), who });
     }
     return true;
   }
@@ -549,7 +700,7 @@ export class Snare {
     const { sheet, web } = this, top = sheet?.topAt(at.x, at.z) ?? null;
     if (sheet === null || this.tripped.has(who) || !touching.some(({ thread, at: spot }) => !this.torn.has(thread) && sortOf(web, thread) === 'tangle' && spot.y > (sheet.topAt(spot.x, spot.z) ?? Infinity) + OVER)) return false;
     this.tripped.set(who, SHEET.trips);
-    this.shakes.push({ web: this.name, at: copy(v3(), at), hard: SNARE.jolts.brushes, who });
+    this.jolts({ web: this.name, at: copy(v3(), at), hard: SNARE.jolts.brushes, who });
     if (!clumsy || top === null) return false;
     const down = v3(at.x, top + FEET * body.round, at.z), h = this.comes(who, body);
     for (const touch of this.under(down, 2)) this.holds(h, touch, SHEET.lands / 2);
@@ -596,7 +747,7 @@ export class Snare {
     const { jolts } = SNARE;
     if (this.seconds - (this.brushed.get(who) ?? -Infinity) < jolts.every) return;
     this.brushed.set(who, this.seconds);
-    this.shakes.push({ web: this.name, at: copy(v3(), at), hard: jolts.brushes, who });
+    this.jolts({ web: this.name, at: copy(v3(), at), hard: jolts.brushes, who });
   }
 
   /** How far from where it caught her it lets her go, cm. */
@@ -607,6 +758,7 @@ export class Snare {
 
   private wears(thread: number, by: number, hard: number, who: string | null): void {
     const now = this.worn(thread) + by;
+    if (this.did !== null && by > 0) this.did.wear.set(thread, (this.did.wear.get(thread) ?? 0) + by);
     if (now < THROUGH) this.wear.set(thread, now);
     else this.tears(thread, this.middleOf(thread), hard, who);
   }
@@ -614,6 +766,7 @@ export class Snare {
   /** The silk round her is worn by so much. True: one winding of it is off. */
   private comesOff(h: Caught, by: number): boolean {
     if (h.wound <= 0) return false;
+    if (this.did !== null && (h.theirs || h.isStill)) this.did.silk.set(h.who, (this.did.silk.get(h.who) ?? 0) + by);
     h.silk += by;
     if (h.silk < THROUGH) return false;
     h.silk = 0;
@@ -628,7 +781,7 @@ export class Snare {
     this.wear.delete(thread);
     this.changes += 1;
     this.tore.push(thread);
-    if (hard > 0) this.shakes.push({ web: this.name, at: copy(v3(), at), hard, who });
+    if (hard > 0) this.jolts({ web: this.name, at: copy(v3(), at), hard, who });
     for (const h of [...this.all.values()]) {
       if (!h.spots.delete(thread)) continue;
       h.threads.splice(h.threads.indexOf(thread), 1);

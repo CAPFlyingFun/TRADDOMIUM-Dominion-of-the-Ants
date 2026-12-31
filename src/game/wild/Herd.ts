@@ -50,7 +50,7 @@ export interface One {
 }
 
 const placeOf = ({ x, height, z }: Walked): Vec3 => ({ x: x / STEPS_PER_CM, y: height / STEPS_PER_CM, z: z / STEPS_PER_CM });
-const same = (a: Walked, b: Walked): boolean => a.x === b.x && a.z === b.z && a.height === b.height && a.turn === b.turn && a.speed === b.speed && a.act === b.act && a.after === b.after && a.holds === b.holds && a.free === b.free && a.inWeb === b.inWeb && a.under === b.under && a.limp === b.limp && a.wants === b.wants && a.weary === b.weary && b.since >= a.since;
+const same = (a: Walked, b: Walked): boolean => a.x === b.x && a.z === b.z && a.height === b.height && a.turn === b.turn && a.speed === b.speed && a.act === b.act && a.after === b.after && a.holds === b.holds && a.free === b.free && a.inWeb === b.inWeb && a.under === b.under && a.limp === b.limp && a.wants === b.wants && a.weary === b.weary && a.spins === b.spins && a.carries?.name === b.carries?.name && a.line?.join() === b.line?.join() && b.since >= a.since;
 
 export class Herd {
   private readonly all = new Map<string, One>();
@@ -126,7 +126,7 @@ export class Herd {
 
   private frees(one: One, now: Walked): void {
     one.by = null;
-    one.now = { ...now, free: true, holds: false, after: null, speed: 0, wants: false };
+    one.now = { ...now, free: true, holds: false, after: null, speed: 0, wants: false, spins: undefined, carries: undefined, line: undefined };
     one.version = this.versions += 1;
   }
 

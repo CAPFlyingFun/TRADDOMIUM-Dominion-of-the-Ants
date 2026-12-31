@@ -17,8 +17,8 @@
  * WHAT THEY EAT and how far off they find it is `finds`, and who goes where is `Meals.ts`.
  *
  * WHERE THEY ARE follows from the world's seed (`engine/creatures/population.ts`), so it is the same on every phone and
- * nobody has to be told. What they do after that is up to them, and not the same on two phones yet: in a room with others
- * they are left out until the host passes their moves on.
+ * nobody has to be told. What they do after that is up to them: in a room with others one phone thinks for each, and all
+ * others have it where that one does (`SharedSmall.ts`, `SharedWorms.ts`).
  *
  * WHAT THEY ARE AT AS THEY WAKE UP, when somebody comes near, is what they were at while nobody looked (`wildlife/clock.ts`, `beginningOf`), on the spot where they sit.
  *

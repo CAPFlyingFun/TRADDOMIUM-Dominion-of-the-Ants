@@ -28,6 +28,8 @@ import { WebBook } from '../webs/state';
 import { Wilds } from '../wild/Wilds';
 import { BEASTS_SEEN, readBeasts } from './beasts';
 import { BeastLine } from './BeastLine';
+import { WebLine } from './WebLine';
+import { packWord, readWord } from './webWords';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
 import { GuardLine } from './GuardLine';
@@ -118,6 +120,7 @@ export class HostedLink implements WorldLink {
   readonly guards: GuardLine;
   /** The animals, and who thinks for them (`wild/Herd.ts`). */
   readonly beasts: BeastLine;
+  readonly nets: WebLine;
   private readonly hearsLeft = new Set<Parameters<WorldLink['onLeft']>[0]>();
   /** What is said in the room (`chat/`). */
   readonly chat: Talk;
@@ -165,7 +168,8 @@ export class HostedLink implements WorldLink {
     const line = { alone: options.solo, now: (): number => options.now() - this.bornAt, send: (message: PhoneMessage | Uint8Array): void => { if (this.phase === 'in') this.send(message); } };
     this.mates = new MateLine(line);
     this.guards = new GuardLine(line);
-    this.beasts = new BeastLine(line, () => this.hostNow(options.now()), (within) => this.isNear(within));
+    this.beasts = new BeastLine(line, () => this.hostNow(options.now()), (within, from) => this.isNear(within, from));
+    this.nets = new WebLine((word) => line.send({ kind: 'snare', word: packWord(word) }));
     this.hers = new Hers(line);
     this.chat = new Talk({ now: options.now, isIn: () => this.phase === 'in', send: line.send });
     this.ready = new Promise((resolve, reject) => {
@@ -248,10 +252,10 @@ export class HostedLink implements WorldLink {
     return this.guards.others(this.hostNow(this.options.now()));
   }
 
-  /** Is another player so near my ant, cm? */
-  private isNear(within: number): boolean {
-    const { x, z } = this.told;
-    return this.others().some(({ pose: { at } }) => Math.hypot(at.wx - x / STEPS_PER_CM, at.wz - z / STEPS_PER_CM) < within);
+  /** Is another player so near my ant, or to that place, cm? */
+  private isNear(within: number, from?: WorldPoint): boolean {
+    const wx = from?.wx ?? this.told.x / STEPS_PER_CM, wz = from?.wz ?? this.told.z / STEPS_PER_CM;
+    return this.others().some(({ pose: { at } }) => Math.hypot(at.wx - wx, at.wz - wz) < within);
   }
 
   onLeft(cb: Parameters<WorldLink['onLeft']>[0]): () => void {
@@ -597,6 +601,12 @@ export class HostedLink implements WorldLink {
       case 'bit':
         this.beasts.bit(message);
         return;
+      case 'snare': {
+        // Of one web there is more to say at once than any phone may.
+        const word = readWord(message.word, 16);
+        if (word !== null) this.nets.hear(word);
+        return;
+      }
       case 'left':
         for (const cb of [...this.hearsLeft]) cb(message);
         return;
@@ -649,6 +659,7 @@ export class HostedLink implements WorldLink {
     this.mates.welcomed(this.hostNow(now));
     this.guards.welcomed(this.hostNow(now));
     this.beasts.welcomed(m.alone !== true);
+    this.nets.welcomed(m.alone !== true);
     this.chat.welcomed();
     this.ping(now);
     // The host takes everyone who comes in to be up and about.

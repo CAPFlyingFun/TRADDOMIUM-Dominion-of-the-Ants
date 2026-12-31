@@ -68,7 +68,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -185,6 +185,8 @@ export type PhoneMessage =
   | { readonly kind: 'done'; readonly who: string; readonly no: number; readonly strays?: true }
   /** She says something to everybody in the room (`chat/`). */
   | { readonly kind: 'say'; readonly text: string }
+  /** In a room: what goes on in a spider's web just now, of those this phone walks, and what anybody here has done to it (`webWords.ts`). */
+  | { readonly kind: 'snare'; readonly word: unknown }
   | { readonly kind: 'bye' };
 
 /** What a nestmate does through the host, as a player would. */
@@ -256,6 +258,8 @@ export type HostMessage =
   | { readonly kind: 'flung'; readonly who: string; readonly by: string; readonly way: Vec3 }
   /** To the phone that walks this animal: somebody else has bitten it there, so hard. */
   | { readonly kind: 'bit'; readonly on: string; readonly by: string; readonly place: number; readonly points: number }
+  /** To everybody near a spider's web, in a room: what goes on in it (`webWords.ts`), and all of it to whoever has only just come near. */
+  | { readonly kind: 'snare'; readonly word: unknown }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -338,6 +342,8 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       const text = safeWords(raw.text);
       return text === '' ? null : { kind: 'say', text };
     }
+    case 'snare':
+      return isObject(raw.word) ? { kind: 'snare', word: raw.word } : null;
     case 'who':
     case 'bye':
       return { kind: raw.kind };
@@ -487,6 +493,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     }
     case 'bit':
       return isAnimal(raw.on) && typeof raw.by === 'string' && Number.isSafeInteger(raw.place) && isNumber(raw.points) ? { kind: 'bit', on: raw.on, by: raw.by, place: raw.place as number, points: raw.points } : null;
+    case 'snare':
+      return isObject(raw.word) ? { kind: 'snare', word: raw.word } : null;
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
     default:

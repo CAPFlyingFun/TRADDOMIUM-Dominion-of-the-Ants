@@ -73,6 +73,12 @@ export interface Led {
   readonly after: string | null;
   readonly holds: boolean;
   readonly inWeb: boolean;
+  /** Silk goes from her to that one just now. */
+  readonly spins: boolean;
+  /** Whom it has in its jaws, dead, or null. */
+  readonly carries: { readonly name: string; readonly what: string; readonly length: number } | null;
+  /** Where the thread begins it hangs on, x = wx, y = height, z = wz, or null. */
+  readonly line: Vec3 | null;
 }
 
 /** The web one of them lives in, as it is just now. The same object for as long as she lives in it, and a `Snare` is one (`webs/snare.ts`): what of it is torn, who is in it and what shakes it changes from frame to frame. */
