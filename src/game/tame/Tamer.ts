@@ -106,6 +106,11 @@ export class Tamer {
     return this.all.find((r) => r.id === id && (player === undefined || r.owner === player)) ?? null;
   }
 
+  /** The one that was won over out of this seat, or null: none was. */
+  wonFrom(seat: string, generation: number): Recruited | null {
+    return this.all.find(({ born }) => born?.seat === seat && born.generation === generation) ?? null;
+  }
+
   // ---- To a phone ------------------------------------------------------------------------------------
 
   /** She has come in: all there is to say. */

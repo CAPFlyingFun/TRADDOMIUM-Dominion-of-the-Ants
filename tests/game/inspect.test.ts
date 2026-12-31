@@ -249,6 +249,14 @@ describe('where the card stands', () => {
     expect(Math.abs(talking.top - turned.top)).toBeLessThan(2);
   });
 
+  it('comes nearer to the crosshair before it covers the chat, where a small glass has no room for a long one', () => {
+    const chat: Spot = { x: 29, y: 104, w: 38, h: 38 }, people: Spot = { x: 58, y: 154, w: 88, h: 18 }, stick: Spot = { x: 76, y: 310, w: 136, h: 136 };
+    const at = cardSpot(() => 230, { wide: 844, high: 390, presses: [chat, stick], lock: [], says: [people], hole: [] }), left = at.left, right = at.left + at.wide;
+    expect(left).toBeGreaterThanOrEqual(chat.x + chat.w / 2);
+    expect(left).toBeGreaterThanOrEqual(people.x + people.w / 2);
+    expect(right).toBeLessThanOrEqual(422 - 54);
+  });
+
   it('is somewhere even where there is no room at all', () => {
     expect(cardSpot(tall, { wide: 480, high: 320, presses: [{ x: 240, y: 160, w: 480, h: 320 }], lock: [], says: [], hole: [] })).toEqual({ left: 10, top: 57, wide: 206, short: true });
   });

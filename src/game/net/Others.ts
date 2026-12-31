@@ -100,7 +100,7 @@ interface Shown {
   readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number; repose: Repose; led?: boolean };
 }
 
-class Track {
+export class Track {
   readonly shown: Shown;
   private readonly reports: Report[] = Array.from({ length: KEPT }, newReport);
   /** Index of the newest report, and how many there are. */
@@ -129,6 +129,11 @@ class Track {
 
   get visible(): boolean {
     return this.count > 0;
+  }
+
+  /** So long ago she is drawn, ms of the host. */
+  get late(): number {
+    return this.behind;
   }
 
   forget(): void {

@@ -9,6 +9,7 @@
  *
  * Pure.
  */
+import { HEARD } from './shares';
 import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import type { Living } from '../ants/kinds';
@@ -85,6 +86,8 @@ export class Prey {
   readonly wounds = new Map<number, number>();
   /** Somebody has put it to sleep (`knock/`): it lies still, whatever it was at, and goes on with that when it wakes up. */
   asleep = false;
+  /** Others are at it on phones of their own, and the host counts all their bites (`shares`). */
+  isShared = false;
   /** 0..1, right after a bite. */
   private pain = 0;
   private until: number;
@@ -99,12 +102,27 @@ export class Prey {
   /** `place`: which part of its body that is, by the number it has there (`quarry.ts`). */
   bite(points: number, place: number): void {
     if (this.mood === 'dead' || this.mood === 'away') return;
-    this.health = Math.max(0, this.health - points);
+    // In a room it is the host who says that it is dead.
+    this.health = Math.max(this.isShared ? 1 : 0, this.health - points);
     this.wounds.set(place, (this.wounds.get(place) ?? 0) + points);
     this.pain = 1;
     this.unhurt = 0;
     if (this.health <= 0) this.turn('dead');
     else if (this.mood === 'thrashes') this.until = Math.min(this.spec.most, this.until + this.spec.more);
+  }
+
+  /** In a room: so much of its health is left, 0..1, as the host has it. 0: it is dead. */
+  shares(left: number): void {
+    if (this.mood === 'dead' || this.mood === 'away') return;
+    this.health = left <= 0 ? 0 : Math.max(1, this.unhurt > HEARD ? this.most * left : Math.min(this.health, this.most * left));
+    if (left <= 0) this.turn('dead');
+  }
+
+  /** Somebody else has bitten it, on another phone. */
+  hears(): void {
+    this.pain = 1;
+    this.unhurt = Math.min(this.unhurt, HEARD);
+    if (this.mood === 'thrashes') this.until = Math.min(this.spec.most, this.until + this.spec.more);
   }
 
   /** That bite can't have been: the host says so. */

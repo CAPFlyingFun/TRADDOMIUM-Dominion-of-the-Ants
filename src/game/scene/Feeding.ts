@@ -209,14 +209,14 @@ export class Feeding {
     const now = { life: link.life, jaws: this.food, worldMs: link.worldMs(), settings: link.settings.now };
     const words = tending.update({
       ...now, dt, mouth, speed: body.speed, near: () => insects(alive()), clear: (at) => this.clear(at, body.up), on: on?.name ?? null, foe: jaws?.facing ?? null, fights: hunted || jaws?.hangs === true || (jaws?.fought ?? Infinity) < CALMS,
-      // Up in the air or lying down nobody feeds anybody. And there are wild animals only in a world of her own.
-      idle: idle || !has || body.mode !== 'surface' || body.repose !== 'up' || link.status.state !== 'solo', gives,
+      // Up in the air or lying down nobody feeds anybody.
+      idle: idle || !has || body.mode !== 'surface' || body.repose !== 'up', gives,
     });
     cockpit.tends = tending.now;
     if ((this.looked -= dt) <= 0) {
       this.looked = MEETS_EVERY;
       // What is after her isn't won over now, and whoever tells her to walk up to it would do her no good.
-      this.winnable = !idle && !hunted && link.status.state === 'solo' && tending.isNear({ near: () => insects(alive()), clear: (at) => this.clear(at, body.up), mouth, settings: now.settings, on: on?.name ?? null }, COMES.tameable);
+      this.winnable = !idle && !hunted && tending.isNear({ near: () => insects(alive()), clear: (at) => this.clear(at, body.up), mouth, settings: now.settings, on: on?.name ?? null }, COMES.tameable);
     }
     const before = tending.beside, mood = before === null ? null : this.options.eaters.moodOf(before);
     this.keeps = mood !== null && mood.calm && mood.fright > CAME_GENTLY ? this.keeps + dt : 0;

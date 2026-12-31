@@ -61,6 +61,13 @@ export class Carcasses implements Harvest {
     this.options.link.ask({ ask: 'lies', carcass });
   }
 
+  /** Somebody else has said how one lies that was brought down in this room. False: it lies here already. */
+  hears(carcass: CarcassState, was?: string): boolean {
+    if (this.all.has(carcass.name)) return false;
+    this.put(carcass, was);
+    return true;
+  }
+
   private put(state: CarcassState, was?: string): void {
     const species = insectParts(state.name)?.species ?? '', view = this.options.viewOf(species), most = mostIn(state.name, state.size);
     if (view === null) return;

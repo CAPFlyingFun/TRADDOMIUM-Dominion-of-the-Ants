@@ -23,6 +23,8 @@ import type { DiscordSecrets } from './discord';
 
 /** While people are in, the room is written down this often in case the server restarts. */
 const SAVE_MS = 60_000;
+/** What goes on in a fight with an animal is written down no oftener than this, ms: every bite of it would be too much. */
+const SOON_MS = 5_000;
 /** A room nobody has opened for this long is forgotten, settings and all: as long as the host remembers a player. */
 const FORGET_MS = REMEMBER_MS;
 
@@ -32,14 +34,18 @@ export class Room implements DurableObject {
   private timer: ReturnType<typeof setInterval> | null = null;
   private savedAt = 0;
   private savedCount = 0;
+  private savedMay = 0;
   /** What is in the storage, by piece, and which of the host's `away` that is about. */
   private readonly written = new Map<string, string>();
   private writtenAway = -1;
+  /** How grown whoever is new comes in, 0..1. Set by nobody but the scripts that try things out with a server on their own machine (`BORN_AS`). Left out: just hatched. */
+  private readonly bornAs: number;
 
   /** What is said here is said in Discord too, and the other way round, where the server has been given a webhook and a bot. */
   private readonly bridge: Bridge;
 
-  constructor(private readonly state: DurableObjectState, env: DiscordSecrets) {
+  constructor(private readonly state: DurableObjectState, env: DiscordSecrets & { readonly BORN_AS?: string }) {
+    this.bornAs = Math.min(1, Math.max(0, Number(env.BORN_AS ?? 0) || 0));
     this.bridge = new Bridge(env, (url, init) => fetch(url, init), (line) => this.host.hear(line, Date.now()));
     this.host = this.opened();
     // Nobody gets in until we've read what this room was.
@@ -51,7 +57,7 @@ export class Room implements DurableObject {
   }
 
   private opened(saved?: unknown): Host {
-    return new Host(Date.now(), { ...(saved === undefined ? {} : { saved }), onSaid: ({ name, text }) => this.bridge.tell({ name, text }), onRoomSaid: ({ text }) => this.bridge.tell({ text }) });
+    return new Host(Date.now(), { bornAs: this.bornAs, ...(saved === undefined ? {} : { saved }), onSaid: ({ name, text }) => this.bridge.tell({ name, text }), onRoomSaid: ({ text }) => this.bridge.tell({ text }) });
   }
 
   /** The front door (`index.ts`) has already checked who is asking and for which room. */
@@ -111,7 +117,7 @@ export class Room implements DurableObject {
       const now = Date.now();
       this.host.step(now);
       void this.bridge.step(now);
-      if (now - this.savedAt > SAVE_MS) this.save();
+      if (now - this.savedAt > SAVE_MS || (this.host.maySave !== this.savedMay && now - this.savedAt > SOON_MS)) this.save();
       if (this.isOver) this.rest();
     }, STEP_MS);
   }
@@ -139,6 +145,7 @@ export class Room implements DurableObject {
   private save(): void {
     this.savedAt = Date.now();
     this.savedCount = this.host.mustSave;
+    this.savedMay = this.host.maySave;
     const room = this.host.save(this.savedAt), { away } = this.host;
     if (room === null) return;
     const news = Object.entries(toPieces(room, (id) => this.host.isHere(id), away !== this.writtenAway)).filter(([name, text]) => this.written.get(name) !== text);

@@ -386,15 +386,17 @@ describe('hunting for one', () => {
     expect(paidFor(a, 'something-big')).toEqual([payOf(q.share, LEVEL)]);
   });
 
-  it('is never asked in a room, where there are no wild insects', () => {
+  it('is asked in a room as well, now that wild animals live there too', () => {
     const { w, a } = world_(3, { room: true });
     for (const q of [...boardOf('local', 'n:0', 3, true), ...boardOf('regional', 'kealia', 3, true)].filter((b) => b.is.wild)) a.ask({ ask: 'take', quest: q.name });
+    let asked = false;
     for (let r = 3; r < 12; r += 1) {
-      for (const layer of ['local', 'regional'] as const) for (const b of boardOf(layer, layer === 'local' ? 'n:0' : 'kealia', r, false)) a.ask({ ask: 'take', quest: b.name });
+      for (const layer of ['local', 'regional'] as const) for (const b of boardOf(layer, layer === 'local' ? 'n:0' : 'kealia', r, true)) a.ask({ ask: 'take', quest: b.name });
       w.run(0.2);
-      expect(rounds(a).some((s) => questOfRound(s)!.is.wild)).toBe(false);
+      asked ||= rounds(a).some((s) => questOfRound(s)!.is.wild);
       turn(w);
     }
+    expect(asked).toBe(true);
   });
 });
 

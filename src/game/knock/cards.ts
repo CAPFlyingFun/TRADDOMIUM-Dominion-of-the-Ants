@@ -74,7 +74,7 @@ export function sleeping(who: Being, health: Health | null, now: Now, { settings
   const wakeWords = Number.isFinite(wakes) ? `Wakes up in ${clockWords(wakes)}` : 'Sleeps until somebody wakes it';
   if (attempt === undefined) return { what: 'Unconscious', health: null, says: '', bars: [...bars, ...hurt], rows: [{ icon: 'sleeps', words: wakeWords }, { icon: 'later', words: tamingOf(who.species).way === 'never' ? 'Can’t be tamed' : 'Can’t be tamed asleep. Feed it when it’s awake' }] };
   const need = needOf(who.species, who.level), there = portionsIn(attempt.bag), left = portionsFor(who, attempt, meat), bonus = bonusFor(who.level, attempt.well, settings.tameBonus / 100), every = tamingOf(who.species).every / Math.max(0.01, settings.tameSpeed), hungry = Math.max(0, attempt.next - worldMs) / 1000;
-  const mine = attempt.by === undefined && attempt.mine !== true && attempt.ate > 0 ? 'Somebody else is taming it' : '';
+  const mine = attempt.by === undefined && attempt.mine !== true && attempt.helps !== true && attempt.ate > 0 ? 'Somebody else is taming it' : '';
   bars.push({ id: 'taming', share: Math.min(1, attempt.trust / need), words: percent(Math.min(1, attempt.trust / need)) }, { id: 'quality', share: attempt.well, words: `${percent(attempt.well)} · +${bonus}` }, ...hurt);
   if (food !== undefined) bars.push({ id: 'food', share: food, words: percent(food) });
   const what = attempt.bag.map(({ of: from, many: n }) => `${n} ${from === OF_CROP ? 'from your reserve' : (CREATURES[from as keyof typeof CREATURES]?.meat?.name ?? 'meat').toLowerCase()}`).join(', ');
@@ -83,7 +83,7 @@ export function sleeping(who: Being, health: Health | null, now: Now, { settings
   if (there > 0) rows.push({ icon: 'later', words: there >= left ? `Tamed in about ${clockWords(hungry + (left - 1) * every)}, at level ${who.level + bonus}` : `Will be level ${who.level + bonus}. Not enough food yet` });
   const rests = attempt.calmed === undefined ? 0 : Math.max(0, TORPOR.calm.every - (worldMs - attempt.calmed) / 1000), full = there >= TORPOR.food.most, reserve = crop >= TORPOR.food.portion;
   return {
-    what: attempt.ate > 0 ? 'Unconscious · Taming' : 'Unconscious', health: null, says: '', bars, rows,
+    what: attempt.helps === true ? 'Unconscious · Somebody else’s, you can help' : attempt.ate > 0 ? 'Unconscious · Taming' : 'Unconscious', health: null, says: '', bars, rows,
     acts: [
       { id: 'food', words: full ? 'Plenty of food' : meat !== null ? 'Give meat' : reserve ? 'Give from reserve' : 'Bring it meat', dim: full || (meat === null && !reserve) },
       { id: 'calm', words: rests > 0.5 ? `Sedate in ${Math.ceil(rests)} s` : 'Sedate', dim: rests > 0.5 },

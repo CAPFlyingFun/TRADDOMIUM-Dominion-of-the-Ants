@@ -1,0 +1,275 @@
+/**
+ * WILD ANIMALS IN A ROOM, FROM THE PHONE'S SIDE of the wire: where those are that this phone thinks for, and where those are to be drawn that another phone does (`beasts.ts` says how, `wild/Herd.ts` who).
+ *
+ * WHO THINKS FOR ONE isn't agreed on beforehand. Each phone thinks for every animal near its ant that nobody else is known to walk, and says so. If somebody was quicker the host says where that one has it, and from then on it is led from there
+ * (`of`). As soon as nobody walks it any more this phone goes on with it from where it was, and says so again.
+ *
+ * HOW OFTEN: one that is at something, or that runs, ten times a second, one that goes about four times, and one that stands there once. With no other player anywhere near all of them once a second, for only the host has to know.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import type { Act } from '../hunters/contract';
+import type { OwnSeen } from '../tame/contract';
+import type { Vec3 } from '../vec';
+import { BEASTS, BEASTS_AT_ONCE, writeBeasts, type Walked } from './beasts';
+import type { MateLineOptions } from './MateLine';
+import { Track } from './Others';
+import { newWirePose, packTurn, SPEED_STEPS, STEPS_PER_CM } from './pose';
+
+/** ms between two words of one, by what it is at. */
+const BUSY_MS = 95, GOES_MS = 240, STANDS_MS = 1_000;
+/** ms without a word until it is taken for free. The host frees it sooner, if it is still there. */
+const SILENT = 4_500;
+/** So many are remembered; then those that are free are forgotten. */
+const MOST = 150;
+/** ms: so long it takes the host at the most to say whose it is. */
+const CLAIMED = 1_500;
+/** cm: another player nearer than this could see one of those round my ant. */
+const COMPANY = 2_200;
+/** What it goes about at. At anything else it is busy. */
+const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'hangs', 'sits', 'lies', 'sleeps']), STILL: ReadonlySet<Act> = new Set<Act>(['stands', 'hangs', 'sits', 'lies', 'sleeps']);
+
+/** One of them as this phone has it. */
+export interface Mine {
+  readonly name: string;
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly up: Vec3;
+  readonly forward: Vec3;
+  readonly speed: number;
+  readonly act: Act;
+  readonly since: number;
+  readonly weary: number;
+  readonly after: string | null;
+  readonly holds: boolean;
+  readonly inWeb: boolean;
+  readonly under?: boolean;
+  readonly limp?: boolean;
+  readonly wants?: boolean;
+}
+
+/** One that another phone walks, as it is to be shown now. The same object every time. */
+export type Led = { -readonly [K in keyof Required<Mine>]: Required<Mine>[K] };
+
+/** Somebody was thrown by an animal another phone walks: me, or one of those my phone walks. */
+export interface Flung {
+  readonly who: string;
+  readonly by: string;
+  /** cm/s */
+  readonly way: Vec3;
+}
+
+/** Somebody else has bitten one that this phone walks. */
+export interface Bit {
+  readonly on: string;
+  readonly by: string;
+  readonly place: number;
+  readonly points: number;
+}
+
+/** What was said of it, until it is time for that. */
+interface Said {
+  readonly t: number;
+  readonly w: Walked;
+}
+
+interface One {
+  readonly track: Track;
+  readonly said: Said[];
+  readonly led: Led;
+  now: Walked;
+  /** Host time from which `now` counts. */
+  from: number;
+  heardAt: number;
+  free: boolean;
+}
+
+const round = Math.round, pose = newWirePose();
+const toWire = (m: Mine, free = false): Walked => ({
+  name: m.name, x: round(m.at.wx * STEPS_PER_CM), z: round(m.at.wz * STEPS_PER_CM), height: round(m.height * STEPS_PER_CM), turn: packTurn(m.up, m.forward), speed: round(Math.min(1000, m.speed) * SPEED_STEPS), act: m.act, since: m.since, weary: m.weary,
+  after: m.after, holds: m.holds, inWeb: m.inWeb, free, under: m.under === true, limp: m.limp === true, wants: m.wants === true,
+});
+
+export class BeastLine {
+  private readonly all = new Map<string, One>();
+  /** Those this phone has spoken of: when it did last, and what it was. */
+  private readonly told = new Map<string, { at: number; act: Act; w: Walked }>();
+  private readonly holds = new Map<string, string>();
+  /** Those she fights, and until when nobody else's word on them counts, ms. */
+  private readonly claimed = new Map<string, number>();
+  private flungs: Flung[] = [];
+  private bits: Bit[] = [];
+  private toldAt = -Infinity;
+
+  /** `hostNow`: the host's clock, ms. `isNear`: is another player so near to my ant, cm? */
+  constructor(private readonly options: MateLineOptions, private readonly hostNow: () => number, private readonly isNear: (within: number) => boolean) {}
+
+  /** In a world of one's own there is nobody else to walk them, and nothing of this is said. The host says which it is. */
+  isShared = false;
+
+  // ---- Those this phone walks ------------------------------------------------------------------------
+
+  /** All of them, once a frame. */
+  tell(mine: () => Iterable<Mine>): void {
+    const { options, told } = this, now = options.now();
+    if (!this.isShared || now - this.toldAt < BUSY_MS) return;
+    this.toldAt = now;
+    const company = this.isNear(COMPANY), news: Walked[] = [], here = new Set<string>();
+    for (const m of mine()) {
+      if (this.of(m.name) !== null) continue;
+      here.add(m.name);
+      const was = told.get(m.name), gap = m.wants === true && (company || was?.w.wants !== true) ? BUSY_MS : !company && (m.after === null || STILL.has(m.act)) ? STANDS_MS : !CALM.has(m.act) || m.speed > 12 || m.after !== null ? BUSY_MS : m.speed > 0.05 ? GOES_MS : STANDS_MS;
+      if (was !== undefined && was.act === m.act && was.w.wants === (m.wants === true) && now - was.at < gap - 5 && !(was.w.speed > 0 && m.speed === 0 && company)) continue;
+      const w = toWire(m);
+      told.set(m.name, { at: now, act: m.act, w });
+      news.push(w);
+    }
+    for (const [name, { w }] of told) if (!here.has(name)) {
+      told.delete(name);
+      // Somebody else has it, or it is too far off by now.
+      if (this.of(name) === null) news.push({ ...w, free: true });
+    }
+    for (let i = 0; i < news.length; i += BEASTS_AT_ONCE) options.send(writeBeasts(BEASTS, now, news.slice(i, i + BEASTS_AT_ONCE)));
+  }
+
+  /** Is this one mine to think for, as far as anybody knows? */
+  isMine(name: string): boolean {
+    return this.of(name) === null;
+  }
+
+  // ---- Those another phone walks -----------------------------------------------------------------------
+
+  seen(stamp: number, all: readonly Walked[]): void {
+    const hostNow = this.hostNow(), heardAt = this.options.now();
+    for (const w of all) {
+      let one = this.all.get(w.name);
+      if (w.free) {
+        if (one !== undefined) one.free = true;
+        this.told.delete(w.name);
+        continue;
+      }
+      if (one === undefined || one.free) {
+        this.all.set(w.name, one = { track: new Track(w.name), said: [], now: w, from: -Infinity, heardAt, free: false, led: { name: w.name, at: world(0, 0), height: 0, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, speed: 0, act: w.act, since: 0, weary: 0, after: null, holds: false, inWeb: false, under: false, limp: false, wants: false } });
+        one.from = stamp;
+      } else one.said.push({ t: stamp, w });
+      if (w.wants) this.claimed.delete(w.name);
+      this.told.delete(w.name);
+      one.heardAt = heardAt;
+      Object.assign(pose, { x: w.x, z: w.z, height: w.height, turn: w.turn, speed: w.speed });
+      one.track.hear(stamp, pose, hostNow);
+      if (one.said.length > 30) one.said.shift();
+    }
+    if (this.all.size > MOST) for (const [name, { free }] of this.all) if (free) this.all.delete(name);
+  }
+
+  /** One that another phone walks, as it is now, or null: none does. */
+  readonly of = (name: string): Led | null => {
+    const one = this.all.get(name);
+    if (one === undefined || one.free || (this.claimed.get(name) ?? -Infinity) > this.options.now()) return null;
+    if (this.options.now() - one.heardAt > SILENT) {
+      one.free = true;
+      return null;
+    }
+    const hostNow = this.hostNow(), shown = one.track.draw(hostNow), { led, said } = one, then = hostNow - one.track.late;
+    if (shown === null) return null;
+    // What it is at changes when it is seen to be there, and not before.
+    while (said.length > 0 && said[0].t <= then) {
+      const { t, w } = said.shift() as Said;
+      one.from = t;
+      one.now = w;
+    }
+    const { now } = one, { pose: p } = shown;
+    led.at = p.at;
+    led.height = p.height;
+    led.up = p.up;
+    led.forward = p.forward;
+    led.speed = p.speed;
+    led.act = now.act;
+    led.since = Math.max(0, now.since + (then - one.from) / 1000);
+    led.weary = now.weary;
+    led.after = now.after;
+    led.holds = now.holds;
+    led.inWeb = now.inWeb;
+    led.under = now.under;
+    led.limp = now.limp;
+    led.wants = now.wants;
+    return led;
+  };
+
+  /** She has begun to fight this one: from now on it goes by that, whoever thought for it until then. If somebody else was quicker the host says so. */
+  claims(name: string): void {
+    if (this.of(name)?.wants !== true) this.claimed.set(name, this.options.now() + CLAIMED);
+  }
+
+  /** The names of all of them. */
+  names(): Iterable<string> {
+    return this.all.keys();
+  }
+
+  // ---- What goes on between somebody and one of them ----------------------------------------------------
+
+  /** Whose jaws are in which animal, of all those near. Null: hers aren't in any. */
+  hangs(who: string, on: string | null): void {
+    if (on === null) this.holds.delete(who);
+    else this.holds.set(who, on);
+  }
+
+  readonly holdOf = (who: string): string | null => this.holds.get(who) ?? null;
+
+  // ---- Those that are somebody else's own ----------------------------------------------------------------
+
+  private readonly own = new Map<string, OwnSeen>();
+  private tamed: string[] = [];
+
+  owned(all: readonly OwnSeen[]): void {
+    for (const one of all) {
+      if (!this.own.has(one.id) && one.seat !== undefined) this.tamed.push(one.seat);
+      this.own.set(one.id, one);
+    }
+  }
+
+  /** What there is to know of one that belongs to another player, or null: nobody has said. */
+  readonly ownOf = (id: string): OwnSeen | null => this.own.get(id) ?? null;
+
+  /** The seats of those that have become somebody's since it was asked last: nobody sits there any more, and nobody has died. */
+  takeTamed(): readonly string[] {
+    const { tamed } = this;
+    if (tamed.length > 0) this.tamed = [];
+    return tamed;
+  }
+
+  flung(one: Flung): void {
+    this.flungs.push(one);
+  }
+
+  bit(one: Bit): void {
+    this.bits.push(one);
+  }
+
+  /** What there is of that since it was asked last. */
+  takeFlungs(): readonly Flung[] {
+    const { flungs } = this;
+    if (flungs.length > 0) this.flungs = [];
+    return flungs;
+  }
+
+  takeBits(): readonly Bit[] {
+    const { bits } = this;
+    if (bits.length > 0) this.bits = [];
+    return bits;
+  }
+
+  /** Let in, for the first time or again: the host is about to say all of it. */
+  welcomed(isShared: boolean): void {
+    this.isShared = isShared;
+    this.all.clear();
+    this.told.clear();
+    this.holds.clear();
+    this.claimed.clear();
+    this.own.clear();
+    this.flungs = [];
+    this.bits = [];
+    this.toldAt = -Infinity;
+  }
+}

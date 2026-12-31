@@ -26,12 +26,14 @@ import { Drowsy } from '../knock/Drowsy';
 import { Hers } from '../tame/Hers';
 import { WebBook } from '../webs/state';
 import { Wilds } from '../wild/Wilds';
+import { BEASTS_SEEN, readBeasts } from './beasts';
+import { BeastLine } from './BeastLine';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
 import { GuardLine } from './GuardLine';
 import { MateLine } from './MateLine';
 import { Others, type Feet } from './Others';
-import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
+import { OUT_OF_SIGHT, STEPS_PER_CM, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, GUARDS_SEEN, MATES_SEEN, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readGuards, readMates, readView, viewOf,
   writeClaim, writePing, type HostMessage, type Person, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
@@ -114,6 +116,9 @@ export class HostedLink implements WorldLink {
   readonly mates: MateLine;
   /** Those who go with her while she is young (`guard/`). */
   readonly guards: GuardLine;
+  /** The animals, and who thinks for them (`wild/Herd.ts`). */
+  readonly beasts: BeastLine;
+  private readonly hearsLeft = new Set<Parameters<WorldLink['onLeft']>[0]>();
   /** What is said in the room (`chat/`). */
   readonly chat: Talk;
   private readonly wakings = new Set<Parameters<WorldLink['onWake']>[0]>();
@@ -160,6 +165,7 @@ export class HostedLink implements WorldLink {
     const line = { alone: options.solo, now: (): number => options.now() - this.bornAt, send: (message: PhoneMessage | Uint8Array): void => { if (this.phase === 'in') this.send(message); } };
     this.mates = new MateLine(line);
     this.guards = new GuardLine(line);
+    this.beasts = new BeastLine(line, () => this.hostNow(options.now()), (within) => this.isNear(within));
     this.hers = new Hers(line);
     this.chat = new Talk({ now: options.now, isIn: () => this.phase === 'in', send: line.send });
     this.ready = new Promise((resolve, reject) => {
@@ -240,6 +246,19 @@ export class HostedLink implements WorldLink {
 
   guardsAbout(): readonly RemoteAnt[] {
     return this.guards.others(this.hostNow(this.options.now()));
+  }
+
+  /** Is another player so near my ant, cm? */
+  private isNear(within: number): boolean {
+    const { x, z } = this.told;
+    return this.others().some(({ pose: { at } }) => Math.hypot(at.wx - x / STEPS_PER_CM, at.wz - z / STEPS_PER_CM) < within);
+  }
+
+  onLeft(cb: Parameters<WorldLink['onLeft']>[0]): () => void {
+    this.hearsLeft.add(cb);
+    return () => {
+      this.hearsLeft.delete(cb);
+    };
   }
 
   onCorrection(cb: (pose: AntPose) => void): () => void {
@@ -566,6 +585,21 @@ export class HostedLink implements WorldLink {
       case 'guards':
         this.guards.hear(message.guards);
         return;
+      case 'own':
+        this.beasts.owned(message.own);
+        return;
+      case 'hangs':
+        this.beasts.hangs(message.who, message.on);
+        return;
+      case 'flung':
+        this.beasts.flung(message);
+        return;
+      case 'bit':
+        this.beasts.bit(message);
+        return;
+      case 'left':
+        for (const cb of [...this.hearsLeft]) cb(message);
+        return;
       case 'said':
         this.chat.hear(message.lines, message.before === true);
         return;
@@ -614,6 +648,7 @@ export class HostedLink implements WorldLink {
     this.crowd.restart(this.hostNow(now));
     this.mates.welcomed(this.hostNow(now));
     this.guards.welcomed(this.hostNow(now));
+    this.beasts.welcomed(m.alone !== true);
     this.chat.welcomed();
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
@@ -662,6 +697,11 @@ export class HostedLink implements WorldLink {
       case GUARDS_SEEN: {
         const said = readGuards(bytes);
         if (said?.owner != null) this.guards.seen(said.owner, said.ms, said.guards, this.hostNow(now));
+        return;
+      }
+      case BEASTS_SEEN: {
+        const said = readBeasts(bytes);
+        if (said !== null) this.beasts.seen(said.ms, said.all);
         return;
       }
       case CLOCK: {

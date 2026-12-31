@@ -113,9 +113,9 @@ export class Referee {
     for (const [who, { held }] of this.books) if (held !== null) yield [who, held];
   }
 
-  /** The animal is dead or gone: nobody holds on to it any more. */
-  gone(on: string): void {
-    for (const book of this.books.values()) if (book.held?.on === on) book.held = null;
+  /** The animal is dead or gone: nobody holds on to it any more, or none of these. */
+  gone(on: string, isOf: (who: string) => boolean = () => true): void {
+    for (const [who, book] of this.books) if (book.held?.on === on && isOf(who)) book.held = null;
   }
 
   /** She is somewhere else now, or not here at all, and those who go with her with her. */

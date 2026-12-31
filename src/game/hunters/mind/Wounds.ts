@@ -8,6 +8,7 @@
  * Pure. The server runs this file.
  */
 import { feltAt } from '../../fight/prey';
+import { HEARD } from '../../fight/shares';
 import { HARVEST } from '../../settings';
 import { CREATURES } from '../../wild/species';
 import { HUNTERS } from '../acts';
@@ -22,6 +23,9 @@ const TOLD = 45;
 /** s: it is taken for something to eat when it has been dead for `HARVEST.rests`. That is to be no sooner than so long after it has fallen over, however long that takes. */
 const LIES = 0.15;
 
+/** In a room so many points are left as long as the host hasn't said that it is dead. */
+const LEAST = 1;
+
 export class Wounds implements Wounded {
   readonly size: number;
   readonly most: number;
@@ -31,11 +35,16 @@ export class Wounds implements Wounded {
   private was: Wounded['mood'] = 'fights';
 
   /** `left`: what it has left of its health, 0..1. Somebody may have been at it before. */
-  constructor(private readonly mind: Mind, left: number) {
+  constructor(private mind: Mind, left: number, private readonly isShared = false) {
     const { size, stats } = mind.seat;
     this.size = size;
     this.most = Math.max(1, Math.round(stats.health));
     this.health = this.most * Math.min(1, left);
+  }
+
+  /** It has another mind from now on: this phone goes on thinking for it where another has left off. */
+  goesOnWith(mind: Mind): void {
+    this.mind = mind;
   }
 
   /** What it has left, 0..1. */
@@ -59,9 +68,21 @@ export class Wounds implements Wounded {
     // One that was brought down in the air falls first, and lies there from then on.
     else if (!isDead || act === 'dies' || act === 'lies') this.since += dt;
     if (isDead) return;
+    if (this.isShared) {
+      // Others bite it as well, and the host counts all of it. Of what was bitten off here it may not have heard yet.
+      this.health = Math.max(LEAST, this.unhurt > HEARD ? most * left : Math.min(this.health, most * left));
+      if (left <= 0) this.falls();
+      return;
+    }
     this.health = this.unhurt > TOLD ? most * Math.min(1, left) : Math.min(most, this.health + (most / (CREATURES[species].mends * 60)) * dt);
     // Whoever has brought it down, dead is dead.
     if (left <= 0 || this.health <= 0) this.falls();
+  }
+
+  /** Somebody else has bitten it, on another phone, or (`place` -1) an animal there has struck it. How much that took the host says. */
+  hears(points: number, place: number, who: string): void {
+    const { mind, most } = this, { species } = mind.seat;
+    if (!mind.isDead) mind.bitten(who, place < 0 ? 'middle' : zoneOf(species, place), (place < 0 ? struckBy(species, points) : this.countsAt(points, place)) / most);
   }
 
   bite(points: number, place: number, who: string): void {
@@ -76,7 +97,8 @@ export class Wounds implements Wounded {
   private takes(points: number, zone: Zone, who: string): void {
     const { mind, most } = this;
     if (mind.isDead) return;
-    this.health = Math.max(0, this.health - points);
+    // In a room it is the host who says that it is dead.
+    this.health = Math.max(this.isShared ? LEAST : 0, this.health - points);
     this.unhurt = 0;
     mind.bitten(who, zone, points / most);
     if (this.health <= 0) this.falls();

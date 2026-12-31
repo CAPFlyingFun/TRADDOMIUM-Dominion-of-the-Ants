@@ -98,14 +98,20 @@ export class Wilds {
     return seat === undefined ? 1 : seat.dead === true ? 0 : asOf(seat, worldMs).left ?? 1;
   }
 
+  /** How it is with whoever sits there by now, for a phone near it. */
+  now(name: string, worldMs: number): Seat {
+    const seat = this.seats.get(name);
+    return seat === undefined ? { name, generation: 0 } : asOf(seat, worldMs);
+  }
+
   // ---- What the host writes --------------------------------------------------------------
 
-  /** So many points have been bitten off it. */
-  hurt(name: string, points: number, worldMs: number, settings: LevelSettings): void {
+  /** So many points have been bitten off it. `toTheEnd`: whoever writes that sees to it itself that it is dead when nothing is left. */
+  hurt(name: string, points: number, worldMs: number, settings: LevelSettings, toTheEnd = false): void {
     const who = this.who(name, settings), most = who === null ? 0 : statsOf(who).health ?? 0, seat = this.seats.get(name);
     if (who === null || most <= 0 || seat?.dead === true) return;
     const { left = 1, at = worldMs } = seat ?? {}, mended = Math.max(0, worldMs - at) / (CREATURES[who.species].mends * MINUTE);
-    this.write({ name, generation: who.generation, left: Math.max(LEAST, Math.min(1, left + mended) - points / most), at: worldMs, ...(seat?.until === undefined ? {} : { until: seat.until }) });
+    this.write({ name, generation: who.generation, left: Math.max(toTheEnd ? 1e-4 : LEAST, Math.min(1, left + mended) - points / most), at: worldMs, ...(seat?.until === undefined ? {} : { until: seat.until }) });
   }
 
   /** They have let go of it and it lives, with so much of its health left. `gone`: it has got away, and stays under for a while. */

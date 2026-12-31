@@ -5,6 +5,8 @@
  *   IT FALLS ASLEEP     everybody lets go of it. Whoever did it has it to feed, if it is of a kind that can be won over that way. How well that begins goes by the health it has left
  *   SHE FEEDS IT        what she has in her jaws is laid before it, and it eats a portion whenever it is hungry again. Nothing but that wins it over
  *   SHE CALMS IT        and it sleeps on. That wins nothing, and costs nothing
+ *   IN A ROOM           several may knock it out and feed it together. It will be whose dose put it to sleep, for one animal has one owner. When she has been gone from the room for longer than `HEIR`, or has no room for it, it will be whose who has
+ *                       fed it most of those who are here (`heir`)
  *   SOMEBODY HURTS IT   and it is worth less. Dead, it is over
  *   IT WAKES UP         and is as wild as before. What it hadn't eaten lies there
  *   IT HAS EATEN ENOUGH and is hers, with so many levels on top
@@ -49,6 +51,8 @@ export interface KnocksOptions {
   /** What it hadn't eaten lies there. */
   readonly leaves: (bag: readonly Portion[], at: Vec3) => void;
   readonly no: (player: string, words: string) => void;
+  /** In a room, where several may be at one: is this player here just now? Left out: nobody else ever is. */
+  readonly isHere?: (player: string) => boolean;
 }
 
 /** cm: she and the animal may have moved so far since the host heard of her. */
@@ -58,10 +62,15 @@ const GOT_ON = 400;
 /** ms of the world: one nobody has touched since for so long isn't gone for any more, whatever was said once. */
 const FORGOTTEN = 300_000;
 
+/** ms: whoever is gone from the room for so long has given it up. */
+export const HEIR = 180_000;
+
 export class Knocks {
   readonly drowsy: Drowsy;
   /** Who was at it last, by its name: whoever that is as it falls asleep has it to feed. */
   private readonly leads = new Map<string, string>();
+  /** Since when the one it is to be isn't here, by its name, ms of the world. */
+  private readonly missed = new Map<string, number>();
 
   constructor(private readonly options: KnocksOptions) {
     this.drowsy = new Drowsy(options.wild);
@@ -87,7 +96,7 @@ export class Knocks {
       ...dosed(now.d, now.takes, { atOnce: atOnce * k, slowly: slowly * k, seconds }, worldMs), ...(spot === null ? {} : { spot }),
       // Whoever only helps goes by what she wants.
       ...(how === 'sting' ? { until: Math.round(worldMs + TORPOR.intent.lasts * 1000) } : {}),
-    }, now.asleep, worldMs);
+    }, worldMs);
     return true;
   }
 
@@ -97,11 +106,12 @@ export class Knocks {
     if (now === null || (order === 'attack' && this.drowsy.written(name) === null)) return;
     const { told: _, until: __, ...d } = now.d;
     if (order === 'knockout' && !now.asleep) this.leads.set(name, player);
-    this.write(order === 'attack' ? d : { ...d, told: true }, now.asleep, worldMs);
+    this.write(order === 'attack' ? d : { ...d, told: true }, worldMs);
   }
 
-  /** Written down, and everybody hears of it. `slept`: it did so before. */
-  private write(d: Drowsing, slept: boolean, worldMs: number): void {
+  /** Written down, and everybody hears of it. It may have fallen asleep since the last look round, and whoever stings it then, or says where it lies, is the first who comes upon it: that it sleeps is seen to here, whoever that is, or nobody could ever win it over. */
+  private write(d: Drowsing, worldMs: number): void {
+    const was = this.drowsy.written(d.name), slept = was?.generation === d.generation && was.slept !== undefined;
     const next = d.slept !== undefined && !slept ? this.sleeps(d, worldMs) : d;
     this.drowsy.put(next);
     this.options.tells([next], []);
@@ -121,7 +131,7 @@ export class Knocks {
   hurt(name: string, share: number, worldMs: number): void {
     const now = this.drowsy.size === 0 ? null : this.drowsy.of(name, worldMs, this.options.settings()), attempt = now?.d.attempt;
     if (now === null || !now.asleep || attempt === undefined || !(share > 0)) return;
-    this.write({ ...now.d, attempt: { ...attempt, well: Math.max(0, attempt.well - TORPOR.quality.hurt * share * this.options.settings().tameLoss) } }, true, worldMs);
+    this.write({ ...now.d, attempt: { ...attempt, well: Math.max(0, attempt.well - TORPOR.quality.hurt * share * this.options.settings().tameLoss) } }, worldMs);
   }
 
   // ---- While it sleeps ---------------------------------------------------------------------------------
@@ -144,7 +154,7 @@ export class Knocks {
   lies(name: string, generation: number, spot: Vec3, worldMs: number): boolean {
     const now = this.drowsy.of(name, worldMs, this.options.settings()), was = now?.d.spot;
     if (now === null || !now.asleep || now.d.generation !== generation || (was !== undefined && Math.hypot(spot.x - was.x, spot.y - was.y, spot.z - was.z) > GOT_ON)) return false;
-    this.write({ ...now.d, spot }, true, worldMs);
+    this.write({ ...now.d, spot }, worldMs);
     return true;
   }
 
@@ -157,11 +167,12 @@ export class Knocks {
       no(player, `${kind}: food won’t win this one over`);
       return false;
     }
-    if (attempt.by !== undefined && attempt.by !== player) {
+    if (this.options.isHere === undefined && attempt.by !== undefined && attempt.by !== player) {
       no(player, 'Somebody else is taming it');
       return false;
     }
-    const full = noRoom(player);
+    // Whoever only helps to feed it needs no room for it.
+    const full = attempt.by === undefined || attempt.by === player ? noRoom(player) : '';
     if (full !== '') {
       no(player, full);
       return false;
@@ -182,16 +193,17 @@ export class Knocks {
   /** One of those who help this player has brought it a piece of meat (`Host.onDeliver`). False: it goes to nobody, and lies there. */
   brings(player: string, name: string, { of, holds }: Held, at: Vec3, worldMs: number): boolean {
     const now = this.drowsy.of(name, worldMs, this.options.settings()), attempt = now?.d.attempt, spot = now?.d.spot;
-    if (now === null || !now.asleep || attempt === undefined || of === undefined || !(holds > 0) || (attempt.by !== undefined && attempt.by !== player) || portionsIn(attempt.bag) >= TORPOR.food.most) return false;
+    if (now === null || !now.asleep || attempt === undefined || of === undefined || !(holds > 0) || (this.options.isHere === undefined && attempt.by !== undefined && attempt.by !== player) || portionsIn(attempt.bag) >= TORPOR.food.most) return false;
     if (spot !== undefined && Math.hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) > TORPOR.food.reach + MOVED) return false;
     this.lays(now, attempt, player, of, holds, worldMs);
     return true;
   }
 
-  private lays({ d }: Now, attempt: Attempt, by: string, of: string, holds: number, worldMs: number): void {
+  private lays({ d }: Now, attempt: Attempt, player: string, of: string, holds: number, worldMs: number): void {
     const many = Math.min(TORPOR.food.most - portionsIn(attempt.bag), Math.max(1, Math.round(holds / TORPOR.food.portion))), same = attempt.bag.find((p) => p.of === of);
     const bag = same === undefined ? [...attempt.bag, { of, many }] : attempt.bag.map((p) => (p === same ? { ...p, many: p.many + many } : p));
-    this.write({ ...d, attempt: { ...attempt, by, bag, next: Math.max(attempt.next, Math.round(worldMs)) } }, true, worldMs);
+    const by = attempt.by ?? player, was = attempt.fed ?? [], fed = was.some(([who]) => who === player) ? was.map(([who, n]) => [who, who === player ? n + many : n] as const) : [...was, [player, many] as const];
+    this.write({ ...d, attempt: { ...attempt, by, ...(this.options.isHere === undefined ? {} : { fed }), bag, next: Math.max(attempt.next, Math.round(worldMs)) } }, worldMs);
   }
 
   /** She dabs a drop of venom on its feelers, and it sleeps on. */
@@ -207,7 +219,7 @@ export class Knocks {
       this.options.no(her.player, `Your venom is used up. Again in ${Math.ceil(left)} s`);
       return false;
     }
-    this.write({ ...d, torpor: Math.min(takes.most, d.torpor + TORPOR.calm.worth * takes.most * Math.min(1, jawsOf(by)) * this.options.settings().sedative), attempt: { ...attempt, calmed: Math.round(worldMs) } }, true, worldMs);
+    this.write({ ...d, torpor: Math.min(takes.most, d.torpor + TORPOR.calm.worth * takes.most * Math.min(1, jawsOf(by)) * this.options.settings().sedative), attempt: { ...attempt, calmed: Math.round(worldMs) } }, worldMs);
     return true;
   }
 
@@ -228,14 +240,33 @@ export class Knocks {
       return true;
     }
     if (now.asleep && was.slept === undefined) {
-      this.write(now.d, false, worldMs);
+      this.write(now.d, worldMs);
       return true;
     }
     if (!now.asleep && now.d.torpor <= 0 && worldMs - was.at > FORGOTTEN) {
       this.over(name, false);
       return true;
     }
-    return now.asleep && now.d.attempt !== undefined && this.eats(now, now.d.attempt, worldMs);
+    return now.asleep && now.d.attempt !== undefined && (this.passesOn(now, now.d.attempt, worldMs) || this.eats(now, now.d.attempt, worldMs));
+  }
+
+  /** She it was to be is gone for good, or has no room for it any more: then it will be somebody else's, if anybody else has fed it. True: it is. */
+  private passesOn({ d }: Now, attempt: Attempt, worldMs: number): boolean {
+    const { missed, options: { isHere, noRoom } } = this, { by } = attempt;
+    if (isHere === undefined || by === undefined) return false;
+    const isFull = noRoom(by) !== '';
+    if (isHere(by) && !isFull) {
+      missed.delete(d.name);
+      return false;
+    }
+    const since = missed.get(d.name) ?? worldMs;
+    missed.set(d.name, since);
+    if (!isFull && worldMs - since < HEIR) return false;
+    const heir = heirOf(attempt, (who) => who !== by && isHere(who) && noRoom(who) === '');
+    if (heir === null) return false;
+    missed.delete(d.name);
+    this.write({ ...d, attempt: { ...attempt, by: heir } }, worldMs);
+    return true;
   }
 
   /** It is hungry again, and there is something for it. */
@@ -252,7 +283,7 @@ export class Knocks {
       drops(this.drowsy, name, this.options);
       return true;
     }
-    this.write({ ...d, attempt: next }, true, worldMs);
+    this.write({ ...d, attempt: next }, worldMs);
     return true;
   }
 
@@ -264,6 +295,7 @@ export class Knocks {
   over(name: string, slept = true): void {
     const was = this.drowsy.written(name);
     this.leads.delete(name);
+    this.missed.delete(name);
     if (was === null) return;
     if (slept) this.leavesBag(was);
     drops(this.drowsy, name, this.options);
@@ -288,10 +320,18 @@ function drops(drowsy: Drowsy, name: string, { tells }: Pick<KnocksOptions, 'tel
   if (drowsy.over(name)) tells([], [name]);
 }
 
+/** Who has laid most before it, of those who may have it. Of two who have done as much whoever began sooner. Null: nobody. */
+export function heirOf({ fed = [] }: Attempt, may: (who: string) => boolean): string | null {
+  let best: readonly [string, number] | null = null;
+  for (const one of fed) if (may(one[0]) && (best === null || one[1] > best[1])) best = one;
+  return best?.[0] ?? null;
+}
+
 /** As one player is told of it: whose it is to feed she hears only of her own, and what lies before it as well. */
-export function forPlayer(d: Drowsing, player: string): Drowsing {
+export function forPlayer(d: Drowsing, player: string, isRoom = false): Drowsing {
   const { attempt } = d;
   if (attempt === undefined) return d;
-  const { by, ...rest } = attempt;
-  return { ...d, attempt: by === player ? { ...rest, mine: true } : { ...rest, bag: by === undefined ? rest.bag : [] } };
+  const { by, fed: _, ...rest } = attempt;
+  // In a room everybody may feed it, so everybody hears what lies there.
+  return { ...d, attempt: by === player ? { ...rest, mine: true } : { ...rest, bag: by === undefined || isRoom ? rest.bag : [], ...(isRoom && by !== undefined ? { helps: true as const } : {}) } };
 }

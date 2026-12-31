@@ -270,16 +270,16 @@ describe('out in the world', () => {
     expect([p.finished('speak-up').length, state(p, 'speak-up')?.counted]).toEqual([1, ['follow', 'passive']]);
   });
 
-  it('the three about wild animals are for a world of her own: in a room, where there are none, nobody is asked, and nothing counts', () => {
+  it('the three about wild animals are in a room as well, now that they live there too', () => {
     const { w, p } = out({ alone: false });
-    expect(open(p).filter((id) => WILD.includes(id))).toEqual([]);
+    expect(open(p).filter((id) => WILD.includes(id)).sort()).toEqual([...WILD].sort());
     expect(open(p)).toEqual(expect.arrayContaining(['feel-your-way', 'speak-up', 'many-jaws']));
     for (const what of ['heed', 'tend', 'web'] as const) {
-      expect(learns(p.own.profile, what)).toBe(false);
+      expect(learns(p.own.profile, what)).toBe(true);
       p.ask({ ask: 'did', what });
     }
     w.run(0.5);
-    for (const id of WILD) expect([state(p, id), p.finished(id).length], id).toEqual([undefined, 0]);
+    for (const id of WILD) expect(p.finished(id), id).toHaveLength(1);
     // And in a world of her own with its animals switched off.
     const quiet = new Talk({}, { requireTutorial: 0, prey: 0 } as Partial<WorldSettings>), q = quiet.join('p-ben');
     quiet.run(0.5);

@@ -14,7 +14,7 @@
  *   the host           is it there, has she got that, does it want any yet; what it comes to (`trust.ts`, `book.ts`, `bonus.ts`); when it is hers, and how it is with all that are hers. All of that it saves. Where an animal is just then it
  *                      doesn't know, so it can't say whether she is near enough
  *
- * So far only in a world of one's own, for there are no wild animals in any other yet.
+ * In a room every player wins it over for herself: whoever has its trust first has it. One that sleeps several may feed together (`knock/Knocks.ts`).
  *
  * FOR LATER, and there is room for it: knockouts (`Way`), spending what one has earned with her (`points.earned`), what it carries, saddles, and steering one of them (`Recruited.steered`).
  *
@@ -91,6 +91,30 @@ export function readReport(raw: unknown): OwnReport | null {
   const share = (v: unknown): number => (typeof v === 'number' && v > 0 ? Math.min(1, v) : 0);
   if (!isOwnName(id) || !isCm(x) || !isCm(y) || !isCm(z) || !(OWN_DOINGS as readonly unknown[]).includes(doing)) return null;
   return { id, at: { x, y, z }, doing: doing as OwnDoing, stamina: share(stamina), ...(share(ate) > 0 ? { ate: share(ate) } : {}) };
+}
+
+/** One of somebody's own, as everybody near is told of it in a room who isn't its player: what there is to see of it, and to fight. */
+export interface OwnSeen {
+  readonly id: string;
+  readonly species: string;
+  readonly size: number;
+  readonly name: string;
+  readonly level: number;
+  /** Whose it is, by the id everybody may know. */
+  readonly by: string;
+  /** The seat it came from: it has the skin it had there. */
+  readonly seat?: string;
+  /** Points of health, of breath and of its bite, and how much of its health is left, 0..1. 0: it lies there. */
+  readonly stats: readonly [number, number, number];
+  readonly left: number;
+}
+
+/** Off the wire, or null. */
+export function readOwnSeen(raw: unknown): OwnSeen | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, species, size, name, level, by, seat, stats, left } = raw as Record<string, unknown>, isMuch = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!isOwnName(id) || typeof species !== 'string' || !isMuch(size) || typeof name !== 'string' || !isMuch(level) || typeof by !== 'string' || !Array.isArray(stats) || stats.length !== 3 || !stats.every(isMuch) || !isMuch(left)) return null;
+  return { id, species, size, name: name.slice(0, 40), level, by, ...(typeof seat === 'string' ? { seat } : {}), stats: stats as unknown as OwnSeen['stats'], left: Math.min(1, left) };
 }
 
 const NAME = /^o:[1-9]\d{0,11}$/;

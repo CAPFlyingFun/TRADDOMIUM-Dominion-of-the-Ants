@@ -12,7 +12,10 @@
  *   ONE THAT IS HERS   goes and fights like the others, by what `companions/` tells its mind (`BeastsOptions.own`). Nobody can bite it but another animal. Whoever it strikes near her is in her own fight from then on (`helps`), so what is left of that one is
  *                      hers to eat, and a worm, which has no mind, feels it there
  *
- * ONLY IN A WORLD OF ONE'S OWN so far, as with all wild animals: the phone walks them, and the host believes it. In a room the host will have to.
+ * IN A ROOM one phone thinks for each of them (`net/BeastLine.ts`, `wild/Herd.ts`), and the others have it where that one does: here that is only another mind, one that is led (`Mind.isLed`). A blow is told by whoever thinks for it. The host holds
+ * that against where both of them are, takes it off her health and has her thrown on her own phone (`flung`). Bites of others it hears of (`bit`), so that it turns on them as well, and that one is dead only the host says.
+ *
+ * IN A WORLD OF ONE'S OWN the phone walks them all, and the host believes it.
  */
 import type * as THREE from 'three';
 import { unitsOfMm, type WildCreatureId } from '../../engine/creatures/species';
@@ -31,9 +34,10 @@ import type { IsLaidOut, SurfaceWorld } from '../ground/surface';
 import type { Insects } from '../insects/Insects';
 import { nameOf, seemsTo, SITTING, WILD_IDS, type InJaws } from '../insects/wild';
 import { insectIdOf, insectName } from '../life/names';
+import type { Mine } from '../net/BeastLine';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
-import type { WorldSettings } from '../settings';
+import { HARVEST, type WorldSettings } from '../settings';
 import { isOwnName, type Mood } from '../tame/contract';
 import { cross, normalize, set, v3, type Vec3 } from '../vec';
 import { sheetOf } from '../webs/sheet';
@@ -42,7 +46,7 @@ import { habitsFor } from '../wildlife/habits';
 import type { Pantry } from '../wildlife/pantry';
 import type { Being } from '../wild/contract';
 import { calledOf, statsOf } from '../wild/numbers';
-import { ramp } from './acts';
+import { isHunter, ramp } from './acts';
 import { silkOf } from './blows';
 import type { Act, HunterKey, Moved } from './contract';
 import type { Hunters } from './Hunters';
@@ -55,7 +59,7 @@ import { countsFor, pointsOf } from './mind/numbers';
 import type { Webbed } from './threads';
 
 export interface BeastsOptions {
-  readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'> & Partial<Pick<WorldLink, 'drowsy'>>;
+  readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'> & Partial<Pick<WorldLink, 'drowsy' | 'beasts'>>;
   readonly bodies: Hunters;
   /** Those who live within so many cm of there and are about (`seatsBy`, with `sitters`). */
   readonly seats: (sitters: Sitters) => (at: WorldPoint, within: number) => readonly HunterSeat[];
@@ -71,6 +75,10 @@ export interface BeastsOptions {
   readonly pantry?: Pick<Pantry, 'finds'>;
   /** Is a player's fight with this one going on? Then that sees to it when it is dead (`Fight.ts`). Left out: with none. */
   readonly isFought?: (name: string) => boolean;
+  /** Somebody else has bitten an animal without a mind here: a worm. Left out: nobody has to know. */
+  readonly hears?: (name: string) => void;
+  /** One that was brought down has lain there for so long that somebody should say how: nobody has. Only in a room. */
+  readonly lays?: (name: string) => void;
   /** The body of one who goes with her, by name, or null: another phone walks that one. */
   readonly bodyOf: (name: string) => AntBody | null;
   /** Is that somebody who goes with her, or belongs to her? Left out: nobody does. */
@@ -119,6 +127,8 @@ const OFF_SILK = 0.08;
 const SLIDES = 45;
 /** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. And so long one lies there that another animal has brought down. */
 const HEARS = 10, LIES = 40;
+/** s: so much longer than it takes to come to lie somebody else has to say how it does. */
+const WAITS = 1.5;
 /** s: so long the host has to hear where one lies that sleeps before it is told again, and cm: when that is farther than this from where it has it. */
 const SLEPT = 0.5, OFF = 1;
 /** What comes next is a blow, unless she gets out of its way. */
@@ -171,6 +181,7 @@ export class Beasts implements Fighters {
     const { link, seats } = options;
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
+      led: link.beasts === undefined ? undefined : { isOn: () => link.beasts?.isShared === true, of: link.beasts.of, seats: () => this.strangers() },
       ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), own: options.own?.seats,
       seats: (at, within) => [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))].map((seat) => this.lies(seat)),
     });
@@ -200,15 +211,23 @@ export class Beasts implements Fighters {
 
   /** When she and all of hers have moved. */
   update(f: BeastsFrame): void {
-    const { minds, options: { bodies, link, pantry } } = this, { her, dt, eye, eyeHeight, light } = f, settings = link.settings.now;
+    const { minds, options: { bodies, link, pantry, hears } } = this, { her, dt, eye, eyeHeight, light } = f, settings = link.settings.now;
     this.seconds += dt;
     this.isOut = true;
     this.group.visible = true;
     const began = performance.now();
+    // Those that have just become somebody's are gone from their seats, and haven't died.
+    for (const seat of link.beasts?.takeTamed() ?? []) this.leave(seat);
     this.meets(f, settings);
     minds.update({ at: her.at, height: her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf });
+    for (const { on, by, place, points } of link.beasts?.takeBits() ?? []) {
+      minds.hears(on, points, place, by);
+      if (minds.find(on) === null) hears?.(on);
+    }
     for (const blow of minds.blows) this.lands(blow, her);
+    this.throws(her);
     this.buries();
+    if (link.beasts?.isShared === true) this.restsIn(dt);
     this.catches();
     this.holdsOn(dt, settings);
     const thought = performance.now();
@@ -288,6 +307,8 @@ export class Beasts implements Fighters {
   private readonly webOf = (name: string): Webbed | null => this.minds.webOf(name);
   private readonly leftOf = (name: string): number => {
     const { link, own } = this.options;
+    const theirs = isOwnName(name) ? link.beasts?.ownOf(name) ?? null : null;
+    if (theirs !== null) return theirs.left;
     return isOwnName(name) ? own?.leftOf(name) ?? 0 : link.wild.leftOf(name, link.worldMs());
   };
 
@@ -324,6 +345,66 @@ export class Beasts implements Fighters {
   after(isGuarded: (name: string) => boolean): string | null {
     for (const { name, after } of this.threats) if (after !== null && isGuarded(after)) return name;
     return null;
+  }
+
+  // ---- In a room (`net/BeastLine.ts`) ---------------------------------------------------------
+
+  /** Those that another phone thinks for, as seats: who they are follows from their names, as everywhere. */
+  private strangers(): readonly HunterSeat[] {
+    const { link } = this.options, out: HunterSeat[] = [];
+    for (const name of link.beasts?.names() ?? []) {
+      const theirs = isOwnName(name) ? link.beasts?.ownOf(name) ?? null : null;
+      if (theirs !== null) {
+        const { species, size, stats: [health, stamina, bite] } = theirs, spot = isHunter(species) && this.minds.find(name) === null ? link.beasts?.of(name) ?? null : null;
+        if (spot !== null && isHunter(species)) out.push({ name, species, size, at: spot.at, stats: { health, stamina, bite } });
+        continue;
+      }
+      const led = isOwnName(name) || this.minds.find(name) !== null || !this.isIn(name) ? null : link.beasts?.of(name) ?? null, who = led === null ? null : link.wild.who(name, link.settings.now);
+      if (led === null || who === null || !isHunter(who.species)) continue;
+      const { health = 1, stamina = 1, bite = 1 } = statsOf(who);
+      out.push({ name, species: who.species, size: who.size, at: led.at, stats: { health, stamina, bite } });
+    }
+    return out;
+  }
+
+  /** Those this phone thinks for, for the host and for whoever is near. */
+  *mine(): Generator<Mine> {
+    const { minds } = this;
+    if (!this.isOut) return;
+    for (const m of minds.moved) {
+      const mind = minds.find(m.name);
+      // One of hers that lies there without any health the others see lie.
+      if (mind === null || !(minds.isMine(m.name) || mind.seat.serves !== undefined)) continue;
+      yield { name: m.name, at: m.at, height: m.height, up: m.up, forward: m.forward, speed: m.speed, act: m.act, since: m.since, weary: m.weary, after: mind.holds ?? mind.after, holds: mind.holds !== null, inWeb: mind.web !== null };
+    }
+  }
+
+  /** Those that lie dead here, and for how long, s. */
+  private readonly dead = new Map<string, number>();
+
+  /** Whoever fought it says how it has come to lie. If nobody has after a while, whoever sees it does. */
+  private restsIn(dt: number): void {
+    const { dead, minds, options: { isFought, lays } } = this, here = new Set<string>();
+    for (const { name } of minds.moved) {
+      if (minds.find(name)?.isDead !== true || isOwnName(name)) continue;
+      const since = (dead.get(name) ?? 0) + dt;
+      here.add(name);
+      dead.set(name, since);
+      if (since < HARVEST.rests + WAITS || isFought?.(name) === true) continue;
+      lays?.(name);
+      this.leave(name);
+    }
+    for (const name of dead.keys()) if (!here.has(name)) dead.delete(name);
+  }
+
+  /** An animal on somebody else's phone has struck her, or one of those this phone walks, and the host has found that right. */
+  private throws(her: AntBody): void {
+    const { link, strikes, bodyOf } = this.options;
+    for (const { who, way } of link.beasts?.takeFlungs() ?? []) {
+      const body = who === link.me ? her : bodyOf(who), stays = way.x === 0 && way.y === 0 && way.z === 0;
+      if (!stays) this.held.delete(who);
+      if (body !== null) strikes(who, body, stays ? null : way);
+    }
   }
 
   // ---- What they do to somebody ---------------------------------------------------------------

@@ -23,11 +23,12 @@
  */
 import { world, type WorldPoint } from '../../../engine/world/coords';
 import type { IsLaidOut, SurfaceWorld } from '../../ground/surface';
+import { isOwnName } from '../../tame/contract';
 import { v3, type Vec3 } from '../../vec';
 import { habitsFor, KNOWN } from '../../wildlife/habits';
 import { HUNTER_KEYS } from '../acts';
 import type { HunterKey, Moved } from '../contract';
-import type { Around, Bar, Blow, HunterSeat, Lodge, SeatNow, Somebody, Threat, Wounded } from './contract';
+import type { Around, Bar, Blow, HunterSeat, Led, Lodge, SeatNow, Somebody, Threat, Wounded } from './contract';
 import { mindOf } from './make';
 import { WebMind } from './WebMind';
 import type { Mind } from './Mind';
@@ -48,6 +49,8 @@ export interface MindsOptions {
   readonly own?: () => readonly HunterSeat[];
   /** The web one of them lives in, by its name, if its kind lives in one (`hunts` in `data/habits.json`). It is there as long as that is, and gone when that goes to sleep. Null: there is none just now. Left out: nobody has one. */
   readonly lodge?: (name: string) => Lodge | null;
+  /** Those that another phone thinks for (`net/BeastLine.ts`): one of them as that has it now, or null; and all of them that are near, as seats, for one of them may come from somewhere else. Left out: this phone thinks for all there are. */
+  readonly led?: { /** It is a room at all, and the host counts what is bitten off them. */ readonly isOn: () => boolean; readonly of: (name: string) => Led | null; readonly seats: () => readonly HunterSeat[] };
   /** How many of a kind may think at once, when the nearest of them are so far off, cm, nearest first (`wildlife/budget.ts`). Asked whenever it is asked who lives there. Left out: all of them. */
   readonly room?: (species: HunterKey, far: readonly number[]) => number;
 }
@@ -93,11 +96,13 @@ const KEEPS = 0.85;
 const NOBODY: readonly HunterSeat[] = Object.freeze([]);
 
 interface One {
-  readonly mind: Mind;
+  mind: Mind;
   readonly wounds: Wounds;
   /** As the others see it. */
   readonly self: { -readonly [K in keyof Somebody]: Somebody[K] };
   isNear: boolean;
+  /** Another phone thought for it a moment ago. Null: this one does. */
+  led: Led | null;
   /** Nobody knows yet how high the ground is where it stands. */
   isNew: boolean;
   /** Seconds it hasn't been moved for yet, and which frame is its turn. */
@@ -132,7 +137,8 @@ export class Minds {
 
   /** The threads of their own that some of them hang on just now, from where to where: x = wx, y = height, z = wz (`webs/WebsView.ts`). */
   *lines(): Generator<{ readonly web: string; readonly from: Vec3; readonly to: Vec3 }> {
-    for (const [web, { mind }] of this.all) {
+    for (const [web, { mind, led }] of this.all) {
+      if (led !== null) continue;
       const from = mind instanceof WebMind ? mind.line : null, { at, height } = mind.moved;
       if (from !== null) yield { web, from, to: v3(at.wx, height, at.wz) };
     }
@@ -146,6 +152,7 @@ export class Minds {
     this.seconds += dt;
     if (this.asked === null || this.since > ASKS || Math.hypot(this.asked.wx - at.wx, this.asked.wz - at.wz) > GOES) this.asks(at, left);
     this.owns(left);
+    this.joins(at, left);
     folk.length = 0;
     for (const who of all) folk.push(who);
     // Those who haven't got up yet nobody can notice.
@@ -158,6 +165,17 @@ export class Minds {
     this.laid = false;
     let come = COMES;
     for (const [name, one] of this.all) {
+      // One that belongs to another player is here as long as her phone says where.
+      if (isOwnName(name) && one.mind.seat.serves === undefined && this.options.led !== undefined && (this.options.led.of(name) === null || (one.mind.isDead && left(name) > 0))) {
+        this.all.delete(name);
+        continue;
+      }
+      const led = one.mind.isDead ? null : this.options.led?.of(name) ?? null;
+      if (led !== null) {
+        this.isLed(name, one, led, at, height, dt, left(name));
+        continue;
+      }
+      if (one.led !== null) this.takesOver(one, left(name));
       const { mind, wounds } = one, { at: there } = mind.moved, far = Math.hypot(there.wx - at.wx, there.wz - at.wz);
       if ((far > FORGOTTEN && mind.seat.serves === undefined) || this.hasLostItsWeb(mind)) {
         this.letsGo(name, mind);
@@ -197,6 +215,45 @@ export class Minds {
       const { species, stats: { bite } } = other.mind.seat;
       one.wounds.struck(pointsOf(species, attack, bite), by);
       if (one.mind.isDead) fallen.push({ name: on, by });
+    }
+  }
+
+  /** One that another phone thinks for: it is where that has it. How hurt it is, and that it is dead, the host says to everybody. */
+  private isLed(name: string, one: One, led: Led, at: WorldPoint, height: number | undefined, dt: number, left: number): void {
+    const { mind, wounds } = one, far = Math.hypot(led.at.wx - at.wx, led.at.wz - at.wz);
+    if (far > FORGOTTEN) {
+      this.letsGo(name, mind);
+      return;
+    }
+    const isNear = Math.hypot(far, height === undefined ? 0 : height - led.height) < NEAR + (one.isNear ? SLACK : 0);
+    one.isNear = isNear && (one.isNear || this.isLaidOut(led.at, led.height));
+    one.led = led;
+    one.isNew = false;
+    one.waits = 0;
+    mind.isLed(led, wounds.left, this.around);
+    wounds.step(dt, left);
+    this.shows(one);
+    this.moved.push(mind.moved);
+    if (mind.threat !== null) this.threats.push(mind.threat);
+  }
+
+  /** From here on this phone thinks for it. It goes on from where it is, with a mind of its own: what the other one had in mind nobody knows. */
+  private takesOver(one: One, left: number): void {
+    const { mind: was, wounds } = one;
+    one.led = null;
+    if (was.isDead) return;
+    const { seat, moved: { at, forward }, hunger } = was, mind = mindOf({ ...seat, now: { at, hunger, heading: Math.atan2(forward.x, forward.z) } });
+    one.mind = mind;
+    wounds.goesOnWith(mind);
+    if (left <= 0) wounds.step(0, left);
+  }
+
+  /** Those that another phone thinks for and nobody here knows of yet: they have come from somewhere else, or were awake there sooner. */
+  private joins(at: WorldPoint, left: MindsFrame['left']): void {
+    for (const seat of this.options.led?.seats() ?? NOBODY) {
+      const has = this.all.has(seat.name) ? 0 : left(seat.name), where = has > 0 ? this.options.led?.of(seat.name)?.at : undefined;
+      if (where === undefined || Math.hypot(where.wx - at.wx, where.wz - at.wz) > LIVES) continue;
+      this.wakes(this.lodged(seat) ?? seat, has);
     }
   }
 
@@ -265,7 +322,7 @@ export class Minds {
     const mind = mindOf(seat), { name, species } = seat, { moved: { at, height, forward }, going, long, strength } = mind;
     this.made += 1;
     this.all.set(name, {
-      mind, wounds: new Wounds(mind, has), isNear: false, isNew: true, waits: 0, turn: this.made,
+      mind, wounds: new Wounds(mind, has, this.options.led?.isOn() === true), isNear: false, led: null, isNew: true, waits: 0, turn: this.made,
       self: { name, what: species, at, height, going, faces: forward, length: long, counts: strength, flies: false, hangsOn: null, standsOn: null },
     });
   }
@@ -276,7 +333,7 @@ export class Minds {
     if (room === undefined) return come;
     return HUNTER_KEYS.flatMap((species) => {
       const near: { readonly far: number; readonly name: string; readonly one: T | null }[] = [];
-      for (const [name, { mind }] of all) if (mind.moved.species === species && mind.seat.serves === undefined) near.push({ far: mind.isCalm ? KEEPS * away(mind.moved.at) : 0, name, one: null });
+      for (const [name, { mind }] of all) if (mind.moved.species === species && mind.seat.serves === undefined && this.options.led?.of(name) == null) near.push({ far: mind.isCalm ? KEEPS * away(mind.moved.at) : 0, name, one: null });
       for (const one of come) if (one.seat.species === species) near.push({ far: away(one.seat.at), name: one.seat.name, one });
       near.sort((a, b) => a.far - b.far);
       const many = room(species, near.map(({ far }) => far));
@@ -288,6 +345,17 @@ export class Minds {
   /** The mind of this one, or null: it isn't near. */
   find(name: string): Mind | null {
     return this.all.get(name)?.mind ?? null;
+  }
+
+  /** Does this phone think for it? */
+  isMine(name: string): boolean {
+    const one = this.all.get(name);
+    return one !== undefined && one.led === null && !one.isNew && !one.mind.isDead;
+  }
+
+  /** Somebody on another phone has bitten one this phone thinks for (`Wounds.hears`). */
+  hears(name: string, points: number, place: number, by: string): void {
+    this.all.get(name)?.wounds.hears(points, place, by);
   }
 
   /** This one as the others see it, or null: it isn't here, or it is no more. */
@@ -303,7 +371,8 @@ export class Minds {
 
   /** The web it hangs in just now, or null: it is in none. */
   webOf(name: string): Lodge | null {
-    return this.all.get(name)?.mind.web ?? null;
+    const one = this.all.get(name);
+    return one === undefined ? null : one.led !== null ? (one.led.inWeb ? one.mind.seat.lodge ?? null : null) : one.mind.web;
   }
 
   /** Its wounds, for whoever fights it, or null: it isn't near, or it is no more. */

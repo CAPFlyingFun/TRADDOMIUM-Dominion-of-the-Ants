@@ -5,9 +5,9 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *                  walks · for · call · answer · order · done · say                                 + mates, guards
+ *                  walks · for · call · answer · order · done · say                                 + mates, guards, beasts
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · drowsy · web · no · sorry
- *                  mates · called · answer · obeyed · guards · said · unsaid                  + view, correction, clock, mates seen, guards seen
+ *                  mates · called · answer · obeyed · guards · said · unsaid · hangs · left · flung · bit    + view, correction, clock, mates seen, guards seen, beasts seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -24,6 +24,9 @@
  *
  * GUARDIANS (`guard/`) are walked by the phone of the player they go with. The host tells it who they are and how it is with them
  * (`guards`), always all of them, and everybody near is told where they are, always all of them too: whoever isn't named is gone.
+ *
+ * WILD ANIMALS (`beasts.ts`, `wild/Herd.ts`) are walked by one phone near them, and so are those that are somebody's own. In a room every phone near is told where they are, who has her jaws in one (`hangs`) and how a dead one lies (`left`); whoever
+ * was thrown by one another phone walks hears that (`flung`), and whoever walks one that somebody else has bitten (`bit`).
  *
  * Nobody is ever told anybody else's player id: it is what lets a phone take
  * its own seat back, so sharing it would let others take it too.
@@ -44,7 +47,7 @@ import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './p
 import { readGoes, readHold, readPlaceSpot, readThing, type ThingState, type WireGoes, type WireHold, type WireSpot } from './things';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { addressOf } from '../ground/thingName';
-import { readCarcass, type Left } from '../harvest/carcass';
+import { readCarcass, type CarcassState, type Left } from '../harvest/carcass';
 import { isPiece } from '../harvest/contract';
 import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
@@ -53,7 +56,7 @@ import { sortOf } from '../life/names';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { readAllTrusting } from '../tame/book';
 import { readDrowsing, type Drowsing } from '../knock/state';
-import { isOwnName, type Trusting } from '../tame/contract';
+import { isOwnName, readOwnSeen, type OwnSeen, type Trusting } from '../tame/contract';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
 import { CHAT } from '../settings';
@@ -65,7 +68,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 24;
+export const PROTOCOL = 25;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -141,6 +144,8 @@ export interface Welcome {
   readonly profile: Profile;
   /** Dead animals that lie there, and a worm's tunnel. Left out: there are none. */
   readonly remains?: Left<TunnelState>;
+  /** It is a world of one's own: this phone alone thinks for all animals, and its word on them is good. Left out: a room. */
+  readonly alone?: true;
 }
 
 /** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, a new life from the very beginning, and how many times as fast she grows from now on. */
@@ -241,6 +246,16 @@ export type HostMessage =
   /** What was said in the room, to everybody in it. `before`: the last of it from before she came in, in parts after a welcome. And to whoever wanted to say something and may not: why, and what it was. */
   | { readonly kind: 'said'; readonly lines: readonly ChatLine[]; readonly before?: true }
   | { readonly kind: 'unsaid'; readonly words: string; readonly text: string }
+  /** In a room, to everybody near but its player: who that is that belongs to somebody, before it is said where it is, and whenever that has changed. */
+  | { readonly kind: 'own'; readonly own: readonly OwnSeen[] }
+  /** In a room, to everybody near: her jaws are in this animal from now on, or in none. */
+  | { readonly kind: 'hangs'; readonly who: string; readonly on: string | null }
+  /** And how one that was brought down has come to lie, and what tunnel a worm has dug, or (null) that it is no more. */
+  | { readonly kind: 'left'; readonly carcass?: CarcassState; readonly tunnel?: TunnelState | null }
+  /** To the phone of whoever was thrown, or that walks her: an animal another phone walks has struck her. cm/s. */
+  | { readonly kind: 'flung'; readonly who: string; readonly by: string; readonly way: Vec3 }
+  /** To the phone that walks this animal: somebody else has bitten it there, so hard. */
+  | { readonly kind: 'bit'; readonly on: string; readonly by: string; readonly place: number; readonly points: number }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -345,6 +360,9 @@ function readAt(raw: unknown): Vec3 | null {
   return isObject(raw) && isNumber(raw.x) && isNumber(raw.y) && isNumber(raw.z) ? v3(raw.x, raw.y, raw.z) : null;
 }
 
+/** The name of a wild animal, or of one that is somebody's own. */
+const isAnimal = (name: unknown): name is string => sortOf(name) === 'insect' || isOwnName(name);
+
 const CALL_STATES: readonly CallNow['state'][] = ['quiet', 'none', 'coming', 'there'];
 function readCallNow(raw: unknown): CallNow | null {
   if (!isObject(raw) || !CALL_STATES.includes(raw.state as CallNow['state']) || !isNumber(raw.coming) || !isNumber(raw.there) || !isNumber(raw.seconds)) return null;
@@ -379,7 +397,7 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const stood = readPlaceSpot(raw.stood);
       return {
         kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life, profile: readProfile(raw.profile),
-        ...(stood === null ? {} : { stood }), ...(raw.travelled === true ? { travelled: true as const } : {}), ...(isObject(raw.remains) ? { remains: readLeft(raw.remains) } : {}),
+        ...(stood === null ? {} : { stood }), ...(raw.travelled === true ? { travelled: true as const } : {}), ...(isObject(raw.remains) ? { remains: readLeft(raw.remains) } : {}), ...(raw.alone === true ? { alone: true as const } : {}),
       };
     }
     case 'room': {
@@ -455,6 +473,20 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.lines) ? { kind: 'said', lines: raw.lines.slice(0, CHAT.kept).map(readChatLine).filter((l) => l !== null), ...(raw.before === true ? { before: true as const } : {}) } : null;
     case 'unsaid':
       return typeof raw.words === 'string' ? { kind: 'unsaid', words: raw.words.slice(0, 120), text: safeWords(raw.text) } : null;
+    case 'own':
+      return Array.isArray(raw.own) ? { kind: 'own', own: raw.own.slice(0, 40).map(readOwnSeen).filter((o) => o !== null) } : null;
+    case 'hangs':
+      return typeof raw.who === 'string' ? { kind: 'hangs', who: raw.who, on: isAnimal(raw.on) ? raw.on : null } : null;
+    case 'left': {
+      const carcass = readCarcass(raw.carcass);
+      return { kind: 'left', ...(carcass === null ? {} : { carcass }), ...(raw.tunnel === undefined ? {} : { tunnel: readTunnel(raw.tunnel) }) };
+    }
+    case 'flung': {
+      const way = readAt(raw.way);
+      return typeof raw.who === 'string' && isAnimal(raw.by) && way !== null ? { kind: 'flung', who: raw.who, by: raw.by, way } : null;
+    }
+    case 'bit':
+      return isAnimal(raw.on) && typeof raw.by === 'string' && Number.isSafeInteger(raw.place) && isNumber(raw.points) ? { kind: 'bit', on: raw.on, by: raw.by, place: raw.place as number, points: raw.points } : null;
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
     default:

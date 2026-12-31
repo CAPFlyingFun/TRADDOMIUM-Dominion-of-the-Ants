@@ -29,6 +29,10 @@ export interface Attempt {
   /** Whose it will be: a player's own id that never changes. A phone is told `mine` and nothing else, and what lies there only of its own. */
   readonly by?: string;
   readonly mine?: true;
+  /** To a phone in a room: it will be somebody else's, and this player can help to feed it. */
+  readonly helps?: true;
+  /** In a room several may feed it: who has laid how many portions before it so far, by their own ids. No phone is told. */
+  readonly fed?: readonly (readonly [string, number])[];
   /** Points of trust, as with any other way (`needOf` in `tame/trust.ts`). */
   readonly trust: number;
   /** Effectiveness, 0..1. */
@@ -122,12 +126,18 @@ const isPoints = (v: unknown): v is number => typeof v === 'number' && Number.is
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 export const isCm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e7;
 
+const isPlayerId = (v: unknown): v is string => typeof v === 'string' && /^p-[a-z0-9]{4,20}$/.test(v);
+function readFed(raw: unknown): Pick<Attempt, 'fed'> {
+  const all = (Array.isArray(raw) ? raw : []).slice(0, 64).flatMap((one): (readonly [string, number])[] => (Array.isArray(one) && isPlayerId(one[0]) && isCount(one[1]) ? [[one[0], one[1]]] : []));
+  return all.length === 0 ? {} : { fed: all };
+}
+
 function readAttempt(raw: unknown): Attempt | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { by, mine, trust, well, ate, bag, next, calmed } = raw as Record<string, unknown>;
+  const { by, mine, helps, fed, trust, well, ate, bag, next, calmed } = raw as Record<string, unknown>;
   if (!isPoints(trust) || !isPoints(well) || !isCount(ate) || !isPoints(next)) return null;
   return {
-    ...(typeof by === 'string' && /^p-[a-z0-9]{4,20}$/.test(by) ? { by } : {}), ...(mine === true ? { mine } : {}), trust, well: Math.min(1, well), ate, next, ...(isPoints(calmed) ? { calmed } : {}),
+    ...(isPlayerId(by) ? { by } : {}), ...(readFed(fed)), ...(mine === true ? { mine } : {}), ...(helps === true ? { helps } : {}), trust, well: Math.min(1, well), ate, next, ...(isPoints(calmed) ? { calmed } : {}),
     bag: (Array.isArray(bag) ? bag : []).slice(0, 30).flatMap((one): Portion[] => {
       const { of, many } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
       return typeof of === 'string' && /^[a-z-]{1,32}$/.test(of) && isCount(many) && many > 0 && many <= TORPOR.food.most ? [{ of, many }] : [];

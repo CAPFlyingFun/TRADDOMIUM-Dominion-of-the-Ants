@@ -90,10 +90,10 @@ export class Keeper {
     this.out.tell(her);
   }
 
-  /** This one has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. */
-  fell(her: Kept, who: Being, worldMs: number): number | null {
+  /** This one has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. `her`: whose word that is. Left out: the host has seen it itself. */
+  fell(her: Kept | undefined, who: Being, worldMs: number): number | null {
     const { name, species, size } = who;
-    if (isDead(her.life) || !canBeFought(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
+    if ((her !== undefined && isDead(her.life)) || !canBeFought(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
     this.out.source(this.stock.add(name, mostIn(name, size), worldMs));
     return xpOf(who);
   }

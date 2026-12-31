@@ -112,15 +112,15 @@ export class Merits {
 
   /**
    * It has been brought down. Everybody who had any part in it, and what each of them gets. `stands`: null for whoever is dead or not here.
-   * `asks`: she whose phone says so is always among them, whatever she did.
+   * `asks`: she whose phone says so is always among them, whatever she did. Null: no phone does.
    */
-  settle(on: string, asks: Doer, nowMs: number, settings: WorldSettings, stands: (id: string) => Stands | null): readonly Merit[] {
+  settle(on: string, asks: Doer | null, nowMs: number, settings: WorldSettings, stands: (id: string) => Stands | null): readonly Merit[] {
     const book = this.books.get(on), again = this.paid.has(on);
     this.books.delete(on);
     this.paid.set(on, nowMs);
     const parts = [...(book?.parts.values() ?? [])], all = parts.reduce((sum, p) => sum + p.points, 0);
     parts.forEach((p) => fade(p, nowMs));
-    if (!parts.some((p) => p.id === asks.id)) parts.push(newPart(asks, nowMs));
+    if (asks !== null && !parts.some((p) => p.id === asks.id)) parts.push(newPart(asks, nowMs));
     return parts.map((p): Merit => {
       const others = parts.filter((o) => o !== p && o.points > 0), most = others.reduce<Part | null>((best, o) => (best === null || o.points > best.points ? o : best), null);
       let way: Way = again ? 'others' : this.wayOf(p, all, others.length > 0, book?.place ?? null, stands(p.id), nowMs), percent = settings[PAYS[way]];

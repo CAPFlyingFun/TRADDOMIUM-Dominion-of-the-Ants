@@ -20,6 +20,9 @@
  *
  * WHICH ONE IT IS, and so how much it can take, follows from its seat and who sits in it (`wild/`): `Earthworm · level 12`. It throws itself about, flees and digs as they all do. One that somebody was at before may still be hurt.
  *
+ * IN A ROOM a worm goes by the fight of whoever has bitten it first, on her phone. For everybody else who is at it, it is where that phone has it (`Guest.ts`), and its tunnel is dug here as it is there (`hearsTunnel`). How much is left of an animal, and
+ * that it is dead, the host says to all.
+ *
  * She fights one at a time. What comes of it the host hears (`fell`, `lives`, `lies`, `digs`): what she learns, what there is to eat, what is left lying and how it is with one that has got away is kept there.
  */
 import * as THREE from 'three';
@@ -53,13 +56,15 @@ import { copy, set, v3, type Vec3 } from '../vec';
 import { stingsLeft } from '../knock/Drowsy';
 import { isFedAsleep, TORPOR } from '../knock/numbers';
 import { calledOf, statsOf } from '../wild/numbers';
+import type { Led as LedBy, Mine } from '../net/BeastLine';
 import { Burrow } from './Burrow';
+import { Guest } from './Guest';
 import type { Cause, Fighters, Hunt, Wounded } from './contract';
 import { costOf, strain } from './grip';
 import { APART, Holds } from './Holds';
 import { biteOf, canBeFought, HELP, isPrey, Prey, PREY } from './prey';
 import { newSeat, Quarries, type Quarry, type Touch } from './quarry';
-import { burrowFrom, laying, tunnelOf, wideFor, type BurrowPlan } from './tunnel';
+import { burrowFrom, laying, tunnelOf, wideFor, type BurrowPlan, type TunnelState } from './tunnel';
 
 export interface FightOptions {
   readonly insects: Insects;
@@ -111,8 +116,10 @@ interface Foe {
   readonly prey: Wounded;
   /** The host has been told that it is dead. */
   isTold: boolean;
-  /** A worm, and how it gets away. Null: one that fights back goes where it likes (`hunters/`). */
+  /** A worm, and how it gets away. Null: one that fights back goes where it likes (`hunters/`), or somebody else fights this worm. */
   readonly worm: Fleeing | null;
+  /** That worm, on whose phone another player leads it. Left out: it is none. */
+  readonly guest?: Guest;
 }
 
 /** A worm on its way into the ground. */
@@ -130,6 +137,8 @@ interface Fleeing {
   /** The place of its way it has come to last, and how far into the tunnel its head is. */
   step: number;
   deep: number;
+  /** cm/s, in the last frame. */
+  goes: number;
 }
 
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
@@ -516,7 +525,7 @@ export class Fight {
   /** Whoever stands on a worm that throws itself about, or in its way, is thrown: away from it, or off to one side when she is right on top. Whom one that fights back throws, and when, its mind says (`struck`). */
   private toss(body: AntBody, dt: number): void {
     const { foe, quarry } = this;
-    if (foe === null || foe.worm === null || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
+    if (foe === null || (foe.worm === null && foe.guest === undefined) || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
     const touch = quarry.touch(body.at, body.height, 0.12, foe.id);
     if (touch === null || !quarry.seatOf(foe.id, touch.place, seat)) return;
     const x = body.at.wx - seat.at.x, z = body.at.wz - seat.at.z, way = Math.hypot(x, z) > 0.3 * seat.r ? v3(x, 0, z) : v3(seat.x.x, 0, seat.x.z), far = Math.hypot(way.x, way.z) || 1, off = Math.max(0, CLEAR - touch.gap);
@@ -783,10 +792,76 @@ export class Fight {
     // The seat can be somebody else's since the last frame, and the one she sees is only still there until the next.
     if (c === null || generation !== c.generation || !isPrey(c.species)) return false;
     const size = sizeRatio(c, WILD[c.species as keyof typeof WILD]), prey = new Prey(PREY[c.species], size, c.phase, statsOf(who).health, link.wild.leftOf(name, link.worldMs()));
-    const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
+    if (this.elsewhere(name)?.wants === true) {
+      const guest = this.guestAt(name, size, prey.most);
+      this.begins(id, { id, name, generation, called, prey: guest, isTold: false, worm: null, guest });
+      return true;
+    }
+    prey.isShared = this.isRoom;
+    link.beasts?.claims(name);
+    const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity, goes: 0 };
     this.begins(id, { id, name, generation, called, prey, isTold: false, worm });
     this.plan(worm);
     return true;
+  }
+
+  // ---- In a room (`net/BeastLine.ts`) ---------------------------------------------------
+
+  private get isRoom(): boolean {
+    return this.options.link.beasts?.isShared === true;
+  }
+
+  /** This one as another phone has it, or null: none does. */
+  private elsewhere(name: string): LedBy | null {
+    return this.options.link.beasts?.of(name) ?? null;
+  }
+
+  private guestAt(name: string, size: number, most: number): Guest {
+    const { link } = this.options;
+    return new Guest(size, most, () => this.elsewhere(name), () => (link.wild.isIn(name, link.worldMs()) ? link.wild.leftOf(name, link.worldMs()) : 0));
+  }
+
+  /** Somebody else has bitten it on her phone, and here it feels that. */
+  hears(on: string): void {
+    const { foe } = this;
+    if (foe?.name === on) foe.worm?.prey.hears();
+  }
+
+  /** The worm this phone leads, for the host and all others. The same place every time it is asked in a frame. */
+  *leads(): Generator<Mine> {
+    const { foe } = this, worm = foe?.worm ?? null;
+    if (foe === null || worm === null || !this.isRoom || foe.prey.mood === 'dead' || foe.prey.mood === 'away') return;
+    const { at, height, heading, prey } = worm, goes = prey.mood === 'flees' && !prey.asleep && worm.way !== null;
+    yield { name: foe.name, at: world(at.wx, at.wz), height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes ? worm.goes : 0, act: goes ? 'walks' : 'stands', since: prey.since, weary: prey.wild, after: null, holds: false, inWeb: false, under: worm.deep >= 0, limp: prey.asleep, wants: true };
+  }
+
+  /** Is this the worm this phone leads? */
+  isLeading(name: string): boolean {
+    return this.foe?.name === name && this.foe.worm !== null;
+  }
+
+  /** A worm that somebody else fights has dug so far, or (null) its tunnel is no more. There is only ever one here: her own comes first, and one she is in. */
+  hearsTunnel(tunnel: TunnelState | null): void {
+    const { burrow, her, foe } = this;
+    if (foe?.worm != null) return;
+    if (tunnel === null) {
+      if (this.isTheirs && !this.isUsed) burrow.close();
+      return;
+    }
+    const key = tunnel.line.join();
+    if (key !== this.theirs) {
+      if (burrow.open && her !== null && burrow.hasIn(her)) return;
+      this.lay(burrowFrom(tunnel, this.options.baseHeight));
+      this.theirs = key;
+    }
+    this.digsTo = tunnel.dug;
+    this.quiet = 0;
+  }
+  /** The tunnel somebody else's worm digs, by its line, and how far that is dug, cm. '': the one that is here is her own. */
+  private theirs = '';
+  private digsTo = 0;
+  private get isTheirs(): boolean {
+    return this.theirs !== '';
   }
 
   private begins(id: string, foe: Foe): void {
@@ -844,6 +919,7 @@ export class Fight {
 
   /** From where its head is over the ground to the hole, and down. */
   private enter(worm: Fleeing): void {
+    this.theirs = '';
     const { burrow: { floor, floorAt }, options: { detail } } = this, [hole] = floor, over: Vec3[] = [], before: number[] = [], far = Math.hypot(hole.x - worm.at.wx, hole.z - worm.at.wz), steps = Math.max(1, Math.round(far / 0.7));
     for (let i = 0; i < steps; i += 1) {
       const t = i / steps, at = world(worm.at.wx + (hole.x - worm.at.wx) * t, worm.at.wz + (hole.z - worm.at.wz) * t);
@@ -863,6 +939,7 @@ export class Fight {
 
   private lay(plan: BurrowPlan): void {
     this.burrow.begin(plan);
+    this.theirs = '';
     this.dug = plan;
     this.paths = null;
   }
@@ -875,6 +952,7 @@ export class Fight {
 
   /** The host keeps what is dug, or hears that it is no more. */
   private tellDug(): void {
+    if (this.isTheirs) return;
     const { burrow: { open, nest, dug }, options: { link } } = this;
     this.told = open ? dug : 0;
     link.ask({ ask: 'digs', tunnel: open && nest !== null && this.dug !== null ? tunnelOf(this.dug, nest.base, dug) : null });
@@ -883,6 +961,7 @@ export class Fight {
   private step(dt: number, body: AntBody): void {
     const { foe, burrow, options: { insects, fighters } } = this;
     this.seek(foe?.worm ?? null);
+    if (this.isTheirs && burrow.ready) burrow.dig(this.digsTo);
     if (this.fallen !== null && (this.fallen.left -= dt) <= 0) this.fallen = null;
     if (this.called !== null && ((this.waited += dt) > FIGHT.waits || !this.isAbout(this.called) || this.isLeft(nameOf(this.called) ?? ''))) this.called = null;
     if (this.hangs) this.whys.add('hers');
@@ -897,13 +976,21 @@ export class Fight {
       }
       return;
     }
-    const { prey, worm } = foe;
+    const { prey, worm, guest } = foe;
+    if (worm !== null && this.isRoom && this.elsewhere(foe.name)?.wants === true) {
+      // Two bit it in the same moment, and the other one was quicker.
+      this.search = null;
+      const guest = this.guestAt(foe.name, prey.size, prey.most);
+      this.foe = { ...foe, prey: guest, worm: null, guest };
+      return;
+    }
+    guest?.step(dt);
     if (worm !== null) this.writhe(worm, dt);
     // It was another animal that gave it the rest.
     if (prey.mood === 'dead' && !foe.isTold) this.brings(foe);
     if (prey.mood === 'dead' && prey.since >= HARVEST.rests) return this.layDown(foe);
     // One that fights back sees to itself. She is done with it when it is gone, or when neither has touched the other for long.
-    const over = worm === null ? prey.mood !== 'dead' && (fighters?.prey(foe.id) == null || prey.unhurt > FIGHT.done) : prey.mood === 'away' || (prey.mood === 'rests' && worm.way === null) || insects.find(foe.id) === null;
+    const over = guest !== undefined ? prey.mood === 'away' || (prey.mood !== 'dead' && prey.unhurt > FIGHT.done) : worm === null ? prey.mood !== 'dead' && (fighters?.prey(foe.id) == null || prey.unhurt > FIGHT.done) : prey.mood === 'away' || (prey.mood === 'rests' && worm.way === null) || insects.find(foe.id) === null;
     if (!over) return;
     this.spare(foe, worm !== null);
     this.foe = null;
@@ -913,6 +1000,7 @@ export class Fight {
   /** A worm for another moment: it throws itself about, is on its way into the ground, or lies there. */
   private writhe(worm: Fleeing, dt: number): void {
     const { burrow, options: { insects, link } } = this, settings = link.settings.now, { prey, way } = worm, there = way === null || worm.step >= way.length - 1, long = insects.worms.jointsOf(worm.id)?.length ?? WORM.long;
+    if (prey.isShared && this.foe !== null) prey.shares(link.wild.isIn(this.foe.name, link.worldMs()) ? link.wild.leftOf(this.foe.name, link.worldMs()) : 0);
     prey.asleep = this.foe !== null && prey.mood !== 'dead' && this.sleeps(this.foe.name);
     prey.step(dt, { open: !worm.seeks, there, safe: worm.deep >= long + BURROW.farther, reacts: settings.wormReaction });
     if (prey.mood === 'flees' && !prey.asleep && way !== null) this.crawl(worm, way, dt);
@@ -926,10 +1014,10 @@ export class Fight {
   }
 
   /** It lies still now: from here on it is what is left of an animal. */
-  private layDown({ id, name, called, prey, worm }: Foe): void {
-    const { insects, carcasses, fighters } = this.options, line = worm === null ? fighters?.lineOf(id) ?? null : insects.worms.lineOf(id);
+  private layDown({ id, name, called, prey, worm, guest }: Foe): void {
+    const { insects, carcasses, fighters } = this.options, line = worm === null && guest === undefined ? fighters?.lineOf(id) ?? null : insects.worms.lineOf(id);
     if (line !== null) carcasses.lay({ name, size: Number(prey.size.toFixed(3)), line: packLine(line) }, id);
-    if (worm === null) fighters?.leave(id);
+    if (worm === null && guest === undefined) fighters?.leave(id);
     else insects.away(id);
     this.fallen = { name: called, most: prey.most, left: Math.max(0, FIGHT.shows - HARVEST.rests) };
     this.foe = null;
@@ -939,6 +1027,7 @@ export class Fight {
   /** On along its way: as fast as it can where the way is free, and as fast as it can dig where it isn't. */
   private crawl(worm: Fleeing, way: readonly Vec3[], dt: number): void {
     const { burrow } = this, { prey: { spec, wild } } = worm, settings = this.options.link.settings.now, slowed = 1 - 0.5 * wild, digs = spec.digs * settings.wormDigging * slowed, flees = spec.flees * settings.wormEscape * slowed;
+    const { wx, wz } = worm.at, was = worm.height;
     let time = dt;
     while (time > 1e-6 && worm.step < way.length - 1) {
       // Its walls are worked out before it gets there, but for a slow phone.
@@ -954,6 +1043,7 @@ export class Fight {
       if (t < 1) break;
       worm.step += 1;
     }
+    if (dt > 0) worm.goes = Math.hypot(worm.at.wx - wx, worm.height - was, worm.at.wz - wz) / dt;
     if (worm.deep + BURROW.ahead > 0) burrow.dig(worm.step >= way.length - 1 ? burrow.long : worm.deep + BURROW.ahead);
     this.quiet = 0;
   }

@@ -118,6 +118,8 @@ export class Inspector {
   private whereabouts({ sort, name }: Whom, { at, height }: AntBody): string {
     const { link, buried } = this.options;
     if (sort === 'web') return 'Too far off';
+    const theirs = isOwnName(name) ? link.beasts?.ownOf(name) ?? null : null;
+    if (theirs !== null) return `${theirs.name} · level ${theirs.level} is ${link.people.find(({ id }) => id === theirs.by)?.name ?? 'somebody else'}’s`;
     if (sort !== 'insect' || isOwnName(name)) return 'Out of sight';
     if (link.wild.leftOf(name, link.worldMs()) <= 0) return 'It’s dead';
     for (const one of buried(v3(at.wx, height, at.wz))) if (one.name === name) return 'It’s under the ground';

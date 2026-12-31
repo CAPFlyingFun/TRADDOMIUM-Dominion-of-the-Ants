@@ -29,7 +29,7 @@ import { fillBy, GIFTS, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits }
 import { clamp } from '../acts';
 import type { Act, HunterKey, Moved, Zone } from '../contract';
 import { chanceOf, daresAll, daresOf } from './chance';
-import type { Around, Blow, Doing, HunterSeat, Lodge, Somebody, Threat } from './contract';
+import type { Around, Blow, Doing, HunterSeat, Lodge, Somebody, Threat, Led } from './contract';
 import { attackIn, hardestOf, strengthOf, type Attack, type AttackId, type Make, type MindNumbers } from './numbers';
 import { Tread, wrap } from './Tread';
 
@@ -354,6 +354,29 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   /** It is after nobody, and in the middle of nothing. */
   get isCalm(): boolean {
     return this.after === null && !this.aloft && this.lasts === 0;
+  }
+
+  // ---- Another phone thinks for it (`net/BeastLine.ts`) ---------------------------------------
+
+  /** It is where that phone has it, and at what it is at there. It notices nobody and strikes nobody: that phone says whom. Once a frame, instead of `step`. */
+  isLed(led: Led, health: number, around: Around): void {
+    const { tread, looks, now } = this;
+    this.around = around;
+    this.blows.length = this.taken.length = 0;
+    this.health = health;
+    tread.isPut(led.at, led.height, led.up, led.forward, led.speed);
+    this.act = led.act;
+    this.since = led.since;
+    this.lasts = this.make.acts[led.act] ?? 0;
+    this.breath = 1 - led.weary;
+    this.after = led.after;
+    this.holds = led.holds ? led.after : null;
+    this.eyes = this.carries = this.gone = null;
+    this.aloft = false;
+    this.asleep = led.act === 'sleeps';
+    this.shows();
+    const who = led.after === null ? undefined : around.all.find(({ name }) => name === led.after);
+    now.looks = who === undefined ? null : set(looks, who.at.wx, who.height, who.at.wz);
   }
 
   // ---- What somebody gives it (`tame/`) -------------------------------------------------------

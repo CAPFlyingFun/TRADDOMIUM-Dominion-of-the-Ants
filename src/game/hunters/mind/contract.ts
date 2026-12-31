@@ -14,7 +14,7 @@ import type { Body } from '../../webs/bodies';
 import type { Web } from '../../webs/contract';
 import type { Held, Shake } from '../../webs/snare';
 import type { Table, TableFor } from '../../wildlife/pantry';
-import type { HunterKey } from '../contract';
+import type { Act, HunterKey } from '../contract';
 import type { AttackId, Effect } from './numbers';
 
 /** One of them, as it lives there: what `lairs.ts` or the seats of `wild/` say of it. */
@@ -57,6 +57,22 @@ export interface Serves {
   /** What it carries (`bag/laden.ts`): the share of its speed that leaves it, wherever it walks, and what becomes of its breath, points a second, going so fast, cm/s, when it would get `rate` back without a load and `recovers` standing. Left out: it has nothing on it. */
   readonly slows?: number;
   readonly breathes?: (pace: number, rate: number, recovers: number) => number;
+}
+
+/** One that another phone thinks for, in a room (`net/BeastLine.ts`): where it has it, and what it is at there. */
+export interface Led {
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly up: Vec3;
+  readonly forward: Vec3;
+  readonly speed: number;
+  readonly act: Act;
+  readonly since: number;
+  readonly weary: number;
+  /** Whom it is after, by name, or null, and whether it has her in its jaws. */
+  readonly after: string | null;
+  readonly holds: boolean;
+  readonly inWeb: boolean;
 }
 
 /** The web one of them lives in, as it is just now. The same object for as long as she lives in it, and a `Snare` is one (`webs/snare.ts`): what of it is torn, who is in it and what shakes it changes from frame to frame. */

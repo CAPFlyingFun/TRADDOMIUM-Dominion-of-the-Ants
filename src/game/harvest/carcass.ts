@@ -22,7 +22,7 @@ export interface CarcassState {
   readonly line: Line;
 }
 
-const STEPS = 32;
+export const STEPS = 32;
 /** The most points of a line, and how far apart two of them may be, cm. */
 export const MOST_POINTS = 96;
 const APART = 12;

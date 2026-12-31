@@ -306,8 +306,8 @@ export class Pointer {
     const { link, insects, beasts, guards, colony, companions } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '', held = companions?.carries ?? null;
     // Hers are nobody to be fought, and go by the name she knows them by.
     const own = (name: string, at: Vec3, round: number, foot: Vec3, up?: Vec3): Target => {
-      const title = link.hers.of(name)?.name ?? '';
-      return { sort: 'insect', name, title, at, round, foot, ...(up === undefined ? {} : { up }), foe: `${title} is yours`, food: 'It’s alive', stance: 'friend' };
+      const theirs = link.beasts?.ownOf(name) ?? null, title = theirs?.name ?? link.hers.of(name)?.name ?? '', whose = theirs === null ? 'yours' : `${link.people.find(({ id }) => id === theirs.by)?.name ?? 'somebody else'}’s`;
+      return { sort: 'insect', name, title, at, round, foot, ...(up === undefined ? {} : { up }), foe: `${title} is ${whose}`, food: 'It’s alive', stance: 'friend' };
     };
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;

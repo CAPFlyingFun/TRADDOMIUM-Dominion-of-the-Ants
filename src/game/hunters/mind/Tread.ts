@@ -136,6 +136,18 @@ export class Tread {
     return ENOUGH - this.asked;
   }
 
+  /** Another phone thinks for it, and has it there (`Mind.isLed`). Whoever goes on from here has to feel the ground first. */
+  isPut(at: WorldPoint, height: number, up: Vec3, forward: Vec3, going: number): void {
+    this.at = world(at.wx, at.wz);
+    this.height = height;
+    this.heading = Math.hypot(forward.x, forward.z) > 1e-3 ? Math.atan2(forward.x, forward.z) : this.heading;
+    set(this.up, up.x, up.y, up.z);
+    set(this.forward, forward.x, forward.y, forward.z);
+    set(this.going, forward.x * going, forward.y * going, forward.z * going);
+    this.pace = going;
+    this.fresh = true;
+  }
+
   /** Before anything else in a step. */
   begins({ ground, bars = NOBODY }: Pick<Around, 'ground' | 'bars'>): void {
     this.ground = ground;

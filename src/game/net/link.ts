@@ -16,7 +16,7 @@ import type { SpeciesId } from '../ants/species';
 import type { Talk } from '../chat/Talk';
 import type { Stock } from '../forage/Stock';
 import type { TunnelState } from '../fight/tunnel';
-import type { Left } from '../harvest/carcass';
+import type { CarcassState, Left } from '../harvest/carcass';
 import type { Ask, Happenings } from '../life/happenings';
 import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
@@ -30,6 +30,7 @@ import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
+import type { BeastLine } from './BeastLine';
 import type { GuardLine } from './GuardLine';
 import type { MateLine } from './MateLine';
 import type { Feet } from './Others';
@@ -99,6 +100,10 @@ export interface WorldLink {
   /** Those who go with my ant while she is young (`guard/`), and those who go with somebody else, where to draw them right now. */
   readonly guards: GuardLine;
   guardsAbout(): readonly RemoteAnt[];
+  /** Wild animals in a room, and those that are somebody's own: which of them my phone thinks for, and where those are that another one does. */
+  readonly beasts: BeastLine;
+  /** An animal that was brought down lies like this, somebody near it says; or a worm has dug, and so far. */
+  onLeft(cb: (left: { readonly carcass?: CarcassState; readonly tunnel?: TunnelState | null }) => void): () => void;
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
   /** My own id in this world, as in `ThingState.by`. */

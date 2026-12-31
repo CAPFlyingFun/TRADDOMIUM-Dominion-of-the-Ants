@@ -32,6 +32,8 @@ export interface CardPlace {
 
 /** Points: how wide it may be, the widest first, how far from the edge of the glass it stays, how far down it is wanted and how high up it may go, and so much on either side of the middle is hers and the crosshair's, on a small glass this share of it. */
 const WIDTHS = [262, 242, 224, 206] as const, EDGE = 10, TOP = 57, HIGHEST = 5, MIDDLE = 84, SHARE = 0.1;
+/** On a small glass with much to press there may be no place at all beside that: then it comes so near to the crosshair, before it covers anything. */
+const NEARER = 54;
 /** What it gives up, each worth so many points of the way from where it is wanted: a point of its width, the line about its kind, the padlock, and what only says something. */
 const GIVES = { wide: 0.5, short: 60, lock: 140, says: 900 } as const;
 /** All it can come to, the cheapest first. */
@@ -62,15 +64,19 @@ function free(w: number, h: number, others: readonly Edges[], wide: number, high
 
 /** `tall`: how high it is when it is so wide, points. */
 export function cardSpot(tall: (wide: number, short: boolean) => number, { wide, high, presses, lock, says, hole }: CardRoom): CardPlace {
-  const always = [{ x: wide / 2, y: high / 2, w: 2 * Math.min(MIDDLE, wide * SHARE), h: 2 * high }, ...presses, ...hole].map(edgesOf), overStick = lock.map(edgesOf), quiet = says.map(edgesOf);
+  const overStick = lock.map(edgesOf), quiet = says.map(edgesOf);
   let best: CardPlace | null = null, least = Infinity;
-  for (const { w, short, lock: overLock, says: overSays, costs } of WAYS) {
-    // From here on everything costs more than what there is already. Under her portrait and all of it: that is the first, and nearly always the only one that is measured.
-    if (costs >= least) break;
-    const at = free(w, tall(w, short), [...always, ...(overLock ? [] : overStick), ...(overSays ? [] : quiet)], wide, high);
-    if (at === null || costs + at.off >= least) continue;
-    least = costs + at.off;
-    best = { left: at.left, top: at.top, wide: w, short };
+  for (const middle of [Math.min(MIDDLE, wide * SHARE), NEARER]) {
+    if (best !== null) break;
+    const always = [{ x: wide / 2, y: high / 2, w: 2 * middle, h: 2 * high }, ...presses, ...hole].map(edgesOf);
+    for (const { w, short, lock: overLock, says: overSays, costs } of WAYS) {
+      // From here on everything costs more than what there is already. Under her portrait and all of it: that is the first, and nearly always the only one that is measured.
+      if (costs >= least) break;
+      const at = free(w, tall(w, short), [...always, ...(overLock ? [] : overStick), ...(overSays ? [] : quiet)], wide, high);
+      if (at === null || costs + at.off >= least) continue;
+      least = costs + at.off;
+      best = { left: at.left, top: at.top, wide: w, short };
+    }
   }
   // There may be no place for it that is free. Then it is where it is wanted: one tap, and it is gone.
   return best ?? { left: EDGE, top: TOP, wide: WIDTHS[WIDTHS.length - 1], short: true };

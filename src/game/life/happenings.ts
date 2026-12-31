@@ -49,7 +49,7 @@ export type Ask =
   | { readonly ask: 'fell'; readonly prey: string; readonly generation?: number }
   | { readonly ask: 'lives'; readonly prey: string; readonly generation?: number; readonly left: number; readonly gone: boolean }
   /** An animal that fights back (`by`, its seat) has struck her, one who goes with her, or another animal like it, with this attack. Told by whoever walks it: again only in a world of her own. How much that hurts the host works out, by how strong this very one is. */
-  | { readonly ask: 'struck'; readonly by: string; readonly whom: string; readonly attack: AttackId }
+  | { readonly ask: 'struck'; readonly by: string; readonly whom: string; readonly attack: AttackId; }
   /** One animal (`by`) has brought down another, to eat it or because it was attacked. Nobody learns anything from that. Told once, by whoever walks them, and only in a world of her own. */
   | { readonly ask: 'preyed'; readonly by: string; readonly prey: string; readonly generation?: number }
   /** How it is with a spider's web by now (`webs/state.ts`), by the seat of its spider: all of its threads that are torn, in the order in which she will mend them. Told by whoever walks in it, not much oftener than once a second, and only in a world of her own. */

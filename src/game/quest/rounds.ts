@@ -15,7 +15,7 @@
  * profile then (`RoundState`) and stays hers when the round turns or she leaves the region. No more than `late` of those are kept, and what she
  * only began by the way, going past a drop or a place, is let go of before anything she said she is at.
  *
- * NOBODY IS ASKED FOR WHAT CAN'T BE DONE. Where there is nothing to hunt, which is wherever there are others so far and in a world that is set to have no worms (`hasPrey`),
+ * NOBODY IS ASKED FOR WHAT CAN'T BE DONE. Where there is nothing to hunt, in a world that is set to have no worms (`hasPrey`),,
  * nothing `wild` is asked, and what she has begun of it waits until there is.
  * `grows`: something sweet that is got at on foot is near the nests of some regions, and grass with ripe seeds near those of the others
  * (`oil`; `tests/game/rounds.test.ts` looks at the real ground). And whoever has discovered all there is isn't sent to discover more.
