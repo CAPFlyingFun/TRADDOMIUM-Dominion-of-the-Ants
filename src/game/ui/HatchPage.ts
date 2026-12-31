@@ -39,7 +39,7 @@ export class HatchPage {
     element.setAttribute('role', 'dialog');
     element.setAttribute('aria-label', 'Where will you come out?');
     element.innerHTML = `
-      <header><button type="button" class="hatch-back">Back</button><h2>Where will you come out?</h2><button type="button" class="hatch-go">Live here</button></header>
+      <header><button type="button" class="hatch-back">Back</button><h2>Choose Nest</h2><button type="button" class="hatch-go">Choose this nest</button></header>
       <div class="hatch-side">
         <div class="hatch-regions"><div class="hatch-first" role="radiogroup" aria-label="Good places to begin"></div><select class="hatch-list" aria-label="All regions"></select></div>
         <div class="hatch-about" role="status"><h3></h3><p class="hatch-facts"></p><p class="hatch-words"></p></div>

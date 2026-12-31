@@ -191,7 +191,7 @@ describe('where an ant is made', () => {
     const menu = new Menu({ roster: new Roster(), version: 'v', players: null, onChoose: () => {} } as unknown as ConstructorParameters<typeof Menu>[0]);
     open.push(menu);
     document.body.append(menu.element);
-    (menu.element.querySelector('[data-do="first"]') as HTMLElement).click();
+    for (const to of ['[data-go="map"]', '[data-go="type"]', '[data-go="worlds"]', '[data-world]']) (menu.element.querySelector(to) as HTMLElement).click();
     const said = SPECIES_IDS.map((id) => {
       (menu.element.querySelector(`[data-species="${id}"]`) as HTMLElement).click();
       return [...menu.element.querySelectorAll('.m-nature span')].map((e) => [e.textContent, e.className]);

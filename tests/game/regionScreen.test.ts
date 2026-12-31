@@ -110,21 +110,24 @@ describe('the menu asks for it', () => {
     return choices;
   };
   const go = (...what: readonly string[]): void => what.forEach((w) => q(w).click());
-  const make = (name: string): void => {
-    q<HTMLInputElement>('[data-field="name"]').value = name;
-    go('[data-do="made"]');
-  };
+  const named = (name: string): void => { q<HTMLInputElement>('[data-field="name"]').value = name; };
+  const solo = (): void => go('[data-go="map"]', '[data-go="type"]', '[data-go="worlds"]', '[data-world]');
 
-  it('of somebody new, who is played as soon as she has a nest, and not before', () => {
+  it('of somebody new, on the page where she is made, and gives it back there', () => {
     const choices = start();
-    go('[data-do="first"]');
-    make('Cinder');
+    solo();
+    named('Cinder');
+    go('[data-do="nest"]');
     expect([choices.length, document.querySelectorAll('.hatch').length]).toEqual([0, 1]);
+    pick('koloa');
     go('.hatch-back');
-    expect([choices.length, document.querySelector('.hatch'), q<HTMLInputElement>('[data-field="name"]').value]).toEqual([0, null, 'Cinder']);
-    go('[data-kind="soldier"]', '[data-species="solenopsis-richteri"]', '[data-do="made"]');
+    // Going back chooses nothing.
+    expect([document.querySelector('.hatch'), q<HTMLInputElement>('[data-field="name"]').value, q('.m-nest span').textContent]).toEqual([null, 'Cinder', 'Keālia Strand · First nest']);
+    go('[data-kind="soldier"]', '[data-species="solenopsis-richteri"]', '[data-do="nest"]');
     pick('koloa');
     go('.hatch-go');
+    expect([choices.length, q('.m-nest span').textContent, q('[data-kind="soldier"]').getAttribute('aria-checked')]).toEqual([0, 'Kōloa Fields · Nest 1', 'true']);
+    go('[data-do="made"]');
     expect(choices).toMatchObject([{ place: { mode: 'solo', world: 'first' }, name: 'Cinder', kind: 'soldier', speciesId: 'solenopsis-richteri', look: 'dark' }]);
     expect(choices[0].nest).not.toBe('n:0');
     expect(new Roster().last?.character).toMatchObject({ id: choices[0].id, name: 'Cinder', nest: choices[0].nest });
@@ -132,31 +135,28 @@ describe('the menu asks for it', () => {
 
   it('never of somebody who goes on', () => {
     let choices = start();
-    go('[data-do="first"]');
-    make('Cinder');
-    go('.hatch-go');
+    solo();
+    named('Cinder');
+    go('[data-do="made"]');
     choices = start();
-    go('[data-do="continue"]');
+    solo();
+    go('[data-do="play"]');
     expect([choices.length, choices[0].name, document.querySelector('.hatch')]).toEqual([1, 'Cinder', null]);
   });
 
   it('for a room she has never been in, and not for one where she lives', () => {
     const join = (code: string): void => {
-      go('[data-go="worlds"]', '[data-sort="room"]', '[data-do="enter-place"]');
+      go('[data-go="map"]', '[data-go="type"]', '[data-go="room"]');
       q<HTMLInputElement>('[data-field="code"]').value = code;
       go('[data-do="enter-room"]');
     };
-    start();
-    go('[data-do="first"]');
-    make('Ant');
-    go('.hatch-go');
     let choices = start();
     join('no');
     expect(q('.m-note').textContent).toMatch(/3 to 24/);
     q<HTMLInputElement>('[data-field="code"]').value = 'Red-Ant-7';
-    go('[data-do="enter-room"]', '[data-do="new"]');
-    make('Ember');
-    go('.hatch-go');
+    go('[data-do="enter-room"]');
+    named('Ember');
+    go('[data-do="made"]');
     expect(choices).toMatchObject([{ place: { mode: 'room', room: 'red-ant-7' }, name: 'Ember', nest: 'n:0' }]);
     choices = start();
     join('red-ant-7');
@@ -166,12 +166,12 @@ describe('the menu asks for it', () => {
 
   it('leaves nothing behind when it is opened and closed again and again', () => {
     start();
-    go('[data-do="first"]');
-    make('Cinder');
-    go('.hatch-back');
+    solo();
+    named('Cinder');
+    go('[data-do="nest"]', '.hatch-back');
     const before = document.querySelectorAll('*').length;
     for (let i = 0; i < 50; i++) {
-      go('[data-do="made"]');
+      go('[data-do="nest"]');
       pick('koloa');
       go('.hatch-back');
     }

@@ -7,8 +7,10 @@ import { loadWorldSettings } from '../../src/game/app/savedWorld';
 import { Updates } from '../../src/game/app/updates';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { PRESETS } from '../../src/game/graphics';
+import { newLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { Menu, type Choice, type MenuOptions, type Stage } from '../../src/game/ui/Menu';
+import type { ServerInfo } from '../../src/game/ui/menu/servers';
 
 const q = <E extends HTMLElement = HTMLElement>(what: string): E => document.querySelector(what) as E;
 const go = (...what: readonly string[]): void => what.forEach((w) => q(w).click());
@@ -29,19 +31,19 @@ const two = (): Roster => {
   return roster;
 };
 
+/** From the title to her worlds, and into the first of them. */
+const toWorlds = ['[data-go="map"]', '[data-go="type"]', '[data-go="worlds"]'], enter = (): void => go(...toWorlds, '[data-world="first"]');
+
 beforeEach(() => localStorage.clear());
-afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); document.body.replaceChildren(); });
 
 describe('the title', () => {
-  it('has one big button for somebody new, and Continue for whoever was here', () => {
+  it('has Play and Settings for everybody, and goes on with nobody by itself', () => {
     open();
     expect(words('.m-big b')).toEqual(['Play', 'Settings']);
     two();
-    const { choices } = open();
-    expect(words('.m-big b')).toEqual(['Continue', 'Play', 'Settings']);
-    expect(q('.m-big.is-first small').textContent).toBe('Cinder · New · Kauaʻi');
-    go('[data-do="continue"]');
-    expect(choices).toMatchObject([{ place: HOME, name: 'Cinder', kind: 'flyer', speciesId: 'solenopsis-xyloni', look: 'copper', nest: 'n:41' }]);
+    open();
+    expect(words('.m-big b')).toEqual(['Play', 'Settings']);
   });
 
   it('says why a world closed', () => {
@@ -53,17 +55,126 @@ describe('the title', () => {
   });
 });
 
-describe('the colony', () => {
-  const enter = (): void => go('[data-go="worlds"]', '[data-do="enter-place"]');
+describe('the way in', () => {
+  it('asks for the map, how to play, which save and which creature, one page after the other', () => {
+    two();
+    const { choices } = open(), title = (): string => q('.m-head h2').textContent ?? '';
+    go('[data-go="map"]');
+    expect([title(), words('.m-map b'), words('.m-map .m-tag')]).toEqual(['Select Map', ['Kauaʻi'], ['Available']]);
+    go('[data-go="type"]');
+    expect([title(), words('.m-bar b')]).toEqual(['Play Type', ['Solo', 'Private Multiplayer', 'Public Multiplayer']]);
+    go('[data-go="worlds"]');
+    expect([title(), words('.m-bar b'), words('.m-bar small')]).toEqual(['Your Worlds', ['Kauaʻi'], ['2 creatures · Local save']]);
+    go('[data-world="first"]');
+    expect([title(), words('.m-card > span:first-of-type b')]).toEqual(['Your Creatures', ['Brick', 'Cinder']]);
+    // Every page leads back the way she came.
+    for (const back of ['Your Worlds', 'Play Type', 'Select Map']) {
+      go('.m-back');
+      expect(title()).toBe(back);
+    }
+    go('.m-back');
+    expect(document.querySelector('.m-title')).not.toBeNull();
+    expect(choices).toEqual([]);
+  });
+
+  it('leads somebody new straight to her first creature, and into the world with one button', () => {
+    const { choices, roster } = open();
+    enter();
+    expect(q('.m-name h2').textContent).toBe('Create Creature');
+    q<HTMLInputElement>('[data-field="name"]').value = 'Koa';
+    go('[data-do="nest"]', '[data-region="hanalei-bay"]', '.hatch-go');
+    // Her name is still there after the map of nests.
+    expect([q<HTMLInputElement>('[data-field="name"]').value, q('.m-nest span').textContent]).toEqual(['Koa', 'Hanalei Bay · Nest 1']);
+    expect(roster.charactersIn(HOME)).toEqual([]);
+    go('[data-do="made"]');
+    expect(choices).toMatchObject([{ place: HOME, name: 'Koa', kind: 'worker', speciesId: 'solenopsis-invicta' }]);
+    expect(choices[0].nest).toBe(roster.charactersIn(HOME)[0].nest);
+    expect(choices[0].nest).not.toBe('n:0');
+  });
+
+  it('says Continue for a life that has begun, and Enter World for one that has not', () => {
+    two();
+    open();
+    enter();
+    expect(q('[data-do="play"]').textContent).toBe('Enter World');
+    const roster = new Roster(), [her] = roster.charactersIn(HOME), life = { ...newLife('Brick', 'soldier'), level: 12, growth: 0.78 };
+    vi.spyOn(Roster.prototype, 'charactersIn').mockReturnValue([{ ...her, life, seenAt: 5 }]);
+    open();
+    enter();
+    expect([q('[data-do="play"]').textContent, q('.m-card small').textContent, q('.m-grown').textContent]).toEqual(['Continue', 'Soldier · Lv. 12', 'Sub-adultGrowth 78%']);
+    expect(document.querySelectorAll('.m-card .m-meter')).toHaveLength(4);
+  });
+});
+
+describe('going online', () => {
+  const sockets: string[] = [];
+  beforeEach(() => {
+    sockets.length = 0;
+    vi.stubGlobal('WebSocket', class { constructor(url: string) { sockets.push(url); } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('talks to nobody on any page, and names a room only when she enters it', () => {
+    const { choices } = open({ online: true });
+    go('[data-go="map"]', '[data-go="type"]', '[data-go="room"]');
+    q<HTMLInputElement>('[data-field="code"]').value = 'no';
+    go('[data-do="enter-room"]');
+    expect(q('.m-note').textContent).toContain('3 to 24 letters');
+    q<HTMLInputElement>('[data-field="code"]').value = ' Red-Ant-7 ';
+    go('[data-do="enter-room"]');
+    q<HTMLInputElement>('[data-field="name"]').value = 'Koa';
+    expect([choices, sockets]).toEqual([[], []]);
+    go('[data-do="made"]');
+    expect(choices).toMatchObject([{ place: { mode: 'room', room: 'red-ant-7' }, name: 'Koa' }]);
+    expect(sockets).toEqual([]);
+  });
+
+  it('never happens in a world of her own', async () => {
+    const { openLocalWorld } = await import('../../src/game/net/link');
+    const link = openLocalWorld({ identity: { playerId: 'p-test1', name: 'Koa', kind: 'worker', speciesId: 'solenopsis-invicta', nest: 'n:0' }, settings: loadWorldSettings('first'), saved: null, keep: () => undefined });
+    link.close();
+    expect(sockets).toEqual([]);
+  });
+
+  it('is offered for private rooms with the game’s server, and for everybody once there are servers', () => {
+    const off = (more: Partial<MenuOptions>): boolean[] => {
+      open(more);
+      go('[data-go="map"]', '[data-go="type"]');
+      return [...document.querySelectorAll<HTMLButtonElement>('.m-bar')].map((b) => b.disabled);
+    };
+    expect(off({})).toEqual([false, true, true]);
+    expect(off({ online: true })).toEqual([false, false, true]);
+    expect(words('.m-tag')).toEqual(['Coming soon']);
+    expect(off({ online: true, servers: [] })).toEqual([false, false, false]);
+  });
+
+  it('lists servers with players, ping, rules and settings, the full ones last', () => {
+    const server = (name: string, more: Partial<ServerInfo>): ServerInfo => ({ room: name.toLowerCase(), name, players: 3, most: 20, ping: 40, rules: 'pve', settings: [], ...more });
+    const { choices } = open({ online: true, servers: [server('Full', { players: 20, ping: 10 }), server('Slow', { ping: 180, players: 12, settings: ['Harvest ×2'] }), server('New', { ping: null }), server('Near', { rules: 'pvp', ping: 25 })] });
+    go('[data-go="map"]', '[data-go="type"]', '[data-go="servers"]');
+    expect(words('.m-server b')).toEqual(['Near', 'Slow', 'New', 'Full']);
+    expect(words('.m-server')[1]).toContain('PvE · Harvest ×2');
+    expect(words('.m-server')[1]).toContain('12 / 20');
+    go('[data-sort="players"]');
+    expect(words('.m-server b')).toEqual(['Slow', 'Near', 'New', 'Full']);
+    go('[data-rules="pvp"]');
+    expect(words('.m-server b')).toEqual(['Near']);
+    go('[data-server="near"]', '[data-do="unmake"]');
+    expect(q('.m-head h2').textContent).toBe('Official Servers');
+    expect([choices, sockets]).toEqual([[], []]);
+  });
+});
+
+describe('her creatures', () => {
 
   it('shows everybody, and plays whoever was tapped', () => {
     two();
     const { choices } = open();
     enter();
-    expect(words('.m-card b')).toEqual(['Brick', 'Cinder', '+']);
-    expect(q('.m-her h3').textContent).toBe('Cinder');
+    expect(words('.m-card > span:first-of-type b')).toEqual(['Brick', 'Cinder']);
+    expect(q('.m-card[aria-pressed="true"] b').textContent).toBe('Cinder');
     go('.m-card');
-    expect([q('.m-her h3').textContent, q('.m-card').getAttribute('aria-pressed')]).toEqual(['Brick', 'true']);
+    expect(q('.m-card[aria-pressed="true"] b').textContent).toBe('Brick');
     go('[data-do="play"]');
     expect(choices).toMatchObject([{ name: 'Brick', kind: 'soldier', look: 'dark' }]);
   });
@@ -75,9 +186,9 @@ describe('the colony', () => {
     go('[data-do="more"]');
     expect(words('.m-modal h3')).toEqual(['Delete Cinder?']);
     go('[data-no]');
-    expect(words('.m-card b')).toEqual(['Brick', 'Cinder', '+']);
+    expect(words('.m-card > span:first-of-type b')).toEqual(['Brick', 'Cinder']);
     go('[data-do="more"]', '[data-yes]');
-    expect([words('.m-card b'), q('.m-modal').hidden]).toEqual([['Brick', '+'], true]);
+    expect([words('.m-card > span:first-of-type b'), q('.m-modal').hidden]).toEqual([['Brick'], true]);
   });
 
   it('gives her another name, and never makes something else of her', () => {
@@ -92,7 +203,7 @@ describe('the colony', () => {
     expect(q('.m-note').textContent).toBe('Give her a name first.');
     q<HTMLInputElement>('[data-field="name"]').value = 'Ash <b>';
     go('[data-do="made"]');
-    expect(words('.m-her h3')).toEqual(['Ash <b>']);
+    expect(q('.m-card[aria-pressed="true"] b').textContent).toBe('Ash <b>');
     expect(new Roster().last?.character).toMatchObject({ name: 'Ash <b>', speciesId: 'solenopsis-xyloni', look: 'copper', kind: 'flyer' });
   });
 
@@ -111,7 +222,7 @@ describe('the colony', () => {
     go('[data-kind="flyer"]');
     expect(checked()).toEqual(['fire', 'solenopsis-geminata', 'flyer']);
     q<HTMLInputElement>('[data-field="name"]').value = 'Koa';
-    go('[data-do="made"]', '.hatch-go');
+    go('[data-do="made"]');
     expect(roster.last?.character).toMatchObject({ name: 'Koa', kind: 'flyer', speciesId: 'solenopsis-geminata', look: 'mahogany' });
   });
 
@@ -127,7 +238,7 @@ describe('the colony', () => {
     expect([stage.side, stage.act]).toEqual(['create', 'walk']);
     menu.step(0.1);
     expect(stage.step).toHaveBeenCalledTimes(1);
-    go('[data-do="unmake"]', '[data-go="worlds"]');
+    go('[data-do="unmake"]', '.m-back');
     expect([stage.dispose.mock.calls.length, menu.element.classList.contains('is-live')]).toEqual([1, false]);
   });
 });
@@ -136,36 +247,26 @@ describe('worlds', () => {
   it('can be added, named and let go of', () => {
     two();
     const { roster } = open();
-    go('[data-go="worlds"]', '[data-do="new-world"]');
+    go(...toWorlds, '[data-do="new-world"]');
     q<HTMLInputElement>('[data-field="ask"]').value = 'Test colony';
     go('[data-yes]');
     expect(roster.worlds.map((w) => w.name)).toEqual(['Kauaʻi', 'Test colony']);
-    go('[data-do="enter-place"]');
-    expect([q('.m-head h2').textContent, q('.m-empty h3').textContent]).toEqual(['Test colony', 'Nobody lives here yet']);
-    go('[data-go="worlds"]', '[data-go="saves"]');
+    // Nobody is in it yet, so the next thing is somebody for it.
+    expect(q('.m-name h2').textContent).toBe('Create Creature');
+    go('[data-do="unmake"]', '[data-go="saves"]');
     (document.querySelectorAll('[data-erase]')[1] as HTMLElement).click();
     go('[data-yes]');
     expect(roster.worlds.map((w) => w.name)).toEqual(['Kauaʻi']);
     expect(roster.charactersIn(HOME)).toHaveLength(2);
   });
 
-  it('with others in them wait for the server', () => {
-    open();
-    two();
-    open();
-    go('[data-go="worlds"]');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.m-world')].map((b) => b.disabled)).toEqual([false, true, true]);
-    open({ online: true });
-    go('[data-go="worlds"]');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.m-world')].map((b) => b.disabled)).toEqual([false, false, true]);
-  });
 });
 
 describe('typing on a phone', () => {
   it('shows only the box while the keyboard is up, and Return puts it away, but not while a word is still being composed', () => {
     vi.useFakeTimers();
     const { menu } = open();
-    go('[data-do="first"]');
+    enter();
     const name = q<HTMLInputElement>('[data-field="name"]'), typing = (): boolean => menu.element.classList.contains('is-typing');
     expect([typing(), name.getAttribute('enterkeyhint')]).toEqual([false, 'done']);
     name.focus();
@@ -283,7 +384,7 @@ describe('a newer version, on the start screen', () => {
   it('waits until she is back on the title', () => {
     const { updates } = served();
     open({ updates, roster: two() });
-    go('[data-go="worlds"]');
+    go('[data-go="map"]');
     updates.found({ commit: 'bbbbbbb', version: '3.0.61' });
     expect(q('.m-modal').hidden).toBe(true);
     go('[data-go="home"]');

@@ -24,6 +24,10 @@ const MARGIN = 1200, REACH = 40;
 const xs = COAST.flat().map(([x]) => x), zs = COAST.flat().map(([, z]) => z);
 const LEFT = Math.min(...xs) - MARGIN, TOP = Math.min(...zs) - MARGIN, WIDE = Math.max(...xs) + MARGIN - LEFT, HIGH = Math.max(...zs) + MARGIN - TOP;
 
+/** The coast as one line, and what of the map to show, for whoever only wants its shape. */
+export const OUTLINE_PATH = COAST.map((ring) => `M${ring.map((p) => p.join(' ')).join('L')}Z`).join('');
+export const OUTLINE_VIEW = `${LEFT} ${TOP} ${WIDE} ${HIGH}`;
+
 export class IslandMap {
   readonly element = document.createElement('div');
   private readonly svg = document.createElementNS(SVG, 'svg');
@@ -32,11 +36,11 @@ export class IslandMap {
 
   constructor(onPick: (id: string) => void) {
     this.element.className = 'map';
-    this.svg.setAttribute('viewBox', `${LEFT} ${TOP} ${WIDE} ${HIGH}`);
+    this.svg.setAttribute('viewBox', OUTLINE_VIEW);
     this.svg.setAttribute('aria-hidden', 'true');
     const land = document.createElementNS(SVG, 'path');
     land.setAttribute('class', 'map-land');
-    land.setAttribute('d', COAST.map((ring) => `M${ring.map((p) => p.join(' ')).join('L')}Z`).join(''));
+    land.setAttribute('d', OUTLINE_PATH);
     this.svg.append(land, this.dots);
     this.element.append(this.svg);
     this.element.addEventListener('click', (e) => {

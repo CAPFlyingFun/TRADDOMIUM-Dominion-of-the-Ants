@@ -31,7 +31,7 @@ const FAR = { near: 1.5, far: 3.4, start: 2.15 } as const, HIGH = 0.2;
 /** She stands to begin with as she does on the paintings, turned a little to the eye, radians. */
 const TURNED = -2.05;
 /** Where in the picture she is: this share of its width right of the middle, and of its height below it, so that she stands on the moss. */
-const ASIDE = { roster: 0.13, create: 0.19 } as const, BELOW = -0.04;
+const ASIDE = { roster: 0.2, create: 0.21 } as const, BELOW = 0.02;
 /** How long the shape of a hatchling is on the screen, against a grown one: smaller, but not a dot. */
 const SMALLEST = 0.62;
 /** Body lengths a second she walks. */
@@ -66,7 +66,7 @@ export class Showcase {
     this.rim.position.set(1.8, 1.1, -2);
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blot(), transparent: true, depthWrite: false, opacity: 0.8 }));
     this.scene.add(this.sun, this.sky, this.rim, this.shade);
-    this.picture = new THREE.TextureLoader().load(`${base}menu/preview-empty.webp`, () => this.fit());
+    this.picture = new THREE.TextureLoader().load(`${base}menu/creature.webp`, () => this.fit());
     this.picture.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = this.picture;
     this.resize();
@@ -110,7 +110,7 @@ export class Showcase {
 
   /** The picture fills the screen as `cover` does, from its middle. */
   private fit(): void {
-    const { width, height } = (this.picture.image ?? { width: 1600, height: 738 }) as { width: number; height: number };
+    const { width, height } = (this.picture.image ?? { width: 1672, height: 941 }) as { width: number; height: number };
     const screen = this.wide / this.tall, own = width / height, x = Math.min(1, screen / own), y = Math.min(1, own / screen);
     this.picture.repeat.set(x, y);
     this.picture.offset.set((1 - x) / 2, (1 - y) / 2);

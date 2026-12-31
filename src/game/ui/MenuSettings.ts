@@ -35,7 +35,7 @@ export interface MenuSettingsOptions {
 
 /** What the menu shows of the island: it shines through both as the game does. */
 const island = (on: HTMLElement): void => {
-  on.style.backgroundImage = `url("${import.meta.env.BASE_URL}menu/world-empty.webp")`;
+  on.style.backgroundImage = `url("${import.meta.env.BASE_URL}menu/map.webp")`;
 };
 
 /** The game's screen, while it is arranged. */

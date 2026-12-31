@@ -1,7 +1,6 @@
 /**
  * HOW A CHARACTER IS PUT INTO WORDS AND NUMBERS on the menu. Pure.
  */
-import { ANT_KINDS } from '../../ants/kinds';
 import { SPECIES } from '../../ants/species';
 import type { Character } from '../../app/roster';
 import { stageOf } from '../../life/growth';
@@ -16,11 +15,8 @@ export interface Meter {
   readonly most: number;
 }
 
-/** `Worker · Juvenile`, and what is said of one whose life a server keeps, or who is still in her egg. */
-export function kindWords({ kind, life }: Character): string {
-  const { name } = ANT_KINDS[kind];
-  return life === null ? name : `${name} · ${stageOf(life.growth).name}`;
-}
+/** `Juvenile`, or '' for one whose life a server keeps, or who is still in her egg. */
+export const stageWords = ({ life }: Character): string => (life === null ? '' : stageOf(life.growth).name);
 
 export const speciesWords = ({ speciesId }: Pick<Character, 'speciesId'>): string => SPECIES[speciesId].name;
 
