@@ -1,0 +1,84 @@
+/**
+ * SITTING ON AN ANIMAL, AND TAKING ONE OVER (`docs/CREATURES.md`; Joshua, 2026-12-31): the numbers of both, and the one question whether she can. A phone asks it to say why not, and the host asks it again, for what counts is its answer.
+ *
+ *   ride    she sits on its back and goes where it goes. The stick moves the animal
+ *   steer   she lies down where she is, and the player goes about as the animal, not far from her
+ *
+ * Only animals that go on foot, so far. A fly, a worm and going up a wall or along a web are for later.
+ *
+ * Pure. The server runs this file.
+ */
+import data from '../data/ride.json';
+import { isHunter, RUSHES } from '../hunters/acts';
+import { longOf } from '../hunters/kinds';
+import type { HunterKey } from '../hunters/contract';
+import { BORROWS, type Right } from '../own/contract';
+import { canBe, type Capability } from '../tame/can';
+import { plain } from '../told';
+
+export const HOWS = ['ride', 'steer'] as const;
+export type How = (typeof HOWS)[number];
+export const isHow = (v: unknown): v is How => v === 'ride' || v === 'steer';
+
+/** How somebody goes about as an animal: which one, and which of the two. */
+export interface Rides {
+  readonly on: string;
+  readonly how: How;
+}
+
+interface Numbers {
+  readonly fits: number;
+  readonly beside: number;
+  readonly steer: { readonly far: number; readonly warns: number; readonly again: number };
+  readonly paces: readonly number[];
+  readonly strikes: { readonly within: number; readonly ahead: number; readonly tries: number };
+  readonly leaps: readonly number[];
+  readonly seat: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>>;
+  readonly camera: { readonly long: number; readonly least: number };
+  readonly off: { readonly beside: number; readonly room: number; readonly steps: number };
+  readonly host: { readonly fastest: number; readonly apart: number };
+  readonly waits: number;
+}
+export const RIDE = plain(data) as Numbers;
+
+/** What each of the two is as something a kind can be, and as a right. */
+export const NEEDS: Readonly<Record<How, { readonly can: Capability; readonly right: Right }>> = Object.freeze({ ride: { can: 'mounted', right: 'ride' }, steer: { can: 'controlled', right: 'steer' } });
+
+/** Is that offered at all with one of these? One that flies, crawls or sits still can be written down as rideable and not be it yet. */
+export const isRideable = (species: string, how: How): species is HunterKey => isHunter(species) && canBe(species, NEEDS[how].can) && (how === 'steer' || RIDE.seat[species] !== undefined);
+/** What somebody asks for who asks to borrow one of these: nothing that can't be done with its kind. */
+export const asksFor = (species: string): readonly Right[] => BORROWS.filter((what) => (what !== 'ride' && what !== 'steer') || isRideable(species, what));
+/** Does one of these leap when it is asked to? */
+export const leaps = (species: string): boolean => isHunter(species) && RUSHES[species] === 'leaps';
+
+/** How long one is, cm. `size`: how many times as long as the mean of its kind. */
+export const lengthOf = (species: HunterKey, size: number): number => longOf(species) * size;
+
+/** All there is to know of the two of them to say whether she can. */
+export interface Asking {
+  readonly how: How;
+  readonly species: string;
+  readonly size: number;
+  /** What it is called, for the words. */
+  readonly name: string;
+  /** How long she is, and how far from its middle, cm. */
+  readonly length: number;
+  readonly far: number;
+  /** It lies there without any health. */
+  readonly isDown: boolean;
+  /** She has the right to. */
+  readonly may: boolean;
+  /** What whoever is on it already is called, or null: nobody is. */
+  readonly by: string | null;
+}
+
+/** Why she can't, in words a player can read, or '': she can. What of herself keeps her from it only her phone knows (`Saddle.ts`). */
+export function whyNotRide({ how, species, size, name, length, far, isDown, may, by }: Asking): string {
+  if (!isRideable(species, how)) return `${name} can’t be ${how === 'ride' ? 'ridden' : 'controlled'}`;
+  if (!may) return `You may not ${how === 'ride' ? 'ride' : 'control'} ${name}`;
+  if (isDown) return `${name} can’t just now`;
+  if (by !== null) return `${by} ${how === 'ride' ? 'rides' : 'has'} ${name} just now`;
+  const long = lengthOf(species, size);
+  if (how === 'ride' && length > RIDE.fits * long) return `You’re too big to ride ${name}`;
+  return far > (how === 'ride' ? RIDE.beside + long / 2 : RIDE.steer.far) ? `Get closer to ${name}` : '';
+}

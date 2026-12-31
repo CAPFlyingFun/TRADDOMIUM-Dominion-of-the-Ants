@@ -15,6 +15,8 @@
  *
  *   WHAT IT IS TOLD      if it belongs to somebody (`Serves`): whom to go for, where to be, and whom to leave alone. How it does that is its own affair, and it fights as any of its kind does. By itself it begins with nobody but to eat
  *
+ *   WHAT A PLAYER WANTS  who moves it herself (`Reins`): then it decides nothing, and only goes and does what she says. What its body does of itself, it flinches or gets its breath back, stays its own
+ *
  * NOTHING COMES WITHOUT A SIGN, and no dice say whether it hits: only where everybody is at that moment. What there is of chance, how long it waits and to which side it goes, comes out of its name.
  *
  * WHAT IT GIVES BACK is the same few objects in every frame: `moved` for its body, `threat` for whoever keeps somebody from it, `blows` for the host.
@@ -29,7 +31,7 @@ import { fillBy, GIFTS, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits }
 import { clamp } from '../acts';
 import type { Act, HunterKey, Moved, Zone } from '../contract';
 import { chanceOf, daresAll, daresOf } from './chance';
-import type { Around, Blow, Doing, HunterSeat, Lodge, Somebody, Threat, Led } from './contract';
+import type { Around, Blow, Doing, HunterSeat, Lodge, Reins, Somebody, Threat, Led } from './contract';
 import { attackIn, hardestOf, strengthOf, type Attack, type AttackId, type Make, type MindNumbers } from './numbers';
 import { Tread, wrap } from './Tread';
 
@@ -127,6 +129,8 @@ const WEIGHS = 0.3;
 const LONG_WALK = 18;
 /** Once it stands where it was told to be, that place has to be so many times as far off as when it stopped until it sets off again. */
 const SETS_OFF = 1.7;
+/** Steered against something it slips along it, so many radians off the way it is to go, first to the side it slipped to last. */
+const SLIPS = [0.6, -0.6, 1.15, -1.15] as const;
 /** Straight ahead it sees best, and at so many radians from there only as well as at its side. */
 const AHEAD = 1.5;
 /** It does this with its whole body, and no breath comes back meanwhile. */
@@ -229,6 +233,9 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   private readonly takesGifts: boolean;
   private readonly now: Writes<Moved>;
   private readonly looks = v3();
+  /** To which side it slipped along something last. And it has begun with what the player asked it for. */
+  private yields: 1 | -1 = 1;
+  private hasBegun = false;
   private readonly shown: Writes<Threat> & { readonly going: Vec3; readonly wants: Vec3 };
 
   constructor(readonly seat: HunterSeat, protected readonly make: Make<N>, long: number) {
@@ -538,7 +545,9 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   private does(dt: number): void {
     const { act } = this;
     if (this.lasts === 0) {
-      if (!this.isServed(dt)) this.chooses(dt);
+      const reins = this.seat.serves?.reins ?? null;
+      if (reins !== null) this.isSteered(reins, dt);
+      else if (!this.isServed(dt)) this.chooses(dt);
       return;
     }
     if (act === 'shakes') this.shakes(dt);
@@ -548,6 +557,66 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     // It is over. What doesn't follow from it is thought of in the next moment.
     this.lasts = 0;
     this.ends(act);
+  }
+
+  // ---- A player moves it ------------------------------------------------------------------------
+
+  private isSteered(r: Reins, dt: number): void {
+    this.served = null;
+    if (this.strikesFor(r, dt)) return;
+    this.eyes = this.after = this.gone = null;
+    this.goal = null;
+    this.forgetsAll();
+    // It has missed, and comes to itself first, as ever.
+    if (this.pauses(dt) || (r.leaps && this.leapsFor(r, dt))) return;
+    r.leaps = false;
+    if (r.speed <= 0) {
+      this.begins('stands');
+      this.stays(dt);
+      return;
+    }
+    const { tread, n } = this, off = tread.turns(Math.atan2(r.x, r.z), n.turns, dt), pace = r.speed * Math.min(1, Math.max(0, Math.cos(off) * 1.4 - 0.4)), h = tread.heading;
+    this.begins('walks');
+    // Turning comes before setting off.
+    this.wants = pace;
+    if (pace <= 0 || tread.goes(Math.sin(h), Math.cos(h), pace, dt)) return;
+    for (const aside of SLIPS) {
+      const by = aside * this.yields;
+      if (!tread.goes(Math.sin(h + by), Math.cos(h + by), pace * Math.cos(by), dt)) continue;
+      if (aside < 0) this.yields = this.yields > 0 ? -1 : 1;
+      return;
+    }
+    this.stays(dt);
+  }
+
+  /** It goes for whom it has been shown, by its own ways. False: nobody asks for that, or it is through with it. */
+  private strikesFor(r: Reins, dt: number): boolean {
+    if (!r.strikes || this.hasBegun || this.seat.serves?.foe == null) {
+      r.strikes = this.hasBegun = false;
+      return false;
+    }
+    this.chooses(dt);
+    this.hasBegun = this.lasts > 0 && this.act !== 'flinches';
+    if (!this.spent) return true;
+    this.spent = r.strikes = this.hasBegun = false;
+    r.says = 'It’s out of breath';
+    return true;
+  }
+
+  /** A player moves it: it gets away from nobody by itself. */
+  protected get isReined(): boolean {
+    return this.seat.serves?.reins != null;
+  }
+
+  /** Whatever it had in mind it forgets. */
+  protected forgetsAll(): void {}
+  /** It has missed somebody, and stands there yet. */
+  protected pauses(_dt: number): boolean {
+    return false;
+  }
+  /** It leaps where that points. False: it doesn't, and is through with it. */
+  protected leapsFor(_r: Reins, _dt: number): boolean {
+    return false;
   }
 
   /** In the middle of an act of its own. It may break it off by beginning with another. */

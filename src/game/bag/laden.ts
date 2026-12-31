@@ -34,8 +34,9 @@ export function ladenBy(mg: number, lifts: number, bears: number, { packTimes }:
   return { slows: Math.max(CARRY.slowest, 1 - (1 - CARRY.packed) * felt), felt: Math.min(1, felt), burden: Math.min(1, mg / Math.max(1e-6, lifts + bears)) };
 }
 
-export function ladenOf(it: Pick<Recruited, 'species' | 'size' | 'points' | 'bag'>, settings: WorldSettings): Laden {
-  const mg = mgOf(it.bag);
+/** `rider`: whoever sits on it, and all she has on her, mg. */
+export function ladenOf(it: Pick<Recruited, 'species' | 'size' | 'points' | 'bag'>, settings: WorldSettings, rider = 0): Laden {
+  const mg = mgOf(it.bag) + rider;
   if (mg <= 0) return UNLADEN;
   const points = sumOf(it.points.wild, it.points.bonus, it.points.earned);
   return ladenBy(mg, liftsOf(it, points, settings), bearsOf(it, points, settings), settings);

@@ -11,11 +11,11 @@ import { ACT, OTHER } from './places';
 import { onTop, type Room, type Spot } from './room';
 
 const PICTURES: Readonly<Record<Verb, string>> = {
-  struggle: ICONS.struggle, feed: ICONS.feed, stroke: ICONS.stroke, bite: ICONS.bite, strike: ICONS.bite, release: ICONS.grip, land: ICONS.land, eat: ICONS.food, drink: ICONS.water, grab: ICONS.grab, collect: ICONS.bag, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest,
+  struggle: ICONS.struggle, feed: ICONS.feed, stroke: ICONS.stroke, bite: ICONS.bite, strike: ICONS.bite, release: ICONS.grip, land: ICONS.land, eat: ICONS.food, drink: ICONS.water, grab: ICONS.grab, collect: ICONS.bag, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest, attack: ICONS.bite, dismount: ICONS.land, leave: ICONS.ant,
 };
 /** Into the flask it shows the flask, so that nobody has to wonder where that goes (Joshua, 2026-12-26). */
 export const pictureOf = ({ verb, store }: Chance): string => (store ? ICONS.crop : PICTURES[verb]);
-export const labelOf = ({ verb, store }: Chance): string => (store ? `${WORDS[verb]} and save it in your reserve` : WORDS[verb]);
+export const labelOf = ({ verb, store }: Chance): string => (store ? `${WORDS[verb]} and save it in your reserve` : verb === 'leave' ? 'Back to your ant' : WORDS[verb]);
 /** What it is shown with while the controls are being arranged. */
 export const SAMPLE: Chance = Object.freeze({ verb: 'grab', dim: false, store: false });
 /** Points between the two. */

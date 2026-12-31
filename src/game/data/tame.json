@@ -37,7 +37,7 @@
   },
 
   "can": {
-    "says": "What each kind can do once it is somebody's, each thing by itself (src/game/tame/can.ts; Joshua, 2026-12-31). Whether it can be tamed at all is its way above (never: it can't) and isn't said twice. commanded: it goes where it is told and comes along. mounted and controlled are only written down for later: nobody can ride or steer one yet, and no page of the game says so",
+    "says": "What each kind can do once it is somebody's, each thing by itself (src/game/tame/can.ts; Joshua, 2026-12-31). Whether it can be tamed at all is its way above (never: it can't) and isn't said twice. commanded: it goes where it is told and comes along. mounted: somebody who isn't too big for it can sit on it and go where she likes. controlled: she can go about as it from where she lies (src/game/control/). Both only with those that go on foot so far: of a fly and a worm it is only written down",
     "aphid": { "commanded": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"], "mounted": [false, "Smaller than most who would ride it"], "controlled": [false, "There is nowhere to go with it"] },
     "housefly": { "commanded": [true, "It flies along beside her"], "mounted": [true, "Twice as long as a Worker, and strong in the air"], "controlled": [true, "Quick, and it sees all round"] },
     "stag-beetle": { "commanded": [true, "It walks along, slowly"], "mounted": [true, "Broad, flat on top and hard to hurt"], "controlled": [true, "It goes where it is turned"] },

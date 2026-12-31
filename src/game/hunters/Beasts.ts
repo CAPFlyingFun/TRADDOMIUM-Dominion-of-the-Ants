@@ -97,6 +97,8 @@ export interface BeastsOptions {
 
 export interface BeastsFrame {
   readonly her: AntBody;
+  /** Round whom they are thought for, if that isn't her: whom the player goes about as (`control/`). Left out: her. */
+  readonly about?: { readonly at: WorldPoint; readonly height: number };
   /** She is awake, here, and up on the ground. */
   readonly isHere: boolean;
   /** Everybody who goes with her, guardians and nestmates. */
@@ -219,7 +221,7 @@ export class Beasts implements Fighters {
     // Those that have just become somebody's are gone from their seats, and haven't died.
     for (const seat of link.beasts?.takeTamed() ?? []) this.leave(seat);
     this.meets(f, settings);
-    minds.update({ at: her.at, height: her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf });
+    minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf });
     for (const { on, by, place, points } of link.beasts?.takeBits() ?? []) {
       minds.hears(on, points, place, by);
       if (minds.find(on) === null) hears?.(on);

@@ -8,8 +8,8 @@
     "heal": [true, "Heal it. Nothing in the game does that yet"],
     "deposit": [true, "Put things into its inventory"],
     "withdraw": [true, "Take things out of its inventory, and an aphid's honeydew"],
-    "ride": [true, "Get on its back and go where she likes. Not yet"],
-    "steer": [true, "Take it over from where she stands. Not yet"],
+    "ride": [true, "Get on its back and go where she likes"],
+    "steer": [true, "Take it over from where she stands"],
     "train": [true, "Spend its points"],
     "name": [true, "Call it something else"],
     "free": [false, "Let it go for good. There is no way back from that"],
@@ -18,7 +18,7 @@
 
   "borrows": {
     "says": "What somebody asks for who asks to borrow one, all in one question. The owner takes out of it what she doesn't want to lend",
-    "command": true, "feed": true, "deposit": true, "withdraw": true
+    "command": true, "feed": true, "deposit": true, "withdraw": true, "ride": true, "steer": true
   },
 
   "begins": {

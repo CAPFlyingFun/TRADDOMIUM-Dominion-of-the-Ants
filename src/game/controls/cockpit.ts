@@ -16,6 +16,7 @@ import type { Repose } from '../ants/repose';
 import { Looking } from '../inspect/Looking';
 import type { Hands } from '../keys/contract';
 import type { Ail } from '../life/ails';
+import type { How } from '../control/ride';
 import { Signals } from '../orders/Signals';
 import type { Tend } from '../tame/Tending';
 
@@ -46,7 +47,24 @@ export interface WebNow {
   readonly along: number;
 }
 
+/** The player moves an animal (`control/`). Written by the world, but for the last two, which the buttons write and the world takes back. */
+export interface Steers {
+  readonly how: How;
+  /** What it is called, and whether it leaps when it is asked to. */
+  readonly name: string;
+  readonly leaps: boolean;
+  /** Something is before it that it could bite. */
+  near: boolean;
+  /** How fast it is, and what each pace comes to for it, cm/s. */
+  speed: number;
+  paces: readonly number[];
+  /** Bite was pressed. And that she wants to be on her own feet again. */
+  bites: boolean;
+  leaves: boolean;
+}
+
 export interface Cockpit {
+  steers: Steers | null;
   /** Written by the screen, from her body. */
   flies: boolean;
   /** She has wings, and is too young for them to carry her. */
@@ -137,7 +155,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ taming: NO_TAMING, flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ steers: null, taming: NO_TAMING, flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

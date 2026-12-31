@@ -57,6 +57,22 @@ export interface Serves {
   /** What it carries (`bag/laden.ts`): the share of its speed that leaves it, wherever it walks, and what becomes of its breath, points a second, going so fast, cm/s, when it would get `rate` back without a load and `recovers` standing. Left out: it has nothing on it. */
   readonly slows?: number;
   readonly breathes?: (pace: number, rate: number, recovers: number) => number;
+  /** A player moves it herself (`control/`). Left out or null: it goes by all the rest. */
+  readonly reins?: Reins | null;
+}
+
+/** What a player who moves it wants of it just now. With reins it decides nothing by itself: it goes where that points, and does what it is asked for. The same object for as long as that lasts. */
+export interface Reins {
+  /** Which way over the ground, one long, x = wx, z = wz, and how fast, cm/s. 0: it stands. */
+  x: number;
+  z: number;
+  speed: number;
+  /** It is to go for whom it has been shown (`Serves.foe`), and does that as it would by itself. False again as soon as it is through with that, or the player wants to go on. */
+  strikes: boolean;
+  /** It is to leap that way. */
+  leaps: boolean;
+  /** Why nothing came of that, in words, or ''. */
+  says: string;
 }
 
 /** One that another phone thinks for, in a room (`net/BeastLine.ts`): where it has it, and what it is at there. */

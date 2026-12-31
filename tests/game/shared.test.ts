@@ -209,6 +209,16 @@ describe('asking for one', () => {
     expect(anna.words.at(-1)).toBe(`The time is up: ${name} is no longer lent to Ben`);
   }, LONG);
 
+  it('is about what one of its kind can do, and that the host knows: no phone has to', async () => {
+    const { w, all } = await meadow(2, bodies), [anna, ben] = of(all), mimic = await wins(w, anna, 'ant-mimic'), fly = await wins(w, anna, 'housefly', 1);
+    ben.asks(mimic.id);
+    ben.asks(fly.id);
+    await w.goes(500);
+    // Nobody can sit on a mimic, and nobody can do either with a fly yet.
+    const all4 = ['command', 'feed', 'deposit', 'withdraw'], whatOf = (id: string): readonly string[] | undefined => anna.f.phone.link.hers.asked.find(({ it: which }) => which === id)?.what;
+    expect([whatOf(mimic.id), whatOf(fly.id)]).toEqual([[...all4, 'steer'], all4]);
+  }, LONG);
+
   it('two answers at once are one, and so are a yes and a no: the first counts', async () => {
     const { w, all } = await meadow(3, bodies), [anna, ben, cat] = of(all), { id } = await wins(w, anna);
     ben.asks(id);

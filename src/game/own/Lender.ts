@@ -17,7 +17,8 @@ import type { Command, OrderId } from '../orders/contract';
 import { canFollow, isUp } from '../tame/own';
 import type { Tamer } from '../tame/Tamer';
 import type { Vec3 } from '../vec';
-import { OWNING, TAKEN_BACK, type Asker, type Loan, type Right, type Shares, type Ties, type Until } from './contract';
+import { asksFor } from '../control/ride';
+import { BORROWS, OWNING, TAKEN_BACK, type Asker, type Loan, type Right, type Shares, type Ties, type Until } from './contract';
 import { byNow, lends, recalled, shared } from './rights';
 import { Requests } from './Requests';
 import { rightsWords } from './words';
@@ -44,6 +45,8 @@ export interface LenderOptions {
   /** Where it was last, cm, or null: nobody knows. */
   readonly placeOf: (r: Recruited) => Vec3 | null;
   readonly saves: () => void;
+  /** What she whom it goes along with has to be allowed: to tell it something, or, as long as she is on it, that (`control/`). Left out: always the first. */
+  readonly needs?: (id: string) => Right;
 }
 
 /** ms from one look at all of this to the next. */
@@ -87,7 +90,8 @@ export class Lender {
   private asks(her: Here, id: string, what: readonly Right[], worldMs: number): void {
     const { tamer, seated, says, here } = this.options, r = tamer.find(id), owner = r === null ? null : seated(r.owner);
     if (r === null || owner === null || !here().some((o) => o.id === owner.id)) return says(her.id, 'Its owner isn’t here just now');
-    const asked = this.requests.asks(her, r, what, worldMs);
+    // What can be done with its kind only the host knows for certain: she asks for all there is, and what goes with no such animal is left out.
+    const can = asksFor(r.species), asked = this.requests.asks(her, r, what.filter((w) => !BORROWS.includes(w) || can.includes(w)), worldMs);
     if (typeof asked === 'string') return says(her.id, asked);
     says(her.id, `You have asked ${owner.name}`);
     this.tellsAsked(r.owner);
@@ -150,6 +154,25 @@ export class Lender {
       this.tells(r, worldMs);
       handsOver(id);
     }
+  }
+
+  /** She is on it, or goes about as it (`control/`): her phone walks it from now on. */
+  takes(her: Asker, r: Recruited, worldMs: number): void {
+    const { tamer, handsOver } = this.options;
+    if (r.owner === her.player) tamer.isBack(r);
+    else tamer.goesWith(r, her);
+    tamer.tellHow(r, worldMs);
+    this.tells(r, worldMs);
+    handsOver(r.id);
+  }
+
+  /** And no more. It is with its owner again, and does what it was told last. */
+  lets(her: Asker, r: Recruited, worldMs: number): void {
+    const { tamer, handsOver } = this.options;
+    if (tamer.leaderOf(r.id)?.id !== her.id || !tamer.isBack(r)) return;
+    tamer.tellHow(r, worldMs);
+    this.tells(r, worldMs);
+    handsOver(r.id);
   }
 
   /** It is its owner's to walk again. */
@@ -218,7 +241,7 @@ export class Lender {
         }
       }
       const leader = tamer.leaderOf(r.id), her = leader === null ? undefined : all.find(({ id }) => id === leader.id);
-      if (leader !== null && (her === undefined || seated(r.owner) === null || !isUp(r) || tamer.allows(her, r.id, 'command', worldMs) === null || (r.told?.duty !== 'follow' && far(this.placeOf(r, her.at), her.at) > BEHIND))) this.comesBack(r, worldMs);
+      if (leader !== null && (her === undefined || seated(r.owner) === null || !isUp(r) || tamer.allows(her, r.id, this.options.needs?.(r.id) ?? 'command', worldMs) === null || (r.told?.duty !== 'follow' && far(this.placeOf(r, her.at), her.at) > BEHIND))) this.comesBack(r, worldMs);
       this.tells(r, worldMs, all);
     }
     // And those nobody may do anything with any more.

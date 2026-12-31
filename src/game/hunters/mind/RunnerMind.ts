@@ -69,7 +69,7 @@ export class RunnerMind extends HunterMind<RunnerNumbers> {
   protected chooses(dt: number): void {
     this.driven -= dt;
     this.ready -= dt;
-    if (this.getsAway(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt) || this.eats(dt)) return;
+    if ((!this.isReined && this.getsAway(dt)) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || (!this.isReined && this.keepsAway(dt)) || this.eats(dt)) return;
     this.picks();
     if (this.prey !== null) this.goesFor(this.prey, dt);
     else if (!this.eats(dt) && !this.goesAlong(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);

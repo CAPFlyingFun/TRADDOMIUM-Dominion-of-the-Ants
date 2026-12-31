@@ -22,6 +22,7 @@
  *
  * Pure.
  */
+import type { How } from '../control/ride';
 import type { AntKindId } from '../ants/kinds';
 import type { SpeciesId } from '../ants/species';
 import type { Activity } from '../colony/contract';
@@ -66,6 +67,9 @@ export interface WildFacts {
 }
 
 /** An animal she has won over (`life/recruited.ts`). She knows all of it from anywhere. */
+/** Which of the two ways to go about on it or as it there is with one of its kind, and what keeps her from it just now, or '': nothing. */
+export type Ways = Readonly<Partial<Record<How, string>>>;
+
 export interface OwnFacts {
   readonly sort: 'own';
   readonly it: Pick<Recruited, 'name' | 'species' | 'size' | 'points' | 'told' | 'life'>;
@@ -73,6 +77,7 @@ export interface OwnFacts {
   readonly health: Health | null;
   /** In a room she can share it. And the player it goes along with just now, if that is somebody else. */
   readonly shares?: boolean;
+  readonly rides?: Ways;
   readonly goesWith?: string;
 }
 
@@ -84,6 +89,7 @@ export interface TheirsFacts {
   /** Whose it is. */
   readonly owner: string;
   readonly may: readonly Right[];
+  readonly rides?: Ways;
   /** What is lent to her ends in so many ms, or when she leaves, or when it is taken back. Left out: nothing is lent. */
   readonly left?: Until;
   /** It goes along with her. */
@@ -132,7 +138,7 @@ export interface CardBar {
 }
 /** Something she can do about it, right on the card. `dim`: not just now. */
 export interface CardAct {
-  readonly id: 'food' | 'calm' | 'claim' | 'pass' | 'share' | 'ask' | 'back';
+  readonly id: 'food' | 'calm' | 'claim' | 'pass' | 'share' | 'ask' | 'back' | How;
   readonly words: string;
   readonly dim: boolean;
 }

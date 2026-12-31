@@ -108,6 +108,8 @@ export class Phone {
   asleep = false;
   corrections = 0;
   over = false;
+  /** The player moves an animal, and she herself takes no step. */
+  isOn = false;
 
   constructor(private readonly room: Room, readonly player: string, options: PhoneOptions, seed: number) {
     this.kind = options.kind ?? 'worker';
@@ -183,7 +185,7 @@ export class Phone {
     const intent: AntIntent = {
       moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, pace: drive.sprint ? RUSH : MARCH, fly: drive.fly === true, lift: drive.lift ?? 0, jump: drive.jump === true,
     };
-    stepAnt(body, intent, surface, this.link.settings.now, dt);
+    if (!this.isOn) stepAnt(body, intent, surface, this.link.settings.now, dt);
     const pose = poseOf(body);
     this.trail.push({ t: this.room.t, pose });
     this.link.update(pose, body.growth);

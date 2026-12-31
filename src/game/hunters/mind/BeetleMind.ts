@@ -86,18 +86,26 @@ export class BeetleMind extends Mind<BeetleNumbers> {
   protected chooses(dt: number): void {
     this.bother = Math.max(0, this.bother - dt * EASES);
     if (this.staggers(dt) || this.isHung(dt) || this.isCrowded()) return;
-    if (this.missed > 0) {
-      this.missed -= dt;
-      this.eyes = null;
-      this.begins('stands');
-      this.stays(dt);
-      return;
-    }
+    if (this.pauses(dt)) return;
     this.picks(dt);
     const { foe, seat: { serves } } = this;
     if (serves !== undefined) this.serves(serves, dt);
     else if (foe !== null) this.faces(foe, dt);
     else if (!this.lingers(dt) && !this.letsBe(dt) && !this.keepsHouse(dt)) this.idles(dt, this.isOut);
+  }
+
+  protected override forgetsAll(): void {
+    this.foe = null;
+    this.leaves();
+  }
+
+  protected override pauses(dt: number): boolean {
+    if (this.missed <= 0) return false;
+    this.missed -= dt;
+    this.eyes = null;
+    this.begins('stands');
+    this.stays(dt);
+    return true;
   }
 
   /** What it does for whoever it belongs to. */

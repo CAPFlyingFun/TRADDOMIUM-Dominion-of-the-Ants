@@ -12,7 +12,7 @@ import { stageOf } from '../life/growth';
 import { STAT_IDS, sumOf, type Points, type StatId } from '../life/points';
 import { wildLevelOf } from '../life/recruited';
 import { toldWords } from '../orders/rules';
-import { BORROWS } from '../own/contract';
+import { asksFor, HOWS, isRideable } from '../control/ride';
 import { lentWords, rightsWords } from '../own/words';
 import { canFight } from '../tame/own';
 import { likedBy, tamingOf } from '../tame/trust';
@@ -20,7 +20,7 @@ import { sensed, sleeping, unclaimed } from '../knock/cards';
 import { habitsFor } from '../wildlife/habits';
 import { CREATURES, isCreature, WAYS, type CreatureKey } from '../wild/species';
 import { PLANS } from '../webs/contract';
-import type { AntFacts, Card, Facts, OwnFacts, Row, TheirsFacts, WebFacts, WildFacts } from './contract';
+import type { AntFacts, Card, CardAct, Facts, OwnFacts, Row, TheirsFacts, Ways, WebFacts, WildFacts } from './contract';
 
 /** What a point is in, inside a sentence. */
 const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite', pack: 'inventory' };
@@ -100,8 +100,11 @@ function wildCard({ who, health, doing = '', trust = 0, knock }: WildFacts, know
 }
 
 /** One of hers: what it was told, how hungry it is, and what it has got from where. What its kind is like she knows by now. */
-function ownCard({ it, health, shares = false, goesWith }: OwnFacts): Card {
-  const { name, species, size, points, told = null, life: { level, food } } = it, about = { ...NOTHING, name, level: `Level ${level}`, what: 'Yours', health, ...(shares ? { acts: [{ id: 'share' as const, words: 'Share', dim: false }] } : {}) };
+/** What she can go about it as, dimmed when something keeps her from it: a tap says what. */
+const waysOf = (rides: Ways = {}): readonly CardAct[] => HOWS.flatMap((how) => (rides[how] === undefined ? [] : [{ id: how, words: how === 'ride' ? 'Mount' : 'Control', dim: rides[how] !== '' }]));
+
+function ownCard({ it, health, shares = false, goesWith, rides }: OwnFacts): Card {
+  const { name, species, size, points, told = null, life: { level, food } } = it, about = { ...NOTHING, name, level: `Level ${level}`, what: 'Yours', health, acts: [...waysOf(rides), ...(shares ? [{ id: 'share' as const, words: 'Share', dim: false }] : [])] };
   if (!isCreature(species)) return { ...about, rows: [] };
   const lengths = lengthsOf(species), wildLevel = wildLevelOf(it), orders = toldWords(told, canFight(species)), habits = habitsFor(species);
   return {
@@ -114,17 +117,17 @@ function ownCard({ it, health, shares = false, goesWith }: OwnFacts): Card {
 }
 
 /** One of somebody else's: whose it is, what she may do with it, and a way to ask for that. */
-function theirsCard({ it: { name, species, size, level }, health, owner, may, left, leads }: TheirsFacts): Card {
-  const about = { ...NOTHING, name, level: `Level ${level}`, what: `${owner}’s`, health }, lends = left === undefined ? '' : `Lent to you ${lentWords(left, 0, 'you')}`, can = may.filter((what) => what !== 'ride' && what !== 'steer' && what !== 'heal');
+function theirsCard({ it: { name, species, size, level }, health, owner, may, left, leads, rides }: TheirsFacts): Card {
+  const about = { ...NOTHING, name, level: `Level ${level}`, what: `${owner}’s`, health }, lends = left === undefined ? '' : `Lent to you ${lentWords(left, 0, 'you')}`, can = may.filter((what) => what !== 'heal' && (what !== 'ride' || isRideable(species, 'ride')) && (what !== 'steer' || isRideable(species, 'steer')));
   if (!isCreature(species)) return { ...about, rows: [] };
-  const lengths = lengthsOf(species), lacks = BORROWS.some((what) => !may.includes(what));
+  const lengths = lengthsOf(species), lacks = asksFor(species).some((what) => !may.includes(what));
   return {
     ...about, beside: CREATURES[species].name,
     rows: [
       ...row('size', `${mmWords(size * lengths.mean)} long, ${rankWords(rankOf(size * lengths.mean, lengths))}`), ...row('told', leads ? 'Goes along with you' : ''),
       ...row('can', can.length > 0 ? `You can ${rightsWords(can)}` : `Only ${owner} can use it`), ...row('later', lends),
     ],
-    acts: [...(lacks ? [{ id: 'ask' as const, words: `Ask ${owner} to lend it`, dim: false }] : []), ...(left === undefined ? [] : [{ id: 'back' as const, words: 'Give back', dim: false }])],
+    acts: [...waysOf(rides), ...(lacks ? [{ id: 'ask' as const, words: `Ask ${owner} to lend it`, dim: false }] : []), ...(left === undefined ? [] : [{ id: 'back' as const, words: 'Give back', dim: false }])],
   };
 }
 

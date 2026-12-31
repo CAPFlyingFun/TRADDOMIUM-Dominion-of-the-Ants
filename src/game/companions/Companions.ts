@@ -19,7 +19,8 @@ import type { Body } from '../colony/Walker';
 import type { Hunt } from '../fight/contract';
 import { Company } from '../guard/follow';
 import type { HunterSeat, Somebody } from '../hunters/mind/contract';
-import type { InJaws } from '../insects/wild';
+import { nameOf, type InJaws } from '../insects/wild';
+import { RIDE } from '../control/ride';
 import { insectIdOf, insectParts } from '../life/names';
 import type { Recruited } from '../life/recruited';
 import { siteOf } from '../nest/catalog';
@@ -121,7 +122,8 @@ export class Companions {
     }
     const fight = this.fighters(round, settings.companionsFight);
     for (const c of [...all.values(), ...gone.keys()]) {
-      if (c instanceof OnFoot) c.foe = hunt !== null && fight.has(c) ? this.foeFor(c, hunt) : null;
+      // Whoever a player moves goes for whom she shows it, and for nobody else.
+      if (c instanceof OnFoot) c.foe = c.reins !== null ? (c.prey === null ? null : this.foeFor(c, c.prey)) : hunt !== null && fight.has(c) ? this.foeFor(c, hunt.prey) : null;
       // Whoever comes along is set down near her, however far off it is.
       if ((c.isAwake || c.follows) && !c.isDown) c.step(round);
       if (c instanceof OnFoot) {
@@ -301,7 +303,7 @@ export class Companions {
   }
 
   /** Whom this one is to go for, as that one is just now. Of a worm, which has no mind to say so, the nearest part that is out of the ground. Null: there is no getting at it. */
-  private foeFor(c: OnFoot, { prey }: Hunt): Somebody | null {
+  private foeFor(c: OnFoot, prey: string): Somebody | null {
     const { parts, seconds, o: { beasts, insects: { worms }, country } } = this, seen = beasts.minds.seen(prey);
     if (seen !== null) return seen;
     const worm = worms.jointsOf(insectIdOf(prey) ?? '');
@@ -320,6 +322,28 @@ export class Companions {
     const { i } = part;
     // As big as what of it is there to be bitten, and somebody to be fought: a worm isn't taken whole.
     return i < 0 || i >= worm.x.length ? null : { name: prey, what: 'earthworm', at: world(worm.x[i], worm.z[i]), height: worm.y[i] - worm.r[i], going: v3(), faces: v3(0, 0, 1), length: worm.r[i] / WIDE, counts: 1, flies: false, hangsOn: null, standsOn: null };
+  }
+
+  /** What is before one that a player moves, so near that it could go for it: the wild animal it has to turn and go least for, by name, or null. Never anybody else: no player, and nothing that is somebody's. */
+  before(c: OnFoot): string | null {
+    const { o: { beasts, insects, link } } = this, { within, ahead } = RIDE.strikes, most = within * c.length;
+    let best: string | null = null, least = Infinity;
+    const looks = (name: string, x: number, z: number, height: number): void => {
+      const dx = x - c.at.wx, dz = z - c.at.wz, far = Math.hypot(dx, dz), off = Math.abs(Math.atan2(dx * c.ahead.z - dz * c.ahead.x, dx * c.ahead.x + dz * c.ahead.z)), counts = far * (1 + off);
+      if (far > most || off > ahead || Math.abs(height - c.height) > c.length || counts >= least) return;
+      least = counts;
+      best = name;
+    };
+    for (const { name, at, height } of beasts.minds.moved) {
+      if (isOwnName(name) || beasts.minds.seen(name) === null || link.drowsy?.isUnclaimed(name) === true) continue;
+      looks(name, at.wx, at.wz, height);
+    }
+    for (const { id, species } of insects.about) {
+      const name = species === 'earthworm' ? nameOf(id) : null, worm = name === null || link.drowsy?.isUnclaimed(name) === true ? null : insects.worms.jointsOf(id);
+      if (name === null) continue;
+      for (let i = 1; worm !== null && worm.shown > 0.5 && i < worm.x.length - 1; i += 3) if (worm.y[i] + worm.r[i] > this.o.country.heightAt(world(worm.x[i], worm.z[i]))) looks(name, worm.x[i], worm.z[i], worm.y[i]);
+    }
+    return best;
   }
 
   // ---- The aphid in her jaws -----------------------------------------------------------------------------------

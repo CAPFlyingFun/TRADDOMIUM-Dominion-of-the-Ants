@@ -13,7 +13,7 @@ import type { Fight } from '../fight/Fight';
 import { guardPartsOf } from '../guard/contract';
 import type { Guards } from '../guard/Guards';
 import { cardOf } from '../inspect/cards';
-import { LOOK_CLOSE, type AntFacts, type Facts, type Health, type WebFacts, type Whom } from '../inspect/contract';
+import { LOOK_CLOSE, type AntFacts, type Facts, type Health, type Ways, type WebFacts, type Whom } from '../inspect/contract';
 import type { Life } from '../life/life';
 import { mostOf } from '../life/stats';
 import type { RemoteAnt, WorldLink } from '../net/link';
@@ -43,6 +43,8 @@ export interface InspectorOptions {
   readonly tells?: (name: string) => { readonly stamina: number; readonly food: number } | null;
   /** What she has with her that one of this species eats: the animal the meat is from, or that it rots (`OF_LITTER`). Null: nothing. */
   readonly gives?: (species: CreatureKey) => string | null;
+  /** Which ways there are for her to go about on this one or as it, and why not just now (`control/`). Left out: none. */
+  readonly rides?: (name: string) => Ways;
   /** What there is to be said of the web of whoever has that seat. Null: none hangs near her. */
   readonly web?: (name: string) => Omit<WebFacts, 'isLivedIn'> | null;
 }
@@ -137,7 +139,7 @@ export class Inspector {
 
   private own(name: string): Facts | null {
     const { link } = this.options, it = link.hers.of(name), most = it === null ? undefined : statsOfOwn(it)?.health;
-    return it === null ? this.theirs(name) : { sort: 'own', ...(link.beasts.isShared ? { shares: true } : {}), ...(it.led === undefined ? {} : { goesWith: this.nameOf(it.led) }), it, health: most === undefined ? null : { left: most * it.life.health, most } };
+    return it === null ? this.theirs(name) : { sort: 'own', rides: this.options.rides?.(name) ?? {}, ...(link.beasts.isShared ? { shares: true } : {}), ...(it.led === undefined ? {} : { goesWith: this.nameOf(it.led) }), it, health: most === undefined ? null : { left: most * it.life.health, most } };
   }
 
   /** One of somebody else's: what everybody is told of it, and more if she may do something with it. */
@@ -146,7 +148,7 @@ export class Inspector {
     if (lent === null && seen === null) return null;
     const it = lent === null ? seen as OwnSeen : { ...lent.it, level: lent.it.life.level }, share = lent === null ? (seen as OwnSeen).left : lent.it.life.health, { until } = lent ?? {};
     return {
-      sort: 'theirs', it, health: most === undefined ? null : { left: most * share, most }, owner: this.nameOf(lent?.by ?? (seen as OwnSeen).by), may: lent?.may ?? [], leads: lent?.leads === true,
+      sort: 'theirs', rides: this.options.rides?.(name) ?? {}, it, health: most === undefined ? null : { left: most * share, most }, owner: this.nameOf(lent?.by ?? (seen as OwnSeen).by), may: lent?.may ?? [], leads: lent?.leads === true,
       ...(until === undefined ? {} : { left: typeof until === 'number' ? until - link.worldMs() : until }),
     };
   }

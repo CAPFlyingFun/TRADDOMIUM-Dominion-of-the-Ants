@@ -143,7 +143,7 @@ export async function lends({ hers, other, both, shot, seen, check, name, goesFo
   check((await reads(hers, '.hud-asked')) === '', 'the question is gone');
   const mayDo = await lentTo(other);
   console.log('lent', JSON.stringify(mayDo));
-  check(mayDo.lent[0]?.[0] === name && mayDo.lent[0][2] === 'command,feed,deposit', 'and the other one may command and feed it, and put something in');
+  check(mayDo.lent[0]?.[0] === name && mayDo.lent[0][2] === 'command,feed,deposit,steer', 'and the other one may command, feed and control it, and put something in');
 
   // It goes with whoever calls it.
   await orders(other, 'follow');

@@ -233,6 +233,10 @@
 .pill > .use-icon svg { width: 21px; height: 21px; color: #f3dcb6; }
 .pill[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
 .pill:is([data-verb='harvest'], [data-verb='wake'], [data-verb='release']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
+.pill[data-verb='dismount'] { font-size: 13px; padding: 0 5px 0 3px; gap: 2px; }
+.pill[data-verb='dismount'] > .use-icon svg { width: 18px; height: 18px; }
+.pill[data-verb='leave'] { font-size: 13px; padding: 0 5px; }
+.pill[data-verb='leave'] > .use-icon { display: none; }
 .pill[data-verb='deposit'] { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; border-color: var(--gold); }
 .pill.is-resting { opacity: 0.5; }
 .pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -1px -8px -8px; }

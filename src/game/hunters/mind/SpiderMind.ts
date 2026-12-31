@@ -17,7 +17,8 @@ import { world } from '../../../engine/world/coords';
 import { clamp } from '../acts';
 import type { Act } from '../contract';
 import { LONG } from '../jumping/plan';
-import type { Doing, HunterSeat } from './contract';
+import { RIDE } from '../../control/ride';
+import type { Doing, HunterSeat, Reins } from './contract';
 import { HunterMind } from './HunterMind';
 import { Leap } from './Leap';
 import { paceOf, wideOf, type Known } from './Mind';
@@ -76,6 +77,9 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
   private rests = 0;
   private driven = 0;
   private beaten = false;
+  /** Which of the ways to leap for a player it tries, and whether it is still finding out if that one is free. */
+  private hops = 0;
+  private isFeeling = false;
 
   constructor(seat: HunterSeat) {
     super(seat, SPIDER, LONG);
@@ -89,7 +93,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     this.ready -= dt;
     this.again -= dt;
     this.driven -= dt;
-    if (this.flees(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt) || this.eats(dt)) return;
+    if ((!this.isReined && this.flees(dt)) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || (!this.isReined && this.keepsAway(dt)) || this.eats(dt)) return;
     this.picks();
     if (this.prey !== null) this.goesFor(this.prey, dt);
     else if (!this.eats(dt) && !this.goesAlong(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
@@ -136,7 +140,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
       this.lets(true);
       return;
     }
-    if ((this.trying >= 0 || this.off || this.isBeset(k)) && this.springs(k, TO_THE_SIDE, this.between(n.springs), dt)) return;
+    if (!this.isReined && (this.trying >= 0 || this.off || this.isBeset(k)) && this.springs(k, TO_THE_SIDE, this.between(n.springs), dt)) return;
     if (far > n.leaps[1] * size) {
       this.stalks(k, dt);
       return;
@@ -373,6 +377,37 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
       this.caught = this.eyes = k;
       this.holds = k.who.name;
     }
+  }
+
+  /** Where a player wants her to: as far as she may, and else less far, wherever she can come down. */
+  protected override leapsFor(r: Reins, dt: number): boolean {
+    const { leap, tread, size, n } = this, { at } = tread, way = r.speed > 0 ? Math.atan2(r.x, r.z) : tread.heading;
+    if (this.breath * this.seat.stats.stamina < n.spring) {
+      r.says = 'It’s out of breath';
+      return false;
+    }
+    for (; this.hops < RIDE.leaps.length; this.hops += 1) {
+      if (!this.isFeeling) {
+        const far = RIDE.leaps[this.hops] * n.leaps[1];
+        if (!leap.lays(at.wx + Math.sin(way) * far * size, at.wz + Math.cos(way) * far * size, clamp(n.rises * far, LOW, HIGH) * size)) continue;
+      }
+      leap.feels(LAST);
+      this.isFeeling = leap.free === null;
+      if (this.isFeeling) {
+        this.begins('watches');
+        this.stays(dt);
+        return true;
+      }
+      if (leap.free !== true) continue;
+      this.hops = 0;
+      r.leaps = false;
+      this.spends(n.spring);
+      this.takesOff(false);
+      return true;
+    }
+    this.hops = 0;
+    r.says = 'No room to leap there';
+    return false;
   }
 
   // ---- To get clear --------------------------------------------------------------------------------------------

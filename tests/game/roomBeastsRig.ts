@@ -4,7 +4,10 @@
  */
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { cellAt } from '../../src/engine/world/objects/cells';
-import type { AntBody } from '../../src/game/ants/body';
+import { STILL, type AntBody, type AntIntent } from '../../src/game/ants/body';
+import { Companions } from '../../src/game/companions/Companions';
+import { Saddle } from '../../src/game/control/Saddle';
+import type { Insects } from '../../src/game/insects/Insects';
 import { Beasts } from '../../src/game/hunters/Beasts';
 import type { HunterKey, Moved } from '../../src/game/hunters/contract';
 import { Hunters } from '../../src/game/hunters/Hunters';
@@ -52,12 +55,20 @@ export class Field {
   /** Whom else her phone walks. */
   also: () => readonly Mine[] = () => [];
   readonly laid: string[] = [];
+  /** Those that are hers, once `keeps` has been called, and whichever of them she sits on or goes about as. */
+  companions: Companions | null = null;
+  saddle: Saddle | null = null;
+  /** What her thumbs want of that one. */
+  wish: AntIntent = STILL;
   readonly left: string[] = [];
 
   constructor(readonly phone: Phone, seats: () => readonly HunterSeat[]) {
     const { link } = phone;
     this.beasts = new Beasts({
-      link, bodies: hunters(bodies as Hunters), ground: surface, bodyOf: () => null, strikes: (who, _, flung) => void this.flown.push({ who, flung }),
+      link, bodies: hunters(bodies as Hunters), ground: surface, bodyOf: () => null, own: { seats: () => this.companions?.seats ?? [], leftOf: (name) => this.companions?.leftOf(name) ?? 0 }, strikes: (who, _, flung) => {
+        this.flown.push({ who, flung });
+        if (who === link.me) this.saddle?.struck(flung !== null);
+      },
       seats: ({ isIn }) => (at, within) => seats().filter(({ name, at: there }) => isIn(name) && Math.hypot(there.wx - at.wx, there.wz - at.wz) < within),
       lays: (name) => {
         this.laid.push(name);
@@ -75,6 +86,13 @@ export class Field {
     });
   }
 
+  /** From here on her phone walks what is hers, as in the game. */
+  keeps(insects: Insects): void {
+    const { phone: { link }, beasts } = this, isFree = (): boolean => true;
+    this.companions = new Companions({ link, beasts, insects, still: surface, country: { settings: link.settings.now, heightAt: groundHeight, isGood: isFree, isFree }, hunt: () => null, sets: () => undefined, bleeds: () => false, sees: isFree });
+    this.saddle = new Saddle({ link, body: this.body, companions: this.companions, seatOf: (name, out) => beasts.quarry.saddleOf(name, out), still: surface });
+  }
+
   get body(): AntBody {
     if (this.phone.body === null) throw new Error('she isn’t in yet');
     return this.phone.body;
@@ -83,10 +101,21 @@ export class Field {
   frame(): void {
     const { phone: { body, link, over, asleep }, beasts } = this;
     if (body === null || over || asleep) return;
+    const { companions, saddle } = this, eye = { at: body.at, height: body.height + 1.5 }, dt = FRAME_MS / 1000, hers = saddle?.mount ?? null;
+    if (saddle !== null) {
+      this.words.push(...[saddle.news()].filter((w) => w !== ''));
+      saddle.update(dt, false, link.life);
+      saddle.mount?.step(this.wish);
+      if (hers !== null) saddle.rests(dt);
+    }
+    companions?.update({ her: body, length: 0.45, isHere: true, mouth: () => null, eye, fellows: () => [], standsOn: null, dt });
     beasts.update({
-      her: body, isHere: link.life.health > 0, folk: [...link.others(), ...link.guardsAbout()], hangsOn: (who) => (who === link.me ? this.holds : link.beasts.holdOf(who)), standsOn: () => null, light: 1,
+      her: body, ...(saddle?.how === 'steer' ? { about: saddle.mount?.body } : {}), isHere: link.life.health > 0, folk: [...link.others(), ...link.guardsAbout()], hangsOn: (who) => (who === link.me ? this.holds : link.beasts.holdOf(who)), standsOn: () => null, light: 1,
       eye: body.at, eyeHeight: body.height + 1.5, dt: FRAME_MS / 1000,
     });
+    companions?.after();
+    saddle?.follows();
+    this.phone.isOn = saddle !== null && saddle.mount !== null;
     link.beasts.tell(() => [...beasts.mine(), ...this.also()]);
   }
 

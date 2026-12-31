@@ -88,6 +88,8 @@ export interface PointerFrame {
   readonly signals: boolean;
   /** She is down in a nest or in a tunnel. */
   readonly under: boolean;
+  /** The animal the player moves just now (`control/`): it is always in the middle of the picture, and nobody points at it. Nor does she pick anything up meanwhile. Null or left out: she is on her own feet. */
+  readonly moves?: string | null;
   /** How near to her something has to be to be lit, cm. */
   readonly far: number;
 }
@@ -128,6 +130,7 @@ export class Pointer {
   private readonly under = new AimRing(LOCKED, true);
   private readonly sight: Sight;
   private her!: AntBody;
+  private moves: string | null = null;
   private wait = 0;
   private counts = 0;
   /** How long ago it looked, s, and from where. */
@@ -146,6 +149,11 @@ export class Pointer {
   update(f: PointerFrame): void {
     const { signals, sees } = cockpit, { link } = this.options;
     this.her = f.her;
+    if (this.moves !== (f.moves ?? null)) {
+      this.moves = f.moves ?? null;
+      this.wait = 0;
+      this.age = Infinity;
+    }
     sees.isOn = f.sees;
     signals.isOn = this.options.loads.canAsk = f.signals;
     signals.me = link.me;
@@ -291,7 +299,7 @@ export class Pointer {
   }
 
   private *all(): Generator<Target> {
-    yield* this.alive();
+    for (const one of this.alive()) if (one.name !== this.moves) yield one;
     const { forage, dead } = this.options, { her } = this, { aim: REACH } = ORDERS;
     for (const list of [forage.offers(), dead()]) for (const offer of list) if (Math.hypot(offer.at.x - her.at.wx, offer.at.z - her.at.wz) <= REACH.food) yield this.foodOf(offer);
   }
@@ -377,7 +385,7 @@ export class Pointer {
   /** What is so near to her that it could be lit: food and water that are there to be had, and, with nothing in her jaws, whatever lies about. Not in the middle of a fight, nor up in the air, nor lying down. */
   private closeBy({ far }: PointerFrame): readonly Close[] {
     const { her } = this, { link, forage, dead, detail, loads } = this.options, now = link.worldMs(), at = v3(her.at.wx, her.height, her.at.wz), most = far * FARTHER, out: Close[] = [];
-    if (cockpit.foe || cockpit.holds || cockpit.repose !== 'up' || her.mode !== 'surface') return NOTHING;
+    if (this.moves !== null || cockpit.foe || cockpit.holds || cockpit.repose !== 'up' || her.mode !== 'surface') return NOTHING;
     for (const list of [forage.offers(), dead()]) for (const offer of list) {
       if (Math.hypot(offer.at.x - at.x, offer.at.y - at.y, offer.at.z - at.z) - offer.round > most || !link.stock.has(offer.name, now)) continue;
       out.push({ name: offer.name, at: offer.at, round: offer.round, less: 0, make: () => this.foodOf(offer) });

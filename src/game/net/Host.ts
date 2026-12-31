@@ -99,6 +99,8 @@ import { NO_TIES, OWNING, type Ties } from '../own/contract';
 import { sharesOf, type Part } from '../knock/claim';
 import { UNCLAIMED } from '../knock/Drowsy';
 import { Lender, type Here } from '../own/Lender';
+import { Reins } from '../control/Reins';
+import { NEEDS, RIDE, whyNotRide, type Rides } from '../control/ride';
 import type { OwnAsk } from '../own/wire';
 import { DROP, isOwnName, type OwnSeen, type Trusting } from '../tame/contract';
 import { ABILITIES } from '../abilities/table';
@@ -618,6 +620,10 @@ export class Host {
       if (!this.alone) for (const { id } of hers) this.lender.changed(this.tamer.find(id) as Recruited, this.worldNow());
     },
     ties: this.ties,
+    taken: (id) => {
+      const rein = this.reins.on(id), by = rein === null ? undefined : this.byId(rein.by.id);
+      return by === undefined ? '' : `${by.name} ${rein?.how === 'ride' ? 'rides' : 'has'} it just now`;
+    },
     // In a room one that trusts somebody is tamed, and still nobody's (`knock/claim.ts`).
     tames: (her, it, well, worldMs) => !this.alone && this.tamesInPeace(her as Owner as Member, it, well, worldMs),
     won: ({ id }, own, { name, generation }) => this.hasHappened({ what: 'won', who: id, prey: name, generation, own: own.id }),
@@ -631,6 +637,10 @@ export class Host {
       return m === undefined || m.seat < 0 ? null : m;
     },
     send: (id, message) => this.byId(id)?.link?.port.send(message), says: (id, words) => this.byId(id)?.link?.port.send({ kind: 'no', words }), saves: () => { this.mustSave += 1; }, placeOf: ({ id }) => this.herd.placeOf(id),
+    needs: (id) => {
+      const rein = this.reins.on(id);
+      return rein === null ? 'command' : NEEDS[rein.how].right;
+    },
     handsOver: (name) => {
       const one = this.herd.hands(name);
       if (one !== null) this.showBeasts([one]);
@@ -787,6 +797,7 @@ export class Host {
     if (member !== null && member.link === link) {
       member.link = null;
       member.seenAt = nowMs;
+      this.getsOff(member, '', true);
       this.away += 1;
       this.homes.leave(member, this.worldMs(nowMs));
       this.areFree(this.herd.leaves(member.id), nowMs, member);
@@ -867,6 +878,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'preyed') this.onPreyed(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'feeds' || message.ask.ask === 'names' || message.ask.ask === 'frees' || message.ask.ask === 'train' || message.ask.ask === 'walked')) this.onOwn(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'shares' || message.ask.ask === 'asks' || message.ask.ask === 'answers' || message.ask.ask === 'recalls')) this.onShared(link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'rides') this.onRides(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'knock') this.onKnock(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'bag') this.onBag(link.member, message.ask);
     else if (message.kind === 'ask' && message.ask.ask === 'share') this.onGives(link.member, message.ask.what, message.ask.to, nowMs);
@@ -1004,6 +1016,7 @@ export class Host {
     for (let i = 0; i < drowsy.length; i += 5) link.port.send({ kind: 'drowsy', drowsy: drowsy.slice(i, i + 5) });
     this.tamer.greet(member, this.worldMs(nowMs));
     if (!this.alone) this.lender.greets(member);
+    for (const { by, on, how } of this.reins.list()) link.port.send({ kind: 'rides', who: by.id, now: { on, how } });
     this.tellStore(member);
     for (const lines of inParts(this.chat.list(nowMs))) link.port.send({ kind: 'said', lines, before: true });
   }
@@ -1673,6 +1686,70 @@ export class Host {
   /** What is hers she shares, or she asks for what is somebody else's. Alone there is nobody. */
   private onShared(m: Member, ask: OwnAsk, nowMs: number): void {
     if (!this.alone && m.placed && !isIn(m.profile)) this.lender.hears(this.hereAs(m), ask, this.worldMs(nowMs));
+  }
+
+  // ---- Who is on an animal, and who goes about as one (`control/`) ----------------------------------------
+
+  private readonly reins = new Reins();
+
+  private onRides(m: Member, ask: Ask & { readonly ask: 'rides' }, nowMs: number): void {
+    if (ask.on === null) return this.getsOff(m, '');
+    const { on, how } = ask, worldMs = this.worldMs(nowMs), r = this.tamer.find(on), was = this.reins.of(m.id), other = this.reins.on(on), at = this.herd.placeOf(on) ?? r?.at, says = (words: string): void => m.link?.port.send({ kind: 'no', words });
+    if (r === null || at === undefined || isDead(m.life) || !m.placed || isIn(m.profile) || (was?.on === on && was.how === how)) return;
+    const her = placeIn(m), why = this.isHeldAt(m) ? 'Something holds you' : whyNotRide({
+      how, species: r.species, size: r.size, name: r.name, length: bodyLength(antOf(m), this.settings), far: Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z), isDown: !isUp(r),
+      may: this.tamer.allows(m, on, NEEDS[how].right, worldMs) !== null, by: other === null || other.by.id === m.id ? null : this.byId(other.by.id)?.name ?? 'Somebody',
+    });
+    if (why !== '') return says(why);
+    if (was !== null) this.getsOff(m, '');
+    const led = this.tamer.walkerOf(r) === m.player;
+    this.reins.begins(m, on, how, led);
+    if (!led) this.lender.takes(m, r, worldMs);
+    this.tellRides(m.id, { on, how });
+  }
+
+  /** A web has her, or an animal's jaws do. */
+  private isHeldAt(m: Member): boolean {
+    if (this.nets.hangsAt(m.id) !== null) return true;
+    for (const { now } of this.herd.values()) if (now.holds && now.after === m.id) return true;
+    return false;
+  }
+
+  private tellRides(who: string, now: Rides | null): void {
+    for (const link of this.links) if (link.member !== null) link.port.send({ kind: 'rides', who, now });
+  }
+
+  /** She is on her own feet again, or back in her own ant. `words`: why, if it wasn't her wish. `lost`: her phone is gone, and can't say any more where she stands: right beside it. */
+  private getsOff(m: Member, words: string, lost = false): void {
+    const rein = this.reins.ends(m.id);
+    if (rein === null) return;
+    const { on, how, led } = rein, r = this.tamer.find(on), at = this.herd.placeOf(on);
+    if (lost && how === 'ride' && at !== null) {
+      const aside = Math.round(this.longOf(on) * RIDE.off.beside * STEPS_PER_CM);
+      m.pose.x = Math.round(at.x * STEPS_PER_CM) + aside;
+      m.pose.z = Math.round(at.z * STEPS_PER_CM);
+      m.pose.height = Math.round(at.y * STEPS_PER_CM);
+      copyWirePose(m.footing, m.pose);
+      this.poseVersion += 1;
+      m.version = this.poseVersion;
+    }
+    this.tellRides(m.id, null);
+    if (!led && r !== null) this.lender.lets(m, r, this.worldMs(this.steppedAt));
+    if (words !== '') m.link?.port.send({ kind: 'no', words });
+  }
+
+  /** As long as it lasts: is it still so that she can? */
+  private mindReins(nowMs: number): void {
+    for (const { by, on, how } of this.reins.list()) {
+      const m = this.byId(by.id), r = this.tamer.find(on), at = this.herd.placeOf(on) ?? r?.at;
+      if (m === undefined) {
+        this.reins.ends(by.id);
+        this.tellRides(by.id, null);
+      } else if (m.link === null || !m.placed || isDead(m.life) || isIn(m.profile)) this.getsOff(m, '');
+      else if (r === null || !isUp(r)) this.getsOff(m, `${r?.name ?? 'It'} can’t go on`);
+      else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
+      else if (how === 'steer' && at !== undefined && Math.hypot(at.x - m.pose.x / STEPS_PER_CM, at.z - m.pose.z / STEPS_PER_CM) > RIDE.steer.far + RIDE.host.apart) this.getsOff(m, `${r.name} was too far from your ant`);
+    }
   }
 
   // ---- Bags (`bag/`) -----------------------------------------------------------------------------------
@@ -2438,6 +2515,8 @@ export class Host {
   private hurts(m: Member, points: number, by: string): void {
     m.hurtBy = by;
     m.life.health = Math.max(0, m.life.health - points / mostOf(m.life, 'health'));
+    // Whoever goes about as an animal is back in her own ant at once.
+    if (this.reins.of(m.id)?.how === 'steer') this.getsOff(m, 'Something is at your ant');
   }
 
   // ---------------------------------------------------------------------------
@@ -2909,6 +2988,8 @@ export class Host {
   /** Centimetres a second this ant may cover right now. */
   private topSpeed(member: Member, nowMs: number): number {
     const ant = antOf(member), top = topSpeedOf(ant, this.settings);
+    // On an animal she goes as fast as that.
+    if (this.reins.of(member.id)?.how === 'ride') return Math.max(top, RIDE.host.fastest);
     return nowMs < this.easeUntil ? Math.max(top, topSpeedOf(ant, this.before)) : top;
   }
 
@@ -2961,14 +3042,16 @@ export class Host {
       this.refuse(link, m, nowMs);
       return;
     }
-    if (!this.alone && !this.mayBeAloft(m, next, passed, nowMs)) {
+    const rein = this.reins.of(m.id), under = rein?.how === 'ride' ? this.herd.placeOf(rein.on) : null;
+    if (!this.alone && ((under !== null && Math.hypot(under.x - next.x / STEPS_PER_CM, under.z - next.z / STEPS_PER_CM) > RIDE.host.apart) || !this.mayBeAloft(m, next, passed, nowMs))) {
       copyWirePose(m.pose, m.footing);
       this.refuse(link, m, nowMs);
       return;
     }
 
     // Where she is put is no way she went. Nor is more than she could have gone, whatever her phone says of her own world.
-    if (m.placed && !m.freeHeight) {
+    // And what an animal has carried her she hasn't walked.
+    if (m.placed && !m.freeHeight && rein?.how !== 'ride') {
       const went = Math.min(cost, this.earned(m, Math.min(passed, SAVED_MS), nowMs));
       if (next.mode === SURFACE && m.pose.mode === SURFACE) m.walked += went;
       else if (next.mode === AIR && m.pose.mode === AIR && canFly(antOf(m))) m.flown += went;
@@ -3080,6 +3163,7 @@ export class Host {
       around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
     }
     if (this.knocks.drowsy.size > 0 && this.knocks.step(this.worldMs(nowMs), this.links.size === 0)) this.soon();
+    this.mindReins(nowMs);
     this.mindBeasts(nowMs);
     this.lookForGuards(nowMs);
     this.countRegions(nowMs);

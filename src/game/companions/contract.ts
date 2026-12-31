@@ -41,11 +41,11 @@ export const COMPANIONS = plain(data) as CompanionNumbers;
 
 export interface CompanionsOptions {
   /** `beasts`: where those are that other phones walk. Left out: there are none. */
-  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of'> };
+  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of'> } & Partial<Pick<WorldLink, 'drowsy'>>;
   /** Where a spider and a beetle have their minds, and where those are who hunt. */
   readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean } };
   /** Where a fly and an aphid are seated and fed. */
-  readonly insects: Pick<Insects, 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'>;
+  readonly insects: Pick<Insects, 'about' | 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'>;
   /** The ground they stand on, and where it is good to stand. */
   readonly country: Country;
   /** The ground with everything that lies and grows on it, for who flies between that. */

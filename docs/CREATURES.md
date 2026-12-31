@@ -49,7 +49,8 @@ Joshua's final rules for v3.0.108 (2026-12-31) go before everything else here.
 | `feed` | Give it food | on the page |
 | `deposit`, `withdraw` | Put things into its inventory · take them out, and take an aphid's honeydew | on the page |
 | `train`, `name` | Spend its points · call it something else | on the page |
-| `heal`, `ride`, `steer` | Heal it · get on its back · take it over from where she stands | written down, and offered to nobody: the game can't do it yet |
+| `ride`, `steer` | Get on its back · take it over from where she stands | on the page as Ride and Control |
+| `heal` | Heal it | written down, and offered to nobody: the game can't do it yet |
 | `free`, `share` | Let it go for good · say who may do any of this, and answer who asks | the owner's, always |
 
 **Whom a right is given to.** Private: nobody, and nothing is written then. `team`: those who helped to tame it. Certain players: `a7`, the id everybody may know. `colony`: her colony. `k:3`: one colony that is allied with hers and that she has named for this very animal. To be an ally alone gives nobody anything, and what is between two colonies is asked somewhere else (`Ties`). There are no colonies yet, so the last two match nobody, and the page only says that they come later. A home nest is no colony (`nestIsColony` in `data/own.json`).
@@ -124,21 +125,14 @@ PROTOCOL is 28.
 | It has no health left, or is put to sleep | She is on her feet beside it | Back in her ant |
 | It goes underground (a worm, later) | She gets off at the hole, unless its kind takes her along | Back in her ant, unless its kind has a way to look in there (`Burrow.rail` is one) |
 | It comes to a nest | She gets off at the mouth and it waits, as all of hers do **(D12)** | It can't go in |
-| The connection drops | Both stand still for 30 s as her ant does today, then she is off, and it does what it was told last | The same |
+| The connection drops | She is off at once, on the ground beside it, and it does what it was told last | The same: nobody has it any more |
 | It is somebody else's | Needs the right. When that is taken back or over: it stops, she gets off | The same: back in her ant |
 
 `Recruited.steered: 'player'` is there already for "somebody goes about as it". Who, and since when, is only in the host's memory (`Reins`: animal, player, riding or steering): after a restart nobody rides, and no save can be stuck with a rider.
 
-**Getting off.** She steps down on whichever side is free, never into the ground, water or something that stands there (`Holds` keeps an ant out of the ground; the free spot is asked of the surface). In the air the first press lets it land, and a second one within 2 s lets go: then she falls, and a Flyer opens her wings.
+**Getting off.** She steps down on whichever side is free, never into the ground, water or something that stands there (`control/off.ts` asks the surface, first to its left and its right, then all round it; with no such place she is on its back and walks down). In the air the first press lets it land, and a second one within 2 s lets go: then she falls, and a Flyer opens her wings.
 
-**Where she sits** is one place in the body plan, beside `eggs` in each `pose.ts`: which joint, how far ahead of its middle, and how high. So she goes with that part whatever the animal does, by the same `Seat` as a hold (`fight/quarry.ts`). To begin with, for one of the mean size, on top of the head-breast just behind the eyes, away from the abdomen that swings; on the beetle, on the front of its wing cases:
-
-| | Long | Ahead | High | | | Long | Ahead | High |
-|---|---|---|---|---|---|---|---|---|
-| Stag beetle | 1.55 cm | -0.10 | 0.46 | | Grass spider | 1.40 | 0.25 | 0.36 |
-| Wolf spider | 1.50 | 0.25 | 0.37 | | Jumping spider | 1.05 | 0.15 | 0.43 |
-| Cane spider | 2.50 | 0.55 | 0.52 | | Black widow | 1.05 | 0.25 | 0.27 |
-| Orb weaver | 1.50 | 0.30 | 0.32 | | Housefly | 0.70 | on its chest, read off the model | |
+**Where she sits** is one part of the trunk (`eggs` in each `pose.ts`) and how far ahead of its middle: `seat` in `data/ride.json`. How high and how steep it is there follows from the part itself (`hunters/saddles.ts`), so she goes with it whatever the animal does. On the head-breast of the wolf, cane, grass and jumping spider; on top of the wing cases of the beetle; and on the abdomen of the orb weaver and the widow, whose head-breast is too short for her: there she stood in the abdomen.
 
 She may be no longer than 0.6 of it **(D8)**: a grown Worker (0.45 cm) fits on all of these but the fly, a grown Soldier (0.6) too, a grown Flyer (0.8) on the beetle, the wolf, cane, orb and grass spider. A fly takes a Worker until she is nearly grown. The ant-mimic (0.6 cm, its back 1.5 mm wide) and the cellar spider (a body on eight threads) are for nobody. What she weighs, and what is in her bag, counts as its load (`bag/laden.ts`), so it is slower for it by the numbers that are there.
 
@@ -148,14 +142,12 @@ She may be no longer than 0.6 of it **(D8)**: a grown Worker (0.45 cm) fits on a
 Today that is `World.body` everywhere, in some 200 lines of `scene/World.ts`. It becomes two things. `body` stays HER ANT: life, hunger, jaws, bag, quests, guardians, what she discovers, and the pose this phone sends. New is `steered`, whoever the player goes about as, and by itself that is her ant:
 
 ```ts
-/** Whom the player moves: her own ant, one she rides, or one she has taken over (`control/`). */
+/** Whom the player moves just now: her own ant, or an animal (`control/contract.ts`). */
 export interface Steered {
   readonly name: string;                     // 'a3', or 'o:7'
-  readonly length: number;                   // cm: how far off the camera is, and what is in its way
-  readonly body: Pick<AntBody, 'at' | 'height' | 'up' | 'forward' | 'mode' | 'speed' | 'velocity' | 'stamina'>;
+  readonly length: number;                   // cm: how far off the camera is
+  readonly body: AntBody;                    // where it is, for the camera and all that goes by a place
   step(wish: AntIntent, dt: number): void;   // the same wish a thumb makes for an ant
-  readonly deeds: readonly Deed[];           // what the big buttons do: bite, leap, take off
-  readonly lay?: Lay;                        // what the camera has to know (`controls/AntCamera.ts`)
 }
 ```
 
@@ -180,9 +172,19 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 ## What each release has in it
 
 **v3.0.108 Shared animals.** Done: taming together and claiming, the taming team, the page to share, asking, lending, taking back; an animal follows whoever told it to, and her phone walks it. *Without:* healing, riding, colonies.
-**v3.0.109 Riding and control.** `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, the jumping spider's leap; what happens to her ant. In a world of one's own first, and in rooms in the same release if the checks above are done. *Without:* the fly, climbing, a second place far away.
+**v3.0.109 Riding and control.** Done, alone and in rooms: `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, their own bite and the jumping spider's leap; what happens to her ant. *Without:* the fly, climbing, a second place far away.
 **v3.0.110 Rooms and speed.** What `rides` and `lent` cost with a full room, two phones on one animal in the same moment, dropped connections, a loan that ends on the way; measured with `npm run relay:try`.
 **After that, each by itself:** the fly in the air; climbing; the worm; colonies and allies.
+
+### How riding is built, and where that is not as it was planned
+`control/HerAnt.ts` and `control/Mount.ts` are the two that can be moved. `control/Saddle.ts` is the phone's part: it asks the host, believes only what the host says (`link.beasts.rideOf`), sets her on the seat when the animal has moved, sees when it is over, and says why in one line. `control/Reins.ts` is the host's book of who is on what; `Host.onRides` looks at the right, the kind, the size, how near she is and that nobody else is on it, and `mindReins` looks again at every step. On the wire it is one message (`rides`). A mind that is steered (`Serves.reins`) goes where the stick says by its own feet, speed, breath and load, and decides nothing by itself: it runs from nobody and springs at nobody.
+
+- **Mount and Control are on its card**, not on the wheel. While she is on it Dismount, or Back to ant, is where Grab is.
+- **Bite** goes for the wild worm, spider or beetle right before it, as the animal would by itself: its own sign, blow and breath. It tries for 3 s, and the stick ends that. Afterwards it stands for a moment, as after any blow. No player, nobody's animal, and no fly or aphid.
+- **Hop** is the jumping spider's leap, a bit ahead of it and not where the crosshair is.
+- **From afar** only from behind it, never out of its eyes, and nothing is signaled, eaten or carried meanwhile.
+- **Orders** aren't heard by one that somebody is on.
+- **Somebody else's** goes back to its owner's phone when the ride is over, unless it went along with the rider before.
 
 ### What is in the code already
 All of v3.0.108. `own/contract.ts` (the record, and reading it safely), `own/rights.ts` (`may`, sharing, lending, taking back), `own/Requests.ts` (asking), `own/wire.ts` (what is said between phone and host), `own/Lender.ts` (the host's part: it answers those messages, and sees to it a few times a second that nobody leads what she may not any more). On a phone `tame/Hers.ts` knows what is hers, what is lent to her and what this phone walks; the pages are `controls/AnimalShares.ts` (Share, the third tab of an animal's page), `controls/AskedCard.ts` (the question) and `controls/ClaimCard.ts` (who claims it), and the card of somebody else's animal is `theirsCard` in `inspect/cards.ts`. Claiming is `knock/claim.ts` (the rules) and `knock/Knocks.ts` (the host's part). Numbers are in `data/own.json`, but for the two in the world's settings. In a world of one's own none of it shows.

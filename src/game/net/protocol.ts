@@ -7,7 +7,7 @@
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
  *                  walks · for · call · answer · order · done · say                                 + mates, guards, beasts
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · drowsy · web · no · sorry
- *                  mates · called · answer · obeyed · guards · said · unsaid · hangs · left · flung · bit · hers · lent · asked    + view, correction, clock, mates seen, guards seen, beasts seen
+ *                  mates · called · answer · obeyed · guards · said · unsaid · hangs · left · flung · bit · hers · lent · asked · rides    + view, correction, clock, mates seen, guards seen, beasts seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -66,10 +66,11 @@ import type { Seat } from '../wild/contract';
 import { readWebState, type WebState } from '../webs/state';
 import { readSeat, SEATS_AT_ONCE } from '../wild/Wilds';
 import { regionOf } from '../world/regions';
+import { isHow, type Rides } from '../control/ride';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 28;
+export const PROTOCOL = 29;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -256,6 +257,8 @@ export type HostMessage =
   | { readonly kind: 'own'; readonly own: readonly OwnSeen[] }
   /** In a room, to everybody near: her jaws are in this animal from now on, or in none. */
   | { readonly kind: 'hangs'; readonly who: string; readonly on: string | null }
+  /** To everybody near, and to herself: she sits on this animal from now on, or goes about as it (`control/`), or (null) neither any more. */
+  | { readonly kind: 'rides'; readonly who: string; readonly now: Rides | null }
   /** And how one that was brought down has come to lie, and what tunnel a worm has dug, or (null) that it is no more. */
   | { readonly kind: 'left'; readonly carcass?: CarcassState; readonly tunnel?: TunnelState | null }
   /** To the phone of whoever was thrown, or that walks her: an animal another phone walks has struck her. cm/s. */
@@ -489,6 +492,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.asked) ? { kind: 'asked', asked: raw.asked.flatMap((one) => readAsked(one) ?? []) } : null;
     case 'own':
       return Array.isArray(raw.own) ? { kind: 'own', own: raw.own.slice(0, 40).map(readOwnSeen).filter((o) => o !== null) } : null;
+    case 'rides': {
+      const now = isObject(raw.now) ? raw.now : null;
+      return sortOf(raw.who) === 'player' ? { kind: 'rides', who: raw.who as string, now: now !== null && isOwnName(now.on) && isHow(now.how) ? { on: now.on, how: now.how } : null } : null;
+    }
     case 'hangs':
       return typeof raw.who === 'string' ? { kind: 'hangs', who: raw.who, on: isAnimal(raw.on) ? raw.on : null } : null;
     case 'left': {

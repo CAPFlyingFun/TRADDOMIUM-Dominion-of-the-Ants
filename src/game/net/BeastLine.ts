@@ -12,6 +12,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { Act } from '../hunters/contract';
 import type { OwnSeen } from '../tame/contract';
+import type { Rides } from '../control/ride';
 import { v3, type Vec3 } from '../vec';
 import { BEASTS, BEASTS_AT_ONCE, writeBeasts, type InTheirJaws, type Walked } from './beasts';
 import type { MateLineOptions } from './MateLine';
@@ -237,6 +238,24 @@ export class BeastLine {
 
   readonly holdOf = (who: string): string | null => this.holds.get(who) ?? null;
 
+  // ---- Who is on one, or goes about as one (`control/`) ---------------------------------------------------
+
+  private readonly riders = new Map<string, Rides>();
+
+  rides(who: string, now: Rides | null): void {
+    if (now === null) this.riders.delete(who);
+    else this.riders.set(who, now);
+  }
+
+  /** What somebody goes about on, or as: me too. The same object as long as that lasts. Null: she goes on her own feet. */
+  readonly rideOf = (who: string): Rides | null => this.riders.get(who) ?? null;
+
+  /** Who is on this one, or goes about as it, by her id, or null: nobody. */
+  riderOf(animal: string): string | null {
+    for (const [who, { on }] of this.riders) if (on === animal) return who;
+    return null;
+  }
+
   // ---- Those that are somebody else's own ----------------------------------------------------------------
 
   private readonly own = new Map<string, OwnSeen>();
@@ -286,6 +305,7 @@ export class BeastLine {
     this.all.clear();
     this.told.clear();
     this.holds.clear();
+    this.riders.clear();
     this.claimed.clear();
     this.own.clear();
     this.flungs = [];

@@ -25,9 +25,10 @@ export type ShareDoes =
 /** What can be shared, as far as the game knows how to do it. */
 const ROWS: readonly (readonly [Right, string, string, string])[] = [
   ['command', 'Command', 'Tell it to follow, stay or attack', ICONS.signal], ['feed', 'Feed', 'Give it food', ICONS.food], ['deposit', 'Put things in', 'Into its inventory', ICONS.bag], ['withdraw', 'Take things out', 'Out of its inventory', ICONS.bag],
+  ['ride', 'Ride', 'Sit on it and go where they like', ICONS.follow], ['steer', 'Control', 'Go about as it, not far from their own ant', ICONS.move],
   ['train', 'Points', 'Spend its stat points', ICONS.points], ['name', 'Rename', 'Give it another name', ICONS.bond],
 ];
-const LATER = 'Healing, riding and control come later, and so does sharing with your colony and its allies. Only you can release it or change any of this';
+const LATER = 'Healing comes later, and so does sharing with your colony and its allies. Only you can release it or change any of this';
 
 const safe = (words: string): string => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** For whom it is just now: whom she has picked, if there still is one like that, or else the first there is. '': nobody is here. */

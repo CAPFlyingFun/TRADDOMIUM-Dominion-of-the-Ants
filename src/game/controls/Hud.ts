@@ -595,7 +595,7 @@ export class Hud {
     cockpit.grown = body.growth >= 1;
     this.end.show(f.end);
     // With the jolt of every single pebble taken out, but no later than she is.
-    cockpit.speed += (body.speed - cockpit.speed) * 0.35;
+    cockpit.speed += ((cockpit.steers?.speed ?? body.speed) - cockpit.speed) * 0.35;
     if (soon) this.pace(body);
     if (soon && this.options.stats !== undefined) this.toSpend(this.options.stats.learning() || isDead(f.life) ? 0 : pointsLeft(f.life));
 
@@ -834,6 +834,15 @@ export class Hud {
 
   /** What the pace picker says: what each pace is for this ant in this world, and which one she is really at. */
   private pace(body: AntBody): void {
+    const { steers } = cockpit;
+    if (steers !== null) {
+      // An animal's own, as fast as it goes with her.
+      this.pacedFor = null;
+      cockpit.speeds = steers.paces.map((cm) => `${Number(cm.toFixed(1))} cm/s`);
+      cockpit.going = cockpit.speed < 0.3 ? 0 : 1 + steers.paces.filter((cm) => cm < cockpit.speed * 0.95).length;
+      cockpit.going = Math.min(steers.paces.length, cockpit.going);
+      return;
+    }
     const { kind, mode } = body, settings = this.options.settings.now, { pacedFor } = this;
     // While she grows they change so slowly that a hundredth of her growing is soon enough.
     if (pacedFor === null || pacedFor.kind !== kind || pacedFor.settings !== settings || Math.abs(pacedFor.growth - body.growth) >= 0.01) {

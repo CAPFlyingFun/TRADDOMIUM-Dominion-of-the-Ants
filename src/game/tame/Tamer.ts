@@ -74,6 +74,8 @@ export interface TamerOptions {
   readonly won: (her: Owner, one: Recruited, it: Being) => void;
   /** Nothing came of what she asked for, and why. */
   readonly no: (her: Owner, words: string) => void;
+  /** Somebody is on this one, or goes about as it (`control/`), and it hears nobody else: why, in words, or ''. Left out: nobody ever is. */
+  readonly taken?: (id: string) => string;
   /** Who belongs with whom. Left out: nobody does. */
   readonly ties?: Ties;
 }
@@ -363,6 +365,8 @@ export class Tamer {
         else r.told = told;
       },
       cant: ({ order }: Pick<Command, 'order'>): string => {
+        const taken = this.options.taken?.(r.id) ?? '';
+        if (taken !== '') return taken;
         const told = isWith(r) ? r.told : undefined, no = whyNotIt({ ...r, told }, order, comes, companions);
         if (no === '' && (order === 'follow' || order === 'regroup') && told?.duty !== 'follow') comes += 1;
         return no;

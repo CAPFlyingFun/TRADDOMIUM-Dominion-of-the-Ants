@@ -148,7 +148,7 @@ const WHEEL_APART = 120;
 const NOWHERE: Move = Object.freeze({ x: 0, y: 0 });
 /** With a keyboard her attack has a key of its own, and so has what lands her. Carry and drop stay on their key when what she could take could be collected as well: that is on the other one. */
 export function onKeys({ main, other }: Lead): readonly Chance[] {
-  const all = [...(main.verb === 'strike' || main.verb === 'land' ? [] : [main]), ...(other === null ? [] : [other])];
+  const all = [...(main.verb === 'strike' || main.verb === 'land' || main.verb === 'attack' ? [] : [main]), ...(other === null ? [] : [other])];
   return other?.verb === 'collect' ? all.reverse() : all;
 }
 
@@ -625,7 +625,7 @@ export class Controls {
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     // Arranged, they are as they are just now, or all of them have something in them. The other layout than the one she is in is only ever an example.
-    const posing = editing && (cockpit.examples || air !== flying);
+    const posing = editing && (cockpit.examples || air !== flying), steers = posing ? null : cockpit.steers;
     const repose = posing ? 'up' : cockpit.repose, grab = posing ? 'ready' : cockpit.grab, eat = posing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !posing, eatOwn = cockpit.eatOwn && !posing, eatStore = cockpit.eatStore && !posing, travel = posing || cockpit.travel;
     /** Not there just now. Arranged, only an outline of it is. */
     const gone = (b: HTMLElement, isGone: boolean): void => {
@@ -658,13 +658,16 @@ export class Controls {
     } else {
       cockpit.aims = ALL_AIMS;
       this.fights.forEach((button, i) => {
-      button.show(FIGHTS[i], posing);
-      const { element } = button, hides = !posing && !cockpit.abilities.now(FIGHTS[i]).shown;
+      const isIts = steers !== null && FIGHTS[i] === 'bite';
+      if (isIts) button.lend({ verb: 'attack', dim: !steers.near, store: false });
+      else button.show(FIGHTS[i], posing);
+      const { element } = button, hides = !posing && !isIts && (steers !== null || !cockpit.abilities.now(FIGHTS[i]).shown);
       if (element.hidden !== (hides && !editing) || element.classList.contains('is-absent') !== (hides && editing)) gone(element, hides);
       });
     }
+    const { how, leaps } = steers ?? { how: null, leaps: false };
     const pulls = cockpit.caught && !posing, tends = posing ? null : this.tends;
-    const now = `${one} ${touch} ${this.lock.on} ${pulls} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose} ${tends?.verb} ${tends?.dim}`;
+    const now = `${how}${leaps} ${one} ${touch} ${this.lock.on} ${pulls} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose} ${tends?.verb} ${tends?.dim}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -685,10 +688,10 @@ export class Controls {
     (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
     b('land').hidden = !touch || !air || one;
     // On her feet every ant hops, wings or not. Up in the air the same button is Down.
-    b('jump').classList.toggle('is-resting', spent && !air);
+    b('jump').classList.toggle('is-resting', how !== null ? !leaps : spent && !air);
     b('jump').classList.toggle('is-sink', air);
     // With a button for each thing this is the one she struggles with. A hop is a pull there in any case.
-    const hops = air ? 'Down' : pulls && !one ? 'Struggle' : 'Hop';
+    const hops = air ? 'Down' : pulls && !one ? 'Struggle' : how !== null && leaps ? 'Leap' : 'Hop';
     b('jump').setAttribute('aria-label', hops);
     (b('jump').querySelector('span') as HTMLElement).textContent = hops;
     b('view').classList.toggle('is-on', firstPerson);
@@ -696,12 +699,14 @@ export class Controls {
     if (one) return;
     // Dim while there is nothing in reach, or nothing she could lift. Up in the air that is nearly always, so there it is gone.
     gone(b('grab'), grab === 'none' && air);
-    b('grab').classList.toggle('is-resting', grab === 'none' || grab === 'heavy');
+    // What she carries has no use while she moves an animal, and its place is where she gets off.
+    const drops = how === 'ride' ? WORDS.dismount : how === 'steer' ? WORDS.leave : grab === 'full' ? 'Drop' : 'Carry';
+    b('grab').classList.toggle('is-resting', how === null && (grab === 'none' || grab === 'heavy'));
     b('grab').classList.toggle('is-full', grab === 'full');
-    b('grab').setAttribute('aria-label', grab === 'full' ? 'Drop' : 'Carry');
-    (b('grab').querySelector('span') as HTMLElement).textContent = grab === 'full' ? 'Drop' : 'Carry';
+    b('grab').setAttribute('aria-label', drops);
+    (b('grab').querySelector('span') as HTMLElement).textContent = drops;
     // There only while there is something to be had. It keeps what it last said, so nothing changes under a thumb as it goes.
-    gone(b('eat'), eat === null && tends === null);
+    gone(b('eat'), how !== null || (eat === null && tends === null));
     if (tends !== null) {
       for (const [what, is] of [['is-water', false], ['is-own', false], ['is-resting', tends.dim]] as const) b('eat').classList.toggle(what, is);
       b('eat').setAttribute('aria-label', WORDS[tends.verb]);
@@ -913,7 +918,7 @@ export class Controls {
     this.on<MouseEvent>(surface, 'mousedown', ({ button }) => {
       const key = `Mouse${button}`;
       // It looks round with the same button, so without anything there to be done it does only that.
-      if (hushed() || this.mouseBusy || this.wheel.isOpen || (this.box.actionOf(key) === 'main' && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
+      if (hushed() || this.mouseBusy || this.wheel.isOpen || (this.box.actionOf(key) === 'main' && cockpit.steers === null && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
       this.keyDown(key);
     });
     this.on<MouseEvent>(window, 'mouseup', ({ button }) => void this.keys.delete(`Mouse${button}`), true, true);
@@ -1030,6 +1035,9 @@ export class Controls {
       case 'struggle': return void (this.pull = true);
       case 'feed': case 'stroke': return void (cockpit.gives = true);
       case 'bite': return this.use(by, 'bite');
+      case 'attack': case 'dismount': case 'leave':
+        if (cockpit.steers !== null) cockpit.steers[verb === 'attack' ? 'bites' : 'leaves'] = true;
+        return;
       // Pressed once more, a grip lets go.
       case 'release':
         cockpit.abilities.press('grip');
@@ -1068,6 +1076,11 @@ export class Controls {
   /** What lies in a slot is pressed, with the button or the key of this name. */
   private use(by: string, use: SlotUse | null): void {
     if (use === null) return;
+    // On an animal, or going about as one, it is that one that bites.
+    if (cockpit.steers !== null && (use === 'bite' || use === 'sting' || by === 'main')) {
+      cockpit.steers.bites = true;
+      return;
+    }
     if (use === 'call' && cockpit.signals.isOn) {
       this.signal();
       return;
@@ -1101,7 +1114,8 @@ export class Controls {
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;
-    if (id === 'grab') this.grab = true;
+    if (id === 'grab' && cockpit.steers !== null) cockpit.steers.leaves = true;
+    else if (id === 'grab') this.grab = true;
     if (id === 'eat' && this.tends !== null) this.giving = cockpit.gives = true;
     else if (id === 'eat') this.eat = true;
     if (isAbilityId(id)) this.use(id, id);

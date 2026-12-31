@@ -84,6 +84,8 @@ export abstract class Companion {
   /** What its load does to it, and what that was worked out from. */
   private load: Laden = UNLADEN;
   private loadBy: readonly unknown[] = [];
+  /** Whoever sits on it, with all she has on her, mg (`control/`). */
+  rider = 0;
   /** One of as many as the world lets come along. */
   private comes = false;
   /** Since when nobody is near, ms of the world. Null: it was never left. */
@@ -168,11 +170,11 @@ export abstract class Companion {
 
   /** What it carries and what that does to it. Worked out anew only when something of it has changed. */
   protected get laden(): Laden {
-    const { r, o: { link }, loadBy: [bag, points, by] } = this, settings = link.settings.now;
-    if (r.bag === undefined) return UNLADEN;
-    if (r.bag !== bag || r.points !== points || settings !== by) {
-      this.load = ladenOf(r, settings);
-      this.loadBy = [r.bag, r.points, settings];
+    const { r, rider, o: { link }, loadBy: [bag, points, by, on] } = this, settings = link.settings.now;
+    if (r.bag === undefined && rider === 0) return UNLADEN;
+    if (r.bag !== bag || r.points !== points || settings !== by || rider !== on) {
+      this.load = ladenOf(r, settings, rider);
+      this.loadBy = [r.bag, r.points, settings, rider];
     }
     return this.load;
   }

@@ -3,8 +3,10 @@
  *
  *   tamed        it can be won over at all, by whichever way (`way` in `data/tame.json`)
  *   commanded    it does what it is told: comes along, stays, goes there
- *   mounted      somebody could sit on it and be carried. ONLY WRITTEN DOWN: nobody can yet, and nothing on the screen may say so
- *   controlled   somebody could steer it as if she were it. Only written down as well
+ *   mounted      somebody can sit on it and go where she likes
+ *   controlled   somebody can go about as it from where she lies
+ *
+ * Of the last two only those are offered that go on foot (`isRideable` in `control/ride.ts`): of a fly and a worm it is written down for later, and nothing on the screen may say so.
  *
  * All of it is data (`can` in `data/tame.json`, a plain line beside each). Whether it can be tamed isn't said there a second time: that is its way.
  *

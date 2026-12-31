@@ -2,6 +2,7 @@
  * WHAT THE BIG BUTTON DOES, for there is one for everything that is right before her (Joshua, 2026-12-27), and what the small pill beside it says where
  * a second thing is really possible at once.
  *
+ *   ON AN ANIMAL, or going about as one (`control/`), it is that one's bite, and the pill gets her off, or back into her own ant.
  *   CAUGHT IN A SPIDER'S WEB she struggles with it, and the pill is her bite, which goes through one thread after another. With something in her jaws that has to go first, and the pill drops it.
  *   LYING DOWN OR ASLEEP it gets her up. Lying there she can go on to sleep.
  *   WITH ONE SHE IS WINNING OVER before her (`tame/Tending.ts`) she feeds it or strokes it, and if it is one she could fight as well, the pill is her bite. As long as it wants to be left in peace that is dimmed, and gives way to food and to what lies about, but never to her attack.
@@ -19,9 +20,10 @@
  * Pure.
  */
 import type { Repose } from '../ants/repose';
+import type { How } from '../control/ride';
 
 /** `strike`: her main attack, whichever she chose for it. `bite`: that and nothing else. */
-export type Verb = 'struggle' | 'feed' | 'stroke' | 'bite' | 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'collect' | 'deposit' | 'wake' | 'sleep';
+export type Verb = 'struggle' | 'feed' | 'stroke' | 'bite' | 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'collect' | 'deposit' | 'wake' | 'sleep' | 'attack' | 'dismount' | 'leave';
 
 export interface Chance {
   readonly verb: Verb;
@@ -31,7 +33,7 @@ export interface Chance {
   readonly store: boolean;
 }
 
-export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ struggle: 'Struggle', feed: 'Feed', stroke: 'Stroke', bite: 'Bite', strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Carry', collect: 'Collect', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
+export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ struggle: 'Struggle', feed: 'Feed', stroke: 'Stroke', bite: 'Bite', strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Carry', collect: 'Collect', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep', attack: 'Bite', dismount: 'Dismount', leave: 'Back to ant' });
 
 export interface Before {
   readonly repose: Repose;
@@ -54,6 +56,8 @@ export interface Before {
   readonly collects?: boolean;
   /** She stands where what she carries belongs. */
   readonly stores: boolean;
+  /** The player moves an animal: she sits on it, or goes about as it. `near`: something is before it that it could bite. */
+  readonly steers?: { readonly how: How; readonly near: boolean } | null;
 }
 
 export interface Lead {
@@ -62,10 +66,11 @@ export interface Lead {
 }
 
 const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
-const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release'), STRUGGLE = plain('struggle'), BITE = plain('bite'), DROP = plain('drop'), COLLECT = plain('collect');
+const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release'), STRUGGLE = plain('struggle'), BITE = plain('bite'), DROP = plain('drop'), COLLECT = plain('collect'), DISMOUNT = plain('dismount'), LEAVE = plain('leave');
 export const NOTHING: Lead = Object.freeze({ main: STRIKE, other: null });
 
-export function leadOf({ repose, caught, tends, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores, collects = false }: Before): Lead {
+export function leadOf({ repose, caught, tends, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores, collects = false, steers = null }: Before): Lead {
+  if (steers !== null) return { main: plain('attack', !steers.near), other: steers.how === 'ride' ? DISMOUNT : LEAVE };
   if (caught) return { main: STRUGGLE, other: grab === 'full' ? DROP : BITE };
   if (repose !== 'up') return { main: plain('wake'), other: repose === 'rest' ? SLEEP : null };
   const food: Chance | null = eat === null ? null : { verb: eat, dim: eatDim, store: eatStore }, load = grab === 'none' ? null : grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy');

@@ -21,6 +21,7 @@ import { unpackLine, type CarcassState } from '../harvest/carcass';
 import { PARTS } from '../harvest/parts';
 import { insectParts } from '../life/names';
 import { HARVEST, HUNTER_LOOK } from '../settings';
+import { RIDE } from '../control/ride';
 import { isOwnName } from '../tame/contract';
 import { copy, normalize, set, v3, type Vec3 } from '../vec';
 import type { Web } from '../webs/contract';
@@ -34,6 +35,7 @@ import { Moves, numberOf } from './moves';
 import { hardenBody, isPlace, layPlaces, mouthAt, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
 import { lieOf, lineOf, pointOf, Remains, type Spot } from './remains';
 import type { OwnSkin, Rest } from './skin';
+import { saddleAt } from './saddles';
 import { threadBy, type Webbed } from './threads';
 import { Workshop } from './Workshop';
 
@@ -436,6 +438,12 @@ export class Hunters implements HunterBodies {
   seatOf(id: string, place: number, out: Seat): boolean {
     const b = this.living.get(id);
     return b !== undefined && isPlace(b.moves.kind.key, place) && seatAt(b.moves, this.placesNow(b), place, out);
+  }
+
+  /** Where somebody sits on it (`saddles.ts`), as it is drawn now. False: it isn't here, or nobody can sit on one of these. */
+  saddleOf(id: string, out: Seat): boolean {
+    const b = this.living.get(id), where = b === undefined ? undefined : RIDE.seat[b.moves.kind.key];
+    return b !== undefined && where !== undefined && saddleAt(b.moves, where, out);
   }
 
   zoneOf(species: BodyKey, place: number): Zone {

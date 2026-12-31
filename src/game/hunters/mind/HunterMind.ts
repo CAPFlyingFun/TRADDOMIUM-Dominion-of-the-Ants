@@ -84,6 +84,15 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     return super.isAtEase && this.meal === null && this.missed <= 0;
   }
 
+  protected override forgetsAll(): void {
+    if (this.prey !== null) this.lets();
+    this.meal = this.carries = null;
+  }
+
+  protected override pauses(dt: number): boolean {
+    return this.hasMissed(dt);
+  }
+
   // ---- One of hers that has no web -------------------------------------------------------------
 
   /** Whom it has been told to go for, if that one is there. For those who go after nobody on the ground of their own accord. */

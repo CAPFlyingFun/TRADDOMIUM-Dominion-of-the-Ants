@@ -5,13 +5,15 @@
  *   AT HER PACE   as long as somebody can see it, it goes no faster than its legs can. A beetle falls behind a player who marches, and comes after. When nobody sees it and it is far behind, it hurries
  *   LEFT BEHIND   it is set down behind her, where nobody looks, once she is on the ground again (`behind` in `data/companions.json`): she has flown off or been on a journey, or something stands in its way
  *   WITH HER ON ITS BACK it stands still
+ *   WITH A PLAYER WHO MOVES IT (`control/`) it goes where she wants, and all it was told waits until she lets go of it
  *   WITH A LOAD it is slower and short of breath sooner (`bag/laden.ts`). Its mind slows it wherever it walks, and here it is told how fast it goes before that
  *
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { stableHash } from '../../engine/world/random';
-import type { Somebody, HunterSeat, Serves } from '../hunters/mind/contract';
+import { RIDE } from '../control/ride';
+import type { Somebody, HunterSeat, Reins, Serves } from '../hunters/mind/contract';
 import type { HunterKey } from '../hunters/contract';
 import { isHunter } from '../hunters/acts';
 import type { Recruited } from '../life/recruited';
@@ -19,6 +21,7 @@ import { sortOf } from '../life/names';
 import { ORDERS } from '../orders/contract';
 import { breathWith, easyShare } from '../bag/laden';
 import { statsOfOwn } from '../tame/own';
+import { copy, v3 } from '../vec';
 import { kindFor } from '../wildlife/kinds';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsOptions } from './contract';
@@ -44,7 +47,14 @@ export class OnFoot extends Companion {
   seat: HunterSeat | null = null;
   /** Whom it is to go for, set from outside before every step. */
   foe: Somebody | null = null;
-  readonly serves: Writes<Serves> = { spares: isOurs, foe: null, to: null, near: BESIDE.near, pace: 1, faces: null, isFree: false, isMeek: false, slows: 1, breathes: (pace, rate, recovers) => breathWith(this.laden, pace / (this.top * this.laden.slows), rate, recovers, this.o.link.settings.now) };
+  /** A player moves it: what she wants of it. Null: nobody does. Whom she has shown it, by name, and s it tries to get at that one yet. */
+  reins: Reins | null = null;
+  prey: string | null = null;
+  private tries = 0;
+  /** Where it faces, one long, and how fast it is, cm/s. */
+  readonly ahead = v3(0, 0, 1);
+  speed = 0;
+  readonly serves: Writes<Serves> = { spares: isOurs, foe: null, to: null, near: BESIDE.near, pace: 1, faces: null, isFree: false, isMeek: false, reins: null, slows: 1, breathes: (pace, rate, recovers) => breathWith(this.laden, pace / (this.top * this.laden.slows), rate, recovers, this.o.link.settings.now) };
   private readonly species: HunterKey;
   private readonly beside = new Beside();
   /** The middle of its own place, as its mind has it. And where it goes beside her, or null: it doesn't just now. */
@@ -116,7 +126,9 @@ export class OnFoot extends Companion {
     serves.isFree = foe === null && task === undefined && !this.isGone && (!follows || this.starves);
     serves.faces = null;
     serves.near = BESIDE.near;
+    serves.reins = this.isGone ? null : this.reins;
     if (this.isGone) return this.leaves(round);
+    if (serves.reins !== null) return this.isMoved(serves.reins, dt);
     // Whoever rides on somebody who follows her would go round and round.
     if (standsOn === this.name) return this.waits();
     if (this.starves && foe === null && this.farFrom(this.place) < HUNGER.within) {
@@ -146,6 +158,30 @@ export class OnFoot extends Companion {
     if (to === null) return this.waits();
     this.goesTo = to;
     this.comesTo(to, round, isSeen);
+  }
+
+  /** A player moves it. Whatever it goes for it has been shown, and only until she wants to go on. */
+  private isMoved(reins: Reins, dt: number): void {
+    const { serves } = this;
+    serves.isFree = serves.isMeek = false;
+    if (reins.strikes && (this.foe === null || reins.speed > 0 || (this.tries -= dt) <= 0)) reins.strikes = false;
+    if (!reins.strikes) this.prey = null;
+    serves.foe = reins.strikes ? this.foe : null;
+    this.waits();
+  }
+
+  /** She shows it whom to go for. */
+  goesFor(prey: string): void {
+    if (this.reins === null) return;
+    this.prey = prey;
+    this.tries = RIDE.strikes.tries;
+    this.reins.strikes = true;
+    this.reins.speed = 0;
+  }
+
+  /** As fast as it goes with what it has on it, and with what breath it has left, cm/s. Its mind takes off what the load slows it (`Serves.slows`). */
+  get fastest(): number {
+    return this.isTired ? this.top * easyShare(this.o.link.settings.now) : this.top;
   }
 
   /** It stays right where it is. */
@@ -205,6 +241,8 @@ export class OnFoot extends Companion {
     this.at = world(at.wx, at.wz);
     this.height = height;
     this.heading = Math.atan2(forward.x, forward.z);
+    copy(this.ahead, forward);
+    this.speed = mind.moved.speed;
     this.breath = breath;
     this.hunger = hunger;
     this.ate += ate - this.counted;
