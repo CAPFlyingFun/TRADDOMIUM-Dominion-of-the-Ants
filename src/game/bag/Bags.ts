@@ -28,8 +28,8 @@ export interface Bearer {
 
 export interface BagsOptions {
   readonly settings: () => WorldSettings;
-  /** One of hers, if it is near enough to be given something. Or why not, in words. */
-  readonly own: (player: string, id: string) => Recruited | string;
+  /** An animal into whose inventory she may put something, or out of which she may take it, if it is near enough. Or why not, in words. */
+  readonly own: (player: string, id: string, what: 'deposit' | 'withdraw') => Recruited | string;
   /** Does she get at the store of that nest just now? Why not, in words, or ''. */
   readonly atNest: (player: string, nest: string) => string;
   /** She brings this to the food store of that nest. False: it is nothing to eat after all. */
@@ -85,7 +85,7 @@ export class Bags {
 
   /** From her into one of hers or into a store, or (`back`) the other way. As many of them as there is room for. True: something has changed hands. */
   moves(her: Bearer, names: readonly string[], other: string, back: boolean): boolean {
-    const { no } = this.options, there = this.placeOf(her, other);
+    const { no } = this.options, there = this.placeOf(her, other, back ? 'withdraw' : 'deposit');
     if (typeof there === 'string') {
       no(her.player, there);
       return false;
@@ -144,13 +144,13 @@ export class Bags {
     this.options.tellOwn(one);
   }
 
-  private placeOf(her: Bearer, other: string): { readonly name: string; readonly isStore: boolean; readonly onlyFood: boolean; readonly bag: readonly Item[]; readonly most: { readonly mg: number; readonly many: number }; readonly keep: (bag: readonly Item[]) => void } | string {
+  private placeOf(her: Bearer, other: string, what: 'deposit' | 'withdraw' = 'deposit'): { readonly name: string; readonly isStore: boolean; readonly onlyFood: boolean; readonly bag: readonly Item[]; readonly most: { readonly mg: number; readonly many: number }; readonly keep: (bag: readonly Item[]) => void } | string {
     if (other.startsWith('n:')) {
       const why = this.options.atNest(her.player, other);
       if (why !== '') return why;
       return { name: 'The store', isStore: true, onlyFood: isSchool(other), bag: this.storeOf(other), most: { mg: Infinity, many: BAG.stored }, keep: (bag) => this.setStore(other, [...bag]) };
     }
-    const one = this.options.own(her.player, other);
+    const one = this.options.own(her.player, other, what);
     if (typeof one === 'string') return one;
     const mg = bearsOf(one, sumOf(one.points.wild, one.points.bonus, one.points.earned), this.options.settings());
     return mg <= 0 ? `${one.name} can’t carry anything` : { name: one.name, isStore: false, onlyFood: false, bag: one.bag ?? [], most: { mg, many: BAG.most }, keep: (bag) => this.setOwn(one, bag) };

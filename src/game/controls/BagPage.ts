@@ -5,7 +5,7 @@
  * THINGS OF ONE SORT LIE ON ONE HEAP. A tap on a heap chooses it, and then the buttons under it say what can be done with it: one of them, or all.
  * What she has in her jaws lies there as well, with a mark of its own, and has a bar of its own: that is another limit. What is in her two stomachs is only told, and given away.
  *
- * AN ANIMAL OF HERS has a second page here, its stats: a tap on + puts one of its points there at once (`Tamer.trains`). ONE THAT SLEEPS shows what lies before it.
+ * AN ANIMAL OF HERS has a second page here, its stats: a tap on + puts one of its points there at once (`Tamer.trains`). In a room it has a third, who else may do what with it (`AnimalShares.ts`). ONE OF SOMEBODY ELSE'S that she may use is here like her own, with the pages she may see. ONE THAT SLEEPS shows what lies before it.
  *
  * It shows what the host has said and asks for everything else. Nothing changes because it was tapped.
  */
@@ -21,6 +21,7 @@ import { pointsWords } from '../life/spending';
 import { spendable } from '../tame/bonus';
 import { statsOfOwn } from '../tame/own';
 import type { WorldSettings } from '../settings';
+import { sharesPage, shareTaps, type ShareDoes, type Sharing } from './AnimalShares';
 import { ICONS } from './icons';
 import { numberWords } from './StatsPage';
 import { PAINTED } from './painted';
@@ -42,6 +43,9 @@ export interface BagOther {
   readonly onlyFood?: true;
   /** Something more to say of it. */
   readonly says?: string;
+  /** Of one of hers in a room: who else may do what. And of somebody else's: whose it is, and whether she may spend its points. */
+  readonly sharing?: Sharing;
+  readonly theirs?: { readonly by: string; readonly trains: boolean; readonly puts: boolean; readonly takes: boolean };
   /** Of one that sleeps: what is to be brought to it, in a word or two, whether it eats what lies on this heap, and whether it drinks out of her reserve. */
   readonly wants?: string;
   readonly eats?: (heap: Pick<Heap, 'look' | 'of'>) => boolean;
@@ -68,7 +72,8 @@ export type BagDoes =
   | { readonly does: 'train'; readonly stat: StatId; readonly with: string }
   /** All its points where the game thinks best, or back what was dealt to it by chance once. */
   | { readonly does: 'spreads' | 'anew'; readonly with: string }
-  | { readonly does: 'share'; readonly what: 'honeydew' | 'water'; readonly with: string };
+  | { readonly does: 'share'; readonly what: 'honeydew' | 'water'; readonly with: string }
+  | ShareDoes;
 
 export interface BagOptions {
   /** Null: she lies there without any health left. */
@@ -97,6 +102,9 @@ export class BagPage {
   private other = '';
   /** Of an animal of hers its stats are to be seen, and not what it carries. */
   private stats = false;
+  /** Or who else may do what with it, and for whom that is being said. */
+  private sharing = false;
+  private whom = '';
   private shown = '';
 
   constructor(private readonly options: BagOptions & { readonly onBack: () => void; readonly onResume: () => void }) {
@@ -125,10 +133,11 @@ export class BagPage {
     else this.body.replaceChildren();
   }
 
-  /** The next time it opens, on what this animal of hers can do. */
-  turnTo(id: string): void {
+  /** The next time it opens, on what this animal of hers can do, or on who else may do what with it. */
+  turnTo(id: string, sharing = false): void {
     this.other = id;
-    this.stats = true;
+    this.sharing = sharing;
+    this.stats = !sharing;
   }
 
   /** A few times a second while it is open. */
@@ -169,13 +178,15 @@ export class BagPage {
       </div>`;
     if (other === null) return `${left}<div class="bag-side"><p class="bag-none">Go up to an animal of yours, or to the food store at home, to give something</p></div>`;
     const tabs = others.length < 2 ? '' : `<div class="bag-tabs">${others.map(({ id, title }) => `<button type="button" data-bag="to ${id}" aria-pressed="${id === other.id}">${safe(title)}</button>`).join('')}</div>`, has = mgOf(other.bag);
-    if (other.own !== undefined && this.stats) return `${left}<div class="bag-side">${tabs}${headOf(other, true)}${statsOf(other.own, now.settings)}</div>`;
+    const page = this.sharing && other.sharing !== undefined ? 'share' : this.stats && other.own !== undefined && other.theirs?.trains !== false ? 'stats' : 'bag';
+    if (page === 'share' && other.sharing !== undefined) return `${left}<div class="bag-side">${tabs}${headOf(other, page)}${sharesPage(other.sharing, this.whom)}</div>`;
+    if (page === 'stats' && other.own !== undefined) return `${left}<div class="bag-side">${tabs}${headOf(other, page)}${statsOf(other.own, now.settings)}</div>`;
     const bar = other.sort === 'sleeper' ? `<p class="bag-says"><span>${safe(other.says ?? '')}</span></p>` : other.sort === 'ant' || other.most === 0 ? '' : other.onlyFood === true ? '' : other.sort === 'store' ? `<p class="bag-says"><b>${other.bag.length} / ${BAG.stored} things</b><span>${has > 0 ? `${weightWords(has)} · ` : ''}${safe(other.says ?? '')}</span></p>`
       : `<div class="bag-bars">${barOf('Inventory', has, other.most)}</div>`;
     const none = other.sort === 'sleeper' ? `No food lies before it. Give it ${other.wants ?? 'meat'}, and it eats by itself` : other.sort === 'ant' ? 'She carries nothing. Give her food or water from your reserve' : other.most === 0 ? 'It can’t carry anything' : other.onlyFood === true ? 'Seeds go to your little sisters. Tap yours, then Store. What you keep goes out into the world with you' : other.sort === 'store' ? 'Nothing is stored here yet. Food goes straight into the colony’s food' : `It carries nothing. Give it ${ownWord(other.own)}, and it eats by itself when it is hungry`;
     return `${left}
       <div class="bag-side">
-        ${tabs}${headOf(other, false)}
+        ${tabs}${headOf(other, page)}
         ${bar}
         <div class="bag-heaps">${other.bag.length === 0 ? `<p class="bag-none">${none}</p>` : heapsOf(other.bag).map((h) => tile(h, other.id, this.chosen)).join('')}</div>
         ${other.why === '' ? this.theirsDoes(other) : `<p class="bag-none">${other.why}</p>`}
@@ -187,7 +198,7 @@ export class BagPage {
   }
 
   private mineDoes({ bag, jaws }: BagNow, other: BagOther | null): string {
-    const sleeps = other?.sort === 'sleeper', to = other !== null && other.why === '' && other.sort !== 'ant' && (sleeps || other.most > 0) ? other : null, word = to?.sort === 'store' ? 'Store' : 'Give';
+    const sleeps = other?.sort === 'sleeper', to = other !== null && other.why === '' && other.sort !== 'ant' && (sleeps || other.most > 0) && other.theirs?.puts !== false ? other : null, word = to?.sort === 'store' ? 'Store' : 'Give';
     if (jaws !== null && this.chosen.startsWith(`${JAWS}|`)) return does([['collect', 'Collect'], ...(to === null || (sleeps && to.eats?.({ look: jaws.look, of: jaws.piece?.of ?? '' }) !== true) ? [] : [['lays', word] as const])]);
     const heap = this.heap('me', bag);
     return heap === null ? does([]) : does([...both('drop', 'Drop', heap), ...(to === null || (sleeps && to.eats?.(heap) !== true) ? [] : both('gives', word, heap))]);
@@ -195,7 +206,7 @@ export class BagPage {
 
   private theirsDoes(other: BagOther): string {
     const heap = this.heap(other.id, other.bag);
-    if (heap === null || other.sort === 'sleeper') return does([]);
+    if (heap === null || other.sort === 'sleeper' || other.theirs?.takes === false) return does([]);
     return does([...both('takes', 'Take', heap), ...(other.sort === 'creature' ? both('shed', 'Drop', heap) : [])]);
   }
 
@@ -213,7 +224,13 @@ export class BagPage {
     const [verb, ...more] = what.split(' '), arg = more.join(' '), other = this.beside(now), { on } = this.options;
     if (verb === 'pick') this.chosen = this.chosen === arg ? '' : arg;
     else if (verb === 'to') this.other = arg;
-    else if (verb === 'stats') this.stats = arg === 'on';
+    else if (verb === 'stats') {
+      this.stats = arg === 'on';
+      this.sharing = arg === 'share';
+    } else if (verb === 'whom') this.whom = arg;
+    else if (verb === 'turn' || verb === 'recalls' || verb === 'private') {
+      if (other?.sharing !== undefined) for (const one of shareTaps(verb, arg, this.whom, other.id, other.sharing)) on(one);
+    }
     else if (verb === 'train' && other !== null && isStatId(arg)) on({ does: 'train', stat: arg, with: other.id });
     else if ((verb === 'spreads' || verb === 'anew') && other !== null) on({ does: verb, with: other.id });
     else if (verb === 'collect') on({ does: 'collect' });
@@ -236,11 +253,14 @@ export class BagPage {
 const barOf = (what: string, has: number, most: number, look = ''): string =>
   `<p class="bag-bar"><span>${what}</span><i class="bag-load"><i class="${look}" style="width:${(100 * (most > 0 ? Math.min(1, has / most) : 0)).toFixed(1)}%"></i></i><b>${loadedWords(has, most)}</b></p>`;
 
+/** What the way to each of its pages is pressed as. */
+const PAGES = { bag: 'stats off', stats: 'stats on', share: 'stats share' } as const;
+
 /** Who it is. Of an animal of hers with its level and how many points it has to spend, and the way to its other page. */
-function headOf({ title, sort, bag, most, own }: BagOther, stats: boolean): string {
+function headOf({ title, sort, bag, most, own, sharing, theirs }: BagOther, now: 'bag' | 'stats' | 'share'): string {
   if (own === undefined) return `<h3>${safe(title)}</h3>`;
-  const spare = spareOf(own), page = (on: boolean, words: string): string => `<button type="button" data-bag="stats ${on ? 'on' : 'off'}" aria-pressed="${on === stats}">${words}</button>`;
-  return `<h3>${safe(title)}<small>Level ${own.life.level}${sort === 'creature' && most > 0 && !stats ? ` · ${bag.length} / ${BAG.most}` : ''}</small></h3><div class="bag-tabs">${page(false, 'Inventory')}${page(true, spare > 0 ? `Stats · ${pointsWords(spare)}` : countOf(own.points.bonus) > 0 ? 'Stats · free reset' : 'Stats')}</div>`;
+  const spare = spareOf(own), page = (to: typeof now, words: string): string => `<button type="button" data-bag="${PAGES[to]}" aria-pressed="${to === now}">${words}</button>`;
+  return `<h3>${safe(title)}<small>${theirs === undefined ? '' : `${safe(theirs.by)}’s · `}Level ${own.life.level}${sort === 'creature' && most > 0 && now === 'bag' ? ` · ${bag.length} / ${BAG.most}` : ''}</small></h3><div class="bag-tabs">${page('bag', 'Inventory')}${theirs?.trains === false ? '' : page('stats', spare > 0 ? `Stats · ${pointsWords(spare)}` : countOf(own.points.bonus) > 0 ? 'Stats · free reset' : 'Stats')}${sharing === undefined ? '' : page('share', 'Share')}</div>`;
 }
 
 const STATS: Readonly<Partial<Record<StatId, readonly [string, string]>>> = { health: ['Health', ICONS.heart], stamina: ['Stamina', ICONS.bolt], bite: ['Bite', ICONS.bite], carry: ['Carrying', ICONS.grab], pack: ['Inventory', ICONS.bag] };

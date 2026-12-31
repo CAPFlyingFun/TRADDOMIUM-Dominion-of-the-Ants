@@ -9,7 +9,7 @@
  *
  * WHAT IT WEIGHS, in letters: somebody new 700, somebody who has played for some hours 1,600, one who has found and finished
  * all there is 7,000; a thing 88, so 4,000 of them 350,000; a wild animal that anything has happened to 50 to 110, so 2,000 of them
- * 215,000 at the most; a web with a hole in it 300, and 150 of them torn to pieces 390,000; one that is somebody's own 700, and 100 of them a player's at the most, so 20 players who all have as many as they may 350,000 to a piece; a line that was said 200, and 50 of the longest 27,000. The heaviest piece there can be is about
+ * 215,000 at the most; a web with a hole in it 300, and 150 of them torn to pieces 390,000; one that is somebody's own 700, and 100 of them a player's at the most, so 20 players who all have as many as they may 350,000 to a piece, and 1,250,000 if all of that is shared and lent as far as it goes (1,800 more each); a line that was said 200, and 50 of the longest 27,000. The heaviest piece there can be is about
  * 1,000,000, and one with 1,000 players who have all done everything 450,000. A full room is 2 MB, or 7.5 of such players.
  *
  * Pure. The server runs this file.

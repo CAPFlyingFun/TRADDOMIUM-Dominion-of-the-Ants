@@ -27,6 +27,8 @@ import type { SpeciesId } from '../ants/species';
 import type { Activity } from '../colony/contract';
 import data from '../data/senses.json';
 import type { Recruited } from '../life/recruited';
+import type { Right, Until } from '../own/contract';
+import type { OwnSeen } from '../tame/contract';
 import type { Told } from '../orders/contract';
 import type { Pattern } from '../webs/contract';
 import type { Being } from '../wild/contract';
@@ -69,6 +71,23 @@ export interface OwnFacts {
   readonly it: Pick<Recruited, 'name' | 'species' | 'size' | 'points' | 'told' | 'life'>;
   /** Null: that is one only a newer version of the game knows. */
   readonly health: Health | null;
+  /** In a room she can share it. And the player it goes along with just now, if that is somebody else. */
+  readonly shares?: boolean;
+  readonly goesWith?: string;
+}
+
+/** One of somebody else's (`own/`): what everybody may see of it, and what she may do with it. */
+export interface TheirsFacts {
+  readonly sort: 'theirs';
+  readonly it: Pick<OwnSeen, 'name' | 'species' | 'size' | 'level'>;
+  readonly health: Health | null;
+  /** Whose it is. */
+  readonly owner: string;
+  readonly may: readonly Right[];
+  /** What is lent to her ends in so many ms, or when she leaves, or when it is taken back. Left out: nothing is lent. */
+  readonly left?: Until;
+  /** It goes along with her. */
+  readonly leads: boolean;
 }
 
 export interface AntFacts {
@@ -102,7 +121,7 @@ export interface WebFacts {
   readonly caught: number;
   readonly keeps: number;
 }
-export type Facts = WildFacts | OwnFacts | AntFacts | WebFacts;
+export type Facts = WildFacts | OwnFacts | TheirsFacts | AntFacts | WebFacts;
 
 /** What a line of the card is about: its small picture. */
 /** One of the bars on it: `share` of it is full, and what stands behind that. */
@@ -113,7 +132,7 @@ export interface CardBar {
 }
 /** Something she can do about it, right on the card. `dim`: not just now. */
 export interface CardAct {
-  readonly id: 'food' | 'calm';
+  readonly id: 'food' | 'calm' | 'claim' | 'pass' | 'share' | 'ask' | 'back';
   readonly words: string;
   readonly dim: boolean;
 }

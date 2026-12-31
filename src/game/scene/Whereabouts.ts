@@ -72,7 +72,7 @@ export class Whereabouts {
         return standing([...guards.ants(), ...link.guardsAbout()].find(({ id }) => id === name));
       }
       case 'own': {
-        if (link.hers.now !== null && link.hers.of(name) === null) return 'gone';
+        if (link.hers.now !== null && link.hers.known(name) === null && link.beasts.ownOf(name) === null) return 'gone';
         return companions === null ? 'unseen' : this.animal(name, name);
       }
       case 'insect':

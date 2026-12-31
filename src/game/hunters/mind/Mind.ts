@@ -326,6 +326,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return this.asleep;
   }
   private asleep = false;
+  /** It lies there as one that sleeps, and is awake: it is tamed, and waits for somebody to claim it (`knock/claim.ts`). It does nothing else. */
+  unclaimed = false;
   /** It is drowsy, and does everything so many times as slowly. 1: it is wide awake. */
   slowed = 1;
 
@@ -920,7 +922,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     now.at = tread.at;
     now.height = tread.height;
     now.speed = Math.hypot(tread.going.x, tread.going.y, tread.going.z);
-    now.act = this.act;
+    now.act = this.unclaimed && this.act === 'sleeps' ? (this.aloft ? 'hangs' : 'stands') : this.act;
     now.since = this.since;
     now.along = this.lasts > 0 ? Math.min(1, this.since / this.lasts) : 0;
     now.weary = 1 - this.breath;

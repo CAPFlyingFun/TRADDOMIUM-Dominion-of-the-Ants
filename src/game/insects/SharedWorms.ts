@@ -40,7 +40,7 @@ export class SharedWorms {
       if (name === null || at?.isLeading(name) === true || !wild.isIn(name, this.options.link.worldMs()) || !beasts.isMine(name)) continue;
       // One that sleeps lies where it is (`SleepingWorms.ts`).
       const goes = this.crawls.get(id)?.goes ?? 0, led = insects.worms.led.get(id);
-      yield { name, at: spot, height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes, act: goes > 0.01 ? 'walks' : 'stands', since: 0, weary: 0, after: null, holds: false, inWeb: false, ...(led?.limp === true ? { limp: true, under: led.tunnel } : {}) };
+      yield { name, at: spot, height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes, act: goes > 0.01 ? 'walks' : 'stands', since: 0, weary: 0, after: null, holds: false, inWeb: false, ...(led?.limp === true || led?.tunnel === true ? { limp: led.limp, under: led.tunnel } : {}) };
     }
   }
 
@@ -56,15 +56,17 @@ export class SharedWorms {
       crawls.set(id, { at: spot, goes: dt > 0 ? (was?.goes ?? 0) * (1 - NEW) + (far / dt) * NEW : 0 });
     }
     for (const id of crawls.keys()) if (!about.has(id)) crawls.delete(id);
+    // One that somebody has just won over is there under its new name, and not where it was as well.
+    const taken = new Set([...beasts.names()].flatMap((name) => beasts.ownOf(name)?.seat ?? []));
     for (const name of beasts.names()) {
-      const id = insectParts(name)?.species === 'earthworm' ? insectIdOf(name) : null, now = id === null || at?.isLeading(name) === true ? null : beasts.of(name);
+      const id = insectParts(name)?.species === 'earthworm' ? insectIdOf(name) : null, now = id === null || at?.isLeading(name) === true || taken.has(name) ? null : beasts.of(name);
       if (id === null || now === null) continue;
       led.add(name);
       insects.lead(id, { at: now.at, height: now.height, heading: Math.atan2(now.forward.x, now.forward.z), wild: now.weary, tempo: link.settings.now.wormWrithing, limp: now.limp || !link.wild.isIn(name, link.worldMs()), tunnel: now.under, wide: at?.burrow.wide ?? 0, here: true });
     }
     for (const name of led) {
       const leading = at?.isLeading(name) === true;
-      if (!leading && beasts.of(name) !== null) continue;
+      if (!leading && beasts.of(name) !== null && !taken.has(name)) continue;
       led.delete(name);
       const id = insectIdOf(name);
       // It goes on by itself from there, or her own fight leads it.

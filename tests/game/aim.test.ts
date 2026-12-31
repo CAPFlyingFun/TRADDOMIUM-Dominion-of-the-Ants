@@ -261,7 +261,7 @@ describe('what the world writes down for everybody', () => {
   const nothing = { lying: new Map<string, { load: Load; at: Place }>(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
   const link = {
     me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(),
-    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(), drowsy: new Drowsy(new Wilds()), hers: { now: [], of: () => null },
+    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(), drowsy: new Drowsy(new Wilds()), hers: { now: [], of: () => null, lent: [], known: () => null, lentOf: () => null, may: () => false },
   };
   /** The crosshair is so far down the screen: the camera looks past her, so that it is on the ground at `z`. */
   const frame = (z: number, more: Partial<PointerFrame> = {}): PointerFrame => {

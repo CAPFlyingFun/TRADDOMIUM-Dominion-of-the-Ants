@@ -95,13 +95,18 @@ import { isUp, statsOfOwn } from '../tame/own';
 import { BAR_OF, type CropKind, inCrop, takeOut } from '../life/crop';
 import { grownLife, keptLife, newLife, readLife, type Life } from '../life/life';
 import type { Recruited } from '../life/recruited';
+import { NO_TIES, OWNING, type Ties } from '../own/contract';
+import { sharesOf, type Part } from '../knock/claim';
+import { UNCLAIMED } from '../knock/Drowsy';
+import { Lender, type Here } from '../own/Lender';
+import type { OwnAsk } from '../own/wire';
 import { DROP, isOwnName, type OwnSeen, type Trusting } from '../tame/contract';
 import { ABILITIES } from '../abilities/table';
 import { forPlayer, Knocks } from '../knock/Knocks';
 import { OF_CROP, OF_LITTER, TORPOR } from '../knock/numbers';
 import type { Drowsing, Portion } from '../knock/state';
 import { Tamer, type Owner } from '../tame/Tamer';
-import { canBeWon } from '../tame/trust';
+import { canBeWon, needOf } from '../tame/trust';
 import { limitsOf, NAME_LONG } from '../app/limits';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
 import { mostOf } from '../life/stats';
@@ -126,7 +131,7 @@ import { hitOf } from '../hunters/blows';
 import { attackOf, MINDS, struckBy, type AttackId } from '../hunters/mind/numbers';
 import { bodyOfPrey } from '../webs/bodies';
 import { hasPrey } from '../insects/wild';
-import { statsOf } from '../wild/numbers';
+import { statsOf, xpOf } from '../wild/numbers';
 import { Ails } from '../life/ails';
 import { insectParts, oneOf, sortOf } from '../life/names';
 import foods from '../data/foods.json';
@@ -590,6 +595,13 @@ export class Host {
   private lookedAt = -Infinity;
 
   private readonly alone: boolean;
+  /** Who belongs with whom, for what is shared with a colony (`own/`): nobody, or those of the same home nest. */
+  private readonly ties: Ties = {
+    ...NO_TIES, isOfColony: ({ player }, owner) => {
+      const home = OWNING.begins.nestIsColony ? this.members.get(owner)?.life.home ?? null : null;
+      return home !== null && this.members.get(player)?.life.home === home;
+    },
+  };
   /** Whom of the wild ones somebody is winning over, and all that are somebody's own (`tame/`). */
   private readonly tamer = new Tamer({
     wild: this.wild, settings: () => this.settings, most: () => limitsOf(this.alone ? 'own' : 'room').recruited,
@@ -601,9 +613,28 @@ export class Host {
       this.seatsAre([this.wild.falls(name, worldMs, this.settings)], worldMs + this.bornAt);
     },
     trusts: (player, trusts) => this.members.get(player)?.link?.port.send({ kind: 'trusts', trusts }),
-    hers: (player, hers, gone) => this.members.get(player)?.link?.port.send({ kind: 'hers', hers, ...(gone.length === 0 ? {} : { gone }) }),
+    hers: (player, hers, gone) => {
+      this.members.get(player)?.link?.port.send({ kind: 'hers', hers, ...(gone.length === 0 ? {} : { gone }) });
+      if (!this.alone) for (const { id } of hers) this.lender.changed(this.tamer.find(id) as Recruited, this.worldNow());
+    },
+    ties: this.ties,
+    // In a room one that trusts somebody is tamed, and still nobody's (`knock/claim.ts`).
+    tames: (her, it, well, worldMs) => !this.alone && this.tamesInPeace(her as Owner as Member, it, well, worldMs),
     won: ({ id }, own, { name, generation }) => this.hasHappened({ what: 'won', who: id, prey: name, generation, own: own.id }),
     no: (her, words) => (her as Owner as Member).link?.port.send({ kind: 'no', words }),
+  });
+  /** What of all that is somebody's own is shared and lent (`own/`). In a world of one's own nobody ever asks it anything. */
+  private readonly lender: Lender = new Lender({
+    tamer: this.tamer, ties: this.ties, here: () => this.seats.flatMap((m) => (m === null || m.link === null || this.steppedAt - m.link.heardAt > IN_TOUCH_MS || !m.placed || isIn(m.profile) ? [] : [this.hereAs(m)])),
+    seated: (who) => {
+      const m = this.members.get(who) ?? this.byId(who);
+      return m === undefined || m.seat < 0 ? null : m;
+    },
+    send: (id, message) => this.byId(id)?.link?.port.send(message), says: (id, words) => this.byId(id)?.link?.port.send({ kind: 'no', words }), saves: () => { this.mustSave += 1; }, placeOf: ({ id }) => this.herd.placeOf(id),
+    handsOver: (name) => {
+      const one = this.herd.hands(name);
+      if (one !== null) this.showBeasts([one]);
+    },
   });
   /** Those that are drowsy or asleep, and what is laid before them (`knock/`). */
   private readonly knocks: Knocks = ((self: () => Host) => new Knocks({
@@ -622,7 +653,7 @@ export class Host {
     tells: (all, gone) => {
       for (const { member, port } of this.links) {
         if (member === null || (!this.alone && ![...all.map(({ name }) => name), ...gone].some((name) => this.isNearSeat(member, name)))) continue;
-        port.send({ kind: 'drowsy', drowsy: all.map((d) => forPlayer(d, member.player, !this.alone)), ...(gone.length === 0 ? {} : { gone }) });
+        port.send({ kind: 'drowsy', drowsy: all.map((d) => forPlayer(d, member.player, !this.alone, this.idOf)), ...(gone.length === 0 ? {} : { gone }) });
       }
       this.soon();
     },
@@ -631,17 +662,29 @@ export class Host {
       const m = by === undefined ? undefined : this.members.get(by);
       if (m !== undefined) this.quests.did(m, 'knocked');
     },
-    won: (player, it, well, worldMs) => {
+    won: (player, it, well, worldMs, team) => {
       const m = this.members.get(player);
       if (m === undefined || this.tamer.noRoom(player) !== '') return false;
-      this.tamer.wins(m, it, well, worldMs);
+      const ids = team.flatMap((who) => this.members.get(who)?.id ?? []);
+      this.tamer.wins(m, it, well, worldMs, ids);
+      for (const id of ids) this.byId(id)?.link?.port.send({ kind: 'no', words: `${m.name} has claimed the ${CREATURES[it.species].name.toLowerCase()}` });
       // Whoever has won one over knows how that is done, whatever of it a lesson has heard of.
       for (const what of ['likes', ...TAMES] as const) this.quests.did(m, what);
       return true;
     },
+    tamed: (it, parts) => this.thanks(it, parts),
+    wildAgain: (it, team) => {
+      this.tamer.over(it.name, this.worldNow());
+      for (const who of team) this.members.get(who)?.link?.port.send({ kind: 'no', words: `Nobody claimed the ${CREATURES[it.species].name.toLowerCase()}. It is wild again` });
+    },
     leaves: (bag, at) => this.liesThere(bag, at),
     no: (player, words) => this.members.get(player)?.link?.port.send({ kind: 'no', words }),
-    get isHere() { return self().alone ? undefined : (player: string): boolean => (self().members.get(player)?.link ?? null) !== null; },
+    get whereIs() {
+      return self().alone ? undefined : (player: string): Vec3 | null => {
+        const m = self().members.get(player), heard = m?.link?.heardAt;
+        return m === undefined || heard === undefined || self().steppedAt - heard > IN_TOUCH_MS || !m.placed || isIn(m.profile) || isDead(m.life) ? null : placeIn(m);
+      };
+    },
   }))(() => this);
   /** When each of those who help to put an animal to sleep bites it again, ms. */
   private readonly dozes = new Map<string, number>();
@@ -823,6 +866,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'struck') this.onStruck(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'preyed') this.onPreyed(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'feeds' || message.ask.ask === 'names' || message.ask.ask === 'frees' || message.ask.ask === 'train' || message.ask.ask === 'walked')) this.onOwn(link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && (message.ask.ask === 'shares' || message.ask.ask === 'asks' || message.ask.ask === 'answers' || message.ask.ask === 'recalls')) this.onShared(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'knock') this.onKnock(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'bag') this.onBag(link.member, message.ask);
     else if (message.kind === 'ask' && message.ask.ask === 'share') this.onGives(link.member, message.ask.what, message.ask.to, nowMs);
@@ -956,9 +1000,10 @@ export class Host {
     else this.tellNews(link, member, nowMs);
     for (const web of this.webs.list(this.worldMs(nowMs), this.settings)) if (this.alone || this.isNearSeat(member, web.name)) this.tellWeb(web, link);
     this.tellGuards(member, nowMs);
-    const drowsy = this.knocks.list().filter(({ name }) => this.alone || this.isNearSeat(member, name)).map((d) => forPlayer(d, member.player, !this.alone));
+    const drowsy = this.knocks.list().filter(({ name }) => this.alone || this.isNearSeat(member, name)).map((d) => forPlayer(d, member.player, !this.alone, this.idOf));
     for (let i = 0; i < drowsy.length; i += 5) link.port.send({ kind: 'drowsy', drowsy: drowsy.slice(i, i + 5) });
     this.tamer.greet(member, this.worldMs(nowMs));
+    if (!this.alone) this.lender.greets(member);
     this.tellStore(member);
     for (const lines of inParts(this.chat.list(nowMs))) link.port.send({ kind: 'said', lines, before: true });
   }
@@ -1043,6 +1088,7 @@ export class Host {
     this.seats[member.seat] = null;
     member.seat = -1;
     member.gone = true;
+    if (!this.alone) this.lender.leaves(member, this.worldMs(nowMs));
     this.roomChanged(null);
     this.roomSays(`${member.name} left`, nowMs);
   }
@@ -1548,7 +1594,8 @@ export class Host {
   /** So many points were bitten off one, as far as the host has seen it. Of one that is dead or down in the ground nobody bites anything off. In a room it is dead as soon as nothing is left of it; in a world of one's own her phone says so. */
   private bittenOff(name: string, points: number, nowMs: number, by?: Member): void {
     const worldMs = this.worldMs(nowMs);
-    if (!(points > 0) || !this.wild.isIn(name, worldMs)) return;
+    if (!(points > 0) || !this.wild.isIn(name, worldMs) || this.knocks.drowsy.isUnclaimed(name)) return;
+    if (by !== undefined) this.knocks.defends(by.player, name, points, worldMs);
     const before = this.wild.leftOf(name, worldMs), who = this.alone ? null : this.wild.who(name, this.settings);
     if (who !== null && before * (statsOf(who).health ?? Infinity) - points <= 1e-6) {
       this.isFelled(name, who, by, nowMs);
@@ -1559,6 +1606,27 @@ export class Host {
     this.knocks.hurt(name, before - this.wild.leftOf(name, worldMs), worldMs);
     // It trusts whoever has done that, or whose helpers have, a good deal less.
     if (by !== undefined && canBeWon(insectParts(name)?.species ?? '')) this.tamer.bitten(name, this.wild.generationOf(name), by.player, worldMs);
+  }
+
+  /** It trusts her, or she has stroked it long enough: she is asked first, and then the others who have fed it (`knock/claim.ts`). */
+  private tamesInPeace(her: Member, it: Being, well: number, worldMs: number): true {
+    const { name, generation } = it, others = this.tamer.book.list(worldMs).filter((t) => t.name === name && t.generation === generation && t.by !== undefined && t.by !== her.player && t.trust > 0).sort((a, b) => b.trust - a.trust);
+    const parts: readonly Part[] = [{ who: her.player, food: needOf(it.species, it.level), since: 0 }, ...others.map((t, i) => ({ who: t.by as string, food: t.trust, since: i + 1 }))];
+    this.knocks.tames(it, { name, generation, torpor: 0, at: worldMs, doses: [], spot: this.herd.placeOf(name) ?? placeIn(her) }, well, parts, worldMs);
+    return true;
+  }
+
+  /** Several have tamed it together: everybody who has done enough of it gets something for that, whoever claims it. */
+  private thanks(it: Being, parts: readonly Part[]): void {
+    const { least, xp, plain } = OWNING.helps, pool = (xpOf(it) || plain) * xp;
+    if (parts.length < 2) return;
+    for (const [who, share] of sharesOf(parts)) {
+      const her = this.members.get(who), hers = Math.round(pool * share);
+      if (her === undefined || her.seat < 0 || share < least - 1e-9 || hers <= 0) continue;
+      this.keeper.reward(her, hers, 0);
+      her.link?.port.send({ kind: 'no', words: `You helped to tame the ${CREATURES[it.species].name.toLowerCase()}: ${hers} XP` });
+      this.mustSave += 1;
+    }
   }
 
   /** The player this one goes with just now: a guardian, or a nestmate who was told something. */
@@ -1575,6 +1643,7 @@ export class Host {
       tamer.walked(m, ask.all);
       return;
     }
+    if (this.knocks.drowsy.isUnclaimed(ask.who)) return m.link?.port.send({ kind: 'no', words: `${UNCLAIMED}. Claim it on its card` });
     if (ask.ask === 'train') {
       const why = 'anew' in ask ? tamer.anew(m, ask.who, worldMs) : 'way' in ask ? tamer.spreads(m, ask.who, ask.way, worldMs) : tamer.trains(m, ask.who, ask.on, worldMs);
       if (why !== '') m.link?.port.send({ kind: 'no', words: why });
@@ -1582,7 +1651,7 @@ export class Host {
       return;
     }
     // Let go for good, it leaves behind what it carried.
-    const leaver = ask.ask === 'frees' ? tamer.find(ask.who, m.player) : null;
+    const leaver = ask.ask === 'frees' ? tamer.allows(m, ask.who, 'free', worldMs) : null;
     if (leaver !== null && (leaver.bag?.length ?? 0) > 0) {
       const { x, y, z } = leaver.at ?? placeIn(m);
       this.falls(this.bags.sheds(leaver), spotIn(x, y, z), m);
@@ -1594,12 +1663,24 @@ export class Host {
     this.mustSave += 1;
   }
 
+  /** The id everybody may know of whoever goes by this one of her own. */
+  private readonly idOf = (player: string): string | undefined => this.members.get(player)?.id;
+
+  private hereAs({ id, player, name, pose: { x, height, z } }: Member): Here {
+    return { id, player, name, at: v3(x / STEPS_PER_CM, height / STEPS_PER_CM, z / STEPS_PER_CM) };
+  }
+
+  /** What is hers she shares, or she asks for what is somebody else's. Alone there is nobody. */
+  private onShared(m: Member, ask: OwnAsk, nowMs: number): void {
+    if (!this.alone && m.placed && !isIn(m.profile)) this.lender.hears(this.hereAs(m), ask, this.worldMs(nowMs));
+  }
+
   // ---- Bags (`bag/`) -----------------------------------------------------------------------------------
 
   private readonly bags = new Bags({
     settings: () => this.settings,
-    own: (player, id) => {
-      const one = this.tamer.find(id, player), her = this.members.get(player);
+    own: (player, id, what) => {
+      const her = this.members.get(player), one = her === undefined ? null : this.tamer.allows(her, id, what, this.worldMs(this.steppedAt));
       if (one === null || her === undefined || !isUp(one)) return 'It can’t take anything just now';
       const at = placeIn(her), there = one.at;
       return there !== undefined && Math.hypot(there.x - at.x, there.y - at.y, there.z - at.z) > BAG.reach + NEARLY ? `Get closer to ${one.name}` : one;
@@ -1653,7 +1734,7 @@ export class Host {
       if (spare !== undefined) this.change({ name: spare.name, off: true }, m);
       if (ask.does === 'in') this.quests.collected(m);
     } else if (ask.does === 'out') {
-      const one = ask.with === undefined ? null : this.tamer.find(ask.with, m.player);
+      const one = ask.with === undefined ? null : this.tamer.allows(m, ask.with, 'withdraw', this.worldMs(this.steppedAt));
       this.falls(ask.with === undefined ? bags.takes(this.bearer(m), ask.names) : one === null || !isUp(one) ? [] : bags.sheds(one, ask.names), ask.at, m);
     } else if (!bags.moves(this.bearer(m), ask.names, ask.with, ask.does === 'takes')) return;
     this.tellLife(m);
@@ -1717,7 +1798,11 @@ export class Host {
       if (this.knocks.lies(ask.who, ask.generation, v3(ask.x, ask.y, ask.z), worldMs)) this.mustSave += 1;
       return;
     }
-    if (ask.does === 'calm' ? !this.knocks.calms(her, antOf(m), ask.who, ask.generation, worldMs) : !this.knocks.feeds(her, ask.who, ask.generation, ask.gives, worldMs)) return;
+    if (ask.does === 'claim' || ask.does === 'pass') {
+      if (!this.alone && this.knocks.claims(m.player, ask.who, ask.generation, ask.does === 'claim', worldMs)) this.mustSave += 1;
+      return;
+    }
+    if (ask.does === 'calm' ? !this.knocks.calms(her, antOf(m), ask.who, ask.generation, worldMs) : ask.does !== 'food' || !this.knocks.feeds(her, ask.who, ask.generation, ask.gives, worldMs)) return;
     if (ask.does === 'food') this.quests.did(m, 'fed');
     this.tellLife(m);
     this.mustSave += 1;
@@ -1744,8 +1829,8 @@ export class Host {
 
   /** It lives, and nobody is at it any more. How it has got its strength back in its tunnel only her phone has seen. */
   private onLives(m: Member, { prey, generation = 0, left, gone: isAway }: Ask & { readonly ask: 'lives' }, nowMs: number): void {
-    // Nobody gets away in her sleep.
-    const worldMs = this.worldMs(nowMs), gone = isAway && !this.sleeps(prey, nowMs);
+    // Nobody gets away in her sleep, nor while she waits to be claimed.
+    const worldMs = this.worldMs(nowMs), gone = isAway && !this.sleeps(prey, nowMs) && !this.knocks.drowsy.isUnclaimed(prey);
     // In a room others may be at it yet, and how much is left of it the host knows better.
     if (!this.alone) {
       this.referee.gone(prey, (who) => who === m.id || this.walkerOf(who) === m);
@@ -1900,10 +1985,11 @@ export class Host {
     const names = m.escort.guards.map((g) => g.id);
     for (const { nest, mates } of this.homes.tended()) if (!isSchool(nest)) names.push(...mates.map(({ id }) => id));
     const { order, aim } = command;
-    const { obeyed, told } = this.commander.give(m.id, placeIn(m), command, [...names.flatMap((name) => this.hearerOf(name) ?? []), ...this.tamer.hearers(m)], nowMs, this.liftedNow(command));
+    const { obeyed, told } = this.commander.give(m.id, placeIn(m), command, [...names.flatMap((name) => this.hearerOf(name) ?? []), ...this.tamer.hearers(m, this.worldMs(nowMs))], nowMs, this.liftedNow(command));
     if (told.length > 0 && aim !== undefined && (order === 'attack' || order === 'knockout')) this.knocks.told(m.player, aim.name, order, this.worldMs(nowMs));
     this.tellOrders(told, nowMs);
-    this.tamer.tellOf(m.player, new Set(told.map(({ name }) => name)), this.worldMs(nowMs));
+    if (!this.alone) this.lender.obeyed(m, told.map(({ name }) => name), command, this.worldMs(nowMs));
+    this.tamer.tellOwners(new Set(told.map(({ name }) => name)), this.worldMs(nowMs));
     say(obeyed);
     this.mustSave += told.length > 0 ? 1 : 0;
     // Somebody has heard her: that is what the lessons about the wheel and about carrying together ask for.
@@ -1919,9 +2005,9 @@ export class Host {
 
   private onDone(m: Member, who: string, no: number, strays: boolean, nowMs: number): void {
     // Only of those her own phone walks.
-    const own = this.tamer.hearers(m).find(({ name }) => name === who);
-    if (own !== undefined) {
-      if (this.commander.done(own, no, strays)) this.tamer.tellOf(m.player, new Set([who]), this.worldMs(nowMs));
+    const own = this.tamer.doer(m, who);
+    if (own !== null) {
+      if (this.commander.done(own, no, strays)) this.tamer.tellOwners(new Set([who]), this.worldMs(nowMs));
       return;
     }
     const parts = matePartsOf(who), hers = parts === null ? guardPartsOf(who)?.owner === m.id : this.homes.walksFor(m) === parts.nest, a = hers ? this.hearerOf(who) : null;
@@ -2091,7 +2177,7 @@ export class Host {
   /** Can there be such a one there? A wild one lives in its square, and doesn't go far from it. */
   private mayBe(m: Member, { name, x, z }: Walked, worldMs: number): boolean {
     const parts = insectParts(name);
-    if (parts === null) return this.tamer.find(name, m.player) !== null;
+    if (parts === null) return this.tamer.walkedBy(m.player, name) !== null;
     if (!(isHunter(parts.species) || (SMALL as readonly string[]).includes(parts.species)) || !this.wild.isIn(name, worldMs) || this.wild.who(name, this.settings) === null) return false;
     const off = (at: number, c: number): number => Math.max(0, c * CELL_SPAN - at, at - (c + 1) * CELL_SPAN);
     return Math.hypot(off(x / STEPS_PER_CM, parts.cx), off(z / STEPS_PER_CM, parts.cz)) < STRAYS && m.placed;
@@ -2143,6 +2229,7 @@ export class Host {
   /** Now and then: who thinks for whom, who has come near one, who hangs on what, and how much they have left. */
   private mindBeasts(nowMs: number): void {
     if (this.alone || nowMs - this.beastsAt < BEASTS_MS) return;
+    this.lender.step(nowMs, this.worldMs(nowMs));
     this.beastsAt = nowMs;
     const worldMs = this.worldMs(nowMs);
     if (this.hurtNow.size > 0) {
@@ -2179,7 +2266,7 @@ export class Host {
     const over = [...(link.news?.of ?? [])].filter((name) => !of.has(name)).map((name) => this.wild.now(name, this.worldMs(nowMs)));
     this.tellSeats([...over, ...seats], link);
     if (link.news !== null) {
-      const drowsy = this.knocks.list().filter(({ name }) => this.isNearSeat(m, name)).map((d) => forPlayer(d, m.player, true));
+      const drowsy = this.knocks.list().filter(({ name }) => this.isNearSeat(m, name)).map((d) => forPlayer(d, m.player, true, this.idOf));
       for (let i = 0; i < drowsy.length; i += 5) link.port.send({ kind: 'drowsy', drowsy: drowsy.slice(i, i + 5) });
       for (const web of this.webs.list(this.worldMs(nowMs), this.settings)) this.tellWeb(web, link);
     }
@@ -2229,10 +2316,13 @@ export class Host {
     if (who === null || hit === null || at === null || !isHunter(who.species) || this.herd.walkerOf(by) !== m.id || !this.herd.mayStrike(by, nowMs) || nowMs - (this.strokes.get(both) ?? -Infinity) < AGAIN) return;
     // What is somebody's own bites nobody but wild animals.
     if (own !== null && sortOf(whom) !== 'insect') return;
+    // One that waits to be claimed does nobody anything, and nobody does it anything.
+    if (this.knocks.drowsy.isUnclaimed(by) || this.knocks.drowsy.isUnclaimed(whom)) return;
     const her = animal ? undefined : this.whoIs(whom), there = animal ? this.herd.placeOf(whom) : her === undefined ? null : placeIn(her);
     const long = longOf(who.species) * who.size, wide = animal ? this.longOf(whom) : her === undefined ? 0 : bodyLength(antOf(her), this.settings);
     if (there === null || Math.hypot(there.x - at.x, there.y - at.y, there.z - at.z) > long + MINDS[who.species].mind.reach * who.size + wide / 2 + HITS) return;
     this.strokes.set(both, nowMs);
+    if (own === null) this.knocks.threatens(by, there, whom, worldMs);
     if (animal) this.strikesAnimal(m, by, own !== null, whom, hit.points, at, nowMs);
     else if (her !== undefined && !isDead(her.life)) this.strikesHer(her, by, attack, hit, there, at, nowMs);
   }
@@ -2276,7 +2366,7 @@ export class Host {
   private onCatches(m: Member, { by, prey, generation = 0 }: Ask & { readonly ask: 'preyed' }, nowMs: number): void {
     const worldMs = this.worldMs(nowMs), species = insectParts(prey)?.species ?? '';
     // Of whoever fights back the host counts the blows, and says itself when that was the last.
-    if (this.herd.walkerOf(by) !== m.id || species === '' || isHunter(species) || generation !== this.wild.generationOf(prey) || !this.wild.isIn(prey, worldMs) || this.wild.who(prey, this.settings) === null) return;
+    if (this.herd.walkerOf(by) !== m.id || species === '' || isHunter(species) || generation !== this.wild.generationOf(prey) || !this.wild.isIn(prey, worldMs) || this.wild.who(prey, this.settings) === null || this.knocks.drowsy.isUnclaimed(prey)) return;
     this.referee.gone(prey);
     this.tamer.over(prey, worldMs);
     this.herd.over(prey);
@@ -2633,6 +2723,10 @@ export class Host {
   private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
     const her = antOf(m), no = this.referee.judge({ id: m.id, ...her, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
     if (no !== '') link.port.send({ kind: 'cant', id, words: no });
+    else if (does === 'does' && target !== null && this.knocks.drowsy.isUnclaimed(target.on)) {
+      this.referee.gone(target.on);
+      link.port.send({ kind: 'cant', id, words: UNCLAIMED });
+    }
     else if (does === 'does' && target !== null) {
       m.foughtAt = nowMs;
       if (id !== 'bite' && id !== 'sting') return;
@@ -2985,7 +3079,7 @@ export class Host {
       this.show(link, m, nowMs);
       around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
     }
-    if (this.knocks.drowsy.size > 0 && this.knocks.step(this.worldMs(nowMs))) this.soon();
+    if (this.knocks.drowsy.size > 0 && this.knocks.step(this.worldMs(nowMs), this.links.size === 0)) this.soon();
     this.mindBeasts(nowMs);
     this.lookForGuards(nowMs);
     this.countRegions(nowMs);
@@ -3094,7 +3188,7 @@ export class Host {
     }
     this.homes.restore(saved.houses);
     this.tamer.open(saved);
-    this.knocks.open(saved.drowsy);
+    this.knocks.open(saved.drowsy, saved.at === undefined ? undefined : Math.max(0, saved.at - saved.bornAt));
     this.bags.open(saved.stores);
     this.chat.open(saved.chat, nowMs);
     for (const p of saved.people) {

@@ -7,6 +7,7 @@
  *
  * Pure. The server runs this file.
  */
+import { readOwnAsk, type OwnAsk } from '../own/wire';
 import { DEEDS, type Deed, type Target } from '../abilities/deeds';
 import { isAbilityId, type AbilityId } from '../abilities/table';
 import { CROP_KINDS, type CropKind } from './crop';
@@ -90,7 +91,11 @@ export type Ask =
   | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'calm' }
   /** Or it has got on for a while after the last sting, or come down out of its web, and lies there now, cm. */
   | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'lies'; readonly x: number; readonly y: number; readonly z: number }
+  /** One that is tamed and nobody's yet she claims, or she lets it pass (`knock/claim.ts`). */
+  | { readonly ask: 'knock'; readonly who: string; readonly generation: number; readonly does: 'claim' | 'pass' }
   | { readonly ask: 'walked'; readonly all: readonly OwnReport[] }
+  /** What others may do with one of hers, and asking for that (`own/wire.ts`). */
+  | OwnAsk
   /**
    * Her bag (`bag/`). `in`: something from the ground or out of her jaws goes into it; how heavy that is, and what it is made of (`LOOK`), her phone knows. `out`: these lie on the ground, there; `with`: out of the bag of
    * one of hers. `gives` and `takes`: these go over to one of hers or into the store of a nest, or come back from there. `lays`: what is in her jaws goes over.
@@ -204,7 +209,7 @@ export function readAsk(raw: unknown): Ask | null {
     case 'feeds':
       return (sortOf(who) === 'insect' || sortOf(who) === 'own') && isWhich(generation) && isGift(gives) ? { ask, who: who as string, generation, gives, well: well === true } : null;
     case 'knock':
-      return sortOf(who) !== 'insect' || !isWhich(generation) ? null : does === 'calm' ? { ask, who: who as string, generation, does } : does === 'lies' ? (isCm(x) && isCm(y) && isCm(z) ? { ask, who: who as string, generation, does, x, y, z } : null) : does === 'food' && isGift(gives) && gives !== STROKE ? { ask, who: who as string, generation, does, gives } : null;
+      return sortOf(who) !== 'insect' || !isWhich(generation) ? null : does === 'calm' ? { ask, who: who as string, generation, does } : does === 'lies' ? (isCm(x) && isCm(y) && isCm(z) ? { ask, who: who as string, generation, does, x, y, z } : null) : does === 'claim' || does === 'pass' ? { ask, who: who as string, generation, does } : does === 'food' && isGift(gives) && gives !== STROKE ? { ask, who: who as string, generation, does, gives } : null;
     case 'bag': {
       const isThing = sortOf(thing) === 'thing' || sortOf(thing) === 'piece', isOther = sortOf(other) === 'own' || sortOf(other) === 'nest', weighs = typeof mg === 'number' && mg > 0 && mg < 1e5 && isLook(look) ? { mg, look } : null;
       const some = Array.isArray(names) ? (names as unknown[]).filter((n): n is string => sortOf(n) === 'thing' || sortOf(n) === 'piece').slice(0, BAG.stored) : [], there = readPlaceSpot(at);
@@ -213,6 +218,11 @@ export function readAsk(raw: unknown): Ask | null {
       if (does === 'out') return some.length > 0 && there !== null ? { ask, does, names: some, at: there, ...(sortOf(other) === 'own' ? { with: other as string } : {}) } : null;
       return (does === 'gives' || does === 'takes') && some.length > 0 && isOther ? { ask, does, names: some, with: other as string } : null;
     }
+    case 'shares':
+    case 'asks':
+    case 'answers':
+    case 'recalls':
+      return readOwnAsk(raw as Record<string, unknown>);
     case 'names':
       return sortOf(who) === 'own' && typeof name === 'string' && name.trim() !== '' ? { ask, who: who as string, name: name.slice(0, 200) } : null;
     case 'train': {

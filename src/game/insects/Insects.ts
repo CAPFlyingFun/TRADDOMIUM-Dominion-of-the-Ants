@@ -309,6 +309,11 @@ export class Insects {
     return this.webbed?.has(id) === true || this.led.get(id)?.inWeb === true;
   }
 
+  /** These wait to be claimed, by their names in the world, and stay as they sit (`Meals.kept`). */
+  keeps(names: readonly string[]): void {
+    if (names.length > 0 || this.meals.kept.size > 0) this.meals.kept = new Set(names.flatMap((name) => insectIdOf(name) ?? []));
+  }
+
   /** She gives this one something just now. And: it knows her, and shies at her no more as long as she goes gently. */
   isServed(name: string): boolean {
     const c = this.named(name);

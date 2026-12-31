@@ -1,0 +1,62 @@
+{
+  "says": "Whose an animal is, what others may do with it, and how one that is tamed together is claimed (src/game/own/, docs/CREATURES.md). Joshua's rules of 2026-12-31. Every number has a plain line beside it",
+
+  "rights": {
+    "says": "What there is to be allowed. true: its owner can share it. false: only the owner ever can",
+    "command": [true, "Tell it what to do"],
+    "feed": [true, "Feed it"],
+    "heal": [true, "Heal it. Nothing in the game does that yet"],
+    "deposit": [true, "Put things into its inventory"],
+    "withdraw": [true, "Take things out of its inventory, and an aphid's honeydew"],
+    "ride": [true, "Get on its back and go where she likes. Not yet"],
+    "steer": [true, "Take it over from where she stands. Not yet"],
+    "train": [true, "Spend its points"],
+    "name": [true, "Call it something else"],
+    "free": [false, "Let it go for good. There is no way back from that"],
+    "share": [false, "Say who may do any of this"]
+  },
+
+  "borrows": {
+    "says": "What somebody asks for who asks to borrow one, all in one question. The owner takes out of it what she doesn't want to lend",
+    "command": true, "feed": true, "deposit": true, "withdraw": true
+  },
+
+  "begins": {
+    "says": "A new animal is private: nobody but its owner may do anything with it",
+    "nestIsColony": [false, "true: players of the same home nest count as a colony, and what is shared with the colony is shared with them"]
+  },
+
+  "most": {
+    "says": "So much is written down of one animal, or the save would grow without end",
+    "whom": [16, "players or groups for one right"],
+    "loans": [8, "loans at once"],
+    "team": [16, "players who are remembered as those who tamed it together"]
+  },
+
+  "asks": {
+    "says": "Somebody asks the owner whether she may borrow one",
+    "lengths": [[10, 30], "min. What the owner can say yes to, besides until that player leaves and until she takes it back"],
+    "waits": [60, "s. So long the owner has to answer"],
+    "again": [120, "s after a no, or no answer, until the same player can ask about the same animal again"],
+    "byOne": [3, "questions of one player that are open at once"],
+    "toOne": [5, "questions to one owner that are open at once"]
+  },
+
+  "claims": {
+    "says": "One that is tamed in a room belongs to nobody until somebody claims it. How long that takes is in the world settings (claimTime, claimFirst)",
+    "near": [300, "cm. Whoever is no farther from it than this can claim it, and is asked whether she wants to. At a march that is half a minute on the way"]
+  },
+
+  "helps": {
+    "says": "What everybody who took part in taming one gets for it, if more than one did. Each of the four counts for so much of the whole, as far as there was any of it",
+    "torpor": [0.3, "the venom that put it to sleep"],
+    "food": [0.4, "the food laid before it"],
+    "calm": [0.15, "keeping it asleep"],
+    "guard": [0.15, "what was bitten off those who went for it, or for somebody beside it"],
+    "least": [0.1, "of the whole. Whoever did less gets nothing and isn't one of the team"],
+    "xp": [0.25, "of what bringing it down would give is dealt out among them"],
+    "plain": [80, "XP that is taken for it with a kind that gives none"],
+    "beside": [60, "cm from the sleeping one: whoever is bitten by a wild animal there is defended"],
+    "for": [30, "s after that every bite in that animal counts as defending"]
+  }
+}

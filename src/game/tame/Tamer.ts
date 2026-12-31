@@ -5,6 +5,7 @@
  *                   her, and written into the book. What can't have been comes to nothing, and her phone hears how it really is
  *   IT IS HERS      as soon as there is trust enough: a number of its own, a name that fits it, the points on top, and its seat in the wild is free
  *   HOW IT IS       with each of them goes by the time (`own.ts`) as long as its player is here. Where they are, and what they have eaten by themselves, her phone says (`OwnReport`)
+ *   WHO MAY DO WHAT with one of them is asked in one place (`own/rights.ts`), and nowhere here is anybody's id held against its owner's for that
  *   WHAT IT IS TOLD is for the commander as with anybody (`orders/Commander.ts`): it asks here who of hers would hear it (`hearers`), and why one can't
  *
  * WHAT HER PHONE IS TOLD: all of it when she comes in, then whatever has changed, and how hungry and how well they are every few seconds.
@@ -22,6 +23,8 @@ import { gainedBy, hasRoom, keptRecruited, levelBy, spareOf, readAllRecruited, t
 import { mostOf } from '../life/stats';
 import { FIRST_MODE, type Command, type Told } from '../orders/contract';
 import type { Hearer } from '../orders/Commander';
+import { NO_TIES, type Asker, type Right, type Shares, type Ties } from '../own/contract';
+import { afterLeaving, byNow, may, rightsOf } from '../own/rights';
 import type { WorldSettings } from '../settings';
 import type { Being } from '../wild/contract';
 import { isCreature } from '../wild/species';
@@ -65,10 +68,14 @@ export interface TamerOptions {
   /** To this player's own phone: how it is with some that trust her, and with some that are hers; and those that are no more. */
   readonly trusts: (player: string, all: readonly Trusting[]) => void;
   readonly hers: (player: string, all: readonly Recruited[], gone: readonly string[]) => void;
+  /** There is trust enough. True: it isn't hers for that, and is seen to elsewhere. Left out: it is hers. */
+  readonly tames?: (her: Owner, it: Being, well: number, worldMs: number) => boolean;
   /** It has just become hers. `it`: who it was in the wild. */
   readonly won: (her: Owner, one: Recruited, it: Being) => void;
   /** Nothing came of what she asked for, and why. */
   readonly no: (her: Owner, words: string) => void;
+  /** Who belongs with whom. Left out: nobody does. */
+  readonly ties?: Ties;
 }
 
 export interface TameSave {
@@ -92,6 +99,10 @@ export class Tamer {
   readonly book = new TrustBook();
   private all: Recruited[] = [];
   private made = 0;
+  /** Those that go along with somebody else than their owner just now, by name (`own/Lender.ts`): her phone walks them. Nothing of it is saved. */
+  private readonly leads = new Map<string, Asker>();
+  /** Goes up with everything anybody is told of one of them. */
+  private readonly versions = new WeakMap<Recruited, number>();
   /** When each player was told of all of hers last, and of a bite in one, ms of the world. */
   private readonly toldAt = new Map<string, number>();
   private readonly soreAt = new Map<string, number>();
@@ -103,9 +114,36 @@ export class Tamer {
     return this.all.filter((r) => r.owner === player);
   }
 
-  /** The one of that name, whoever it belongs to, or, with a player, only hers. */
-  find(id: string, player?: string): Recruited | null {
-    return this.all.find((r) => r.id === id && (player === undefined || r.owner === player)) ?? null;
+  /** The one of that name, whoever it belongs to. */
+  find(id: string): Recruited | null {
+    return this.all.find((r) => r.id === id) ?? null;
+  }
+
+  /** The one of that name, if she may do that with it. */
+  allows(who: Pick<Owner, 'id' | 'player'>, id: string, what: Right, worldMs: number): Recruited | null {
+    const r = this.find(id);
+    return r !== null && may(who, what, r, worldMs, this.options.ties ?? NO_TIES) ? r : null;
+  }
+
+  /** All she may do with it. */
+  rightsOf(who: Asker, r: Recruited, worldMs: number): readonly Right[] {
+    return rightsOf(who, r, worldMs, this.options.ties ?? NO_TIES);
+  }
+
+  /** The player whose phone walks it: whoever it goes along with, and else its owner. */
+  walkerOf(r: Recruited): string {
+    return this.leads.get(r.id)?.player ?? r.owner;
+  }
+
+  /** With whom it goes along instead of its owner, or null. */
+  leaderOf(id: string): Asker | null {
+    return this.leads.get(id) ?? null;
+  }
+
+  /** The one of that name, if it is this player's phone that walks it. */
+  walkedBy(player: string, id: string): Recruited | null {
+    const r = this.find(id);
+    return r !== null && this.walkerOf(r) === player ? r : null;
   }
 
   /** The one that was won over out of this seat, or null: none was. */
@@ -124,7 +162,23 @@ export class Tamer {
 
   private tell(player: string, all: readonly Recruited[], worldMs: number, gone: readonly string[] = []): void {
     if (all.length === this.of(player).length) this.toldAt.set(player, worldMs);
-    for (let i = 0; i < Math.max(1, all.length); i += AT_ONCE) this.options.hers(player, all.slice(i, i + AT_ONCE).map((r) => ({ ...r, life: { ...r.life } })), i === 0 ? gone : []);
+    for (const r of all) this.versions.set(r, this.versionOf(r) + 1);
+    for (let i = 0; i < Math.max(1, all.length); i += AT_ONCE) this.options.hers(player, all.slice(i, i + AT_ONCE).map((r) => this.copyOf(r)), i === 0 ? gone : []);
+  }
+
+  /** As it is just now, for a phone. */
+  copyOf(r: Recruited): Recruited {
+    const led = this.leads.get(r.id)?.id;
+    return { ...r, life: { ...r.life }, ...(led === undefined ? {} : { led }) };
+  }
+
+  versionOf(r: Recruited): number {
+    return this.versions.get(r) ?? 0;
+  }
+
+  /** Its owner hears how it is with it, whoever has done something with it. */
+  tellHow(r: Recruited, worldMs: number): void {
+    this.tell(r.owner, [r], worldMs);
   }
 
   private tellTrust(t: Trusting): void {
@@ -154,8 +208,9 @@ export class Tamer {
     }
     if (well) this.takes(her, gives);
     const now = book.fed(who, generation, player, worth * this.options.settings().tameSpeed, well, worldMs);
-    if (well && now.trust >= needOf(it.species, it.level)) this.wins(her, it, wellOf(now), worldMs);
-    else this.tellTrust(now);
+    if (well && now.trust >= needOf(it.species, it.level)) {
+      if (this.options.tames?.(her, it, wellOf(now), worldMs) !== true) this.wins(her, it, wellOf(now), worldMs);
+    } else this.tellTrust(now);
     return true;
   }
 
@@ -177,13 +232,13 @@ export class Tamer {
     return hasRoom(this.all, player, most) ? '' : `You have as many animals as you can look after: ${most}`;
   }
 
-  /** It is hers. `well`: how well that went, 0..1. By meals (`feeds`), or while it slept (`knock/Knocks.ts`). */
-  wins(her: Owner, it: Being, well: number, worldMs: number): void {
+  /** It is hers, and private. `team`: who else has helped. `well`: how well that went, 0..1. By meals (`feeds`), or while it slept (`knock/Knocks.ts`). */
+  wins(her: Owner, it: Being, well: number, worldMs: number, team: readonly string[] = []): void {
     const { wild, leaves, won, settings } = this.options, { player, life: { home } } = her, points = poolsFor(wild.seed, it), given = bonusFor(it.level, well, settings().tameBonus / 100), hers = this.of(player), comes = canFollow(it.species) && along(hers).length < settings().companions;
     const one: Recruited = {
       id: ownName((this.made += 1)), owner: player, species: it.species, name: nameFor(wild.seed, it, new Set(hers.map(({ name }) => name))), home, steered: 'itself', since: Math.round(worldMs),
       born: { seat: it.name, generation: it.generation }, size: Math.round(it.size * 1e4) / 1e4, points, ...(given > 0 ? { given } : {}), told: { no: 0, by: her.id, mode: FIRST_MODE, duty: comes ? 'follow' : 'stay', far: 'normal' },
-      life: { growth: it.growth, level: levelBy(points) + given, xp: 0, health: wild.leftOf(it.name, worldMs), stamina: 1, food: 1, water: 1, lived: 0 }, abilities: [],
+      life: { growth: it.growth, level: levelBy(points) + given, xp: 0, health: wild.leftOf(it.name, worldMs), stamina: 1, food: 1, water: 1, lived: 0 }, abilities: [], ...(team.length === 0 ? {} : { team }),
     };
     this.all.push(one);
     leaves(it.name, worldMs);
@@ -194,7 +249,7 @@ export class Tamer {
 
   /** Food for one of hers, or honeydew from it. */
   private feedsOwn(her: Owner, { who, gives, well }: FeedAsk, worldMs: number): boolean {
-    const r = this.find(who, her.player), has = this.has(her, gives);
+    const r = this.allows(her, who, gives === STROKE ? 'withdraw' : 'feed', worldMs), has = this.has(her, gives);
     if (r === null || !isUp(r) || !well || has === null) return false;
     if (gives === STROKE) {
       // Only an aphid has anything to give for that.
@@ -210,7 +265,7 @@ export class Tamer {
       this.takes(her, gives);
       r.life.food = Math.min(1, r.life.food + fills);
     }
-    this.tell(her.player, [r], worldMs);
+    this.tellHow(r, worldMs);
     return true;
   }
 
@@ -233,6 +288,7 @@ export class Tamer {
 
   tidy(worldMs: number): void {
     this.book.tidy(worldMs, (name) => this.options.wild.generationOf(name));
+    for (const r of this.all) this.sharesAre(r, byNow(r.shares, worldMs), worldMs);
     for (const [name, at] of this.soreAt) if (worldMs - at > MINUTE) this.soreAt.delete(name);
   }
 
@@ -256,7 +312,7 @@ export class Tamer {
   /** What her phone, which walks them, says of some of them. */
   walked({ player }: Owner, all: readonly OwnReport[]): void {
     for (const { id, at, stamina, ate = 0 } of all) {
-      const r = this.find(id, player);
+      const r = this.walkedBy(player, id);
       if (r === null || r.steered === 'away') continue;
       if (isPlace(at)) r.at = { x: at.x, y: at.y, z: at.z };
       r.life.stamina = Math.min(1, Math.max(0, stamina));
@@ -264,9 +320,9 @@ export class Tamer {
     }
   }
 
-  /** One of hers as somebody who strikes, for whoever works out what that comes to (`hunters/blows.ts`). Null: it isn't hers, or it lies there. */
+  /** One of those this player's phone walks as somebody who strikes, for whoever works out what that comes to (`hunters/blows.ts`). Null: it doesn't walk it, or it lies there. */
   fighter(id: string, player: string): Fighter | null {
-    const r = this.find(id, player);
+    const r = this.walkedBy(player, id);
     if (r === null || !isUp(r) || !isCreature(r.species)) return null;
     const { species, size, life: { level }, points: { wild, bonus, earned } } = r;
     return { species, level, size, wild: sumOf(wild, bonus, earned) };
@@ -277,7 +333,7 @@ export class Tamer {
     const r = this.find(id);
     if (r === null) return null;
     const lies = isHurt(r, points, worldMs);
-    this.tell(r.owner, [r], worldMs);
+    this.tellHow(r, worldMs);
     return lies;
   }
 
@@ -286,53 +342,113 @@ export class Tamer {
     return this.struck(id, Infinity, worldMs) === true;
   }
 
-  /** Those who would hear this player, and why one of them can't do what she says. */
-  hearers({ player }: Owner): Hearer[] {
-    const hers = this.of(player), { companions } = this.options.settings();
-    let comes = along(hers).length;
-    return hers.filter((r) => isUp(r) && r.at !== undefined).map((r) => ({
+  /** Those who would hear this player, and why one of them can't do what she says. `worldMs`: left out, those that are only lent to her for a while don't. */
+  hearers(her: Pick<Owner, 'id' | 'player'>, worldMs = Infinity): Hearer[] {
+    return this.asHearers(this.all.filter((r) => may(her, 'command', r, worldMs, this.options.ties ?? NO_TIES)), her.player);
+  }
+
+  /** The one of that name, as somebody who has done what it was told: only the phone that walks it can say so. */
+  doer({ player }: Pick<Owner, 'player'>, id: string): Hearer | null {
+    const r = this.walkedBy(player, id);
+    return r === null ? null : this.asHearers([r], player)[0] ?? null;
+  }
+
+  private asHearers(some: readonly Recruited[], player: string): Hearer[] {
+    const { companions } = this.options.settings(), isWith = (r: Recruited): boolean => this.walkerOf(r) === player;
+    // Only those that go with her already have a place: one that goes with somebody else has to find one.
+    let comes = along(some.filter(isWith)).length;
+    return some.filter((r) => isUp(r) && r.at !== undefined).map((r) => ({
       name: r.id, called: r.name, kind: null, group: 'creatures' as const, told: r.told ?? null, at: r.at as OwnReport['at'], tell: (told: Told | null) => {
         if (told === null) delete r.told;
         else r.told = told;
       },
       cant: ({ order }: Pick<Command, 'order'>): string => {
-        const no = whyNotIt(r, order, comes, companions);
-        if (no === '' && (order === 'follow' || order === 'regroup') && r.told?.duty !== 'follow') comes += 1;
+        const told = isWith(r) ? r.told : undefined, no = whyNotIt({ ...r, told }, order, comes, companions);
+        if (no === '' && (order === 'follow' || order === 'regroup') && told?.duty !== 'follow') comes += 1;
         return no;
       },
     }));
   }
 
-  /** Those of these names, after they were told something. */
+  /** Those of these names, after they were told something: this player's own. */
   tellOf(player: string, ids: ReadonlySet<string>, worldMs: number): void {
     const some = this.of(player).filter(({ id }) => ids.has(id));
     if (some.length > 0) this.tell(player, some, worldMs);
   }
 
+  /** The same, each to its owner. */
+  tellOwners(ids: ReadonlySet<string>, worldMs: number): void {
+    for (const owner of new Set(this.all.filter(({ id }) => ids.has(id)).map((r) => r.owner))) this.tellOf(owner, ids, worldMs);
+  }
+
+  // ---- What is shared and lent (`own/`) --------------------------------------------------------------------
+
+  /** Others may do that with it from now on. False: nothing is different. */
+  sharesAre(r: Recruited, shares: Shares | undefined, worldMs: number): boolean {
+    if (shares === r.shares) return false;
+    if (shares === undefined) delete r.shares;
+    else r.shares = shares;
+    this.tellHow(r, worldMs);
+    return true;
+  }
+
+  /** This player has left: what was lent to her until then is over. True: something was, and that has to be written down. */
+  left(id: string, worldMs: number): boolean {
+    let news = false;
+    for (const r of this.all) news = this.sharesAre(r, afterLeaving(r.shares, id), worldMs) || news;
+    return news;
+  }
+
+  /** All of them that others may do something with, or that go along with somebody else. */
+  outOfHand(): readonly Recruited[] {
+    return this.all.filter((r) => r.shares !== undefined || this.leads.has(r.id));
+  }
+
+  /** It goes along with her from now on, though it isn't hers. */
+  goesWith(r: Recruited, { id, player }: Asker): void {
+    this.leads.set(r.id, { id, player });
+  }
+
+  /** It is with its owner again. False: it was. */
+  isBack(r: Recruited): boolean {
+    return this.leads.delete(r.id);
+  }
+
+  /** And it comes back to her: along with her if there is room, else it waits where it is, when that is near her, or at home. `by`: her id, and `near`: she is near it. */
+  comesBack(r: Recruited, by: string, near: boolean): void {
+    const { companions } = this.options.settings(), { told, at } = r, others = along(this.of(r.owner)).filter((o) => o !== r && !this.leads.has(o.id)).length;
+    if (!isUp(r)) return;
+    const comes = canFollow(r.species) && others < companions, stays = !comes && near && at !== undefined;
+    r.told = { no: told?.no ?? 0, by, mode: told?.mode ?? FIRST_MODE, duty: comes ? 'follow' : stays ? 'stay' : 'free', ...(stays ? { at } : {}), far: 'normal' };
+    if (!comes && !stays) delete r.at;
+  }
+
+  // ---- What she does with them -----------------------------------------------------------------------------
+
   /** She calls it something else. False: that is no name, or not hers. */
-  names({ player }: Owner, id: string, name: string, worldMs: number): boolean {
-    const r = this.find(id, player), called = [...name].slice(0, NAME_LONG).join('').trim();
+  names(her: Pick<Owner, 'id' | 'player'>, id: string, name: string, worldMs: number): boolean {
+    const r = this.allows(her, id, 'name', worldMs), called = [...name].slice(0, NAME_LONG).join('').trim();
     if (r === null || called === '' || called === r.name) return false;
     r.name = called;
-    this.tell(player, [r], worldMs);
+    this.tellHow(r, worldMs);
     return true;
   }
 
   /** Its player puts points of its into these stats. Why not, in words, or ''. */
-  trains({ player }: Owner, id: string, on: Points, worldMs: number): string {
-    const r = this.find(id, player), many = countOf(on);
+  trains(her: Pick<Owner, 'id' | 'player'>, id: string, on: Points, worldMs: number): string {
+    const r = this.allows(her, id, 'train', worldMs), many = countOf(on);
     if (r === null || !isCreature(r.species)) return 'You can’t do that now';
     const can = spendable(r.species), left = spareOf(r);
     if (left <= 0 || many > left) return left <= 0 ? 'No points left. Every level gives it one' : `It has only ${left} to spend`;
     for (const stat of STAT_IDS) if ((on[stat] ?? 0) > 0 && !can.includes(stat)) return `${r.name} has no use for that`;
     r.points = { ...r.points, earned: sumOf(r.points.earned, on) };
-    this.tell(player, [r], worldMs);
+    this.tellHow(r, worldMs);
     return '';
   }
 
   /** All the points it has left go where the game thinks best (`spread.ts`). Why not, in words, or ''. */
-  spreads(her: Owner, id: string, way: Spread, worldMs: number): string {
-    const r = this.find(id, her.player);
+  spreads(her: Pick<Owner, 'id' | 'player'>, id: string, way: Spread, worldMs: number): string {
+    const r = this.allows(her, id, 'train', worldMs);
     return r === null || !isCreature(r.species) ? 'You can’t do that now' : this.trains(her, id, spread(spareOf(r), r.species, way), worldMs);
   }
 
@@ -340,18 +456,18 @@ export class Tamer {
    * Up to v3.0.100 what it got for being won over was dealt by chance. Once, and for nothing, its player takes that back and puts it where she wants: just as many points, out of the one set and into those that are left to spend.
    * What it had in the wild, what she has spent and its level stay as they are. After that there is nothing left that was dealt so, and that is why it is only once.
    */
-  anew({ player }: Owner, id: string, worldMs: number): string {
-    const r = this.find(id, player), dealt = r === null ? 0 : countOf(r.points.bonus);
+  anew(her: Pick<Owner, 'id' | 'player'>, id: string, worldMs: number): string {
+    const r = this.allows(her, id, 'train', worldMs), dealt = r === null ? 0 : countOf(r.points.bonus);
     if (r === null || dealt <= 0) return 'There is nothing to take back';
     r.points = { ...r.points, bonus: {} };
     r.given = (r.given ?? 0) + dealt;
-    this.tell(player, [r], worldMs);
+    this.tellHow(r, worldMs);
     return '';
   }
 
   /** So much is learned from a fight by those of hers who were beside her. Returns who has come to a new level. */
-  learns({ player }: Owner, xp: number, beside: (at: OwnReport['at']) => boolean, worldMs: number): readonly Recruited[] {
-    const { tameXp, tameLevels } = this.options.settings(), hers = along(this.of(player)).filter(({ at }) => at !== undefined && beside(at)), worth = xp * tameXp, grown: Recruited[] = [];
+  learns({ player }: Pick<Owner, 'player'>, xp: number, beside: (at: OwnReport['at']) => boolean, worldMs: number): readonly Recruited[] {
+    const { tameXp, tameLevels } = this.options.settings(), hers = along(this.all.filter((r) => this.walkerOf(r) === player)).filter(({ at }) => at !== undefined && beside(at)), worth = xp * tameXp, grown: Recruited[] = [];
     if (hers.length === 0 || !(worth > 0)) return grown;
     for (const r of hers) {
       const { life, level } = { life: r.life, level: r.life.level };
@@ -367,16 +483,17 @@ export class Tamer {
       if (gained >= tameLevels) life.xp = 0;
       if (life.level > level) grown.push(r);
     }
-    this.tell(player, hers, worldMs);
+    this.tellOwners(new Set(hers.map(({ id }) => id)), worldMs);
     return grown;
   }
 
   /** She lets it go, for good. */
-  frees({ player }: Owner, id: string, worldMs: number): boolean {
-    const r = this.find(id, player);
+  frees(her: Pick<Owner, 'id' | 'player'>, id: string, worldMs: number): boolean {
+    const r = this.allows(her, id, 'free', worldMs);
     if (r === null) return false;
     this.all = this.all.filter((other) => other !== r);
-    this.tell(player, [], worldMs, [id]);
+    this.leads.delete(id);
+    this.tell(r.owner, [], worldMs, [id]);
     return true;
   }
 
@@ -384,6 +501,14 @@ export class Tamer {
 
   open({ recruited, trusting, won }: { readonly recruited?: unknown; readonly trusting?: unknown; readonly won?: unknown }): void {
     this.all = readAllRecruited(recruited);
+    // Nobody is here yet as a world is opened: what was lent until somebody leaves is over.
+    this.leads.clear();
+    for (const r of this.all) {
+      delete r.led;
+      const shares = afterLeaving(r.shares, null);
+      if (shares === undefined) delete r.shares;
+      else r.shares = shares;
+    }
     this.book.clear();
     for (const t of readAllTrusting(trusting)) if (t.by !== undefined) this.book.put(t);
     const highest = Math.max(0, ...this.all.map(({ id }) => Number(id.slice(2))));

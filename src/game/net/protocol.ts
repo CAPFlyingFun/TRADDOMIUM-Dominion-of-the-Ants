@@ -7,7 +7,7 @@
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
  *                  walks · for · call · answer · order · done · say                                 + mates, guards, beasts
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · drowsy · web · no · sorry
- *                  mates · called · answer · obeyed · guards · said · unsaid · hangs · left · flung · bit    + view, correction, clock, mates seen, guards seen, beasts seen
+ *                  mates · called · answer · obeyed · guards · said · unsaid · hangs · left · flung · bit · hers · lent · asked    + view, correction, clock, mates seen, guards seen, beasts seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -56,6 +56,7 @@ import { sortOf } from '../life/names';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { readAllTrusting } from '../tame/book';
 import { readDrowsing, type Drowsing } from '../knock/state';
+import { readAsked, readLent, type Asked, type Lent } from '../own/wire';
 import { isOwnName, readOwnSeen, type OwnSeen, type Trusting } from '../tame/contract';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
@@ -68,7 +69,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 27;
+export const PROTOCOL = 28;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -229,6 +230,9 @@ export type HostMessage =
   /** To whoever lives in this nest: what is stored there now (`bag/`). */
   | { readonly kind: 'stored'; readonly nest: string; readonly bag: readonly Item[] }
   | { readonly kind: 'hers'; readonly hers: readonly Recruited[]; readonly gone?: readonly string[] }
+  /** Animals of others that she may do something with, or no longer. And all the questions that wait for her about her own (`own/wire.ts`). */
+  | { readonly kind: 'lent'; readonly lent: readonly Lent[]; readonly gone?: readonly string[] }
+  | { readonly kind: 'asked'; readonly asked: readonly Asked[] }
   /** How it is with a spider's web (`webs/state.ts`): each that isn't whole after a welcome, and then whichever has changed. One with nothing torn is whole again, if somebody lives in it. */
   | { readonly kind: 'web'; readonly web: WebState }
   /**
@@ -479,6 +483,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.lines) ? { kind: 'said', lines: raw.lines.slice(0, CHAT.kept).map(readChatLine).filter((l) => l !== null), ...(raw.before === true ? { before: true as const } : {}) } : null;
     case 'unsaid':
       return typeof raw.words === 'string' ? { kind: 'unsaid', words: raw.words.slice(0, 120), text: safeWords(raw.text) } : null;
+    case 'lent':
+      return Array.isArray(raw.lent) ? { kind: 'lent', lent: raw.lent.flatMap((one) => readLent(one) ?? []), ...(Array.isArray(raw.gone) ? { gone: raw.gone.filter(isOwnName) } : {}) } : null;
+    case 'asked':
+      return Array.isArray(raw.asked) ? { kind: 'asked', asked: raw.asked.flatMap((one) => readAsked(one) ?? []) } : null;
     case 'own':
       return Array.isArray(raw.own) ? { kind: 'own', own: raw.own.slice(0, 40).map(readOwnSeen).filter((o) => o !== null) } : null;
     case 'hangs':

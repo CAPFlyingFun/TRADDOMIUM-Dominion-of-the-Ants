@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Winning an animal over, on the screen: the big button with its ring and the pill beside it, the layout with a button for each thing, the card when one becomes hers, and that she keeps still for a meal whatever the thumb does. */
+import { Drowsy } from '../../src/game/knock/Drowsy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
@@ -196,7 +197,7 @@ describe('out in the world', () => {
   const stands = (held: Partial<Load> | null = null, still?: CombinedSurface, who = BEETLE) => {
     const asks: Ask[] = [], wild = new Wilds(), happenings = new Happenings(), hers = new Hers(), life = grownLife('a1', 'worker'), won: string[] = [], body = newBody('worker', world(0, 0), 0), calm = { calm: true, fright: Infinity, at: v3(0, 0, 0.4) }, had: number[] = [];
     life.crop.push({ kind: 'honeydew', amount: 100 });
-    const link = { me: 'a1', wild, hers, life, happenings, things: new Map([['m:7', { name: 'm:7', piece: { of: 'housefly', mg: 2, worth: 30 } }]]), settings: new SettingsBox(), status: { state: 'solo' }, worldMs: () => 600_000, ask: (ask: Ask) => void asks.push(ask) } as unknown as WorldLink;
+    const link = { me: 'a1', wild, drowsy: new Drowsy(wild), hers, life, happenings, things: new Map([['m:7', { name: 'm:7', piece: { of: 'housefly', mg: 2, worth: 30 } }]]), settings: new SettingsBox(), status: { state: 'solo' }, worldMs: () => 600_000, ask: (ask: Ask) => void asks.push(ask) } as unknown as WorldLink;
     const feeding = new Feeding({
       link, loads: { held: held as Load | null }, fight: () => null, ...(still === undefined ? {} : { still }), won: ({ id }) => void won.push(id), alive: () => [{ sort: 'insect', name: who, title: 'Stag beetle', at: v3(0, 0, 0.8), round: 0.5, foe: '', food: '' }],
       eaters: { moodOf: (name) => (name === who ? calm : null), offers: () => true, had: (_, fills) => void had.push(fills) },

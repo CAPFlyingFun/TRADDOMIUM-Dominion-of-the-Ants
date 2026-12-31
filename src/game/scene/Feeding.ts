@@ -10,6 +10,8 @@
  * stops her in between. While she gives it something she may come nearer than anybody else, as long as she does it slowly.
  */
 import { isRotting, type Item } from '../bag/bag';
+import { clockWords } from '../knock/cards';
+import { UNCLAIMED } from '../knock/Drowsy';
 import { OF_LITTER, takesFood, wantsFood } from '../knock/numbers';
 import type { CreatureKey } from '../wild/species';
 import { NEAR as COMES } from '../quest/quests';
@@ -100,7 +102,7 @@ export class Feeding {
 
   constructor(private readonly options: FeedingOptions) {
     const { link, eaters, won } = options;
-    this.tending = new Tending({ eaters, wild: link.wild, hers: link.hers, ask: (ask) => link.ask(ask) });
+    this.tending = new Tending({ eaters, wild: link.wild, isUnclaimed: (name) => link.drowsy.isUnclaimed(name), hers: link.hers, ask: (ask) => link.ask(ask) });
     this.off = link.happenings.on('won', ({ who, own }) => {
       const it = link.hers.of(own);
       if (who === link.me && it !== null) won(it);
@@ -226,7 +228,8 @@ export class Feeding {
     const before = tending.beside, mood = before === null ? null : this.options.eaters.moodOf(before);
     this.keeps = mood !== null && mood.calm && mood.fright > CAME_GENTLY ? this.keeps + dt : 0;
     this.beside = this.keeps >= STOPS_BY;
-    sees.says = on === null || idle ? '' : tending.says(on.name, now, sees.far < NEAR);
+    const claim = on === null ? null : this.options.link.drowsy.claimOf(on.name);
+    sees.says = claim !== null ? `${UNCLAIMED} · ${clockWords((claim.until - this.options.link.worldMs()) / 1000)}` : on === null || idle ? '' : tending.says(on.name, now, sees.far < NEAR);
     const { reaches } = tending;
     this.reaches = reaches === null ? null : reaches.strokes ? 'strokes' : 'gives';
     this.to = reaches?.at ?? null;

@@ -19,7 +19,7 @@ import { mostOf } from '../life/stats';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
 import type { Buried } from '../senses/contract';
-import { isOwnName } from '../tame/contract';
+import { isOwnName, type OwnSeen } from '../tame/contract';
 import { statsOfOwn } from '../tame/own';
 import { needOf, trustBy } from '../tame/trust';
 import { v3, type Vec3 } from '../vec';
@@ -81,7 +81,7 @@ export class Inspector {
     if (gap === null) looks.gone = this.whereabouts(whom, her);
     const facts = this.factsOf(whom);
     // One of hers she needn't feel first, nor one that sleeps before her, nor what her Antenna Sense tells her.
-    if (facts?.sort === 'own' || (facts?.sort === 'insect' && facts.knock !== undefined)) looks.known = true;
+    if (facts?.sort === 'own' || facts?.sort === 'theirs' || (facts?.sort === 'insect' && facts.knock !== undefined)) looks.known = true;
     // Nothing to be found out about it any more: what was known stays on the card for as long as that is open.
     if (facts !== null) looks.card = cardOf(facts, looks.known);
     else if (looks.card === null) looks.close();
@@ -92,7 +92,7 @@ export class Inspector {
     const { link } = this.options, { drowsy, wild, settings } = link, worldMs = (): number => link.worldMs();
     let best: Whom | null = null, least = OPENS;
     if (drowsy.size > 0) for (const name of drowsy.names()) {
-      const now = drowsy.of(name, worldMs(), settings.now), spot = now?.asleep === true && wild.isIn(name, worldMs()) ? now.d.spot : undefined, far = now === null || spot === undefined ? Infinity : Math.hypot(spot.x - at.wx, spot.y - height, spot.z - at.wz) - reachTo(now.who);
+      const now = drowsy.of(name, worldMs(), settings.now), spot = (now?.asleep === true || now?.d.claim !== undefined) && wild.isIn(name, worldMs()) ? now.d.spot : undefined, far = now === null || spot === undefined ? Infinity : Math.hypot(spot.x - at.wx, spot.y - height, spot.z - at.wz) - reachTo(now.who);
       if (now === null || far >= least) continue;
       least = far;
       best = { sort: 'insect', name, title: calledOf(now.who) };
@@ -111,9 +111,9 @@ export class Inspector {
 
   /** What more there is to be said of one that she senses, or that sleeps. Undefined: nothing. */
   private knock(name: string): KnockFacts | undefined {
-    const { link, tells, gives } = this.options, worldMs = link.worldMs(), now = link.drowsy.of(name, worldMs, link.settings.now);
-    if (this.her === null || (now?.asleep !== true && !cockpit.abilities.is('sense', 'active'))) return undefined;
-    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), gives: now === null ? null : gives?.(now.who.species) ?? null, crop: inCrop(link.life, 'honeydew') };
+    const { link, tells, gives } = this.options, worldMs = link.worldMs(), now = link.drowsy.of(name, worldMs, link.settings.now), whose = now?.d.claim?.whose ?? now?.d.attempt?.whose;
+    if (this.her === null || (now?.asleep !== true && now?.d.claim === undefined && !cockpit.abilities.is('sense', 'active'))) return undefined;
+    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), ...(whose === undefined ? {} : { whose: whose === link.me ? 'You' : this.nameOf(whose) }), ...(link.beasts?.isShared === true ? { isShared: true } : {}), gives: now === null ? null : gives?.(now.who.species) ?? null, crop: inCrop(link.life, 'honeydew') };
   }
 
   /** Why there is nothing to be seen of it. */
@@ -136,8 +136,23 @@ export class Inspector {
   }
 
   private own(name: string): Facts | null {
-    const it = this.options.link.hers.of(name), most = it === null ? undefined : statsOfOwn(it)?.health;
-    return it === null ? null : { sort: 'own', it, health: most === undefined ? null : { left: most * it.life.health, most } };
+    const { link } = this.options, it = link.hers.of(name), most = it === null ? undefined : statsOfOwn(it)?.health;
+    return it === null ? this.theirs(name) : { sort: 'own', ...(link.beasts.isShared ? { shares: true } : {}), ...(it.led === undefined ? {} : { goesWith: this.nameOf(it.led) }), it, health: most === undefined ? null : { left: most * it.life.health, most } };
+  }
+
+  /** One of somebody else's: what everybody is told of it, and more if she may do something with it. */
+  private theirs(name: string): Facts | null {
+    const { link } = this.options, lent = link.hers.lentOf(name), seen = link.beasts.ownOf(name), most = lent === null ? seen?.stats[0] : statsOfOwn(lent.it)?.health;
+    if (lent === null && seen === null) return null;
+    const it = lent === null ? seen as OwnSeen : { ...lent.it, level: lent.it.life.level }, share = lent === null ? (seen as OwnSeen).left : lent.it.life.health, { until } = lent ?? {};
+    return {
+      sort: 'theirs', it, health: most === undefined ? null : { left: most * share, most }, owner: this.nameOf(lent?.by ?? (seen as OwnSeen).by), may: lent?.may ?? [], leads: lent?.leads === true,
+      ...(until === undefined ? {} : { left: typeof until === 'number' ? until - link.worldMs() : until }),
+    };
+  }
+
+  private nameOf(who: string): string {
+    return this.options.link.people.find(({ id }) => id === who)?.name ?? 'somebody else';
   }
 
   private wild(name: string): Facts | null {

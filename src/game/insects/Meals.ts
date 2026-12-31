@@ -70,6 +70,7 @@ export interface MealsOptions {
   readonly taken?: () => Iterable<Pick<CreatureState, 'at'>>;
 }
 
+const NOBODY_KEPT: ReadonlySet<string> = new Set();
 interface Eater {
   readonly habits: Habits;
   readonly finds: Readonly<Partial<Record<FoodWord, number>>>;
@@ -99,6 +100,8 @@ interface Eater {
   /** When she gave it something last that it had to the end (`seconds`), and how it sat in the last frame, for one that knows her. */
   fed: number;
   sits: Sitting | null;
+  /** It waits to be claimed, and that is how it sat when that began. */
+  kept: Sitting | null;
 }
 
 /** All there is to say of how one sits. */
@@ -199,7 +202,7 @@ export class Meals {
       if (e === null) continue;
       const { hunger: { lasts, seeks, takes } } = e.habits, isAir = c.species === 'housefly';
       e.when = this.seconds;
-      const isServed = this.isServed(c, e, dt);
+      const isServed = this.isKept(c, e) || this.isServed(c, e, dt);
       if (!isServed) this.bears(c, e);
       e.was = c.at;
       e.high = c.height;
@@ -313,6 +316,22 @@ export class Meals {
   private bears(c: CreatureState, e: Eater): void {
     if (e.sits !== null && c.alarm >= 1 && e.alarm < 1 && this.bearsHer(e) && this.startledBy(e) === 0) Object.assign(c, e.sits, { target: null, alarm: 0 });
     e.sits = this.seconds - e.fed > FORGETS.after * 60 ? null : sittingOf(c);
+  }
+
+  /** Those that are tamed and wait for somebody to claim them (`knock/claim.ts`), by their numbers: each stays as it sits. */
+  kept: ReadonlySet<string> = NOBODY_KEPT;
+
+  private isKept(c: CreatureState, e: Eater): boolean {
+    if (!this.kept.has(c.id)) {
+      e.kept = null;
+      return false;
+    }
+    // One in the air comes down first.
+    if (e.kept === null && !SITTING.has(c.behaviour)) return false;
+    e.kept ??= sittingOf(c);
+    Object.assign(c, e.kept, { pitch: 0, target: null, alarm: 0, behaviour: 'idle' });
+    c.behaviourUntilS = c.behaviourS + 1;
+    return true;
   }
 
   /** She gives it something, and it stays as it sits. It is off if anybody startles it, but she, or whoever goes with her, only does if she moves. */
@@ -534,7 +553,7 @@ export class Meals {
     if (finds === null || habits === null) return null;
     // Until somebody says otherwise it is as hungry as the engine laid it out, by its own measure.
     const of = (Object.keys(habits.eats) as FoodWord[]).find((what) => what === 'litter') ?? (Object.keys(habits.eats)[0] as FoodWord);
-    const e: Eater = { habits, finds, hunger: Math.min(1, (c.hunger / CREATURE_SPECIES[c.species].needs.feedAt) * habits.hunger.seeks), ate: 0, eats: false, wakes: null, sat: null, shooed: null, of, looks: 0, when: this.seconds, was: c.at, high: c.height, alarm: 0, shied: -Infinity, served: null, fed: -Infinity, sits: null };
+    const e: Eater = { habits, finds, hunger: Math.min(1, (c.hunger / CREATURE_SPECIES[c.species].needs.feedAt) * habits.hunger.seeks), ate: 0, eats: false, wakes: null, sat: null, shooed: null, of, looks: 0, when: this.seconds, was: c.at, high: c.height, alarm: 0, shied: -Infinity, served: null, fed: -Infinity, sits: null, kept: null };
     this.eaters.set(c.id, e);
     return e;
   }

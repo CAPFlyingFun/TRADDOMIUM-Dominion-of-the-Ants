@@ -40,7 +40,8 @@ export interface CompanionNumbers {
 export const COMPANIONS = plain(data) as CompanionNumbers;
 
 export interface CompanionsOptions {
-  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'>;
+  /** `beasts`: where those are that other phones walk. Left out: there are none. */
+  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of'> };
   /** Where a spider and a beetle have their minds, and where those are who hunt. */
   readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean } };
   /** Where a fly and an aphid are seated and fed. */

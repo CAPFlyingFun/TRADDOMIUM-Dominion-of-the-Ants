@@ -168,7 +168,7 @@ export class HostedLink implements WorldLink {
     const line = { alone: options.solo, now: (): number => options.now() - this.bornAt, send: (message: PhoneMessage | Uint8Array): void => { if (this.phase === 'in') this.send(message); } };
     this.mates = new MateLine(line);
     this.guards = new GuardLine(line);
-    this.beasts = new BeastLine(line, () => this.hostNow(options.now()), (within, from) => this.isNear(within, from));
+    this.beasts = new BeastLine(line, () => this.hostNow(options.now()), (within, from) => this.isNear(within, from), (id) => this.hers.isWalked(id));
     this.nets = new WebLine((word) => line.send({ kind: 'snare', word: packWord(word) }));
     this.hers = new Hers(line);
     this.chat = new Talk({ now: options.now, isIn: () => this.phase === 'in', send: line.send });
@@ -571,6 +571,12 @@ export class HostedLink implements WorldLink {
         return;
       case 'hers':
         this.hers.hears(message.hers, message.gone);
+        return;
+      case 'lent':
+        this.hers.lends(message.lent, message.gone);
+        return;
+      case 'asked':
+        this.hers.asks(message.asked);
         return;
       case 'stored':
         this.stores.set(message.nest, message.bag);

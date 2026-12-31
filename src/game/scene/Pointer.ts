@@ -6,6 +6,7 @@
  *
  * And the ring round whom she points at, which stays on the target for as long as the wheel is open.
  */
+import { UNCLAIMED } from '../knock/Drowsy';
 import * as THREE from 'three';
 import { local, world } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
@@ -200,7 +201,7 @@ export class Pointer {
     // Who would help her to carry something, the nearest first.
     this.options.loads.helpers = signals.hearing('all').filter((a) => whyNotShe({ order: 'carry' }, a, link.me) === '').sort((a, b) => a.far - b.far).map(({ kind }) => mostFor(kind as AntKindId, link.settings.now));
     signals.load = this.burden();
-    signals.owns = (link.hers.now?.length ?? 0) > 0;
+    signals.owns = (link.hers.now?.length ?? 0) > 0 || link.hers.lent.some(({ may }) => may.includes('command'));
     signals.noGather = this.whyNoGather(under);
     signals.noMine = (this.options.fight()?.hunt ?? null) === null ? 'You aren’t fighting anything' : '';
   }
@@ -306,7 +307,7 @@ export class Pointer {
     const { link, insects, beasts, guards, colony, companions } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '', held = companions?.carries ?? null;
     // Hers are nobody to be fought, and go by the name she knows them by.
     const own = (name: string, at: Vec3, round: number, foot: Vec3, up?: Vec3): Target => {
-      const theirs = link.beasts?.ownOf(name) ?? null, title = theirs?.name ?? link.hers.of(name)?.name ?? '', whose = theirs === null ? 'yours' : `${link.people.find(({ id }) => id === theirs.by)?.name ?? 'somebody else'}’s`;
+      const hers = link.hers.of(name), theirs = hers === null ? link.beasts?.ownOf(name) ?? null : null, lent = hers === null ? link.hers.lentOf(name) : null, title = hers?.name ?? lent?.it.name ?? theirs?.name ?? '', by = lent?.by ?? theirs?.by, whose = hers !== null || by === undefined ? 'yours' : `${link.people.find(({ id }) => id === by)?.name ?? 'somebody else'}’s`;
       return { sort: 'insect', name, title, at, round, foot, ...(up === undefined ? {} : { up }), foe: `${title} is ${whose}`, food: 'It’s alive', stance: 'friend' };
     };
     for (const c of insects?.about ?? []) {
@@ -337,7 +338,7 @@ export class Pointer {
       if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
       const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), { middle, round } = TRUNKS[species], high = middle * size;
       if (sortOf(name) === 'own') yield own(name, v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round * size, v3(at.wx, height, at.wz), up);
-      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foot: v3(at.wx, height, at.wz), up, legs: round * size * LEGS, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: this.sleeps(name) ? 'asleep' : 'foe' };
+      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foot: v3(at.wx, height, at.wz), up, legs: round * size * LEGS, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: this.sleeps(name) ? 'asleep' : link.drowsy.isUnclaimed(name) ? 'neutral' : 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);
@@ -433,6 +434,7 @@ export class Pointer {
   }
 
   private whyNoFight(species: string, name: string, title: string): string {
+    if (this.options.link.drowsy.isUnclaimed(name)) return `${UNCLAIMED}. Look at it closer to claim it`;
     if (!canBeFought(species)) return `${title.replace(/y$/, 'ie')}s can’t be hunted yet`;
     const busy = this.options.fight()?.foeName ?? '';
     return busy !== '' && busy !== name ? 'One at a time: they’re at another one' : '';

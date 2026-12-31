@@ -142,8 +142,8 @@ export class Panel {
   }
 
   /** What an animal of hers can do, and its points. */
-  openAnimal(id: string): void {
-    this.bag?.turnTo(id);
+  openAnimal(id: string, sharing = false): void {
+    this.bag?.turnTo(id, sharing);
     this.open('bag');
   }
 

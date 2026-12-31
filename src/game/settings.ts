@@ -106,6 +106,9 @@ export interface WorldSettings {
   readonly tameLoss: number;
   readonly tameBonus: number;
   readonly tameLevels: number;
+  /** In a room (`knock/claim.ts`): minutes until one that is tamed and that nobody has claimed is wild again, and seconds for which one player after another is asked first. */
+  readonly claimTime: number;
+  readonly claimFirst: number;
   readonly tameXp: number;
   /** What everybody lifts, and what everybody has room for in an inventory, ants and the animals that are theirs alike, against the tables (Joshua, 2026-12-30: “Inventory and carrying multipliers”). */
   readonly carryTimes: number;
@@ -247,6 +250,9 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('tame', 'tameSpeed', 'Taming speed', '×', 1, 0.1, 20, 0.1, true),
   spec('tame', 'tameLoss', 'Taming effectiveness: how much mistakes cost', '×', 1, 0, 5, 0.1, true),
   spec('tame', 'tameBonus', 'Taming: bonus levels when it goes perfectly', '%', 50, 0, 200, 5, true),
+  // Joshua and ChatGPT, 2026-12-31: "Make the claim timer and priority periods configurable in World Settings."
+  spec('tame', 'claimTime', 'Online: time to claim a tamed creature', 'min', 5, 1, 60, 1, true),
+  spec('tame', 'claimFirst', 'Online: time for whoever fed it first to claim it', 's', 30, 0, 300, 5, true),
   spec('tame', 'tameLevels', 'Companions: levels they can gain with you', '', 50, 0, 150, 5, true),
   spec('tame', 'tameXp', 'Companions: XP from fights beside you', '×', 1, 0, 20, 0.1, true),
   spec('tame', 'companions', 'Companions that come along', 'animals', 2, 0, 6, 1, true),

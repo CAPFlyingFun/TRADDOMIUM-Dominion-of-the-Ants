@@ -345,7 +345,7 @@
 .creature-bars .is-torpor { --bar: #a779ec; } .creature-bars .is-taming { --bar: #efbd42; } .creature-bars .is-quality { --bar: #8ccf86; }
 .creature-bars .is-health { --bar: #e86660; } .creature-bars .is-stamina { --bar: #eab052; } .creature-bars .is-food { --bar: #a5c875; }
 .creature.has-bars .creature-rows { margin-top: 4px; padding-top: 3px; border-top: 1px solid rgba(205, 138, 66, 0.4); }
-.creature-acts { display: flex; gap: 8px; }
+.creature-acts { display: flex; flex-wrap: wrap; gap: 10px 8px; }
 .creature-acts:not(:empty) { margin-top: 6px; }
 .creature-acts span { position: relative; flex: 1 1 auto; padding: 0 8px; height: 28px; border-radius: 9px; background: var(--ember); color: #24150a; font-size: 12.5px; line-height: 28px; font-weight: 700; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .creature-acts span::after { content: ''; position: absolute; inset: -5px -4px -9px; }
@@ -588,6 +588,16 @@
 .hud-won .won-keeps button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
 .hud-won .won-custom { border-color: var(--gold); background: rgba(246, 174, 69, 0.3); }
 .hud-won .won-save { flex: 0 0 76px; }
+/* Somebody asks for one of her animals (AskedCard.ts), or she can claim one (ClaimCard.ts): the line under it is the time that is left for an answer. */
+.hud-asked .won-keeps button[data-min] { border-color: var(--gold); background: rgba(246, 174, 69, 0.3); }
+.hud-asked .won-keeps { gap: 5px; }
+.hud-asked:not(.is-lending) > :is(.asked-what, .asked-long), .hud-asked.is-lending > :is(i, .asked-first, span) { display: none; }
+.hud-asked.is-lending > .asked-long { margin-top: 6px; }
+.hud-asked button:disabled { opacity: 0.45; }
+.hud-asked .asked-what button { font-size: 13px; color: var(--dim); }
+.hud-asked .asked-what button[aria-checked='true'] { border-color: var(--ember); background: var(--ember); color: #24150a; }
+:is(.hud-asked, .hud-claim) .asked-left { display: block; width: 100%; height: 3px; margin-top: 9px; border-radius: 2px; overflow: hidden; background: rgba(241, 230, 208, 0.16); }
+:is(.hud-asked, .hud-claim) .asked-left b { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; }
 .hud-won:not(.is-typing) > .won-names, .hud-won.is-typing > :not(.won-names) { display: none; }
 .hud-won.is-typing { top: 8px; width: min(314px, calc(100vw - 350px)); padding: 6px; }
 .hud-won.is-typing > .won-names { margin-top: 0; }
@@ -1393,3 +1403,9 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .is-stats .stat { grid-template-columns: 22px minmax(0, 1fr) auto 0 44px; min-height: 46px; }
 .is-stats .bag-none { margin: 7px 0 0; }
 .set .bag-tabs button { flex: 1 1 0; }
+/* Who else may do what with one of hers (AnimalShares.ts). */
+.set .bag-tabs.is-whom button { flex: 0 0 auto; border-radius: 22px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.is-stats .stat.lends { grid-template-columns: 22px minmax(0, 1fr) 72px; min-height: 48px; }
+.set .share-turn { min-height: 44px; padding: 0; border-radius: 22px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); color: var(--dim); font-size: 14px; font-weight: 700; }
+.set .share-turn[aria-checked='true'] { border-color: var(--ember); background: var(--ember); color: #24150a; }
+.set .share-turn:disabled { opacity: 0.55; }

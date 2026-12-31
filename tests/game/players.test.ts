@@ -75,8 +75,8 @@ describe('where somebody is who is marked', () => {
   let state: 'solo' | 'online', players: RemoteAnt[], mates: RemoteAnt[], about: unknown[], things: Map<string, unknown>, lying: Map<string, unknown>, generation: number, left: number, hers: unknown[] | null, guards: { n: number }[] | null, under: (p: { height: number }) => boolean;
   const make = (): Whereabouts => new Whereabouts({
     link: {
-      me: 'a1', worldMs: () => 0, status: { get state() { return state; } }, others: () => players, matesAbout: () => [], guardsAbout: () => [], things, mates: { knownOf: () => null }, guards: { get now() { return guards; } },
-      wild: { generationOf: () => generation, leftOf: () => left }, hers: { get now() { return hers; }, of: (id: string) => (hers ?? []).includes(id) || null },
+      me: 'a1', worldMs: () => 0, status: { get state() { return state; } }, others: () => players, matesAbout: () => [], guardsAbout: () => [], beasts: { ownOf: () => null }, things, mates: { knownOf: () => null }, guards: { get now() { return guards; } },
+      wild: { generationOf: () => generation, leftOf: () => left }, hers: { get now() { return hers; }, of: (id: string) => (hers ?? []).includes(id) || null, known: (id: string) => (hers ?? []).includes(id) || null },
     },
     her: () => ({ at: world(0, 0), height: 0, up: UP }), eye: () => v3(0, 2, 0), surface: () => surface, home: { hasIn: (p: { height: number }) => under(p) }, colony: { ants: () => mates }, guards: { ants: () => [ant('g:a1:2', 3, 3)] }, companions: { find: () => null },
     insects: { get about() { return about; }, worms: { jointsOf: () => null } }, beasts: { about: [] }, lying: { lying },

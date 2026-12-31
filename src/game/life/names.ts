@@ -15,6 +15,7 @@
  *   c:n:0:7              one of the twelve who live in a nest: the 7th of the first home (`colony/contract.ts`)
  *   g:a3:2               one of the guardians who go with a young player: the 2nd who ever went with a3 (`guard/contract.ts`)
  *   a3                   a player
+ *   k:3                  a colony that players have founded. Only the name is settled so far (`own/contract.ts`)
  *
  * Pure. The server runs this file.
  */

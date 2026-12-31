@@ -275,10 +275,10 @@ export class Fight {
     return this.stung >= CURLS ? 0 : Math.sin((Math.PI * this.stung) / CURLS) ** 0.6;
   }
 
-  /** Is this one asleep? By its name (`knock/`). */
+  /** Is this one asleep, or does it lie there tamed and wait for somebody to claim it, and doesn't fight either? By its name (`knock/`). */
   private sleeps(name: string): boolean {
     const { link } = this.options;
-    return link.drowsy.depth(name, link.worldMs(), link.settings.now) === 2;
+    return link.drowsy.isUnclaimed(name) || link.drowsy.depth(name, link.worldMs(), link.settings.now) === 2;
   }
 
   /** It was to be put to sleep, and is: nobody who helps has anything more to do with it. */
@@ -834,7 +834,12 @@ export class Fight {
     const { foe } = this, worm = foe?.worm ?? null;
     if (foe === null || worm === null || !this.isRoom || foe.prey.mood === 'dead' || foe.prey.mood === 'away') return;
     const { at, height, heading, prey } = worm, goes = prey.mood === 'flees' && !prey.asleep && worm.way !== null;
-    yield { name: foe.name, at: world(at.wx, at.wz), height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes ? worm.goes : 0, act: goes ? 'walks' : 'stands', since: prey.since, weary: prey.wild, after: null, holds: false, inWeb: false, under: worm.deep >= 0, limp: prey.asleep, wants: true };
+    yield { name: foe.name, at: world(at.wx, at.wz), height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes ? worm.goes : 0, act: goes ? 'walks' : 'stands', since: prey.since, weary: prey.wild, after: null, holds: false, inWeb: false, under: worm.deep >= 0, limp: this.isLimp(prey), wants: true };
+  }
+
+  /** Asleep it is limp. One that only waits to be claimed isn't. */
+  private isLimp({ asleep }: { readonly asleep: boolean }): boolean {
+    return asleep && !this.options.link.drowsy.isUnclaimed(this.foe?.name ?? '');
   }
 
   /** Is this the worm this phone leads? */
@@ -1037,7 +1042,7 @@ export class Fight {
     if (burrow.open && burrow.dug - this.told > (prey.mood === 'flees' ? TELLS : 0)) this.tellDug();
     if ((prey.mood === 'dead' && prey.since >= HARVEST.rests) || prey.mood === 'away' || (prey.mood === 'rests' && way === null) || insects.find(worm.id) === null) return;
     const led: Led = {
-      at: world(worm.at.wx, worm.at.wz), height: worm.height, heading: worm.heading, wild: prey.wild, tempo: settings.wormWrithing, limp: prey.mood === 'dead' || prey.asleep, tunnel: worm.deep >= 0, wide: burrow.wide, here: true,
+      at: world(worm.at.wx, worm.at.wz), height: worm.height, heading: worm.heading, wild: prey.wild, tempo: settings.wormWrithing, limp: prey.mood === 'dead' || this.isLimp(prey), tunnel: worm.deep >= 0, wide: burrow.wide, here: true,
     };
     insects.lead(worm.id, led);
   }

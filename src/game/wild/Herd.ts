@@ -130,6 +130,14 @@ export class Herd {
     one.version = this.versions += 1;
   }
 
+  /** Another phone is to walk it from now on (`own/Lender.ts`): it is free until that one speaks of it. Null: nobody has walked it. */
+  hands(name: string): One | null {
+    const one = this.all.get(name);
+    if (one === undefined) return null;
+    this.frees(one, one.now);
+    return one;
+  }
+
   /** She is gone, and thinks for nobody any more. Those that are free now. */
   leaves(id: string): readonly One[] {
     const free = [...this.all.values()].filter(({ by }) => by === id);

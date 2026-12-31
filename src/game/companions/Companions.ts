@@ -24,8 +24,10 @@ import { insectIdOf, insectParts } from '../life/names';
 import type { Recruited } from '../life/recruited';
 import { siteOf } from '../nest/catalog';
 import { MOUND } from '../nest/plan';
+import type { Command } from '../orders/contract';
 import type { Near } from '../orders/Signals';
 import { isHunter } from '../hunters/acts';
+import { SOMEBODYS } from '../own/wire';
 import { isOwnName, type OwnReport } from '../tame/contract';
 import { along, isUp, whyNotIt } from '../tame/own';
 import type { Place } from '../trail/path';
@@ -47,6 +49,8 @@ const TRIES = 9, AGAIN = 0.7;
 const PARTS = 0.25, WIDE = 0.3, OUT = 0.6;
 /** Rad: it lies on its back, but for so much. And of its length, its feet are so high up then. */
 const ASKEW = 0.25, FEET_UP = { housefly: 0.4, aphid: 0.52 };
+/** s: so long another phone has at the most to go on with one. */
+const HANDS = 1.5;
 const SALT = 0x0c3d, GOLDEN = 2.399963;
 
 const apart = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
@@ -63,6 +67,8 @@ export class Companions {
   /** Those she has let go, and for how long they are still to be seen, s. */
   private readonly gone = new Map<Companion, number>();
   private readonly company: Company;
+  /** Those that go along with somebody else from now on, until that one's phone has said where it has them, or that takes too long, s: or they would be gone for a moment. */
+  private readonly handed = new Map<Companion, number>();
   private heard: readonly Recruited[] | null = null;
   private readonly goes = v3();
   private was: Body | null = null;
@@ -87,6 +93,10 @@ export class Companions {
     this.seconds += dt;
     this.tries -= dt;
     this.hears();
+    for (const [c, until] of this.handed) if (this.seconds > until || link.beasts?.of(c.name) != null) {
+      this.handed.delete(c);
+      all.delete(c.name);
+    }
     seats.length = small.length = lying.length = 0;
     if (all.size === 0 && gone.size === 0) {
       this.was = null;
@@ -142,7 +152,7 @@ export class Companions {
     const reports: OwnReport[] = [];
     for (const c of all.values()) {
       if (c instanceof OnFoot) c.notes();
-      if (c.isAwake) reports.push(c.report());
+      if (c.isAwake && !this.handed.has(c)) reports.push(c.report());
     }
     if (reports.length > 0) link.hers.tell(reports, this.atOnce);
     this.atOnce = false;
@@ -160,12 +170,17 @@ export class Companions {
   // ---- Who there is ----------------------------------------------------------------------------------------
 
   private hears(): void {
-    const { all, gone, o: { link: { hers: { now } } } } = this;
+    const { all, gone, o: { link: { hers } } } = this, now = hers.walks;
     // The host hasn't spoken yet, or is about to say all of it anew.
     if (now === null || now === this.heard) return;
     this.heard = now;
     for (const [id, c] of all) {
       if (now.some((r) => r.id === id && r.steered !== 'away')) continue;
+      // It is still somebody's, and goes along with that one from here on, as her phone has it. Only one that is let go of for good walks away.
+      if (c.isAwake && !c.isDown && (hers.known(id) !== null || c.r.owner === SOMEBODYS)) {
+        if (!this.handed.has(c)) this.handed.set(c, this.seconds + HANDS);
+        continue;
+      }
       all.delete(id);
       if (!c.isAwake || c.isDown) continue;
       c.isGone = true;
@@ -179,12 +194,16 @@ export class Companions {
         // It is back: not where it lay, but at home.
         all.delete(r.id);
         this.adds(r);
-      } else c.hears(r);
+      } else {
+        // Back before anybody else had begun with it.
+        this.handed.delete(c);
+        c.hears(r);
+      }
     }
   }
 
   private adds(r: Recruited): void {
-    const { all, o } = this, { species } = r, was = r.at === undefined ? this.wildOne(r) : null, begins: Begins = was?.begins ?? (r.at === undefined ? this.atHome(r) : { at: world(r.at.x, r.at.z), height: r.at.y, heading: Number(r.id.slice(2)) * GOLDEN });
+    const { all, o } = this, { species } = r, was = r.at === undefined ? this.wildOne(r) : this.led(r), begins: Begins = was?.begins ?? (r.at === undefined ? this.atHome(r) : { at: world(r.at.x, r.at.z), height: r.at.y, heading: Number(r.id.slice(2)) * GOLDEN });
     const c = isHunter(species) ? new OnFoot(r, o, begins) : species === 'housefly' ? new OnWings(r, o, begins, was?.c ?? null) : species === 'aphid' ? new Sitter(r, o, begins, was?.c ?? null) : species === 'earthworm' ? new Crawler(r, o, begins, was?.c ?? null) : null;
     // Something only a newer version of the game knows.
     if (c === null) return;
@@ -192,6 +211,14 @@ export class Companions {
     all.set(r.id, c);
     // Until it is known where it is she can't tell it anything.
     this.atOnce = true;
+  }
+
+  /** One that another phone has walked until now goes on from where it was seen here. Null: it wasn't. */
+  private led({ id }: Recruited): { readonly begins: Begins; readonly c: CreatureState | null } | null {
+    if (this.o.link.beasts === undefined) return null;
+    const mind = this.o.beasts.minds.find(id), c = mind === null ? this.o.insects.find(id) : null;
+    if (mind !== null) return { begins: { at: mind.moved.at, height: mind.moved.height, heading: Math.atan2(mind.moved.forward.x, mind.moved.forward.z) }, c: null };
+    return c === null ? null : { begins: { at: c.at, height: c.height, heading: c.heading }, c: { ...c } };
   }
 
   /** The very animal it was a moment ago, or null: that isn't here. It leaves its place among the wild ones. */
@@ -351,10 +378,15 @@ export class Companions {
 
   /** Those who can be told something, for the wheel. */
   allies(her: Body): readonly Near[] {
-    const list = this.heard ?? [], { companions } = this.o.link.settings.now, comes = along(list).length;
-    return [...this.all.values()].filter((c) => c.isAwake && isUp(c.r) && !c.isDown).map((c) => ({
+    const list = this.heard ?? [], { hers, beasts, settings: { now: { companions } } } = this.o.link, comes = along(list).length;
+    // Those of others that would hear her: they are where their phones have them.
+    const theirs = hers.lent.flatMap(({ it, may, leads }): Near[] => {
+      const at = leads === true || !may.includes('command') || !isUp(it) ? null : beasts?.of(it.id) ?? null;
+      return at === null ? [] : [{ name: it.id, called: it.name, kind: null, group: 'creatures', told: it.told ?? null, far: Math.hypot(at.at.wx - her.at.wx, at.height - her.height, at.at.wz - her.at.wz), cant: ({ order }: Pick<Command, 'order'>) => whyNotIt({ ...it, told: undefined }, order, comes, companions) }];
+    });
+    return [...theirs, ...[...this.all.values()].filter((c) => c.isAwake && isUp(c.r) && !c.isDown && !this.handed.has(c)).map((c): Near => ({
       name: c.name, called: c.r.name, kind: null, group: 'creatures' as const, told: c.r.told ?? null, far: Math.hypot(c.at.wx - her.at.wx, c.height - her.height, c.at.wz - her.at.wz), cant: ({ order }) => whyNotIt(c.r, order, comes, companions),
-    }));
+    }))];
   }
 
   /** One of them looks for trouble: whatever is near enough to her is to be gone for. */

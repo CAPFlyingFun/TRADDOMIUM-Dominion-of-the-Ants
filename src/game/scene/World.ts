@@ -38,6 +38,8 @@ import { Companions } from '../companions/Companions';
 import { smallOnes, Theirs } from '../companions/Theirs';
 import { BAG, bearsOf, isRotting } from '../bag/bag';
 import { LOOK } from '../ground/things';
+import { clockWords } from '../knock/cards';
+import { UNCLAIMED } from '../knock/Drowsy';
 import { foodWord, likesBest, OF_CROP, OF_LITTER, reachTo, takesFood, TORPOR } from '../knock/numbers';
 import { Pupils, type PupilsFrame } from '../knock/Pupils';
 import { sumOf } from '../life/points';
@@ -158,6 +160,10 @@ import { sound } from '../sound/Sound';
 import { NestWays } from '../nest/ways';
 import { ORDERS } from '../orders/contract';
 import { wordsOf } from '../orders/rules';
+import type { Recruited } from '../life/recruited';
+import { BORROWS, OWNING } from '../own/contract';
+import type { Question } from '../controls/AskedCard';
+import type { Offer as ClaimOffer } from '../controls/ClaimCard';
 import { DROP, isOwnName } from '../tame/contract';
 import { needOf, OWN } from '../tame/trust';
 import { eatersOf, type Eaters } from '../tame/eaters';
@@ -331,6 +337,9 @@ interface Other {
 
 /** Has the chip built every shader it was told of? Where a phone can't say, it is told so, and builds the rest when they are drawn. */
 const isThrough = (gl: THREE.WebGLRenderer): boolean => (gl.info.programs ?? []).every((program) => (program as unknown as { isReady(): boolean }).isReady());
+
+const NO_ASKED: readonly Question[] = Object.freeze([]);
+const NO_TEAM: readonly string[] = [];
 
 export class World {
   readonly scene = new THREE.Scene();
@@ -811,6 +820,8 @@ export class World {
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onNamed: (id, name) => link.ask({ ask: 'names', who: id, name }),
       onSpread: (id) => link.ask({ ask: 'train', who: id, way: 'natural' }),
+      asked: link.status.state === 'solo' ? undefined : { now: () => this.questions(), on: ({ no, it }, answer) => link.ask({ ask: 'answers', who: it, no, ...answer }) },
+      claims: link.status.state === 'solo' ? undefined : { now: () => this.offered(), on: ({ who, generation }, claims) => link.ask({ ask: 'knock', who, generation, does: claims ? 'claim' : 'pass' }) },
       chat: link.status.state === 'solo' ? undefined : { talk: link.chat, me: () => link.me, people: () => link.people },
       onStress: link.status.state === 'solo' ? () => {
         if (this.under) {
@@ -1503,10 +1514,14 @@ export class World {
     const { body, loads, options: { link } } = this, { life } = link, settings = link.settings.now;
     if (this.life.down) return null;
     const others: BagOther[] = [], farTo = (at: WorldPoint, height: number): number => Math.hypot(at.wx - body.at.wx, height - body.height, at.wz - body.at.wz);
-    const near = (this.companions?.here ?? []).map((c) => ({ c, far: farTo(c.at, c.height) })).filter(({ far }) => far <= BAG.reach).sort((a, b) => a.far - b.far);
-    for (const { c: { r } } of near) others.push({ id: r.id, title: r.name, sort: 'creature', bag: r.bag ?? [], most: bearsOf(r, sumOf(r.points.wild, r.points.bonus, r.points.earned), settings), why: isUp(r) ? '' : 'It can’t take anything just now', own: r });
+    // Hers and those of others that she may use, wherever each of them is walked.
+    const near = [...(link.hers.now ?? []), ...link.hers.lent.map(({ it }) => it)].flatMap((r) => {
+      const at = this.companions?.find(r.id) ?? link.beasts.of(r.id);
+      return at === null || at === undefined || !(['deposit', 'withdraw', 'train'] as const).some((what) => link.hers.may(r.id, what)) ? [] : [{ r, far: farTo(at.at, at.height) }];
+    }).filter(({ far }) => far <= BAG.reach).sort((a, b) => a.far - b.far);
+    for (const { r } of near) others.push({ ...this.sharingOf(r), id: r.id, title: r.name, sort: 'creature', bag: r.bag ?? [], most: bearsOf(r, sumOf(r.points.wild, r.points.bonus, r.points.earned), settings), why: !link.hers.may(r.id, 'deposit') && !link.hers.may(r.id, 'withdraw') ? 'You may not use its inventory' : isUp(r) ? '' : 'It can’t take anything just now', own: r });
     const asked = others.some(({ id }) => id === wants) ? undefined : link.hers.now?.find(({ id }) => id === wants);
-    if (asked !== undefined) others.push({ id: asked.id, title: asked.name, sort: 'creature', bag: asked.bag ?? [], most: bearsOf(asked, sumOf(asked.points.wild, asked.points.bonus, asked.points.earned), settings), why: 'It is too far away to give it anything', own: asked });
+    if (asked !== undefined) others.push({ ...this.sharingOf(asked), id: asked.id, title: asked.name, sort: 'creature', bag: asked.bag ?? [], most: bearsOf(asked, sumOf(asked.points.wild, asked.points.bonus, asked.points.earned), settings), why: 'It is too far away to give it anything', own: asked });
     // One that sleeps and that she may feed: what lies before it is its bag, and nothing is taken back.
     for (const name of link.drowsy.names()) {
       const now = link.drowsy.of(name, link.worldMs(), settings), spot = now?.d.spot, attempt = now?.d.attempt;
@@ -1530,6 +1545,34 @@ export class World {
     return { bag: life.bag ?? [], jaws: jaws === null ? null : { ...jaws, ...(piece === undefined ? {} : { piece }) }, most: packFor(body, settings), lifts: mostFor(body, settings), food: inCrop(life, 'honeydew'), water: inCrop(life, 'water'), others, settings };
   }
 
+  /** In a room: who else may do what with one of hers, for its page. And of one that is somebody else's, whose it is. */
+  private sharingOf({ id }: Recruited): Pick<BagOther, 'sharing' | 'theirs'> {
+    const { link } = this.options, own = link.hers.of(id), lent = own === null ? link.hers.lentOf(id) : null;
+    if (lent !== null) return { theirs: { by: this.nameOf(lent.by), trains: lent.may.includes('train'), puts: lent.may.includes('deposit'), takes: lent.may.includes('withdraw') } };
+    return own === null || !link.beasts.isShared ? {} : { sharing: { people: link.people.filter((p) => p.id !== link.me), team: own.team ?? NO_TEAM, shares: own.shares, worldMs: link.worldMs() } };
+  }
+
+  /** What the player of that name is called. */
+  private nameOf(who: string): string {
+    return this.options.link.people.find(({ id }) => id === who)?.name ?? 'somebody else';
+  }
+
+  /** What others ask her about her animals, for the card. */
+  private questions(): readonly Question[] {
+    const { link } = this.options, { asked } = link.hers;
+    return asked.length === 0 ? NO_ASKED : asked.map(({ no, by, it, what, until }) => ({ no, it, called: link.hers.of(it)?.name ?? 'it', by: this.nameOf(by), what, left: (until - link.worldMs()) / (OWNING.asks.waits * 1000) }));
+  }
+
+  /** One that is tamed and that she is asked about before anybody else, for its card. */
+  private offered(): ClaimOffer | null {
+    const { link } = this.options, { drowsy, settings } = link;
+    if (drowsy.size > 0) for (const name of drowsy.names()) {
+      const claim = drowsy.claimOf(name), who = claim?.mine === true ? link.wild.who(name, settings.now) : null, seconds = ((claim?.till ?? 0) - link.worldMs()) / 1000;
+      if (who !== null && seconds > 0) return { who: name, generation: who.generation, called: calledOf(who), seconds, left: seconds / Math.max(1, settings.now.claimFirst) };
+    }
+    return null;
+  }
+
   private bagDoes(what: BagDoes): void {
     const { loads, options: { link } } = this, { inJaws } = loads;
     switch (what.does) {
@@ -1548,6 +1591,8 @@ export class World {
       case 'gives':
         if (sortOf(what.with) === 'insect') return this.lays(what.with, what.names);
         return link.ask({ ask: 'bag', does: 'gives', names: what.names, with: what.with });
+      case 'shares': return link.ask({ ask: 'shares', who: what.with, what: what.what, whom: what.whom });
+      case 'recalls': return link.ask({ ask: 'recalls', who: what.with, from: what.from });
       default: link.ask({ ask: 'bag', does: what.does, names: what.names, with: what.with });
     }
   }
@@ -1563,14 +1608,15 @@ export class World {
     const { link } = this.options, high = 2 * Math.tan((camera.fov * Math.PI) / 360), out: AnimalTag[] = [];
     /** Its middle, and how big it is there. */
     const over = (name: string, at: WorldPoint, height: number, round: number): void => {
-      if (cockpit.looks.whom?.name === name) return;
+      const claim = link.drowsy.claimOf(name);
+      if (cockpit.looks.whom?.name === name || (claim !== null && cockpit.sees.on?.name === name)) return;
       const { lx, lz } = toLocal(at), p = new THREE.Vector3(lx, height + round, lz), far = p.distanceTo(camera.position), look = sizeAt(far), r = round / (high * Math.max(1, far));
       p.project(camera);
       const x = (p.x + 1) / 2, y = (1 - p.y) / 2, now = link.drowsy.of(name, link.worldMs(), link.settings.now), trust = now?.d.attempt?.trust ?? 0;
       if (look === null || now === null || p.z >= 1 || x < 0 || x > 1 || y < 0 || y > 1) return;
-      out.push({ name, x, y, round: r, low: r, words: trust > 0 ? `Unconscious · ${Math.floor((100 * trust) / needOf(now.who.species, now.who.level))}%` : 'Unconscious', strong: false, player: { color: '#cdb2f8', ...look } });
+      out.push({ name, x, y, round: r, low: r, words: claim !== null ? `${UNCLAIMED} · ${clockWords((claim.until - link.worldMs()) / 1000)}` : trust > 0 ? `Unconscious · ${Math.floor((100 * trust) / needOf(now.who.species, now.who.level))}%` : 'Unconscious', strong: false, player: { color: '#cdb2f8', ...look } });
     };
-    for (const { name, at, height, species, size, act } of this.perils?.beasts.about ?? []) if (act === 'sleeps') over(name, at, height + TRUNKS[species].middle * size, TRUNKS[species].round * size);
+    for (const { name, at, height, species, size, act } of this.perils?.beasts.about ?? []) if (act === 'sleeps' || link.drowsy.isUnclaimed(name)) over(name, at, height + TRUNKS[species].middle * size, TRUNKS[species].round * size);
     for (const { name, at, round } of this.sleepingWorms?.seen() ?? []) over(name, worldPoint(at.x, at.z), at.y, round);
     return out;
   }
@@ -1582,7 +1628,11 @@ export class World {
   private seesToSleepers(): void {
     const { looks } = cockpit, { link } = this.options, { does, whom } = looks, now = whom === null ? null : link.drowsy.of(whom.name, link.worldMs(), link.settings.now);
     looks.does = null;
-    if (does !== null && now?.asleep === true) {
+    if (whom !== null && does === 'ask') link.ask({ ask: 'asks', who: whom.name, what: BORROWS });
+    else if (whom !== null && does === 'back') link.ask({ ask: 'recalls', who: whom.name, from: link.me });
+    else if (whom !== null && does === 'share') this.hud.opensShares(whom.name);
+    else if ((does === 'claim' || does === 'pass') && now?.d.claim !== undefined) link.ask({ ask: 'knock', who: now.d.name, generation: now.d.generation, does });
+    else if ((does === 'food' || does === 'calm') && now?.asleep === true) {
       const { name, generation } = now.d;
       link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.foodFor(now.who.species)?.name ?? DROP });
     }
@@ -1641,7 +1691,7 @@ export class World {
       const { link } = this.options, all = [...link.others(), ...this.colony.ants(), ...this.guards.ants(), ...link.matesAbout(), ...link.guardsAbout()];
       return all.find(({ id }) => id === name)?.kind ?? null;
     },
-    species: (name) => this.options.link.hers.of(name)?.species ?? null,
+    species: (name) => this.options.link.hers.known(name)?.species ?? null,
     look: (name) => this.detail.lies(name)?.load.look ?? null,
   };
 
@@ -1960,7 +2010,7 @@ export class World {
     const { still, detail, detail: { isLaidOut } } = this;
     return new Beasts({
       ...more, ground: still, isLaidOut,
-      bodies: new Hunters({ still, isLaidOut, groundAt: (at) => detail.heightAt(at), dotsAt: this.dotsAt, skinOf: (name) => this.options.link.hers.of(name)?.born?.seat ?? this.options.link.beasts.ownOf(name)?.seat ?? name, like: this.perils?.beasts.quarry, sees: this.sees, her: () => this.body, budget: () => roomInFrame(this.mine.now.foliage), sways: (web, at, out) => this.websView?.sways(web, at, out) ?? out }),
+      bodies: new Hunters({ still, isLaidOut, groundAt: (at) => detail.heightAt(at), dotsAt: this.dotsAt, skinOf: (name) => this.options.link.hers.known(name)?.born?.seat ?? this.options.link.beasts.ownOf(name)?.seat ?? name, like: this.perils?.beasts.quarry, sees: this.sees, her: () => this.body, budget: () => roomInFrame(this.mine.now.foliage), sways: (web, at, out) => this.websView?.sways(web, at, out) ?? out }),
     });
   }
 
@@ -2013,6 +2063,7 @@ export class World {
     this.sharedWorms?.update(dt);
     this.sleepingWorms?.update(dt);
     this.theirs.update();
+    insects.keeps(this.options.link.drowsy.names().filter((name) => this.options.link.drowsy.isUnclaimed(name)));
     insects.update({
       passers: [body, ...others].map((ant) => {
         const { at, height, speed } = 'pose' in ant ? ant.pose : ant;

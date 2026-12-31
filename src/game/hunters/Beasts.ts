@@ -182,7 +182,7 @@ export class Beasts implements Fighters {
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
       led: link.beasts === undefined ? undefined : { isOn: () => link.beasts?.isShared === true, of: link.beasts.of, seats: () => this.strangers() },
-      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), own: options.own?.seats,
+      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), waits: (name) => link.drowsy?.isUnclaimed(name) === true, own: options.own?.seats,
       seats: (at, within) => [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))].map((seat) => this.lies(seat)),
     });
   }
@@ -323,7 +323,7 @@ export class Beasts implements Fighters {
   /** One that sleeps is where it fell asleep, however long nobody has been there. */
   private lies(seat: HunterSeat): HunterSeat {
     const { link } = this.options, { drowsy } = link, now = drowsy === undefined || drowsy.size === 0 ? null : drowsy.of(seat.name, link.worldMs(), link.settings.now), spot = now?.d.spot;
-    return now?.asleep === true && spot !== undefined ? { ...seat, now: { ...seat.now, at: world(spot.x, spot.z), height: spot.y } } : seat;
+    return (now?.asleep === true || now?.d.claim !== undefined) && spot !== undefined ? { ...seat, now: { ...seat.now, at: world(spot.x, spot.z), height: spot.y } } : seat;
   }
 
   /** Those that lie asleep somewhere else than the host has it, for it to be told. The same not said twice before it can have heard. */
@@ -332,7 +332,7 @@ export class Beasts implements Fighters {
     if (drowsy === undefined || drowsy.size === 0 || seconds < this.sleptAt) return [];
     const all = drowsy.names().flatMap((name) => {
       const now = drowsy.of(name, link.worldMs(), link.settings.now), mind = minds.find(name);
-      if (now?.asleep !== true || mind === null || mind.moved.act !== 'sleeps') return [];
+      if ((now?.asleep !== true && now?.d.claim === undefined) || mind === null || !mind.isAsleep) return [];
       const { at: { wx, wz }, height } = mind.moved, was = now.d.spot;
       return was !== undefined && Math.hypot(was.x - wx, was.y - height, was.z - wz) < OFF ? [] : [{ name, generation: now.d.generation, spot: v3(wx, height, wz) }];
     });

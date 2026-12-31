@@ -22,6 +22,7 @@ import { Snares, type Hung } from '../../src/game/webs/Snares';
 import { WebBook } from '../../src/game/webs/state';
 import { SPARES, type WebFrame } from '../../src/game/webs/WebView';
 import { WebsView, type Line } from '../../src/game/webs/WebsView';
+import { Drowsy } from '../../src/game/knock/Drowsy';
 import { Wilds } from '../../src/game/wild/Wilds';
 import { webOf, WORKER } from './webRig';
 import { onThread, touch } from './websTouch';
@@ -40,7 +41,7 @@ describe('the crosshair on a web', () => {
   const body = newBody('worker', world(0, 0), 0);
   let offers: Offer[], webs: Hung[], torn: ReadonlySet<number>, pointer: Pointer;
   const link = {
-    me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(), stock: { has: () => true }, wild: new Wilds(), hers: { now: [], of: () => null },
+    me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(), stock: { has: () => true }, wild: new Wilds(), hers: { now: [], of: () => null, lent: [], known: () => null, lentOf: () => null, may: () => false }, drowsy: new Drowsy(new Wilds()),
   };
   const surface: SurfaceWorld = { groundAt: () => 0, waterAt: () => null, nearest: (_, height, out) => Object.assign(out, { distance: height }) };
   /** From behind her and over her: the crosshair is right on that point. */

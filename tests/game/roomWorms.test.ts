@@ -104,13 +104,14 @@ describe('a worm that is put to sleep in a room', () => {
     expect(far(head(other, id), was)).toBeLessThan(0.5);
   }, 120_000);
 
-  it('is fed with leaves by both, no pebble and no honeydew, and is hers who put it to sleep. Then both see it, and nobody can bite it', async () => {
+  it('is fed with leaves by both, no pebble and no honeydew, and lies there awake until she who fed it first claims it. Then both see it, and nobody can bite it', async () => {
     const { a, b, id, name, run, room } = await put();
     feeds(a, name, 'drop');
     await run(0.5);
     expect(a.phone.link.drowsy.written(name)?.attempt?.bag ?? []).toEqual([]);
     const own = () => room.host.save(room.t)?.recruited ?? [];
-    for (let i = 0; i < 12 && own().length === 0; i += 1) {
+    const waits = () => a.phone.link.drowsy.isUnclaimed(name);
+    for (let i = 0; i < 12 && !waits(); i += 1) {
       const s = i % 2 === 0 ? a : b, [leaf] = await collects(s, run, i, 1);
       expect(leaf, `leaf ${i}`).toBeDefined();
       feeds(s, name, leaf);
@@ -119,6 +120,14 @@ describe('a worm that is put to sleep in a room', () => {
       expect(s.phone.link.life.bag ?? []).toEqual([]);
       expect(s.phone.link.things.get(leaf)?.off).toBeUndefined();
     }
+    await run(1);
+    // Nobody's yet. On both phones it lies where it lay, and isn't limp any more.
+    const where = (s: typeof a) => { const j = s.insects.worms.jointsOf(id)!; return [j.x[20], j.z[20]]; }, was = [where(a), where(b)];
+    await run(4);
+    expect([own(), a.insects.worms.led.get(id)?.limp, b.insects.worms.led.get(id)?.limp]).toEqual([[], false, false]);
+    [where(a), where(b)].forEach(([x, z], i) => expect(Math.hypot(x - was[i][0], z - was[i][1])).toBeLessThan(0.6));
+    expect([a, b].map((s) => s.phone.link.drowsy.claimOf(name)?.mine === true)).toEqual([true, false]);
+    a.phone.link.ask({ ask: 'knock', who: name, generation: 0, does: 'claim' });
     await run(1);
     expect(own()).toHaveLength(1);
     expect(own()[0]).toMatchObject({ species: 'earthworm', born: { seat: name, generation: 0 } });

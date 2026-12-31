@@ -2,10 +2,14 @@
  * WHAT HER PHONE HAS HEARD of the wild ones that begin to trust her, and of all that are hers: the host's word on it, kept until it says something else. And the way back, as with her guardians (`net/GuardLine.ts`): this phone walks what
  * is hers, and says where they are and what they are at.
  *
+ * IN A ROOM there are animals of others besides with which she may do something (`lent`, `own/wire.ts`), and one of hers can go along with somebody else (`led`). What this phone walks is `walks`, whoever they belong to. What is hers is `now`, wherever it goes.
+ *
  * Pure.
  */
 import type { Recruited } from '../life/recruited';
 import type { MateLineOptions } from '../net/MateLine';
+import type { Right } from '../own/contract';
+import type { Asked, Lent } from '../own/wire';
 import { TrustBook } from './book';
 import type { OwnReport, Trusting } from './contract';
 
@@ -25,6 +29,12 @@ export class Hers {
   readonly trust = new TrustBook();
   /** All that are hers, the longest hers first. Another list whenever one of them has changed, and null as long as the host hasn't spoken of any since she came in. */
   now: readonly Recruited[] | null = null;
+  /** Those this phone walks: hers that go with nobody else, and those of others that go along with her. Another list whenever one of them has changed, and null as long as nothing is known. */
+  walks: readonly Recruited[] | null = null;
+  /** Animals of others with which she may do something. Another list whenever one of them has changed. */
+  lent: readonly Lent[] = [];
+  /** What others ask her about hers, the oldest first. */
+  asked: readonly Asked[] = [];
   private readonly told = new Map<string, OwnReport>();
   private toldAt = -Infinity;
   /** What they have eaten and the host doesn't know yet, by name. */
@@ -35,6 +45,23 @@ export class Hers {
   of(id: string): Recruited | null {
     return this.now?.find((r) => r.id === id) ?? null;
   }
+
+  lentOf(id: string): Lent | null {
+    return this.lent.find(({ it }) => it.id === id) ?? null;
+  }
+
+  /** All that is known of it: one of hers, or one with which she may do something. */
+  known(id: string): Recruited | null {
+    return this.of(id) ?? this.lentOf(id)?.it ?? null;
+  }
+
+  /** May she do that with it, as far as this phone has heard? With hers everything. */
+  may(id: string, what: Right): boolean {
+    return this.of(id) !== null || this.lentOf(id)?.may.includes(what) === true;
+  }
+
+  /** Does this phone walk it? */
+  readonly isWalked = (id: string): boolean => this.walks?.some((r) => r.id === id) === true;
 
   // ---- What the host says ----------------------------------------------------------------------------
 
@@ -50,12 +77,36 @@ export class Hers {
       this.told.delete(id);
       this.eaten.delete(id);
     }
+    this.sorts();
+  }
+
+  /** Those of others: how it is with these from now on, and those that are none of her business any more. */
+  lends(some: readonly Lent[], gone: readonly string[] = []): void {
+    const news = new Set(some.map(({ it }) => it.id));
+    // The host has spoken: whatever isn't among them doesn't go along with her.
+    this.walks ??= [];
+    this.lent = [...this.lent.filter(({ it: { id } }) => !news.has(id) && !gone.includes(id)), ...some];
+    this.sorts();
+  }
+
+  asks(all: readonly Asked[]): void {
+    this.asked = all;
+  }
+
+  private sorts(): void {
+    const along = this.lent.filter(({ leads }) => leads === true).map(({ it }) => it);
+    // Once there was one she knows of all of them, though it is none any more.
+    this.walks = this.now === null && this.walks === null && along.length === 0 ? null : [...(this.now ?? []).filter(({ led }) => led === undefined), ...along];
+    // What the host has heard of one while another phone walked it isn't what this one has said.
+    for (const id of this.told.keys()) if (!this.isWalked(id)) this.told.delete(id);
     this.changes += 1;
   }
 
   /** Let in, for the first time or again: the host is about to say all of it, and has to be told anew where they are. */
   clear(): void {
-    this.now = null;
+    this.now = this.walks = null;
+    this.lent = [];
+    this.asked = [];
     this.trust.clear();
     this.told.clear();
     this.toldAt = -Infinity;

@@ -1,0 +1,200 @@
+# Whose an animal is, riding it, and going about as it
+
+The plan for v3.0.108 (sharing and claiming together), v3.0.109 (riding and control) and what of both is left for v3.0.110. Joshua, 2026-12-31: "Prepare the architecture for creature-specific movement, mounting, dismounting and eventually directly controlling tamed creatures. My original ant should remain physically present", and "Keep future colony ownership, shared creature permissions, cooperative claiming and temporary access requests in mind so we don't have to rebuild these systems later."
+
+What he has to decide is marked **(D7)** to **(D12)** and stands in one list [at the end](#what-joshua-decides), each with what is taken until he says otherwise.
+
+## What there is already
+
+**Anthill Airways** (v1.4.2, read on 2026-12-31 and not changed; `anthill-airways-dino` is the same commit under its older name). It is a toy-sized world on a flat floor, seen from above. That is a different game from ours, and most of what moves in it was made for that.
+
+| There | What it does | For us |
+|---|---|---|
+| `tycoon/plane.ts` `Plane.seat`, `unseat`; `seat()` in `tycoon/bugs/parts.ts` | A bug's plan has named seats on its back, by its own length. A rider is hung on one, keeps her size, and is put back into the world where she sat | **The idea is worth taking**: a seat is a part of the body plan. Ours has to be a number the server can read, not a `THREE.Object3D` |
+| `Plane.update`, `flyStep` in `actors/brain.ts` | Flight along given points. Nose up 0.25 rad while it climbs, 0.12 down as it lands, 0.3 of a roll in a turn, a small bob while it hovers | No. Ours lean into a climb and a turn already (`engine/fauna/motion.ts`), by what they really do and not by a plan. And this has no thumb, no air and nothing in the way |
+| `tycoon/bugs/flyers.ts`, `wings.ts`, `insects.ts` | Moth, butterfly, dragonfly, ladybug, bee, made by code, 480 to 1,900 triangles, each with a wing stroke of its own; a ladybug's wing cases that open on a hinge | **For later species**: the strokes and the hinge. As toys they don't match our look |
+| `animateCreature` in `actors/models.ts`; `tripodPhase`, `octoPhase` in `parts.ts` | Legs swing to and fro round their hips, by the way it has made: three and three, or four and four | No. The feet slide and never touch what is under them |
+| `findLegs` in `actors/creatures.ts` | Finds the legs in a model's bones by itself | Only if we ever load a model whose bones nobody knows |
+| `stepBug`, `hopStep`, `soilStep` in `actors/brain.ts` | Customers who walk, hop, fly or come out of the soil to a place | No |
+| `Input` in `core/input.ts`, `Player.look`, `placeEyeCamera` | One floating stick; in first person the left half walks and the right half looks | No. Ours has that and much more |
+| Cameras | A fixed angle from above that glides after the player | No |
+| `makeRex(length, tame)` | A tamed dinosaur wears a red saddle and hauls by itself | Only that a saddle says at once whose it is |
+
+**Nothing there is ridden or steered by a player.** Passengers sit on a bug that flies by itself. So there is no control to bring over.
+
+**Its models** (`public/models`): widow, jumping spider, huntsman, wolf spider and ant-mimic have bones and no animations, 9,000 to 28,000 triangles and 270 to 620 kB each. Its notes say they come from Thronemound and the TRADDOMIUM releases, and there is no licence file with them. Ours are made by code, stand on the ground with every foot and have places to bite; those would have to be bound to all of that anew. The larva, the earthworm and the Major are the very same files here and there.
+
+**Where ours is better, and what everything below builds on:**
+
+| Ours | Why nothing else is needed |
+|---|---|
+| `hunters/moves.ts` `Moves`, `hunters/feet.ts` `Feet` | A foot that bears weight is a place in the world and can't slide. It takes any animal, any ground and any speed, whoever says where the body goes |
+| `hunters/mind/Tread.ts`, `Leap.ts`, `Climb.ts` | Over pebbles, round what is too high, never into water or a hole; a leap that feels its way first; along a web |
+| `ants/walk.ts`, `ants/steer.ts`, `ants/air.ts` | Walking on walls and ceilings under a thumb, and flight with a stall |
+| `fight/quarry.ts` `Quarry.seatOf`, `fight/Holds.ts` | **An ant is carried on a moving animal already**, by its jaws' hold (`carry`) or by her feet (`ride`, `stand`), and sits on one part of its body whatever that does |
+| `companions/OnFoot.ts`, `Serves` | A mind that does what it is told without being another animal |
+| `net/BeastLine.ts`, `wild/Herd.ts` | One phone walks an animal, all others see it, the host checks |
+
+## Whose it is, and who may do what
+
+Joshua's final rules for v3.0.108 (2026-12-31) go before everything else here.
+
+**One owner, always.** A `Recruited` has one `owner`: a player's id (`p-…`), and once there are colonies perhaps a colony's (`k:3`). Nobody owns half an animal. Everything else is a right somebody was given (`own/`). A new one is private.
+
+**The rights are apart from each other:**
+
+| Right | What it lets somebody do | |
+|---|---|---|
+| `command` | Tell it what to do with the wheel | on the page |
+| `feed` | Give it food | on the page |
+| `deposit`, `withdraw` | Put things into its inventory · take them out, and take an aphid's honeydew | on the page |
+| `train`, `name` | Spend its points · call it something else | on the page |
+| `heal`, `ride`, `steer` | Heal it · get on its back · take it over from where she stands | written down, and offered to nobody: the game can't do it yet |
+| `free`, `share` | Let it go for good · say who may do any of this, and answer who asks | the owner's, always |
+
+**Whom a right is given to.** Private: nobody, and nothing is written then. `team`: those who helped to tame it. Certain players: `a7`, the id everybody may know. `colony`: her colony. `k:3`: one colony that is allied with hers and that she has named for this very animal. To be an ally alone gives nobody anything, and what is between two colonies is asked somewhere else (`Ties`). There are no colonies yet, so the last two match nobody, and the page only says that they come later. A home nest is no colony (`nestIsColony` in `data/own.json`).
+
+**One question, one place:** `may(who, what, animal, worldMs, ties)` in `own/rights.ts`. The host asks it for orders, inventory, food, points, names, letting go, and later for riding and steering. A phone may ask it to dim a button, but what counts is the host's answer.
+
+**WHOSE it is, and WHOSE PHONE WALKS it, are two things** (`Tamer.walkerOf`). By itself that is its owner's. It is the phone of whoever else has told it to follow, come back, move, attack or carry, for as long as she may command it and is within 13 m of it; then its owner's again. From v3.0.109 on it is the rider's. Who leads it is only in the host's memory: after a restart everything is with its owner.
+
+**What is saved** stands beside what there was, in the animal's own record. Left out, it is as it always was, so animals from before stay whose they are, and private:
+
+```
+"owner": "p-…", "team": ["a7", "a12"], "shares": { "may": { "command": ["team"], "feed": ["a7"] }, "lent": [ { "to": "a9", "what": ["command"], "until": 81234567 } ] }
+```
+
+A word a newer game has written is kept and means nobody. No `p-…` of anybody else is ever in it, for that id is what lets a phone take a seat back.
+
+### Asked for, and lent
+Somebody without the right opens its card and taps "Ask Ana to lend it". That is one question for `command`, `feed`, `deposit` and `withdraw` together (`borrows` in `data/own.json`). Then, in the host's book (`own/Requests.ts`):
+
+1. **Asked.** Ana reads "Ben wants to borrow Hopper", with No and Yes. Nobody else hears of it. It is there for 60 s.
+2. **Granted.** Yes turns the card over: she takes out what she doesn't want to lend, and the next tap says for how long: 10 min, 30 min, until they leave, or until she takes it back. A timed one goes by the world's clock and outlives a dropped connection and a restart, and so does the last. "Until they leave" (`null`) ends when his seat is free, 30 s after his connection has gone.
+3. **Refused**, or not answered. He is told, and can't ask for the same animal again for 2 minutes. No more than 3 of his questions are open at once, and no more than 5 for one owner.
+4. **Taken back** by Ana at any time, given back by him, or over by itself. If it goes along with him, it turns round. If one day he sits on it, it stops, and he gets off (see "Getting off").
+
+When Ana herself leaves, her animals go with her, lent or not, as always.
+
+**What everybody sees:** on its card, whose it is and what she herself may do with it. Who else may do what only the owner sees, on its page.
+
+### Tamed together, and claimed
+Alone in a world an animal is hers as soon as it is tamed. In a room (`knock/claim.ts`, `Knocks.tames`, `claims`):
+
+1. **Tamed · Unclaimed.** It belongs to nobody. It is awake, stands where it is, does nobody anything, and nobody can do it anything. The time until it is wild again stands on its card, over it and under the crosshair: `claimTime`, 5 minutes.
+2. **She who fed it first is asked first**, with a card of her own, and nobody else can have it for `claimFirst`, 30 seconds. Passes she, or is she gone, silent for 4.5 s, down, farther than 3 m from it or without room for another, the next who helped is asked: those who fed it by when they began, then the others by how much they did.
+3. **For everybody near it** as soon as somebody has let her time go by, or nobody is left to ask. Whoever has passed may still change her mind.
+4. **Claimed.** The host hears one before the other, and that decides it. Only then is it given its levels on top, its number and its name.
+5. **Nobody wants it:** it is as wild as before, the same level and the same points, for nothing about it was changed. Whatever anybody had of its trust is over.
+
+One that was won over in peace (fed or stroked) goes the same way: she whose trust was full is asked first, then the others who had fed it.
+
+Both times are in the world's settings (Taming). They go by the world's clock and stand in the save, and while nobody is in the room they don't run.
+
+**What each has done** (`Part`): the venom that put it to sleep, the food laid before it, keeping it asleep, and what was bitten off a wild animal that had gone for it or for somebody beside it. What her guardians, her nestmates and her animals do counts as hers. Whoever did at least a tenth is one of the taming team, and if more than one took part, a quarter of the XP that bringing it down would give is dealt out among them (`helps` in `data/own.json`). It gives nobody the animal, and no right.
+
+In the save that stands beside what is known of those that sleep: `parts` and `claim` in a `Drowsing`. What a room up to v3.0.107 had written (`by`, `fed`) is read into it.
+
+### On the wire, in v3.0.108
+| | Message | |
+|---|---|---|
+| phone → host | `shares` | this right of this animal is for these |
+| | `asks`, `answers`, `recalls` | the four steps above |
+| | `knock … does: 'claim'`, `'pass'` | she claims one that is nobody's, or lets it pass |
+| host → owner | `hers` | as before, with `shares`, `team` and `led` in it |
+| | `asked` | all the questions that wait for her |
+| host → the others | `lent` | an animal of somebody else's: what its page needs, what I may do with it, and until when. Never who else may |
+| host → all who are near | `drowsy` | as before, and `claim`: until when, and who is asked |
+
+PROTOCOL is 28.
+
+**Left out until there are real colonies:** animals owned by one, who speaks for it, `colony` and `k:3` meaning anybody, animals that stay awake while nobody they belong to is here, and one list of all that a colony has. What has to be there for it is: the owner is one word that can say `k:3`, `Ties` has a place for each question, and nobody but `may` ever compares an owner.
+
+## Riding, and going about as it
+
+**Her ant is a body in the world, always.** It is never taken away, hidden or drawn as something else. It can be seen, bitten, thrown and fed. There are two ways, and they aren't the same:
+
+| | **Riding** (`ride`) | **Taking it over** (`steer`) |
+|---|---|---|
+| Her ant | Sits on its back and goes with it | Lies down where she is (`repose: 'rest'`), so everybody sees that she rests |
+| Before it | Beside it (12 cm), with nothing in her jaws that others hold too, in no web and no jaws, and the animal calm, awake and with health left | The same, and nobody after her; she stands on the ground or in a nest |
+| How far | As far as it goes | 5 m from her ant **(D10)**. At 4 m a line says so. Farther, and she is back in her ant, and it comes to her |
+| Her hunger and breath | Go on as ever. The animal's are its own | The same. Below 15 % a line says so. If hunger hurts her, she is back |
+| She is hurt | She is thrown by whatever throws her today, and off she is. A bite that doesn't throw her costs health and she stays on | Back in her ant at once, with "Something is at your ant" **(D9)** |
+| It has no health left, or is put to sleep | She is on her feet beside it | Back in her ant |
+| It goes underground (a worm, later) | She gets off at the hole, unless its kind takes her along | Back in her ant, unless its kind has a way to look in there (`Burrow.rail` is one) |
+| It comes to a nest | She gets off at the mouth and it waits, as all of hers do **(D12)** | It can't go in |
+| The connection drops | Both stand still for 30 s as her ant does today, then she is off, and it does what it was told last | The same |
+| It is somebody else's | Needs the right. When that is taken back or over: it stops, she gets off | The same: back in her ant |
+
+`Recruited.steered: 'player'` is there already for "somebody goes about as it". Who, and since when, is only in the host's memory (`Reins`: animal, player, riding or steering): after a restart nobody rides, and no save can be stuck with a rider.
+
+**Getting off.** She steps down on whichever side is free, never into the ground, water or something that stands there (`Holds` keeps an ant out of the ground; the free spot is asked of the surface). In the air the first press lets it land, and a second one within 2 s lets go: then she falls, and a Flyer opens her wings.
+
+**Where she sits** is one place in the body plan, beside `eggs` in each `pose.ts`: which joint, how far ahead of its middle, and how high. So she goes with that part whatever the animal does, by the same `Seat` as a hold (`fight/quarry.ts`). To begin with, for one of the mean size, on top of the head-breast just behind the eyes, away from the abdomen that swings; on the beetle, on the front of its wing cases:
+
+| | Long | Ahead | High | | | Long | Ahead | High |
+|---|---|---|---|---|---|---|---|---|
+| Stag beetle | 1.55 cm | -0.10 | 0.46 | | Grass spider | 1.40 | 0.25 | 0.36 |
+| Wolf spider | 1.50 | 0.25 | 0.37 | | Jumping spider | 1.05 | 0.15 | 0.43 |
+| Cane spider | 2.50 | 0.55 | 0.52 | | Black widow | 1.05 | 0.25 | 0.27 |
+| Orb weaver | 1.50 | 0.30 | 0.32 | | Housefly | 0.70 | on its chest, read off the model | |
+
+She may be no longer than 0.6 of it **(D8)**: a grown Worker (0.45 cm) fits on all of these but the fly, a grown Soldier (0.6) too, a grown Flyer (0.8) on the beetle, the wolf, cane, orb and grass spider. A fly takes a Worker until she is nearly grown. The ant-mimic (0.6 cm, its back 1.5 mm wide) and the cellar spider (a body on eight threads) are for nobody. What she weighs, and what is in her bag, counts as its load (`bag/laden.ts`), so it is slower for it by the numbers that are there.
+
+**Which kinds can be ridden or steered at all** is the table of v3.0.107, `canBe(species, what)`, and nothing here keeps a second one. Which of them come first is **(D11)**. A right without that is worth nothing, and that without a right neither.
+
+### One seam: whom the stick, the camera and the buttons move
+Today that is `World.body` everywhere, in some 200 lines of `scene/World.ts`. It becomes two things. `body` stays HER ANT: life, hunger, jaws, bag, quests, guardians, what she discovers, and the pose this phone sends. New is `steered`, whoever the player goes about as, and by itself that is her ant:
+
+```ts
+/** Whom the player moves: her own ant, one she rides, or one she has taken over (`control/`). */
+export interface Steered {
+  readonly name: string;                     // 'a3', or 'o:7'
+  readonly length: number;                   // cm: how far off the camera is, and what is in its way
+  readonly body: Pick<AntBody, 'at' | 'height' | 'up' | 'forward' | 'mode' | 'speed' | 'velocity' | 'stamina'>;
+  step(wish: AntIntent, dt: number): void;   // the same wish a thumb makes for an ant
+  readonly deeds: readonly Deed[];           // what the big buttons do: bite, leap, take off
+  readonly lay?: Lay;                        // what the camera has to know (`controls/AntCamera.ts`)
+}
+```
+
+By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the camera, the crosshair, what is heard, and what is laid out round the picture (`detail.update`, `island.update`). While she rides, both are in one place, and only the first three matter. That is why riding comes first, and why taking one over stays near her ant: a phone lays the pebbles out round one place, and wild animals are awake round one place. Sending a fly to scout far away needs a second such place, and is for later.
+
+**What each kind does with the wish**
+
+| | Moves by | Buttons |
+|---|---|---|
+| Beetle, spiders on foot | `Tread`, `Moves` and `Feet`, as now. A mind that serves is told one thing more, `Serves.reins`: which way, how fast, and which deed. With reins it decides nothing by itself | Its own attacks (`attacks` in `data/hunters.json`) with their own signs, times and breath. No new numbers |
+| Jumping spider | The same, and `Leap` to where the crosshair is, if the way is free | Leap |
+| Climbing | Not `Tread`, which keeps on top. `ants/walk.ts` rolls a ball over anything, and `Feet` finds places on any side: with a ball of the spider's size that is to be tried first on a trunk | |
+| Housefly | `ants/steer.ts` and `ants/air.ts` with a fly's numbers beside `AIRFRAMES`; it leans by itself | Up, down, land |
+| A worm, later | `insects/worm/crawl.ts`: the head goes where the thumb points, the rest follows. Under the ground its own tunnel, with the camera on `Rail` | Dig |
+
+### In a room
+- **The rider's phone walks it** (`walkerOf`), over `BeastLine` like any other animal, for as long as it lasts. The owner's phone gives it up and takes it back, as wild ones are handed on today. No other message is needed for where it is.
+- **The rider isn't sent as somebody who walks.** `rides` says once who is on whom, like `hangs`, and again to whoever comes near. Each phone sets her on the animal as it draws it, so she never trembles beside it. Her own pose is still sent, for those far off and for the host.
+- **The host checks**, before and while: the right (`may`), the kind (`canBe`), the length, that she is beside it, that nobody else is on it, that it is awake and well. Her speed is then judged by what the animal can do (`Host.topSpeed`), and she has to be within its length of it. A leap or an attack is judged as today (`onStrikes`), by who walks it.
+- **What it bites** stays wild animals only, whoever steers it. No player and nobody's animal can be hurt by one until there are fights between players **(D7)**.
+
+## What each release has in it
+
+**v3.0.108 Shared animals.** Done: taming together and claiming, the taming team, the page to share, asking, lending, taking back; an animal follows whoever told it to, and her phone walks it. *Without:* healing, riding, colonies.
+**v3.0.109 Riding and control.** `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, the jumping spider's leap; what happens to her ant. In a world of one's own first, and in rooms in the same release if the checks above are done. *Without:* the fly, climbing, a second place far away.
+**v3.0.110 Rooms and speed.** What `rides` and `lent` cost with a full room, two phones on one animal in the same moment, dropped connections, a loan that ends on the way; measured with `npm run relay:try`.
+**After that, each by itself:** the fly in the air; climbing; the worm; colonies and allies.
+
+### What is in the code already
+All of v3.0.108. `own/contract.ts` (the record, and reading it safely), `own/rights.ts` (`may`, sharing, lending, taking back), `own/Requests.ts` (asking), `own/wire.ts` (what is said between phone and host), `own/Lender.ts` (the host's part: it answers those messages, and sees to it a few times a second that nobody leads what she may not any more). On a phone `tame/Hers.ts` knows what is hers, what is lent to her and what this phone walks; the pages are `controls/AnimalShares.ts` (Share, the third tab of an animal's page), `controls/AskedCard.ts` (the question) and `controls/ClaimCard.ts` (who claims it), and the card of somebody else's animal is `theirsCard` in `inspect/cards.ts`. Claiming is `knock/claim.ts` (the rules) and `knock/Knocks.ts` (the host's part). Numbers are in `data/own.json`, but for the two in the world's settings. In a world of one's own none of it shows.
+
+**A hand-over has no gap.** The host first tells both phones who walks it, then lets the new one have it where it is. The old one goes on drawing its own until it hears of it from the other, for 1.5 s at the most.
+
+## What Joshua decides
+| | Question | Until he says otherwise |
+|---|---|---|
+| D7 | Can a ridden or steered animal hurt other players or their animals? | No, until fights between players are there |
+| D8 | How big may a rider be? | Up to 0.6 of the animal's length |
+| D9 | Can my ant be hurt while I steer an animal from afar? | Yes, and then I am back in her at once |
+| D10 | How far may I steer one from my ant? | 5 m to begin with |
+| D11 | Which can be ridden and steered first? | All on foot that the table of v3.0.107 allows. Ridden: stag beetle, jumping, wolf, cane and grass spider, widow, orb weaver. Steered: those, the ant-mimic and the cellar spider. The fly next, the worm later. Aphids never |
+| D12 | Do animals come into nests? | No. They wait at the mouth |

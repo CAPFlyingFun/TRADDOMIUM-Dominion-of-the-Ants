@@ -8,6 +8,8 @@
  *
  * ONE RECORD FOR EVERYTHING ALIVE (`life.ts`): how grown it is and how it is with it are the same numbers as a player's, so nothing is made anew when a player goes over to steering it one day, or leaves it to itself again. `steered` says who does.
  *
+ * WHOSE IT IS (`owner`) and what others may do with it (`shares`) nobody works out here: that is one question, and `own/rights.ts` answers it.
+ *
  * WHAT IT DOESN'T KNOW IT KEEPS. A species or an ability from a newer version of the game is kept as the word it is, and so is anything else a newer version has written beside (`KNOWN`): an older game doesn't show it, but doesn't lose it either.
  * Games up to v3.0.87 did: they knew one set of points, inside `life`, and kept nothing they didn't know. For them all points together stand there still (`keptRecruited`), and what they lose the phone has kept apart (`app/savedGame.ts`).
  *
@@ -15,6 +17,7 @@
  */
 import { NAME_LONG } from '../app/limits';
 import { readTold, type Told } from '../orders/contract';
+import { isOwnerId, isSomebody, readShares, readTeam, type Shares } from '../own/contract';
 import { isOwnName } from '../tame/contract';
 import { BONUS } from '../tame/trust';
 import type { Vec3 } from '../vec';
@@ -30,8 +33,14 @@ const STEERED: readonly Steered[] = ['player', 'itself', 'away'];
 export interface Recruited {
   /** `o:<number>`, given by the host and never used again. */
   readonly id: string;
-  /** Her player's id, the one that never changes. */
+  /** Her player's id, the one that never changes. One day it may be a colony's (`own/contract.ts`). */
   owner: string;
+  /** What others may do with it. Left out: only its owner may do anything. */
+  shares?: Shares;
+  /** Those who helped to win it over, by the ids everybody may know, without its owner (`own/contract.ts`). Left out: nobody did. */
+  team?: readonly string[];
+  /** Said to a phone and never saved: it goes along with this player just now, and her phone walks it (`own/Lender.ts`). */
+  led?: string;
   /** What it is, as in the species table. */
   readonly species: string;
   name: string;
@@ -62,13 +71,13 @@ export interface Recruited {
   readonly abilities: readonly string[];
 }
 
-const WORD = /^[a-z][a-z0-9-]{1,31}$/, PLAYER = /^p-[a-z0-9]{4,20}$/, NEST = /^n:\d{1,6}$/;
+const WORD = /^[a-z][a-z0-9-]{1,31}$/, NEST = /^n:\d{1,6}$/;
 const MOST_ABILITIES = 32;
 /** The most points anything has in the wild, one for each level above the first, and letters a newer version may have written beside what is known here. */
 const MOST_WILD = 149, MOST_BESIDE = 4000;
 /** Levels at the most, whatever a world lets (`tameBonus`, `tameLevels`): on top of twice its wild level, and gained with her. */
 const MOST_GIVEN = 300, MOST_GAINED = 150;
-const KNOWN: ReadonlySet<string> = new Set<keyof Recruited>(['id', 'owner', 'species', 'name', 'home', 'steered', 'since', 'born', 'size', 'points', 'told', 'at', 'until', 'gave', 'bag', 'given', 'life', 'abilities']);
+const KNOWN: ReadonlySet<string> = new Set<keyof Recruited>(['id', 'owner', 'shares', 'team', 'led', 'species', 'name', 'home', 'steered', 'since', 'born', 'size', 'points', 'told', 'at', 'until', 'gave', 'bag', 'given', 'life', 'abilities']);
 
 const share = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 const count = (v: unknown, least: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(least, v) : least);
@@ -99,12 +108,12 @@ function readBeside(raw: Record<string, unknown>): Record<string, unknown> {
 /** Out of a save or off the wire, or null: that is no animal. */
 export function readRecruited(raw: unknown): Recruited | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const all = raw as Record<string, unknown>, { id, owner, species, name, home, steered, since, born, size, points: three, told: said, at, until, gave, bag: carries, given: extra, life, abilities } = all, bag = readBag(carries), given = Math.min(MOST_GIVEN, Math.floor(count(extra, 0)));
-  if (!isOwnName(id) || typeof owner !== 'string' || !PLAYER.test(owner) || typeof species !== 'string' || !WORD.test(species)) return null;
+  const all = raw as Record<string, unknown>, { id, owner, shares: others, team: crew, led, species, name, home, steered, since, born, size, points: three, told: said, at, until, gave, bag: carries, given: extra, life, abilities } = all, bag = readBag(carries), shares = readShares(others), team = readTeam(crew), given = Math.min(MOST_GIVEN, Math.floor(count(extra, 0)));
+  if (!isOwnName(id) || !isOwnerId(owner) || typeof species !== 'string' || !WORD.test(species)) return null;
   const l = rowOf(life), { seat, generation } = rowOf(born), { x, y, z } = rowOf(at), told = said === undefined ? null : readTold(said), points = readPools(three, l.points, given), least = levelBy(points), most = 1 + countOf(points.wild) + countOf(points.bonus) + given + MOST_GAINED;
   return {
     ...readBeside(all),
-    id, owner, species, name: typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, NAME_LONG) : species, home: typeof home === 'string' && NEST.test(home) ? home : null,
+    id, owner, ...(shares === undefined ? {} : { shares }), ...(team.length === 0 ? {} : { team }), ...(isSomebody(led) ? { led } : {}), species, name: typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, NAME_LONG) : species, home: typeof home === 'string' && NEST.test(home) ? home : null,
     // Whoever steered it isn't there when a world is opened.
     steered: steered === 'player' || !STEERED.includes(steered as Steered) ? 'itself' : (steered as Steered), since: count(since, 0),
     ...(typeof seat === 'string' && insectParts(seat) !== null && Number.isSafeInteger(generation) && (generation as number) >= 0 ? { born: { seat, generation: generation as number } } : {}),

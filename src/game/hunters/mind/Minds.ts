@@ -43,6 +43,8 @@ export interface MindsOptions {
   readonly ground: SurfaceWorld;
   /** Is this one seen so well that it has to go on in every frame, wherever it is? By its name. Left out: none is. */
   readonly isWatched?: (name: string) => boolean;
+  /** It is tamed and waits for somebody to claim it (`knock/claim.ts`). Left out: none ever does. */
+  readonly waits?: (name: string) => boolean;
   /** Is everything there that lies near a place? Left out: it always is. */
   readonly isLaidOut?: IsLaidOut;
   /** Those that belong to somebody and are here just now (`HunterSeat.serves`). Asked in every frame: whoever is in it for the first time gets a mind of its own, by its very seat, and whoever isn't in it any more is gone. Left out: nobody does. */
@@ -154,8 +156,9 @@ export class Minds {
     this.joins(at, left);
     folk.length = 0;
     for (const who of all) folk.push(who);
-    // Those who haven't got up yet nobody can notice.
-    for (const { mind, self, isNew } of this.all.values()) if (!isNew && !mind.isDead) folk.push(self);
+    const isWaiting = (name: string): boolean => this.options.waits?.(name) === true;
+    // Those who haven't got up yet nobody can notice, and those who wait to be claimed nobody goes for.
+    for (const { mind, self, isNew } of this.all.values()) if (!isNew && !mind.isDead && !(isWaiting(mind.seat.name))) folk.push(self);
     around.bars = bars;
     around.light = light;
     around.temper = temper;
@@ -197,7 +200,8 @@ export class Minds {
       one.isNew = false;
       wounds.step(one.waits, left(name));
       const deep = depth?.(name) ?? 0;
-      if (deep === 2) mind.knocked();
+      mind.unclaimed = this.options.waits?.(name) === true;
+      if (deep === 2 || mind.unclaimed) mind.knocked();
       else mind.rouses();
       mind.slowed = deep === 1 ? TORPOR.drowsy.slower : 1;
       mind.step(one.waits, wounds.left, around);
@@ -314,7 +318,8 @@ export class Minds {
   private owns(left: MindsFrame['left']): void {
     const { all, options: { own } } = this, here = own?.() ?? NOBODY;
     for (const [name, { mind: { seat } }] of all) if (seat.serves !== undefined && !here.includes(seat)) all.delete(name);
-    for (const seat of here) if (!all.has(seat.name)) this.wakes(seat, left(seat.name));
+    // One that another phone has walked until now, whoever it belongs to, begins here with a mind that is told what to do.
+    for (const seat of here) if (all.get(seat.name)?.mind.seat.serves === undefined) this.wakes(seat, left(seat.name));
   }
 
   private wakes(seat: HunterSeat, has: number): void {

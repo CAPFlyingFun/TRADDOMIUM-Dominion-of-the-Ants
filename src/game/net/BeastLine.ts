@@ -113,7 +113,7 @@ export class BeastLine {
   private toldAt = -Infinity;
 
   /** `hostNow`: the host's clock, ms. `isNear`: is another player so near to my ant, or to that place, cm? */
-  constructor(private readonly options: MateLineOptions, private readonly hostNow: () => number, private readonly isNear: (within: number, from?: WorldPoint) => boolean) {}
+  constructor(private readonly options: MateLineOptions, private readonly hostNow: () => number, private readonly isNear: (within: number, from?: WorldPoint) => boolean, private readonly walks: (id: string) => boolean = () => false) {}
 
   /** In a world of one's own there is nobody else to walk them, and nothing of this is said. The host says which it is. */
   isShared = false;
@@ -249,8 +249,8 @@ export class BeastLine {
     }
   }
 
-  /** What there is to know of one that belongs to another player, or null: nobody has said. */
-  readonly ownOf = (id: string): OwnSeen | null => this.own.get(id) ?? null;
+  /** What there is to know of one that another phone walks, or null: nobody has said, or this phone walks it, whoever it belongs to. */
+  readonly ownOf = (id: string): OwnSeen | null => (this.walks(id) ? null : this.own.get(id) ?? null);
 
   /** The seats of those that have become somebody's since it was asked last: nobody sits there any more, and nobody has died. */
   takeTamed(): readonly string[] {

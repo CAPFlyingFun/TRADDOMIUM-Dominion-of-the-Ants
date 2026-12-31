@@ -57,7 +57,9 @@ export class SleepingWorms {
     for (const name of drowsy.names()) {
       if (insectParts(name)?.species !== 'earthworm' || !link.wild.isIn(name, ms)) continue;
       const now = drowsy.of(name, ms, link.settings.now), id = insectIdOf(name);
-      if (now?.asleep !== true || id === null) continue;
+      // One that waits to be claimed (`knock/claim.ts`) lies there as well, and is awake.
+      const waits = now?.d.claim !== undefined;
+      if (now === null || (!now.asleep && !waits) || id === null) continue;
       const isLed = fight()?.isLeading(name) === true || link.beasts?.isMine(name) === false, was = all.get(name), led = insects.worms.led.get(id);
       let one = was;
       if (isLed || one === undefined) {
@@ -68,12 +70,13 @@ export class SleepingWorms {
         one.led = lies;
       }
       if (insects.find(id) === null) continue;
-      if (!isLed) insects.lead(id, one.led = { ...one.led, wild: 0, limp: true, here: true });
+      if (!isLed) insects.lead(id, one.led = { ...one.led, wild: 0, limp: !waits, here: true });
       one.lain += dt;
       if (link.beasts?.isMine(name) !== false) this.tells(name, now.d.generation, one, now.d.spot, dt);
     }
     for (const [name, one] of all) {
       if (link.wild.isIn(name, ms) && drowsy.of(name, ms, link.settings.now)?.asleep === true) continue;
+      if (link.wild.isIn(name, ms) && drowsy.isUnclaimed(name)) continue;
       all.delete(name);
       // It is dead, somebody's, or led by somebody: then nobody has to do with it here.
       if (!link.wild.isIn(name, ms) || fight()?.isLeading(name) === true || link.beasts?.isMine(name) === false || insects.find(one.id) === null) continue;

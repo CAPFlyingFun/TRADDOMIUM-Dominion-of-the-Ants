@@ -79,6 +79,8 @@ export interface TendingFrame {
 export interface TendingOptions {
   readonly eaters: Eaters;
   readonly wild: Pick<Wilds, 'who' | 'generationOf' | 'leftOf'>;
+  /** It is tamed, and waits for somebody to claim it. Left out: none ever is. */
+  readonly isUnclaimed?: (name: string) => boolean;
   readonly hers: Hers;
   readonly ask: (ask: Ask) => void;
 }
@@ -221,11 +223,12 @@ export class Tending {
 
   private known(name: string, settings: WorldSettings): One | null {
     if (sortOf(name) === 'own') {
-      const it = this.options.hers.of(name);
-      return it === null || !isCreature(it.species) || it.until !== undefined ? null : { name, generation: 0, species: it.species, level: it.life.level, isHers: true };
+      const { hers } = this.options, it = hers.known(name);
+      // One of somebody else's only if she may.
+      return it === null || !hers.may(name, it.species === 'aphid' ? 'withdraw' : 'feed') || !isCreature(it.species) || it.until !== undefined ? null : { name, generation: 0, species: it.species, level: it.life.level, isHers: true };
     }
     const species = insectParts(name)?.species ?? '';
-    if (!canBeWon(species)) return null;
+    if (!canBeWon(species) || this.options.isUnclaimed?.(name) === true) return null;
     const { wild } = this.options, it = wild.who(name, settings);
     return it === null ? null : { name, generation: it.generation, species, level: it.level, isHers: false };
   }
@@ -271,7 +274,7 @@ export class Tending {
     if (mood === null || !mood.calm || mood.fright < MEAL.settles) return null;
     const fills = gift === null || gift.gives === STROKE ? 0 : fillsOf(species, gift.gives, gift.of, gift.holds), gives = gift?.gives ?? null, busy = this.told?.one.name === name;
     if (isHers) {
-      const it = hers.of(name);
+      const it = hers.known(name);
       if (it === null || gives === null) return null;
       if (gives !== STROKE) return it.life.food >= FULL ? null : { gives, fills, along: 0, not: busy ? WAITS : '' };
       const left = (it.gave ?? -Infinity) + OWN.honeydew * 60_000 - worldMs;

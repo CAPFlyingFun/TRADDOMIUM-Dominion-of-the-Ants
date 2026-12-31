@@ -11,7 +11,8 @@ import { MEAL, needOf, tamingOf } from '../tame/trust';
 import type { Being } from '../wild/contract';
 import { statsOf } from '../wild/numbers';
 import { CREATURES } from '../wild/species';
-import { stingsLeft, type Now } from './Drowsy';
+import type { Claim } from './claim';
+import { stingsLeft, UNCLAIMED, type Now } from './Drowsy';
 import { foodWord, isFedAsleep, likesBest, OF_CROP, OF_LITTER, takesFood, takesOf, TORPOR, wantsFood } from './numbers';
 import { portionsIn, wakesIn, type Attempt } from './state';
 
@@ -27,6 +28,9 @@ export interface KnockFacts {
   /** What she has with her as a thing that it eats: the animal the meat is from, or that it rots (`OF_LITTER`). And points of food in her second stomach. */
   readonly gives: string | null;
   readonly crop: number;
+  /** In a room: who fed it first, or who is asked just now whether she claims it, by what she is called, or `You`. */
+  readonly whose?: string;
+  readonly isShared?: boolean;
 }
 
 const many = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -69,7 +73,7 @@ export function sensed(who: Being, health: Health | null, { now, settings, world
 }
 
 /** It sleeps before her. */
-export function sleeping(who: Being, health: Health | null, now: Now, { settings, worldMs, food, gives, crop }: KnockFacts): Part {
+export function sleeping(who: Being, health: Health | null, now: Now, { settings, worldMs, food, gives, crop, whose, isShared }: KnockFacts): Part {
   const { d, takes } = now, { attempt } = d, wakes = wakesIn(d, takes, worldMs), bars: CardBar[] = [{ id: 'torpor', share: d.torpor / takes.most, words: of(d.torpor, takes.most) }], rows: Row[] = [], hurt: CardBar[] = health === null ? [] : [{ id: 'health', share: shareOf(health), words: of(Math.ceil(health.left), health.most) }];
   const wakeWords = Number.isFinite(wakes) ? `Wakes up in ${clockWords(wakes)}` : 'Sleeps until somebody wakes it';
   if (attempt === undefined) return { what: 'Unconscious', health: null, says: '', bars: [...bars, ...hurt], rows: [{ icon: 'sleeps', words: wakeWords }, { icon: 'later', words: tamingOf(who.species).way === 'never' ? 'Can’t be tamed' : 'Can’t be tamed asleep. Feed it when it’s awake' }] };
@@ -81,12 +85,27 @@ export function sleeping(who: Being, health: Health | null, now: Now, { settings
   rows.push({ icon: 'food', words: mine !== '' ? mine : there === 0 ? `Needs about ${left} more portions. Likes ${likesBest(who.species).toLowerCase()}` : `Food: ${what}. Needs ${left}` });
   rows.push({ icon: 'sleeps', words: `${wakeWords} · ${there === 0 ? 'waiting for food' : `eats in ${clockWords(hungry)}`}` });
   if (there > 0) rows.push({ icon: 'later', words: there >= left ? `Tamed in about ${clockWords(hungry + (left - 1) * every)}, at level ${who.level + bonus}` : `Will be level ${who.level + bonus}. Not enough food yet` });
+  // In a room it will be nobody's at first, and everybody beside it reads who is asked before the others.
+  if (isShared === true) rows.push({ icon: 'told', words: whose === undefined ? 'Whoever feeds it first can claim it first' : `${whose} fed it first and can claim it first` });
   const rests = attempt.calmed === undefined ? 0 : Math.max(0, TORPOR.calm.every - (worldMs - attempt.calmed) / 1000), full = there >= TORPOR.food.most, reserve = crop >= TORPOR.food.portion && takesFood(who.species, OF_CROP), word = foodWord(who.species);
   return {
-    what: attempt.helps === true ? 'Unconscious · Somebody else’s, you can help' : attempt.ate > 0 ? 'Unconscious · Taming' : 'Unconscious', health: null, says: '', bars, rows,
+    what: attempt.helps === true ? 'Unconscious · You can help' : attempt.ate > 0 ? 'Unconscious · Taming' : 'Unconscious', health: null, says: '', bars, rows,
     acts: [
       { id: 'food', words: full ? 'Plenty of food' : gives !== null ? `Give ${word}` : reserve ? 'Give from reserve' : `Bring it ${word}`, dim: full || (gives === null && !reserve) },
       { id: 'calm', words: rests > 0.5 ? `Sedate in ${Math.ceil(rests)} s` : 'Sedate', dim: rests > 0.5 },
     ],
+  };
+}
+
+/** It is tamed, and nobody's yet (`claim.ts`). */
+export function unclaimed({ level }: Being, health: Health | null, claim: Claim, { settings, worldMs, whose }: KnockFacts): Part {
+  const { until, till, mine, well } = claim, first = till === undefined ? '' : clockWords((till - worldMs) / 1000), isOthers = till !== undefined && mine !== true, bonus = bonusFor(level, well, settings.tameBonus / 100);
+  return {
+    what: UNCLAIMED, health, says: '', bars: [],
+    rows: [
+      { icon: 'later', words: `Wild again in ${clockWords((until - worldMs) / 1000)}` }, { icon: 'told', words: till === undefined ? 'Whoever is near can claim it' : `${mine === true ? 'You' : whose ?? 'Somebody else'} can claim it first, for ${first}` },
+      ...(bonus > 0 ? [{ icon: 'can' as const, words: `Will be level ${level + bonus} once it is claimed` }] : []),
+    ],
+    acts: [{ id: 'claim', words: isOthers ? `Claim it in ${first}` : 'Claim it', dim: isOthers }, ...(mine === true ? [{ id: 'pass' as const, words: 'Pass', dim: false }] : [])],
   };
 }

@@ -52,7 +52,9 @@ import { DeathCard } from './DeathCard';
 import { measureGlass, measureMissing } from './glass';
 import { GrowthBar } from './GrowthBar';
 import { GrownCard } from './GrownCard';
+import { AskedCard, type Answer, type Question } from './AskedCard';
 import { WonCard } from './WonCard';
+import { ClaimCard, type Offer } from './ClaimCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { isOnButton, isTyping } from './hands';
 import { ICONS } from './icons';
@@ -165,6 +167,10 @@ export interface HudOptions {
   readonly onNamed?: (id: string, name: string) => void;
   /** The points of an animal of hers go where the game thinks best. */
   readonly onSpread?: (id: string) => void;
+  /** What other players ask her about her animals, and her answer. Left out: there is nobody else. */
+  readonly asked?: { readonly now: () => readonly Question[]; readonly on: (question: Question, answer: Answer) => void };
+  /** In a room: a tamed one that is nobody's yet, and that she is asked about first. Null: there is none. Left out: there never is. */
+  readonly claims?: { readonly now: () => Offer | null; readonly on: (offer: Offer, claims: boolean) => void };
   /** What is said in the room she is in. Left out: it is a world of her own, and there is nobody to talk to. */
   readonly chat?: RoomChat;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -260,6 +266,7 @@ const LESSON = 60;
 const NOTHING_HAD: readonly string[] = Object.freeze([]);
 /** Seconds from when she meets something until the Queen speaks of it. */
 const MEETS_AFTER = 0.3;
+const NO_QUESTIONS: readonly Question[] = Object.freeze([]);
 const lessonOf = ({ quests }: Journal): QuestRow | undefined => quests.find((q) => q.now === true) ?? quests.find((q) => q.intro && !q.finished);
 
 export class Hud {
@@ -273,6 +280,8 @@ export class Hud {
   private readonly growth = new GrowthBar();
   private readonly grown = new GrownCard();
   private readonly won = new WonCard((id, name) => this.options.onNamed?.(id, name), (id, itself) => (itself ? this.options.onSpread?.(id) : this.panel.openAnimal(id)));
+  private readonly asks = new AskedCard((question, answer) => this.options.asked?.on(question, answer));
+  private readonly claims = new ClaimCard((offer, claims) => this.options.claims?.on(offer, claims));
   private readonly chat: ChatView;
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
@@ -420,7 +429,7 @@ export class Hud {
     if (this.chat.panel !== null) element.append(this.chat.panel.element);
     element.append(this.chat.button);
     this.off.push(this.layout.track({ id: 'chat', label: 'Chat', element: this.chat.button }));
-    element.append(this.grown.element, this.won.element, this.panel.element, this.out.question);
+    element.append(this.grown.element, this.won.element, this.claims.element, this.asks.element, this.panel.element, this.out.question);
     const low = (): void => {
       // The two of them are one piece then, in two parts.
       for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.low);
@@ -689,7 +698,7 @@ export class Hud {
     }
     this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
-    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed) || this.won.pass(passed)) return;
+    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed) || this.won.pass(passed) || this.claims.pass(this.options.claims?.now() ?? null) || this.asks.pass(this.options.asked?.now() ?? NO_QUESTIONS)) return;
     // The first time that there is work for her that comes again she is told so, when nothing else is being said.
     if (!this.pins.works && (journal?.boards?.length ?? 0) > 0 && this.queen.silent && this.done.element.hidden) {
       this.pins.set({ works: true });
@@ -752,6 +761,11 @@ export class Hud {
     this.won.tell(it);
   }
 
+  /** The page of one of hers on which she shares it. */
+  opensShares(id: string): void {
+    this.panel.openAnimal(id, true);
+  }
+
   /** Something to be proud of, for a moment at the top. */
   cheer(words: string, gain: string): void {
     this.done.tell([{ words, gain }]);
@@ -760,7 +774,7 @@ export class Hud {
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
   private teach({ body, life, end, prey = Infinity, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
     // In the tutorial anthill, and when she has just met something, what to do now stands beside what the Queen says about it: a hunter doesn't wait until she is through.
-    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && end === null && journey === null && (this.school !== null || this.pinned[0]?.first !== undefined || (this.queen.silent && this.done.element.hidden));
+    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && this.claims.element.hidden && this.asks.element.hidden && end === null && journey === null && (this.school !== null || this.pinned[0]?.first !== undefined || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
       const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');

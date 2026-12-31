@@ -5,11 +5,14 @@
  *   awake     torpor comes on with every dose, and fades while none is coming on
  *   asleep    from the moment it has taken all it can. From then on it only fades, more slowly, unless somebody gives it more
  *   awake     again, as soon as nothing is left. Whatever anybody had begun with it is over
+ *   tamed     in a room, and nobody's yet (`claim.ts`). It is awake, and nothing fades or comes on any more
  *
  * Pure. The server runs this file.
  */
 import { insectParts } from '../life/names';
+import { isSomebody } from '../own/contract';
 import type { Vec3 } from '../vec';
+import { readClaim, readParts, withPart, type Claim, type Part } from './claim';
 import { TORPOR, type Takes } from './numbers';
 
 /** What is still coming on: torpor a second until then, ms of the world. */
@@ -26,13 +29,14 @@ export interface Portion {
 
 /** What has been done to win it over since it fell asleep. */
 export interface Attempt {
-  /** Whose it will be: a player's own id that never changes. A phone is told `mine` and nothing else, and what lies there only of its own. */
+  /** Alone in a world: whose it will be, a player's own id that never changes. In a room that is said when it is tamed (`claim.ts`), and nothing goes by this. */
   readonly by?: string;
+  /** To a phone: it will be hers, or in a room, she has had a part in it. */
   readonly mine?: true;
-  /** To a phone in a room: it will be somebody else's, and this player can help to feed it. */
+  /** To a phone in a room: others are at it, and this player can help. */
   readonly helps?: true;
-  /** In a room several may feed it: who has laid how many portions before it so far, by their own ids. No phone is told. */
-  readonly fed?: readonly (readonly [string, number])[];
+  /** To a phone in a room: who fed it first, by the id everybody may know. */
+  readonly whose?: string;
   /** Points of trust, as with any other way (`needOf` in `tame/trust.ts`). */
   readonly trust: number;
   /** Effectiveness, 0..1. */
@@ -61,10 +65,15 @@ export interface Drowsing {
   readonly until?: number;
   readonly told?: true;
   readonly attempt?: Attempt;
+  /** In a room: what each player has done to win it over. No phone is told. */
+  readonly parts?: readonly Part[];
+  /** It is tamed, and nobody's yet. */
+  readonly claim?: Claim;
 }
 
 /** As it is by then. `woke`: it slept, and since that moment, ms, it doesn't any more. Null: nothing is left of it, and it is awake. */
 export function atMs(d: Drowsing, { most, awake, asleep }: Takes, worldMs: number): { readonly now: Drowsing | null; readonly woke: number | null } {
+  if (d.claim !== undefined) return { now: { ...d, torpor: 0, at: Math.max(d.at, worldMs), doses: [] }, woke: null };
   let { at: t, torpor, slept } = d;
   const ms = Math.max(t, worldMs);
   for (let i = 0; i < 64 && t < ms; i += 1) {
@@ -127,17 +136,20 @@ const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 export const isCm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e7;
 
 const isPlayerId = (v: unknown): v is string => typeof v === 'string' && /^p-[a-z0-9]{4,20}$/.test(v);
-function readFed(raw: unknown): Pick<Attempt, 'fed'> {
-  const all = (Array.isArray(raw) ? raw : []).slice(0, 64).flatMap((one): (readonly [string, number])[] => (Array.isArray(one) && isPlayerId(one[0]) && isCount(one[1]) ? [[one[0], one[1]]] : []));
-  return all.length === 0 ? {} : { fed: all };
+/** Up to v3.0.106 a room wrote down who had laid how many portions before it, and whose it was to be. That was she who had put it to sleep. */
+function partsFrom(attempt: unknown): readonly Part[] {
+  const { by, fed } = (typeof attempt === 'object' && attempt !== null ? attempt : {}) as Record<string, unknown>;
+  if (!Array.isArray(fed)) return [];
+  const all = fed.slice(0, 64).reduce<readonly Part[]>((parts, one, i) => (Array.isArray(one) && isPlayerId(one[0]) && isCount(one[1]) ? withPart(parts, one[0], 'food', one[1], i) : parts), []);
+  return isPlayerId(by) ? withPart(all, by, 'torpor', 1, 0) : all;
 }
 
 function readAttempt(raw: unknown): Attempt | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { by, mine, helps, fed, trust, well, ate, bag, next, calmed } = raw as Record<string, unknown>;
+  const { by, mine, helps, whose, trust, well, ate, bag, next, calmed } = raw as Record<string, unknown>;
   if (!isPoints(trust) || !isPoints(well) || !isCount(ate) || !isPoints(next)) return null;
   return {
-    ...(isPlayerId(by) ? { by } : {}), ...(readFed(fed)), ...(mine === true ? { mine } : {}), ...(helps === true ? { helps } : {}), trust, well: Math.min(1, well), ate, next, ...(isPoints(calmed) ? { calmed } : {}),
+    ...(isPlayerId(by) ? { by } : {}), ...(mine === true ? { mine } : {}), ...(helps === true ? { helps } : {}), ...(isSomebody(whose) ? { whose } : {}), trust, well: Math.min(1, well), ate, next, ...(isPoints(calmed) ? { calmed } : {}),
     bag: (Array.isArray(bag) ? bag : []).slice(0, 30).flatMap((one): Portion[] => {
       const { of, many } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
       return typeof of === 'string' && /^[a-z-]{1,32}$/.test(of) && isCount(many) && many > 0 && many <= TORPOR.food.most ? [{ of, many }] : [];
@@ -147,7 +159,7 @@ function readAttempt(raw: unknown): Attempt | null {
 
 export function readDrowsing(raw: unknown): Drowsing | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, generation, torpor, at, doses, slept, spot, until, told, attempt } = raw as Record<string, unknown>, { x, y, z } = (typeof spot === 'object' && spot !== null ? spot : {}) as Record<string, unknown>, tried = readAttempt(attempt);
+  const { name, generation, torpor, at, doses, slept, spot, until, told, attempt, parts: did, claim: claims } = raw as Record<string, unknown>, { x, y, z } = (typeof spot === 'object' && spot !== null ? spot : {}) as Record<string, unknown>, tried = readAttempt(attempt), written = readParts(did), parts = written.length > 0 ? written : partsFrom(attempt), claim = readClaim(claims);
   if (typeof name !== 'string' || insectParts(name) === null || !isCount(generation) || !isPoints(torpor) || !isPoints(at)) return null;
   return {
     name, generation, torpor, at,
@@ -155,6 +167,6 @@ export function readDrowsing(raw: unknown): Drowsing | null {
       const { rate, until: end } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
       return isPoints(rate) && isPoints(end) ? [{ rate, until: end }] : [];
     }),
-    ...(isPoints(slept) ? { slept } : {}), ...(isCm(x) && isCm(y) && isCm(z) ? { spot: { x, y, z } } : {}), ...(isPoints(until) ? { until } : {}), ...(told === true ? { told } : {}), ...(tried === null ? {} : { attempt: tried }),
+    ...(isPoints(slept) ? { slept } : {}), ...(isCm(x) && isCm(y) && isCm(z) ? { spot: { x, y, z } } : {}), ...(isPoints(until) ? { until } : {}), ...(told === true ? { told } : {}), ...(tried === null ? {} : { attempt: tried }), ...(parts.length === 0 ? {} : { parts }), ...(claim === null ? {} : { claim }),
   };
 }
