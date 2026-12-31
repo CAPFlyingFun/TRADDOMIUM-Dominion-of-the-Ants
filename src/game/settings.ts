@@ -567,12 +567,16 @@ export const SEE_THROUGH = Object.freeze({ keep: 0.25, atCamera: 1, atHer: 3.4, 
  * `steps` are the triangles of the lighter shapes, and `shade` those of the one that throws the shadow, whatever is seen.
  * `dots` is how tall, tail to jaws, she must come out on the screen for the whole model, for the first step and so on, and
  * `lengths` how far off, in her own lengths, each may be at most. With fewer dots than the last, or farther, she is the still
- * shape, which is the last step in her resting pose.
+ * shape, which is the last step in her resting pose: Joshua saw ants glide along with legs that didn't move until he was close (2026-12-31), so
+ * that is twice as far off as it was, and `moves` says that a phone which can't keep up doesn't bring it nearer. Legs cost next to nothing, triangles do.
  */
 export const INSECT_DETAIL = Object.freeze({
   steps: Object.freeze([26_000, 9_000, 3_200, 1_200]), shade: 2_600,
-  dots: Object.freeze([300, 110, 48, 22]), lengths: Object.freeze([4, 16, 30, 50]),
+  dots: Object.freeze([300, 110, 48, 11]), lengths: Object.freeze([4, 16, 30, 100]), moves: true,
 });
+
+/** A fly's legs and wings move from so many times as far off as the engine has it for everybody small (`farther` in `FaunaView.ts`), from 0.9 m: Joshua, 2026-12-31. Of an aphid nobody sees the legs from as far off as half a metre, and there are many. */
+export const SMALL_LEGS = Object.freeze({ housefly: 2 });
 
 /**
  * THE EARTHWORM (`insects/worm/`), which is drawn by the game itself. `long` and `thick`, its radius, are those of the worm in
@@ -596,7 +600,7 @@ export const WORM_THICKEST = WORM.thick / Math.sqrt(1 - WORM.squeeze);
  * but for whoever is nearer than `close`, cm, to her or to the eye. One that lies dead lies on the stones there only once she has come nearer to it than `stones`, cm: a mind goes by them as near as that, and its feet with it (`NEAR` in
  * `hunters/mind/Minds.ts`).
  */
-export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, least: 2, legs: 7, close: 40, shades: 14, stones: 50 });
+export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, least: 2, legs: 3.5, close: 80, shades: 14, stones: 50 });
 
 /**
  * WATCHING THE ANIMALS (`dev/AnimalWatch.ts`): the lines over them say something about the nearest `smallMost` small ones no farther from her than `small`, cm, and about the nearest `bigMost` of those that fight back, no farther than `big`.

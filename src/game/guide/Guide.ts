@@ -53,6 +53,8 @@ export interface GuideOptions {
   readonly habitatAt: (at: WorldPoint) => Habitat;
   /** The nearest wild animal that is about, or null. Left out: there are none. */
   readonly prey?: () => Prey | null;
+  /** And whom she could put to sleep and win over, or who sleeps already (`knock/Pupils.ts`). */
+  readonly tames?: () => Prey | null;
 }
 
 /** By name, what it is called on the screen, and where of it is nearest to her. */
@@ -174,7 +176,7 @@ export class Guide {
         return spot === null ? this.toMore(only, body, within) : { ...spot, height: detail.heightAt(spot.at) };
       }
       case 'prey':
-        return this.nearestPrey(within);
+        return this.nearestPrey(within, seeks.tame === true ? this.options.tames : this.options.prey);
       case 'home':
         if (isSchool(seeks.nest)) {
           const { at, height, wide } = roomIn('nursery');
@@ -239,9 +241,9 @@ export class Guide {
   }
 
   /** An animal doesn't wait for her. It is shown where it was until it is somewhere else by a good deal, or mark and trail would never stand still. */
-  private nearestPrey(within: string | null): Spot | null {
+  private nearestPrey(within: string | null, about: GuideOptions['prey'] = this.options.prey): Spot | null {
     if (within !== null) return OUT;
-    const prey = this.options.prey?.() ?? null, was = this.stalked;
+    const prey = about?.() ?? null, was = this.stalked;
     if (prey !== null && was !== null && was.name === prey.name && farTo(was, prey) < GUIDE.preyMoves) return was;
     return (this.stalked = prey === null ? null : { name: prey.name, what: prey.what, at: prey.at, height: prey.height, round: 0.4, inside: null });
   }

@@ -11,6 +11,8 @@ export interface DetailRule {
   readonly dots: readonly number[];
   /** The farthest each may be, in her own lengths. */
   readonly lengths: readonly number[];
+  /** A phone that can't keep up has them lighter sooner, but not still sooner: the last step is the last that moves, and that isn't what costs. */
+  readonly moves?: boolean;
 }
 
 /** So much bigger, or nearer, before she goes back to a finer one. */
@@ -21,7 +23,10 @@ export const BACK = 1.18;
  * and `finest` is the most she may ever be drawn as, however near: 0 the whole model.
  */
 export function detailLevel(was: number, dots: number, lengths: number, rule: DetailRule, detail = 1, finest = 0): number {
-  const last = rule.dots.length, fits = (level: number, room: number): boolean => dots * detail >= rule.dots[level] * room && lengths * room <= rule.lengths[level] * detail;
+  const last = rule.dots.length, fits = (level: number, room: number): boolean => {
+    const less = rule.moves === true && level === last - 1 ? 1 : detail;
+    return dots * less >= rule.dots[level] * room && lengths * room <= rule.lengths[level] * less;
+  };
   let level = Math.min(last, Math.max(finest, was));
   while (level < last && !fits(level, 1)) level += 1;
   while (level > finest && fits(level - 1, BACK)) level -= 1;

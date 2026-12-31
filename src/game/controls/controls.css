@@ -347,7 +347,7 @@
 .creature.has-bars .creature-rows { margin-top: 4px; padding-top: 3px; border-top: 1px solid rgba(205, 138, 66, 0.4); }
 .creature-acts { display: flex; gap: 8px; }
 .creature-acts:not(:empty) { margin-top: 6px; }
-.creature-acts span { position: relative; flex: 1 1 0; height: 28px; border-radius: 9px; background: var(--ember); color: #24150a; font-size: 12.5px; line-height: 28px; font-weight: 700; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.creature-acts span { position: relative; flex: 1 1 auto; padding: 0 8px; height: 28px; border-radius: 9px; background: var(--ember); color: #24150a; font-size: 12.5px; line-height: 28px; font-weight: 700; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .creature-acts span::after { content: ''; position: absolute; inset: -5px -4px -9px; }
 .creature-acts .is-calm { background: #a779ec; color: #1c0f2e; }
 .creature-acts span:not(.is-dim) { text-shadow: none; }
@@ -1165,6 +1165,8 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .journal-quest strong { grid-column: 1; font-size: 16px; font-weight: 650; }
 .journal-quest em { grid-column: 1; margin: 1px 0 4px; font-size: 14px; line-height: 19px; font-style: normal; color: var(--dim); }
 .journal-task { grid-column: 1; font-size: 14.5px; line-height: 19px; font-weight: 600; }
+.journal-steps { margin: 3px 0 0; padding: 0 0 0 19px; font-size: 13px; line-height: 18px; font-weight: 500; }
+.journal-steps .is-done { color: var(--dim); list-style-type: "✓  "; }
 .journal-task b { margin-left: 9px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
 .journal-xp { grid-column: 2; grid-row: 1 / 4; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .journal-quest i { grid-column: 3; grid-row: 1 / 4; display: grid; justify-items: center; gap: 3px; font-style: normal; color: var(--dim); }

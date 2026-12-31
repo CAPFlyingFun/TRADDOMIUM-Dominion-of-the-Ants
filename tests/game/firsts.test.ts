@@ -24,9 +24,9 @@ import { roomIn } from '../../src/game/school/place';
 import type { WorldSettings } from '../../src/game/settings';
 import { Talk, type Player } from './questRig';
 
-const IN_SCHOOL = ['feel-your-way', 'grown-stronger', 'where-you-wake'], OUTSIDE = ['know-your-way', 'scent-roads', 'speak-up', 'many-jaws', 'know-when-to-run', 'gentle-ways', 'silk-ahead'], ALL = [...IN_SCHOOL, ...OUTSIDE];
+const IN_SCHOOL = ['feel-your-way', 'grown-stronger', 'where-you-wake'], OUTSIDE = ['know-your-way', 'scent-roads', 'speak-up', 'many-jaws', 'know-when-to-run', 'gentle-ways', 'how-to-tame', 'silk-ahead'], ALL = [...IN_SCHOOL, ...OUTSIDE];
 /** Those about wild animals. */
-const WILD = ['know-when-to-run', 'gentle-ways', 'silk-ahead'];
+const WILD = ['know-when-to-run', 'gentle-ways', 'how-to-tame', 'silk-ahead'];
 
 const school = (settings: Partial<WorldSettings> = {}): Talk => new Talk({}, settings);
 const goTo = (p: Player, room: Parameters<typeof roomIn>[0]): void => { const { at, height } = roomIn(room); p.put(at, height + 0.05); };
@@ -49,7 +49,7 @@ describe('the ten lessons', () => {
   it('are each a short task worth 10 XP in the Queen’s words, three of them in the tutorial anthill and all of them out in the world for whoever is there without them', () => {
     for (const id of ALL) {
       const quest = questOf(id)!;
-      expect([id, quest.xp, quest.goal.count <= 2, quest.why.length <= 105, quest.task.length < 40, quest.meets !== undefined], id).toEqual([id, 10, true, true, true, true]);
+      expect([id, quest.xp, quest.goal.count <= (id === 'how-to-tame' ? 4 : 2), quest.why.length <= 105, quest.task.length < 40, quest.meets !== undefined], id).toEqual([id, 10, true, true, true, true]);
     }
     expect(LESSON_QUESTS.filter((q) => q.meets !== undefined).map((q) => [q.id, q.late])).toEqual(IN_SCHOOL.map((id) => [id, true]));
     expect(WORLD_QUESTS.filter((q) => q.meets !== undefined).map((q) => q.id).sort()).toEqual([...ALL].sort());
@@ -274,10 +274,13 @@ describe('out in the world', () => {
     const { w, p } = out({ alone: false });
     expect(open(p).filter((id) => WILD.includes(id)).sort()).toEqual([...WILD].sort());
     expect(open(p)).toEqual(expect.arrayContaining(['feel-your-way', 'speak-up', 'many-jaws']));
-    for (const what of ['heed', 'tend', 'web'] as const) {
+    for (const what of ['heed', 'tend', 'web', 'likes'] as const) {
       expect(learns(p.own.profile, what)).toBe(true);
       p.ask({ ask: 'did', what });
     }
+    // The rest of what How to Tame asks for the host sees for itself, and takes no phone's word for it.
+    expect(readAsk({ ask: 'did', what: 'won' })).toBeNull();
+    for (const what of ['knocked', 'fed', 'won']) (w.host as unknown as { quests: { did(her: unknown, what: string): void } }).quests.did(p.own, what);
     w.run(0.5);
     for (const id of WILD) expect(p.finished(id), id).toHaveLength(1);
     // And in a world of her own with its animals switched off.
@@ -347,7 +350,7 @@ describe('on her screen', () => {
   it('her phone says what she has just done, once, and only if a lesson would count it', () => {
     const asked: Ask[] = [], profile: Profile = { ...newProfile(), school: BEFORE, quests: ['feel-your-way', 'know-your-way', 'know-when-to-run'].map((id) => ({ id, revision: 1, nest: 'n:0', done: 0, status: 'open' as const, counted: [] })) };
     const link = { profile, ask: (a: Ask) => void asked.push(a) }, firsts = new Firsts(link);
-    const meets = { heavy: false, allies: false, points: false, hurt: false, hunter: false, tameable: false, ways: false, web: false }, does = { sense: false, mark: 0, track: 0, tend: false, ways: false, web: false };
+    const meets = { heavy: false, allies: false, points: false, hurt: false, hunter: false, tameable: false, sleeper: false, ways: false, web: false }, does = { likes: false, sense: false, mark: 0, track: 0, tend: false, ways: false, web: false };
     const at = (change: { meets?: Partial<Around['meets']>; does?: Partial<Around['does']>; up?: boolean }, seconds = 0.1): void => firsts.update({ up: change.up ?? true, meets: { ...meets, ...change.meets }, does: { ...does, ...change.does } }, seconds);
     at({});
     expect([firsts.meets('out'), firsts.meets('web')]).toEqual([true, false]);

@@ -39,6 +39,7 @@ import { smallOnes, Theirs } from '../companions/Theirs';
 import { BAG, bearsOf } from '../bag/bag';
 import { LOOK } from '../ground/things';
 import { likesMeat, TORPOR } from '../knock/numbers';
+import { Pupils } from '../knock/Pupils';
 import { sumOf } from '../life/points';
 import { HARVEST } from '../settings';
 import type { Gift } from '../tame/contract';
@@ -365,6 +366,7 @@ export class World {
   private readonly legs: Legs;
   /** What she meets and does for the first time, for the lessons about it. */
   private readonly firsts: Firsts;
+  private readonly pupils: Pupils;
   private firstsAge = 0;
   private readonly journalFrom: { profile: Profile | null; home: string | null; here: Here | null } = { profile: null, home: null, here: null };
   /** Which quests stood on her screen when the host was last told that she is at them, those that come again by name, whatever their order, and how long ago that is, s. */
@@ -640,6 +642,7 @@ export class World {
     this.practice = new Practice(this.home, link);
     this.legs = new Legs(link);
     this.firsts = new Firsts(link);
+    this.pupils = new Pupils(link);
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
       spot.wx = wx;
@@ -668,7 +671,7 @@ export class World {
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf, (ant) => this.measureOf(ant));
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.scene.add(this.forage.group);
-    this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at), prey: () => this.preyAbout() });
+    this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at), prey: () => this.preyAbout(), tames: () => this.pupilAbout() });
     this.guideMarks = new MarkView((at) => this.detail.heightAt(at));
     this.scene.add(this.guideMarks.group, this.trailView.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
@@ -1205,6 +1208,7 @@ export class World {
     cockpit.travel = ways !== null && body.mode === 'surface' && !down && !isHeld;
     // A few times a second is often enough for what she meets, and for what she has just done.
     if ((this.firstsAge += dt) >= FIRSTS_EVERY) {
+      this.minds_();
       this.firsts.update(this.around(ways !== null, down), this.firstsAge);
       this.firstsAge = 0;
     }
@@ -1479,9 +1483,9 @@ export class World {
       meets: {
         // She has hold of it and it stays where it is, or she points at something that says how many ants it takes.
         heavy: heard && (signals.lacks !== null || isHeavy(aimed) || isHeavy(cockpit.sees.near)), allies: heard, points: pointsLeft(link.life) > 0, hurt: link.life.health <= NEAR.hurt,
-        hunter: (this.perils?.beasts.hunter ?? '') !== '', tameable: this.feeding.winnable, ways: ways && this.life.journey === null, web,
+        hunter: (this.perils?.beasts.hunter ?? '') !== '', tameable: this.feeding.winnable, sleeper: this.pupils.now.awake || this.pupils.now.asleep, ways: ways && this.life.journey === null, web,
       },
-      does: { sense: this.sensing.isOn, mark: waypoints.all.length - tracked, track: tracked, tend: this.feeding.beside, ways: this.hud.travels, web: looks.whom?.sort === 'web' && looks.card !== null },
+      does: { sense: this.sensing.isOn, mark: waypoints.all.length - tracked, track: tracked, tend: this.feeding.beside, ways: this.hud.travels, web: looks.whom?.sort === 'web' && looks.card !== null, likes: this.sensing.isOn && looks.card !== null && looks.whom?.sort === 'insect' && this.pupils.isOne(looks.whom.name) },
     };
   }
 
@@ -1738,6 +1742,22 @@ export class World {
     stalks.wait = PREY_EVERY;
     const prey = this.closed !== null ? null : this.preyAbout();
     return (stalks.far = prey === null ? Infinity : farTo(this.body, prey));
+  }
+
+  /** Whom the lesson about taming is about just now (`knock/Pupils.ts`), for its lines and its trail. */
+  private minds_(): void {
+    const { body, pupils, life, options: { link } } = this, { on } = cockpit.sees;
+    if (this.under || life.down || isIn(link.profile)) return;
+    pupils.update({
+      me: link.me, her: body, level: link.life.level, about: this.perils?.beasts.about ?? NO_BEASTS, on: on?.sort === 'insect' ? on.name : null, worldMs: link.worldMs(), settings: link.settings.now,
+      hasFood: inCrop(link.life, 'honeydew') >= TORPOR.food.portion || this.loads.inJaws !== null && link.things.get(this.loads.inJaws.name)?.piece !== undefined || (link.life.bag ?? []).some(({ piece }) => piece !== undefined),
+    });
+    cockpit.taming = pupils.now;
+  }
+
+  private pupilAbout(): Prey | null {
+    const { to } = this.pupils, { link } = this.options, who = to === null ? null : link.wild.who(to.name, link.settings.now);
+    return to === null || who === null ? null : { at: to.at, height: to.height, name: to.name, what: calledOf(who) };
   }
 
   /** The nearest wild animal that is about, for a quest that is about one. */

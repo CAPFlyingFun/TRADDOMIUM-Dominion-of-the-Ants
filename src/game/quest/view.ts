@@ -38,7 +38,7 @@ export type Seeks =
   /** Nothing in particular: whatever there is where she hasn't been. `only`: what counts as that, and then she is shown some of it. */
   | { readonly sort: 'explore'; readonly only?: Only }
   /** A wild animal that is about. */
-  | { readonly sort: 'prey' }
+  | { readonly sort: 'prey'; /** One she could put to sleep and win over, or that sleeps already and waits for its food. */ readonly tame?: true }
   /** The nest she lives in, or a room of it. In the tutorial anthill it is the nursery, where she is to sleep. */
   | { readonly sort: 'home'; readonly nest: string; readonly room?: RoomName };
 
@@ -77,6 +77,8 @@ export interface QuestRow {
   readonly first?: Meets;
   /** Of the small things it asks for, those she has done. Left out: it asks for none. */
   readonly had?: readonly string[];
+  /** What to do for each of them, in their order, and whether she has. Left out: the task says it all. */
+  readonly steps?: readonly { readonly words: string; readonly done: boolean }[];
   /** What it pays her now, or has paid. */
   readonly xp: number;
   /** What there is to look for, or null: she is through with it. */

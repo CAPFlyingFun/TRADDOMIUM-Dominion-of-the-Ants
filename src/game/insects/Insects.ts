@@ -37,7 +37,7 @@ import { SolidList } from '../ground/solidBox';
 import { newHit, type IsLaidOut, type SurfaceWorld } from '../ground/surface';
 import { insectIdOf, sortOf } from '../life/names';
 import type { Buried } from '../senses/contract';
-import { INSECT_DETAIL, WORM } from '../settings';
+import { INSECT_DETAIL, SMALL_LEGS, WORM } from '../settings';
 import type { Mood } from '../tame/contract';
 import { v3, type Vec3 } from '../vec';
 import type { Budget } from '../wildlife/budget';
@@ -257,7 +257,7 @@ export class Insects {
         await addDetail(model, INSECT_DETAIL);
         return litLikeGround(model);
       },
-      detail: { rule: INSECT_DETAIL, dotsAt }, shared: true,
+      detail: { rule: INSECT_DETAIL, dotsAt }, farther: SMALL_LEGS, shared: true,
     });
     this.view.setUncapped(true);
     this.group = this.view.group;

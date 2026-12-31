@@ -105,6 +105,8 @@ export interface Lodge {
 /** What is so with one that wakes up because somebody has come near. What nobody knows is left out. */
 export interface SeatNow {
   readonly at: WorldPoint;
+  /** How high that is, of one that isn't on the ground there, or may not be: it fell asleep up in its web. */
+  readonly height?: number;
   /** Which way it faces, radians. */
   readonly heading?: number;
   /** 0: it has just eaten its fill .. 1: starving. */

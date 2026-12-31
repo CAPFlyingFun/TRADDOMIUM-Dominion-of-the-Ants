@@ -295,6 +295,7 @@ describe('in a world, over the wire', () => {
 
   it('both phones see it fall asleep; her reserve pays for what she gives; and it is so after the world was closed', async () => {
     const { room, her, other, sting, sleeps, life } = await asks();
+    (room.host as unknown as { members: Map<string, { profile: { quests: unknown[] } }> }).members.get('p-her001')!.profile.quests.push({ id: 'how-to-tame', revision: 1, nest: 'n:0', done: 0, status: 'open', counted: [] });
     let n = 0;
     while (!sleeps() && n < 60) {
       sting();
@@ -302,12 +303,16 @@ describe('in a world, over the wire', () => {
       await room.run(4100);
     }
     expect([sleeps(), sleeps(other)]).toEqual([true, true]);
+    // The lesson about it hears of what the host has seen, and only she who did it is told.
+    const lesson = (p = her): readonly string[] | undefined => p.link.profile.quests.find(({ id }) => id === 'how-to-tame')?.counted;
+    expect([lesson(), lesson(other) ?? []]).toEqual([['knocked'], []]);
     const { generation } = her.link.drowsy.written(WOLF)!, before = inCrop(life(), 'honeydew');
     her.link.ask({ ask: 'knock', who: WOLF, generation, does: 'food', gives: DROP });
     await room.run(600);
     expect(before - inCrop(life(), 'honeydew')).toBeCloseTo(TORPOR.food.portion);
     expect(inCrop(her.link.life, 'honeydew')).toBeCloseTo(before - TORPOR.food.portion);
     expect(her.link.drowsy.written(WOLF)?.attempt).toMatchObject({ mine: true });
+    expect(lesson()).toEqual(['knocked', 'fed']);
     expect(other.link.drowsy.written(WOLF)?.attempt?.mine).toBeUndefined();
     const saved = JSON.parse(JSON.stringify(room.host.save(room.t))) as NonNullable<ReturnType<typeof room.host.save>>;
     expect(saved.drowsy).toHaveLength(1);

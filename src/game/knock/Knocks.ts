@@ -45,7 +45,7 @@ export interface KnocksOptions {
   /** To everybody: how it is with these from now on, and who is wide awake again. */
   readonly tells: (all: readonly Drowsing[], gone: readonly string[]) => void;
   /** It sleeps: nobody holds on to it any more. */
-  readonly sleeps: (name: string) => void;
+  readonly sleeps: (name: string, by?: string) => void;
   /** It is this player's from now on. False: she isn't to be found. */
   readonly won: (player: string, it: Being, well: number, worldMs: number) => boolean;
   /** What it hadn't eaten lies there. */
@@ -122,8 +122,9 @@ export class Knocks {
     const d: Drowsing = { ...was, told: true };
     const { wild, settings } = this.options, who = wild.who(d.name, settings()), by = this.leads.get(d.name);
     this.leads.delete(d.name);
-    this.options.sleeps(d.name);
-    if (who === null || !isFedAsleep(who.species)) return d;
+    const isPupil = who !== null && isFedAsleep(who.species);
+    this.options.sleeps(d.name, isPupil ? by : undefined);
+    if (!isPupil) return d;
     return { ...d, attempt: { ...(by === undefined ? {} : { by }), trust: 0, well: Math.min(1, wild.leftOf(d.name, worldMs) / TORPOR.quality.clean), ate: 0, bag: [], next: Math.round((d.slept ?? worldMs) + TORPOR.food.first * 1000) } };
   }
 

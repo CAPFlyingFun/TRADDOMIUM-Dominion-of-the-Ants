@@ -16,6 +16,8 @@
  *   SHE IS FRIGHTENED  by somebody big right beside her, by whoever bites her for the first time, and by whoever shakes her web and is too strong for her. The orb weaver throws herself about on her feet then, so that all of her wheel swings and
  *                   nobody can tell any more where she is (`scares`), and whoever has bitten her and is right beside her is knocked away. That takes her breath. When it is no good, for she is bitten once more, badly hurt or has too many round her, she lets herself down on a thread of her own (`down`), hangs
  *                   there for a while and climbs back up. Bitten there again and again she lets go and falls
+ *   KNOCKED OUT     she stays in her web, limp, wherever on it that comes over her, and hangs there until she wakes up (Joshua, 2026-12-31: one of them fell out of it and into the tree). Only when the thread she hangs on is torn she falls
+ *   BESIDE A TRUNK  or a stone, where her tent is, she keeps off it as far as she is thick (`Beside.ts`): her place on her threads is one thing, and where her body has room another
  *   ON THE GROUND   she is only when there was nothing left for her to hold on to. There she is slow and wants back, up the nearest thread that leads there. Only whoever bites her or won't let her be has to do with her
  *
  * NOTHING COMES WITHOUT A SIGN here either: `combs` and `drums` both take longer than anybody needs to see them. And whatever lands does so by where everybody is in that moment.
@@ -34,6 +36,7 @@ import { PICKS } from '../../wildlife/habits';
 import type { Act } from '../contract';
 import { LONG } from '../widow/plan';
 import { daresAll, daresOf } from './chance';
+import { Beside } from './Beside';
 import { Climb } from './Climb';
 import type { Around, Doing, HunterSeat, Lodge, Somebody } from './contract';
 import { HunterMind, MINDS as REMEMBERS, type Meal } from './HunterMind';
@@ -78,6 +81,9 @@ const LIKES = 0.5;
 const OVER = 0.9;
 /** cm at her mean size: a thread begins so near to how high she stands on the ground that she can take hold of it. s: one she couldn't get to she tries again after so long. */
 const LOW = 1.2, TRIES = 10;
+
+/** cm at her mean size: whoever fell asleep no farther than this from one of her threads hung in her web. */
+const HUNG = 3;
 
 /** What she is mending: which thread, at which of its ends she is or is on her way to, whether she is there, s until she goes on, at work or after both ends at rest, and when she was at it last. */
 interface Job {
@@ -151,11 +157,14 @@ export class WebMind extends HunterMind<WebNumbers> {
   private readonly fell = v3();
   private isStored = false;
   private readonly place = v3();
+  /** What keeps her body out of the trunk or stone her web hangs on. */
+  private readonly beside: Beside;
   private readonly her = v3();
   private readonly way = v3();
 
   constructor(seat: HunterSeat, make: Make<WebNumbers> = WIDOW, long = LONG) {
     super(seat, make, long);
+    this.beside = new Beside(seat.species, this.size);
     const { lodge } = seat, seats = lodge === undefined ? null : seatsIn(lodge.web, this.n.lower, this.long);
     if (lodge === undefined || seats === null) {
       this.home = null;
@@ -184,11 +193,32 @@ export class WebMind extends HunterMind<WebNumbers> {
     if (this.aloft) this.slips();
   }
 
-  /** Asleep she can't hold on to her web either. */
+  /** Asleep she stays where she hangs: her claws hold on by themselves. One that was asleep when somebody came near is where it came over her. */
   override knocked(): void {
-    if (this.isDead || this.isAsleep) return;
+    const { home, drops, isNew, isDead, isAsleep } = this;
+    if (isDead || isAsleep) return;
     super.knocked();
-    if (this.aloft) this.slips();
+    if (home === null || !this.aloft || drops >= 0) return;
+    this.meal = null;
+    this.hides = this.wild_ = 0;
+    this.scared = this.hauls = false;
+    this.rests(home);
+    if (isNew) this.liesThere(home);
+    if (this.aloft) this.begins('sleeps');
+  }
+
+  /** On the thread that is nearest to where she fell asleep, or on the ground, if that is where she was. */
+  private liesThere({ climb, post, lodge: { web: { at: o } } }: Home): void {
+    const { now } = this.seat;
+    this.isNew = false;
+    if (now?.height === undefined) return;
+    const { at: { wx, wz }, height } = now, on = climb.ways.nearest(set(this.her, wx - o.x, height - o.y, wz - o.z), HUNG * this.size, (thread) => climb.ways.bears(thread) && !this.isNoWay(thread));
+    if (on !== null) {
+      climb.put(on, post.way);
+      return;
+    }
+    this.tread.isPut(now.at, height, v3(0, 1, 0), post.way, 0);
+    this.aloft = false;
   }
 
   /** Whoever shakes her web or hangs in it she knows of, wherever that is. */
@@ -296,6 +326,10 @@ export class WebMind extends HunterMind<WebNumbers> {
     }
     if (this.isNew) this.wakes(home);
     if (this.drops >= 0) this.goesDown(dt);
+    else if (this.isAsleep) {
+      this.begins('sleeps');
+      this.stays(dt);
+    }
     else if (this.keepsHold(home) && !this.staggers(dt) && !this.isHung(dt) && !this.getsAway(home, dt) && !this.isWild(home) && !this.eats(dt)) {
       this.heeds(home);
       if (this.prey !== null) this.goesFor(home, this.prey, dt);
@@ -476,7 +510,7 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   /** cm from where she holds on to the middle of somebody. */
   private gapTo({ who }: Known): number {
-    const { at: { wx, wz }, height } = this.tread, { at, height: y, length } = who;
+    const { tread: { at: { wx: x, wz: z }, height: h }, beside: { off } } = this, wx = x - off.x, height = h - off.y, wz = z - off.z, { at, height: y, length } = who;
     return Math.hypot(at.wx - wx, y + MIDDLE * length - height, at.wz - wz);
   }
 
@@ -999,7 +1033,8 @@ export class WebMind extends HunterMind<WebNumbers> {
   private clings(home: Home, dt: number): void {
     if (!this.keepsHold(home)) return;
     const { climb: { p, up, forward }, lodge: { web: { at } } } = home;
-    this.tread.clings(set(this.place, at.x + p.x, at.y + p.y, at.z + p.z), up, forward, dt);
+    const { x, y, z } = this.beside.keeps(this.around.ground, set(this.place, at.x + p.x, at.y + p.y, at.z + p.z), up, forward, this.tread.isAmong, dt);
+    this.tread.clings(set(this.place, at.x + p.x + x, at.y + p.y + y, at.z + p.z + z), up, forward, dt);
   }
 
   private slips(): void {
@@ -1007,20 +1042,22 @@ export class WebMind extends HunterMind<WebNumbers> {
     this.meal = this.carries = null;
     this.hides = this.wild_ = 0;
     this.scared = this.hauls = false;
+    this.beside.leaves();
     this.drops = 0;
     this.begins(this.n.ways.rests);
   }
 
   /** Straight down, and the right way up as she goes. */
   private goesDown(dt: number): void {
-    const { tread, place, n } = this, { at: { wx, wz }, up, forward: f } = tread;
+    const { tread, place, n, beside } = this, { up, forward: f } = tread;
     this.drops = Math.min(FASTEST, this.drops + FALLS * dt);
-    const y = tread.height - this.drops * dt, down = tread.comesDown(wx, wz), floor = Number.isFinite(down) ? down : this.around.ground.groundAt(world(wx, wz)), k = 1 - Math.exp(-dt / 0.06);
+    // Past the trunk her web hangs on, and not into it.
+    const y = tread.height - this.drops * dt, { wx, wz } = beside.falls(this.around.ground, tread.at, y, tread.isAmong), floor = tread.landsOn(wx, wz, tread.height, y), k = 1 - Math.exp(-dt / 0.06);
     // Right on her back there is no shortest way over: she goes over by one side.
     const over = Math.max(0, -up.y) * k, sx = up.y * f.z - up.z * f.y, sz = up.x * f.y - up.y * f.x;
     normalize(set(this.way, up.x * (1 - k) + sx * over, up.y + (1 - up.y) * k, up.z * (1 - k) + sz * over));
     const d = f.x * this.way.x + f.y * this.way.y + f.z * this.way.z, ahead = normalize(v3(f.x - this.way.x * d, f.y - this.way.y * d, f.z - this.way.z * d), v3(1, 0, 0));
-    if (y > floor) {
+    if (floor === null) {
       tread.clings(set(place, wx, y, wz), copy(v3(), this.way), ahead, dt);
       return;
     }

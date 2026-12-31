@@ -48,6 +48,8 @@ const RESTS = 0.45;
 const FLOOR = 0.62, SIDE = 0.45;
 /** cm: as near as this the next guess is right. And so far under the bare ground there is a hole. */
 const SURE = 0.12, HOLE = 0.25;
+/** cm: past something steep that it all but touches it looks on so much farther down at a time. */
+const INCH = 0.2;
 /** cm: the rim of a nest's mouth is rounded, and there the ground begins to go down so much farther out than the hole (`LIP` in `nest/Nest.ts`). It is looked for at so many places round a point. */
 const RIM = 0.8, ROUND_RIM = 6;
 /** cm: whoever is so far under the ground has gone down a hole. */
@@ -476,6 +478,24 @@ export class Tread {
     return this.isShut(h) || this.isHole(x, z) ? NaN : h;
   }
 
+  /**
+   * It falls there from one height to another: how high whatever lies there is that it comes down on, or null, it hasn't come down yet. Beside a trunk that is nearer than any floor there is nothing to be seen of a floor from far off, and
+   * `comesDown`, which only looks a few times, took the place where it had stopped looking for one: a spider lay down in the air there, and sank from then on (Joshua, 2026-12-31).
+   */
+  landsOn(x: number, z: number, from: number, to: number): number | null {
+    const { spot, hit, ground } = this, soil = this.soilAt(x, z);
+    if (this.isAmong) for (let y = from; y > to; ) {
+      const { distance: d, normal: n, kind } = ground.nearest(spot as unknown as WorldPoint, y, hit);
+      if (n.y > FLOOR && kind !== 'drop') {
+        const top = y - d / n.y;
+        if (top >= Math.max(to, soil)) return top;
+        break;
+      }
+      y -= Math.max(INCH, d);
+    }
+    return to <= soil ? soil : null;
+  }
+
   /** It is off the ground, and knows of that no more: what it is going to stand on it feels on its way (`foresees`). */
   leaves(): void {
     this.isUp = true;
@@ -534,5 +554,10 @@ export class Tread {
     this.bare = true;
     this.forgetsFloor();
     this.forgets();
+  }
+
+  /** Somebody is near, so whatever lies and stands round it can be asked for. One up in a web may ask before it goes by any of it itself. */
+  get isAmong(): boolean {
+    return this.wakes;
   }
 }

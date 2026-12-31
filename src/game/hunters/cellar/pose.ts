@@ -12,7 +12,7 @@ import { hold, ramp, swing } from '../acts';
 import type { Kind } from '../moves';
 import { AHEAD, ASIDE, BREATH, NOD, RISE, SWINGS, TILT, TURN, WEAVE } from '../posture';
 import { ABDOMEN, BODY, JAW } from '../spider/frame';
-import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, hangsToo, hung, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
+import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, hangsToo, hung, limp, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
 import { GAIT, JOINTS, LEGS, LONG } from './plan';
 
 const K = 0.8;
@@ -29,8 +29,11 @@ const LOW = 0.45, MOVING = [[-0.1, -0.1], [0, 0], [0.1, 0], [0, 0]] as const;
 /** So often a second each of her last legs flings silk. */
 const FLINGS = 2.6;
 
+const ALWAYS = always(MANNER);
+
 const ACTS: Acts = {
-  ...always(MANNER),
+  ...ALWAYS,
+  sleeps: limp(ALWAYS.sleeps!, { low: 0.75, feet: [[-0.15, -0.1], [0, 0.05], [0, 0], [0, 0]], loose: [0.8, 3.1, 1.3] }),
 
   stands(want, m, self) {
     const { v } = want, feels = ramp(0.35, 0.6, glance(self, 2.8, 1));

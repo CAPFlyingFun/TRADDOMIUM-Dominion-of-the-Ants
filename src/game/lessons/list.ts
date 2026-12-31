@@ -17,6 +17,7 @@
  * Pure.
  */
 import type { Repose } from '../ants/repose';
+import type { TameSight } from '../knock/Pupils';
 import { NEAR as COMES } from '../quest/quests';
 
 /** How things stand, and all she has done since the line came on. */
@@ -92,6 +93,8 @@ export interface Doing {
   readonly points: number;
   /** Of the small things the quest she is at asks for, those she has done (`Learnt` in `quest/quests.ts`). */
   readonly had: readonly string[];
+  /** One she could put to sleep and win over, or who sleeps already. */
+  readonly taming: TameSight;
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
@@ -132,7 +135,7 @@ const at = (verb: 'eat' | 'drink') => ({ mouth, mouthFrom }: Doing): boolean => 
 
 const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', USE = 'packed-lunch', MANY = 'many-at-once', STOW = 'a-lighter-load', CLIMB = 'up-the-root', HOP = 'little-hop', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** What was not taught until v3.0.90: her feelers, her points and where she wakes, in the tutorial anthill; and what she meets for the first time out in the world. */
-const SENSE = 'feel-your-way', POINTS = 'grown-stronger', WAKE = 'where-you-wake', WAY = 'know-your-way', ROADS = 'scent-roads', SPEAK = 'speak-up', JAWS = 'many-jaws', RUN = 'know-when-to-run', GENTLE = 'gentle-ways', SILK = 'silk-ahead';
+const SENSE = 'feel-your-way', POINTS = 'grown-stronger', WAKE = 'where-you-wake', WAY = 'know-your-way', ROADS = 'scent-roads', SPEAK = 'speak-up', JAWS = 'many-jaws', RUN = 'know-when-to-run', GENTLE = 'gentle-ways', TAME = 'how-to-tame', SILK = 'silk-ahead';
 /** A step that stays until the lesson it belongs to is behind her. */
 const until = (quest: string) => ({ finished }: Doing): boolean => finished.includes(quest);
 /** Her first drink and her first meal, for whoever begins in her own nest. */
@@ -233,6 +236,17 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'jaws-closer', quest: JAWS, words: 'Walk up to something that says “needs 2” or more', more: 'So many ants it takes to lift that. Pebbles, twigs and big seeds do.', shown: null, again: true, when: ({ lacks, grabs, foe }) => !lacks && grabs === '' && !foe, done: ({ grabs }) => grabs !== '' },
   { id: 'run-now', quest: RUN, words: 'Get away from it! Run, or go into a nest', more: 'A red glow at the edge of the screen shows where a blow comes from. The level beside its name says how strong it is: far above yours, and you leave it be.', shown: null, again: true, when: () => true, done: until(RUN) },
   { id: 'gentle-near', quest: GENTLE, words: 'Walk up to it slowly, head first, and stop', more: 'Pick Creep to be quiet. With something it likes in your reserve or your jaws, Feed lights up. An aphid is stroked.', shown: 'paces', again: true, when: ({ foe }) => !foe, done: until(GENTLE) },
+  // One that sleeps wakes up again, so it goes before everything else. Whoever has nothing to feed it with has to know that before she stings it (Joshua, 2026-12-31).
+  { id: 'tame-give', quest: TAME, words: 'It’s asleep. Tap Give on its card to feed it', more: 'The card opens when you’re right beside it. Meat it likes best counts most, but anything on the card will do. It eats by itself.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.asleep && t.by && t.food && !t.fed, done: ({ taming: t }) => t.fed || !t.asleep },
+  { id: 'tame-back', quest: TAME, words: 'Take the food back to it before it wakes', more: 'The trail leads there. Its card says how long it still sleeps.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.asleep && !t.by && t.food && !t.fed, done: ({ taming: t }) => t.by || !t.asleep },
+  { id: 'tame-bring', quest: TAME, words: 'It’s hungry. Bring it meat, or honeydew in your reserve', more: 'Its card says what it likes best and how much it still needs. Cut meat off a dead insect and tap Carry or Collect. Fill your reserve by eating honeydew when you’re full.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.asleep && !t.food && !t.fed, done: ({ taming: t }) => t.food || !t.asleep },
+  { id: 'tame-calm', quest: TAME, words: 'It’s waking up! Tap Sedate on its card', more: 'That puts it back to sleep for a while. You can do it every half minute, and it doesn’t hurt it.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.asleep && t.by && t.fed && t.stirs, done: ({ taming: t }) => !t.stirs || !t.asleep },
+  { id: 'tame-wait', quest: TAME, words: 'It has enough food. Stay near and keep it asleep', more: 'It eats one portion at a time, and every one brings it closer to being yours. Don’t bite it: that lowers its effectiveness. Guard it, for others may come for it.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.asleep && t.fed, done: until(TAME) },
+  { id: 'tame-likes', quest: TAME, words: 'Tap Sense and point at the spider', more: 'Its card says what it likes best to eat, how many of your stings put it to sleep, and how much food it takes.', shown: 'sense', again: true, upTo: 4, when: ({ taming: t, had }) => t.awake && !had.includes('likes'), done: ({ had }) => had.includes('likes') },
+  { id: 'tame-pack', quest: TAME, words: 'Get food for it first, before you sting it', more: 'Meat is best: cut some off a dead insect and tap Carry or Collect. Honeydew in your reserve works too. Without food it wakes up again and is still wild.', shown: null, again: true, upTo: 4, when: ({ taming: t, had }) => had.includes('likes') && !had.includes('knocked') && !t.food, done: ({ taming: t }) => t.food },
+  { id: 'tame-sting', quest: TAME, words: 'Now sting it until it falls asleep. Don’t bite', more: 'A sting hardly hurts it, a bite does. It fights back, so take somebody along: Knock out on the wheel has your guardians help, and they stop when it sleeps.', shown: null, again: true, upTo: 4, when: ({ taming: t }) => t.awake && t.food, done: ({ taming: t }) => t.asleep },
+  { id: 'tame-find', quest: TAME, words: 'Look for a spider that isn’t too strong for you', more: 'The trail leads to one when there is one near. Some live in webs, others hunt on the ground. Flies and beetles you feed while they’re awake, and aphids you stroke.', shown: null, again: true, upTo: 4, when: ({ taming: t, foe }) => !t.awake && !t.asleep && !foe, done: ({ taming: t }) => t.awake || t.asleep },
+
   { id: 'silk-look', quest: SILK, words: 'Point at the web and tap its name under the crosshair', more: 'Struggle pulls you free but shakes the web. Biting a thread is slow, and much quieter.', shown: null, again: true, when: ({ foe }) => !foe, done: until(SILK) },
 
   // Tips. A fight doesn’t wait.

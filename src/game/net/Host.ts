@@ -113,7 +113,7 @@ import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
 import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
-import { hasCome, HOME_WIDE, isThrough } from '../quest/quests';
+import { hasCome, HOME_WIDE, isThrough, TAMES } from '../quest/quests';
 import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
@@ -626,11 +626,17 @@ export class Host {
       }
       this.soon();
     },
-    sleeps: (name) => this.referee.gone(name),
+    sleeps: (name, by) => {
+      this.referee.gone(name);
+      const m = by === undefined ? undefined : this.members.get(by);
+      if (m !== undefined) this.quests.did(m, 'knocked');
+    },
     won: (player, it, well, worldMs) => {
       const m = this.members.get(player);
       if (m === undefined || this.tamer.noRoom(player) !== '') return false;
       this.tamer.wins(m, it, well, worldMs);
+      // Whoever has won one over knows how that is done, whatever of it a lesson has heard of.
+      for (const what of ['likes', ...TAMES] as const) this.quests.did(m, what);
       return true;
     },
     leaves: (bag, at) => this.liesThere(bag, at),
@@ -1712,6 +1718,7 @@ export class Host {
       return;
     }
     if (ask.does === 'calm' ? !this.knocks.calms(her, antOf(m), ask.who, ask.generation, worldMs) : !this.knocks.feeds(her, ask.who, ask.generation, ask.gives, worldMs)) return;
+    if (ask.does === 'food') this.quests.did(m, 'fed');
     this.tellLife(m);
     this.mustSave += 1;
   }

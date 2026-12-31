@@ -56,6 +56,8 @@ function seeksOf({ goal, place }: Quest, { nest, status }: QuestState): Seeks | 
       return { sort: 'place', nest, what: 'Old husk', ...huskSpot(), round: 0.4, take: true };
     case 'climb':
       return topOf(nest);
+    case 'learn':
+      return goal.of.includes('knocked') ? { sort: 'prey', tame: true } : null;
     default:
       return null;
   }
@@ -72,11 +74,12 @@ const SURE = 5;
 const withWhat = (task: string, nest: string): string => task.replace('{what}', landmarkOf(nest)?.what ?? 'plant');
 
 function rowOf(quest: Quest, state: QuestState, profile: Profile): QuestRow {
-  const { id, title, why, task, layer, goal } = quest, finished = state.status === 'done', xp = isVisiting(profile) ? 0 : quest.xp;
+  const { id, title, why, layer, goal } = quest, finished = state.status === 'done', xp = isVisiting(profile) ? 0 : quest.xp;
+  const steps = Object.entries(quest.steps ?? {}).map(([what, words]) => ({ words, done: finished || state.counted.includes(what) })), task = finished ? quest.task : steps.find((s) => !s.done)?.words ?? quest.task;
   return {
     id, title, why, task: withWhat(task, state.nest), layer, done: finished ? goal.count : Math.min(state.done, goal.count), of: goal.count, finished, intro: isIn(profile), xp, ...(isIn(profile) ? lessonNow(profile)?.id === id ? { now: true as const } : {} : finished ? {} : { early: true as const }),
     // With nothing but the open air to meet it is a quest of the world like any other, and has its turn among them.
-    ...(quest.meets !== undefined && quest.meets !== 'out' && !isIn(profile) && !finished ? { first: quest.meets } : {}), ...(goal.do === 'learn' ? { had: state.counted } : {}),
+    ...(quest.meets !== undefined && quest.meets !== 'out' && !isIn(profile) && !finished ? { first: quest.meets } : {}), ...(goal.do === 'learn' ? { had: state.counted } : {}), ...(steps.length > 0 ? { steps } : {}),
     seeks: seeksOf(quest, state),
   };
 }

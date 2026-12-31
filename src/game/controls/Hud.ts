@@ -773,7 +773,7 @@ export class Hud {
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
         canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,
-        senses: abilities.now('sense').state === 'active', wheel: cockpit.signals.isOpen, lacks: cockpit.signals.lacks !== null, points: this.points, had: at?.had ?? NOTHING_HAD, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        senses: abilities.now('sense').state === 'active', wheel: cockpit.signals.isOpen, lacks: cockpit.signals.lacks !== null, points: this.points, had: at?.had ?? NOTHING_HAD, taming: cockpit.taming, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
     this.lesson.show(free, this.school);

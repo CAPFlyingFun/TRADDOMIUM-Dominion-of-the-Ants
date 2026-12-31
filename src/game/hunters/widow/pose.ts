@@ -15,7 +15,7 @@ import { hold, ramp, swing } from '../acts';
 import type { Kind } from '../moves';
 import { AHEAD, ASIDE, BREATH, NOD, RISE, SHIVER, TILT, TURN, WAG, WEAVE, type Pose, type Want } from '../posture';
 import { ABDOMEN, BODY, JAW } from '../spider/frame';
-import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, hangsToo, hung, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TILT, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
+import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, hangsToo, hung, limp, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TILT, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
 import { GAIT, JOINTS, LEGS, LONG } from './plan';
 
 const K = 1;
@@ -55,6 +55,7 @@ const ALWAYS = always(MANNER);
 
 const ACTS: Acts = {
   ...ALWAYS,
+  sleeps: limp(ALWAYS.sleeps!, { low: LOW * 1.2, feet: THREADS, loose: [0.5, 2.15, 0.75] }),
 
   shakes(want, m, self) {
     ALWAYS.shakes?.(want, m, self);

@@ -217,7 +217,7 @@ describe('many ants', () => {
       const triangles = (list: THREE.Mesh[]): number => list.reduce((n, o) => n + trianglesIn(o.geometry).seen, 0);
       const near = at(3), heavy = triangles(near);
       expect(near.every((o) => o.castShadow && (o as THREE.SkinnedMesh).isSkinnedMesh)).toBe(true);
-      const far = at(60);
+      const far = at(120);
       expect(view.isCheap).toBe(true);
       expect(far).toHaveLength(1);
       expect(far[0].castShadow).toBe(false);
@@ -227,7 +227,7 @@ describe('many ants', () => {
       far[0].geometry.computeBoundingBox();
       expect(far[0].geometry.boundingBox!.max.z - far[0].geometry.boundingBox!.min.z).toBeGreaterThan(models[kind].length);
       // It doesn't flicker between the two at the edge.
-      const edge = 48;
+      const edge = 96;
       at(edge);
       expect(view.isCheap).toBe(true);
       at(20);

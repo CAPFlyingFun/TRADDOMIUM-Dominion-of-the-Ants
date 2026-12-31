@@ -35,14 +35,15 @@ import type { Layer } from './view';
 /** What she eats or drinks: some food where it is found, or what she carries in her crop. */
 export type Taken = FoodId | 'crop';
 
-/** Small things that are done for a first time and that only her phone knows of: it says so (`ask: 'did'`). She has lowered her feelers, set a waypoint on the map, tracked somebody from its card, got away from a hunter, come close to an animal without startling it, opened the page for travelling, looked closely at a web. */
-export const TOLD = ['sense', 'mark', 'track', 'heed', 'tend', 'ways', 'web'] as const;
+/** Small things that are done for a first time and that only her phone knows of: it says so (`ask: 'did'`). She has lowered her feelers, set a waypoint on the map, tracked somebody from its card, got away from a hunter, come close to an animal without startling it, opened the page for travelling, looked closely at a web, felt with her feelers what a spider likes to eat. */
+export const TOLD = ['sense', 'mark', 'track', 'heed', 'tend', 'ways', 'web', 'likes'] as const;
 export type Told = (typeof TOLD)[number];
-/** And those the host sees for itself: a point spent, and an order or a mode that somebody has heard. */
-export type Learnt = Told | 'spend' | OrderId | ModeId;
+/** And those the host sees for itself: a point spent, an order or a mode that somebody has heard, and what there is to winning over one that sleeps: her sting has put it to sleep, she has laid food before it, and it is hers. */
+export const TAMES = ['knocked', 'fed', 'won'] as const;
+export type Learnt = Told | 'spend' | (typeof TAMES)[number] | OrderId | ModeId;
 
-/** What she can meet out in the world that a lesson is about. `out`: nothing but the open air. `points`: a level's point she hasn't spent. `hurt`: half her health gone. `ways`: a place she can travel from. */
-export type Meets = 'out' | 'points' | 'hurt' | 'allies' | 'heavy' | 'hunter' | 'tameable' | 'ways' | 'web';
+/** What she can meet out in the world that a lesson is about. `out`: nothing but the open air. `points`: a level's point she hasn't spent. `hurt`: half her health gone. `ways`: a place she can travel from. `sleeper`: one she could put to sleep and win over, or one that sleeps already (`knock/Pupils.ts`). */
+export type Meets = 'out' | 'points' | 'hurt' | 'allies' | 'heavy' | 'hunter' | 'tameable' | 'sleeper' | 'ways' | 'web';
 
 /**
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
@@ -77,6 +78,8 @@ export interface Quest {
   readonly why: string;
   /** In a few words. `{what}` stands for the landmark. */
   readonly task: string;
+  /** Of a lesson that is learned bit by bit: what to do for each of the small things it asks for, in their order. The first she hasn't done yet stands on her screen in place of `task`, all of them in the journal. */
+  readonly steps?: Readonly<Partial<Record<Learnt, string>>>;
   readonly goal: Goal;
   readonly xp: number;
   /** 0..1 of a whole growing up. */

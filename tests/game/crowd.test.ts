@@ -95,7 +95,7 @@ describe('somebody else’s ant', () => {
   };
 
   it('has fewer triangles at every step, on the same bones while it still walks', async () => {
-    const views = [await seenFrom(3), await seenFrom(8), await seenFrom(14), await seenFrom(28), await seenFrom(60)];
+    const views = [await seenFrom(3), await seenFrom(8), await seenFrom(14), await seenFrom(28), await seenFrom(120)];
     expect(views.map((v) => inside(v).level)).toEqual([0, 1, 2, 3, 4]);
     for (let i = 1; i < views.length; i += 1) expect(triangles(views[i])).toBeLessThan(triangles(views[i - 1]) * 0.5);
     expect(views.map((v) => v.isCheap)).toEqual([false, false, false, false, true]);

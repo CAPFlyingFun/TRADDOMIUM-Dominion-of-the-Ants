@@ -617,6 +617,8 @@ export interface FaunaViewOptions {
   readonly lodSettings?: CreatureLodSettings;
   /** Which of a model's shapes (`detail.ts`) to draw, and how many dots tall one so long comes out so far from the eye, world units. The whole model always, if left out. */
   readonly detail?: { readonly rule: DetailRule; readonly dotsAt: (length: number, distance: number) => number };
+  /** So many times as far as `lod` says some of them keep their real model, which is the one whose legs move. Left out: all of them just as far. */
+  readonly farther?: Readonly<Partial<Record<CreatureId, number>>>;
   /** The models are others' as well (`insects.ts`): nothing of them is released when this goes. */
   readonly shared?: boolean;
 }
@@ -935,6 +937,7 @@ export class FaunaView {
   private readonly groundAt: ((at: WorldPoint) => number) | null;
   private readonly ceilingAt: ((at: WorldPoint) => number) | null;
   private rung: string;
+  private readonly farther: FaunaViewOptions['farther'];
   private lodSettings: CreatureLodSettings = { ...CREATURE_LOD_DEFAULTS };
   private readonly shapes: FaunaViewOptions['detail'];
   private readonly shared: boolean;
@@ -1049,6 +1052,7 @@ export class FaunaView {
     this.groundAt = options.groundAt ?? null;
     this.ceilingAt = options.ceilingAt ?? null;
     this.rung = options.rung;
+    this.farther = options.farther;
     this.setLodSettings(options.lod ?? options.lodSettings ?? CREATURE_LOD_DEFAULTS);
     this.shapes = options.detail;
     this.shared = options.shared === true;
@@ -1865,8 +1869,9 @@ export class FaunaView {
       // A body reaches for a clone at MESH_IN and only gives it up at
       // MESH_OUT. The texture transition itself is not latched: the full
       // mesh is retained through SOLID_END so its shader can blend.
-      const wants = gated ? meshIn * meshIn : Infinity;
-      const keeps = gated ? meshOut * meshOut : Infinity;
+      const farther = this.farther?.[slot.species.id] ?? 1;
+      const wants = gated ? (meshIn * farther) ** 2 : Infinity;
+      const keeps = gated ? (meshOut * farther) ** 2 : Infinity;
       for (const i of slot.candidates) {
         const d2 = this.d2[i];
         // THE DEMAND, before a budget has refused any of it. Counted on
@@ -1973,10 +1978,11 @@ export class FaunaView {
         // define, or a body past 0.6 m would dissolve out of a run whose
         // whole question is how many models the phone can hold.
         const gated = !this.allRigs && !this.poolOverride.has(c.species);
+        const farther = this.farther?.[c.species] ?? 1;
         const now = this.rigged[i] === 0 ? 0 : gated ? meshShare(
           this.d2[i],
-          unitsOfMetres(this.lodEffective.proceduralStart),
-          meshIn,
+          unitsOfMetres(this.lodEffective.proceduralStart) * farther,
+          meshIn * farther,
         ) : 1;
         if (now <= 0) { this.tier.delete(c.id); this.fades.set(c.id, 0); this.release(rig); continue; }
         this.fades.set(c.id, now);

@@ -56,6 +56,38 @@ type Pairs<T> = readonly [T, T, T, T];
 export const hung = ({ up }: { readonly up: Readonly<Vec3> }): number => ramp(0.3, 0.8, -up.y);
 /** What she does on her feet. The rest says itself how far she is from what she holds on to. */
 const ON_FEET: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers']);
+/** Knocked out while she hangs in her web (`sleeps`): so far under her threads she hangs then, cm, and where her feet have hold of them, by pairs: out and ahead of where they would stand. Where her first feet dangle, that have let go. */
+export interface Dangles {
+  readonly low: number;
+  readonly feet: Pairs<readonly [out: number, ahead: number]>;
+  readonly loose: readonly [out: number, down: number, ahead: number];
+}
+/** Her claws hold on by themselves, and all the rest of her is slack: her front has sunk, her end hangs down, and her first legs with it. On the ground she lies as anybody does. */
+export const limp = (lies: Does, { low, feet, loose: [out, down, ahead] }: Dangles): Does => (want, m, self) => {
+  if (hung(m) < 0.5) {
+    lies(want, m, self);
+    return;
+  }
+  const { v } = want;
+  want.ease = 0.3;
+  v[RISE] = low;
+  v[NOD] = -0.2;
+  v[TILT] = 0.16 * self.falls + 0.02 * swing(self.clock, 0.19, self.own[2]);
+  v[TURN] = 0.05 * swing(self.clock, 0.13, self.own[3]);
+  v[REAR] = -0.34;
+  v[REAR_TURN] = 0.12 * self.falls;
+  v[BREATH] = 0.04;
+  v[PALPS] = -0.5;
+  v[PALPS_WIDE] = 0.5;
+  v[FANGS] = -0.3;
+  v[GAPE] = 0.14;
+  pair(0, (i, side) => {
+    const own = self.own[(i + 1) % 6] - 0.5, to = swing(self.clock, 0.21 + 0.05 * own, own);
+    want.free(i, side * out * (1 + 0.25 * own), down * (1 + 0.12 * own), ahead * (1 + 0.2 * own) + 0.04 * to * out);
+  });
+  for (let p = 1; p < 4; p += 1) pair(p, (i, side) => want.place(i, side, feet[p][0], feet[p][1]));
+};
+
 /** Told as standing on her feet, that is made into hanging by them wherever she hangs: `low` farther from her threads than she stands from the ground, cm, her end so much lower, rad, and her feet so much farther out and ahead, by pairs, cm. */
 export const hangsToo = (pose: Pose, low: number, end: number, feet: Pairs<readonly [out: number, ahead: number]>): Pose => (want, m, self) => {
   pose(want, m, self);

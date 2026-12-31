@@ -311,6 +311,9 @@ describe('which of them is drawn', () => {
     }
     // Down to the first, down to the second, and there it stays.
     expect(changes).toBe(2);
+    // Of the last that moves a phone that can't keep up takes nothing away, where the rule says so: legs that stand still were seen from far too near (Joshua, 2026-12-31).
+    expect([true, false].map((moves) => detailLevel(0, 23, 45, { ...rule, moves }, 0.4))).toEqual([3, 4]);
+    expect([true, false].map((moves) => detailLevel(0, 400, 1, { ...rule, moves }, 0.4))).toEqual([1, 1]);
     expect(detailLevel(4, 900, 1, rule)).toBe(0);
     expect(detailLevel(0, 3, 400, rule)).toBe(4);
   });

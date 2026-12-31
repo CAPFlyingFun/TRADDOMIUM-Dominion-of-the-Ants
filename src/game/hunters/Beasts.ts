@@ -323,7 +323,7 @@ export class Beasts implements Fighters {
   /** One that sleeps is where it fell asleep, however long nobody has been there. */
   private lies(seat: HunterSeat): HunterSeat {
     const { link } = this.options, { drowsy } = link, now = drowsy === undefined || drowsy.size === 0 ? null : drowsy.of(seat.name, link.worldMs(), link.settings.now), spot = now?.d.spot;
-    return now?.asleep === true && spot !== undefined ? { ...seat, now: { ...seat.now, at: world(spot.x, spot.z) } } : seat;
+    return now?.asleep === true && spot !== undefined ? { ...seat, now: { ...seat.now, at: world(spot.x, spot.z), height: spot.y } } : seat;
   }
 
   /** Those that lie asleep somewhere else than the host has it, for it to be told. The same not said twice before it can have heard. */

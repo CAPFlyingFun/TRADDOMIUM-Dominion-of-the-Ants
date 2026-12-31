@@ -241,7 +241,7 @@ export class Minds {
     const { mind: was, wounds } = one;
     one.led = null;
     if (was.isDead) return;
-    const { seat, moved: { at, forward }, hunger } = was, mind = mindOf({ ...seat, now: { at, hunger, heading: Math.atan2(forward.x, forward.z), ...(was.carries === null ? {} : { doing: 'eats' as const, on: was.carries.name }) } });
+    const { seat, moved: { at, height, forward }, hunger } = was, mind = mindOf({ ...seat, now: { at, height, hunger, heading: Math.atan2(forward.x, forward.z), ...(was.carries === null ? {} : { doing: 'eats' as const, on: was.carries.name }) } });
     one.mind = mind;
     wounds.goesOnWith(mind);
     if (left <= 0) wounds.step(0, left);
@@ -264,13 +264,13 @@ export class Minds {
   }
 
   /** It is too far off for anybody to see, or there is no room for it. How it was is known for a while. */
-  private letsGo(name: string, { isDead, hunger, moved: { at } }: Mind): void {
+  private letsGo(name: string, { isDead, hunger, moved: { at, height } }: Mind): void {
     const { all, left } = this;
     all.delete(name);
     left.delete(name);
     if (isDead) return;
     if (left.size >= MOST) left.delete(left.keys().next().value as string);
-    left.set(name, { at, hunger, when: this.seconds });
+    left.set(name, { at, height, hunger, when: this.seconds });
   }
 
   /** The seat of one that wakes up: as it was not long ago, but hungrier by so much, or what whoever gave us the seat knows. */
@@ -278,7 +278,7 @@ export class Minds {
     const was = this.left.get(seat.name), ago = was === undefined ? Infinity : this.seconds - was.when;
     this.left.delete(seat.name);
     if (was === undefined || ago > KNOWN) return seat;
-    return { ...seat, now: { at: was.at, hunger: Math.min(1, was.hunger + ago / (60 * (habitsFor(seat.species)?.hunger.lasts ?? Infinity))) } };
+    return { ...seat, now: { at: was.at, height: was.height, hunger: Math.min(1, was.hunger + ago / (60 * (habitsFor(seat.species)?.hunger.lasts ?? Infinity))) } };
   }
 
   /** It lived in a web, and that isn't there any more, or it is another. Once there is one again it is asked anew who lives there. */

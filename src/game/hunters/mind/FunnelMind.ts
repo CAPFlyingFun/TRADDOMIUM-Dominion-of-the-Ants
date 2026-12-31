@@ -133,11 +133,34 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
     if (this.aloft) this.slips();
   }
 
-  /** Asleep she can't hold on to her web either. */
+  /** Asleep she lies where it came over her, on her sheet or in her tube, until she wakes up. One that was asleep when somebody came near is where she lay. */
   override knocked(): void {
-    if (this.isDead || this.isAsleep) return;
+    const { home, drops, isNew, isDead, isAsleep } = this;
+    if (isDead || isAsleep) return;
     super.knocked();
-    if (this.aloft) this.slips();
+    if (home === null || !this.aloft || drops >= 0) return;
+    this.meal = this.stored = null;
+    this.hides = this.cowers = 0;
+    this.scared = false;
+    if (isNew) this.liesThere(home);
+    if (this.aloft) this.begins('sleeps');
+  }
+
+  private liesThere({ sheet }: Home): void {
+    const { tread, seat: { now } } = this;
+    this.isNew = false;
+    if (now?.height === undefined) return;
+    const { at: { wx, wz }, height } = now, down = sheet.downAt(wx, height, wz);
+    if (down !== null) {
+      this.where = 'tube';
+      this.down = down;
+      return;
+    }
+    const isOn = sheet.isOn(wx, height, wz, 0.45 + 0.4 * this.size), { heading } = tread;
+    tread.isPut(now.at, height, v3(0, 1, 0), v3(Math.sin(heading), 0, Math.cos(heading)), 0);
+    this.where = isOn ? 'sheet' : 'ground';
+    this.aloft = isOn;
+    if (isOn) tread.leaves();
   }
 
   /** Whoever shakes her sheet she knows of, wherever on it that is. */
@@ -220,6 +243,11 @@ export class FunnelMind extends HunterMind<FunnelNumbers> {
       return;
     }
     if (this.isNew) this.wakes(home);
+    if (this.isAsleep) {
+      this.begins('sleeps');
+      this.stays(dt);
+      return;
+    }
     if (this.staggers(dt) || this.isHung(dt) || this.getsAway(home, dt) || this.hasMissed(dt) || this.cowering(home, dt)) return;
     if (this.eats(dt)) return;
     this.heeds(home);

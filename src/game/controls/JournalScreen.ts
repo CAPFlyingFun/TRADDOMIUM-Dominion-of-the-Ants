@@ -196,7 +196,19 @@ function fill(row: HTMLElement, q: QuestRow): void {
   };
   say('strong', q.title);
   say('em', `“${q.why}”`);
-  say('.journal-task span', q.task);
+  // One that is learned bit by bit has all of its steps here, also to read up on once she is through with it.
+  say('.journal-task span', q.steps === undefined ? q.task : 'What to do');
+  if (q.steps !== undefined) {
+    const steps = document.createElement('ol');
+    steps.className = 'journal-steps';
+    for (const { words, done: isDone } of q.steps) {
+      const step = document.createElement('li');
+      step.textContent = words;
+      step.classList.toggle('is-done', isDone);
+      steps.append(step);
+    }
+    (row.querySelector('.journal-task') as HTMLElement).append(steps);
+  }
   say('.journal-task b', countWords(q));
   const { again } = q;
   // At the highest level there is nothing left to learn.

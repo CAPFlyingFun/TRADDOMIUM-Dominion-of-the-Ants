@@ -9,6 +9,7 @@
  *
  * Pure.
  */
+import { NO_TAMING, type TameSight } from '../knock/Pupils';
 import { Abilities } from '../abilities/Abilities';
 import { seesNothing, type Seen } from '../aim/contract';
 import type { Repose } from '../ants/repose';
@@ -117,6 +118,8 @@ export interface Cockpit {
   abilities: Abilities;
   /** What she looks at and what there is near her, for everybody who goes by that (`aim/contract.ts`). Written by the world. */
   sees: Seen;
+  /** How things stand with the one she could put to sleep and win over, for the lesson about that. */
+  taming: TameSight;
   /** What the wheel goes for, who would hear her, and what she has said (`orders/Signals.ts`): the world writes, the wheel picks. */
   signals: Signals;
   /** Whom she looks at closely, and how much she knows of it (`inspect/Looking.ts`): the words under the crosshair and a key open the card, the world writes what is on it. */
@@ -134,7 +137,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ taming: NO_TAMING, flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

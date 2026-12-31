@@ -14,7 +14,9 @@ import type { QuestRow } from '../quest/view';
 import { farTo, type Standing } from './aims';
 
 /** What is met in passing: it goes before a quest that has come forward already. Who listens to her, a point to spend and a place to travel from are there all day, and wait their turn. */
-const PASSES: ReadonlySet<Meets> = new Set<Meets>(['hunter', 'web', 'tameable', 'heavy', 'hurt']);
+const PASSES: ReadonlySet<Meets> = new Set<Meets>(['hunter', 'web', 'sleeper', 'tameable', 'heavy', 'hurt']);
+/** And this she may be at for many minutes: once she has begun with it, nobody takes it from her for taking her time. */
+const LONG: Meets = 'sleeper';
 /** Seconds between two looks. */
 const LOOKS = 0.5;
 
@@ -58,7 +60,7 @@ export class Near {
       this.away = one === null || one.far > near * NEAR.leaves ? this.away + passed : 0;
       this.since += passed;
       // One she doesn't care for just now makes way for the others, and isn't brought up again until the game is begun anew.
-      if (row.first !== undefined && this.since >= NEAR.patience) this.rests.add(row.id);
+      if (row.first !== undefined && this.since >= NEAR.patience && !(row.first === LONG && row.had?.includes('knocked') === true)) this.rests.add(row.id);
       else if (this.away < NEAR.after) return this.now;
       this.now = null;
     }

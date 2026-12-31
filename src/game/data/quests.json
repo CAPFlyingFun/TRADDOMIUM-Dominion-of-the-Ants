@@ -191,6 +191,13 @@
       "goal": { "do": "learn", "of": ["tend"], "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
+      "id": "how-to-tame", "revision": 1, "meets": "sleeper", "wild": true, "layer": "personal", "place": "world", "title": "How to Tame",
+      "why": "A spider never takes food from an ant. But put her to sleep, and she eats, and wakes up yours.",
+      "task": "Put a spider to sleep and feed it",
+      "steps": { "likes": "Sense a spider to see what it eats", "knocked": "Bring food, then sting it to sleep", "fed": "Feed it while it sleeps", "won": "Keep it asleep until it’s yours" },
+      "goal": { "do": "learn", "of": ["likes", "knocked", "fed", "won"], "count": 4 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
       "id": "silk-ahead", "revision": 1, "meets": "web", "wild": true, "layer": "personal", "place": "world", "title": "Silk Ahead",
       "why": "A spider’s web! Some threads stick, some only tangle, and she feels every pull. Look before you go.",
       "task": "Look at the web closely",

@@ -274,6 +274,33 @@ describe('the grass spider at her funnel', () => {
     expect(fastest).toBeLessThan(N.walks * 1.3);
   });
 
+  it('knocked out she lies where it came over her, in her funnel or out on her sheet, until she wakes up, and is there again for whoever comes back', () => {
+    const spot = ({ mind: { moved: { at, height } } }: FunnelStage): readonly number[] => [at.wx, height, at.wz], off = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.map((v, i) => v - b[i]));
+    for (const isOut of [false, true]) {
+      const s = new FunnelStage({ hunger: 1 }).plays(2);
+      if (isOut) {
+        visitor(s);
+        expect(s.until(() => s.mind.moved.act === 'darts', 12)).toBe(true);
+        s.plays(0.25);
+      }
+      const was = spot(s);
+      s.mind.knocked();
+      s.plays(40);
+      expect([s.mind.moved.act, s.mind.after]).toEqual(['sleeps', null]);
+      expect(off(spot(s), was)).toBeLessThan(0.6);
+      expect(s.mind.moved.height).toBeGreaterThan(s.low + 0.5);
+      const t = new FunnelStage(), mind = mindOf({ ...s.mind.seat, now: { at: s.mind.moved.at, height: s.mind.moved.height } });
+      Object.assign(t, { mind });
+      mind.knocked();
+      t.plays(3);
+      expect(t.mind.moved.act).toBe('sleeps');
+      expect(off(spot(t), spot(s))).toBeLessThan(0.8);
+      s.mind.rouses();
+      s.plays(1);
+      expect(s.mind.moved.act).not.toBe('sleeps');
+    }
+  });
+
   it('killed on her sheet she comes down, and lies dead on the ground under it', () => {
     const s = new FunnelStage({ seed: 3 });
     visitor(s);
