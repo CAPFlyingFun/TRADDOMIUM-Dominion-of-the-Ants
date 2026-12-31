@@ -8,7 +8,7 @@
  *   WHO MAY DO WHAT with one of them is asked in one place (`own/rights.ts`), and nowhere here is anybody's id held against its owner's for that
  *   WHAT IT IS TOLD is for the commander as with anybody (`orders/Commander.ts`): it asks here who of hers would hear it (`hearers`), and why one can't
  *
- * WHAT HER PHONE IS TOLD: all of it when she comes in, then whatever has changed, and how hungry and how well they are every few seconds.
+ * WHAT HER PHONE IS TOLD: all of it when she comes in, then whatever has changed. How hungry and how well they are is looked at every few seconds, and told of those whose bars look different by now: most of them stand about all day, and one is half a kilobyte.
  *
  * Pure. The server runs this file.
  */
@@ -94,6 +94,8 @@ const MINUTE = 60_000;
 const EARLY = 1;
 /** ms of the world: so often a phone hears how hungry and how well hers are, and that one is being bitten. And so many of hers are told of at once. */
 const TELLS = 10_000, SORE = 3000, AT_ONCE = 7;
+/** Of that a phone hears as soon as so much of a bar has gone or come. And where one is that goes along with somebody else, and how much breath it has: its owner's phone doesn't walk it. cm, and a share. */
+const SHOWS = 0.01, STRAYED = 100, BREATH = 0.1;
 /** Nobody is ever off the island, cm. */
 const isPlace = ({ x, y, z }: OwnReport['at']): boolean => [x, y, z].every((v) => Number.isFinite(v) && Math.abs(v) < 1e7);
 
@@ -105,7 +107,9 @@ export class Tamer {
   private readonly leads = new Map<string, Asker>();
   /** Goes up with everything anybody is told of one of them. */
   private readonly versions = new WeakMap<Recruited, number>();
-  /** When each player was told of all of hers last, and of a bite in one, ms of the world. */
+  /** How it was with each of them when its owner was told last. */
+  private readonly shown = new WeakMap<Recruited, { readonly food: number; readonly health: number; readonly stamina: number; readonly at: Recruited['at'] }>();
+  /** When it was looked at all of a player's last, and she was told of a bite in one, ms of the world. */
   private readonly toldAt = new Map<string, number>();
   private readonly soreAt = new Map<string, number>();
 
@@ -164,8 +168,19 @@ export class Tamer {
 
   private tell(player: string, all: readonly Recruited[], worldMs: number, gone: readonly string[] = []): void {
     if (all.length === this.of(player).length) this.toldAt.set(player, worldMs);
-    for (const r of all) this.versions.set(r, this.versionOf(r) + 1);
+    for (const r of all) {
+      this.versions.set(r, this.versionOf(r) + 1);
+      this.shown.set(r, { food: r.life.food, health: r.life.health, stamina: r.life.stamina, at: r.at });
+    }
     for (let i = 0; i < Math.max(1, all.length); i += AT_ONCE) this.options.hers(player, all.slice(i, i + AT_ONCE).map((r) => this.copyOf(r)), i === 0 ? gone : []);
+  }
+
+  /** Do its bars look different from when its owner was told last? */
+  private looksOther(r: Recruited): boolean {
+    const was = this.shown.get(r), { life: { food, health, stamina }, at } = r;
+    if (was === undefined || Math.abs(was.food - food) >= SHOWS || Math.abs(was.health - health) >= SHOWS || (health >= 1) !== (was.health >= 1) || (food <= 0) !== (was.food <= 0)) return true;
+    if (!this.leads.has(r.id)) return false;
+    return Math.abs(was.stamina - stamina) >= BREATH || (at === undefined) !== (was.at === undefined) || (at !== undefined && was.at !== undefined && Math.hypot(at.x - was.at.x, at.z - was.at.z) >= STRAYED);
   }
 
   /** As it is just now, for a phone. */
@@ -306,8 +321,11 @@ export class Tamer {
       return what !== null;
     });
     if (ate.length > 0) this.tell(player, ate, worldMs);
-    if (worldMs - (this.toldAt.get(player) ?? -Infinity) >= TELLS) this.tell(player, hers, worldMs);
-    else if (home.length > 0) this.tell(player, home, worldMs);
+    if (worldMs - (this.toldAt.get(player) ?? -Infinity) >= TELLS) {
+      this.toldAt.set(player, worldMs);
+      const others = hers.filter((r) => home.includes(r) || this.looksOther(r));
+      if (others.length > 0) this.tell(player, others, worldMs);
+    } else if (home.length > 0) this.tell(player, home, worldMs);
     return home.length > 0 || ate.length > 0;
   }
 

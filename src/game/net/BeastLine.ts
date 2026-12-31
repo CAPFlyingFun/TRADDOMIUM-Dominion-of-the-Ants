@@ -6,6 +6,7 @@
  *
  * HOW OFTEN: one that is at something, or that runs, ten times a second, one that goes about four times, and one that stands there once. With no other player anywhere near all of them once a second, for only the host has to know. Of one
  * nobody else has near, only a third as often: from there it looks the same. In between each phone draws them on their way from one place to the next (`Track`). Flies and aphids nobody else is near to aren't told of at all.
+ * What is said once a second is said of all of them at once, by one clock: a dozen that stand about are one message then and not twelve, and every message counts with a server that is free.
  *
  * Pure.
  */
@@ -102,6 +103,9 @@ const toWire = (m: Mine, free = false): Walked => ({
   ...(m.spins === true ? { spins: true } : {}), ...(m.carries === undefined ? {} : { carries: m.carries }), ...(m.line === undefined ? {} : { line: [round(m.line.x * STEPS_PER_CM), round(m.line.y * STEPS_PER_CM), round(m.line.z * STEPS_PER_CM)] as const }),
 });
 
+/** Is it time to speak of it again? */
+const isDue = (at: number, gap: number, now: number): boolean => (gap >= STANDS_MS ? Math.floor(now / gap) !== Math.floor(at / gap) : now - at >= gap - 5);
+
 export class BeastLine {
   private readonly all = new Map<string, One>();
   /** Those this phone has spoken of: when it did last, and what it was. */
@@ -136,7 +140,7 @@ export class BeastLine {
       }
       const was = told.get(m.name), often = m.wants === true && (company || was?.w.wants !== true) ? BUSY_MS : !company && (m.after === null || STILL.has(m.act)) ? STANDS_MS : !CALM.has(m.act) || m.speed > 12 || m.after !== null ? BUSY_MS : m.speed > 0.05 ? GOES_MS : m.isSmall === true ? SITS_MS : STANDS_MS;
       const gap = !company || m.wants === true || often >= STANDS_MS || this.isNear(CLOSE, m.at) ? often : Math.min(STANDS_MS, often * FAR_LESS);
-      if (was !== undefined && was.act === m.act && was.w.wants === (m.wants === true) && (was.w.spins === true) === (m.spins === true) && was.w.carries?.name === m.carries?.name && now - was.at < gap - 5 && !(was.w.speed > 0 && m.speed === 0 && company)) continue;
+      if (was !== undefined && was.act === m.act && was.w.wants === (m.wants === true) && (was.w.spins === true) === (m.spins === true) && was.w.carries?.name === m.carries?.name && !isDue(was.at, gap, now) && !(was.w.speed > 0 && m.speed === 0 && company)) continue;
       const w = toWire(m);
       told.set(m.name, { at: now, act: m.act, w });
       news.push(w);

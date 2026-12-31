@@ -916,7 +916,8 @@ export class Host {
       return;
     }
     if (hello.protocol !== PROTOCOL) {
-      this.hangUp(link, nowMs, 'version', 'This phone has a different version of the game than the room. Refresh the page to update.');
+      // The words are the server's: a phone with an older game shows them as they are.
+      this.hangUp(link, nowMs, 'version', hello.protocol < PROTOCOL ? 'There is a new version of the game. Close the game and open it again to join. Nothing is lost.' : 'This room’s server is still being updated. Try again in a few minutes.');
       return;
     }
     this.tidy(nowMs);
@@ -1125,12 +1126,28 @@ export class Host {
       // In a world of her own nobody is ever forgotten: she may come back next year.
       if (member.seat < 0 && gone > REMEMBER_MS && !this.alone) this.forget(member);
     }
+    this.mindMissing(nowMs);
     if (this.members.size > REMEMBER_MOST) {
       // Whoever only looked in goes first, however lately that was: somebody else's half a year isn't to be lost for it.
       const away = [...this.members.values()].filter((m) => m.seat < 0).map((m) => ({ m, begun: hasBegun(m) ? 1 : 0 }));
       away.sort((a, b) => a.begun - b.begun || a.m.seenAt - b.m.seenAt);
       for (const { m } of away.slice(0, this.members.size - REMEMBER_MOST)) this.forget(m);
     }
+  }
+
+  /** Those who were here when the server was started again, by their own ids: nobody has said yet that they left. They get as long to come back as anybody whose connection broke. */
+  private readonly missing = new Set<string>();
+
+  private mindMissing(nowMs: number): void {
+    if (this.missing.size === 0 || nowMs - this.startedAt <= HOLD_MS) return;
+    for (const player of this.missing) {
+      const m = this.members.get(player);
+      if (m === undefined || m.seat >= 0 || m.gone) continue;
+      m.gone = true;
+      this.away += 1;
+      this.roomSays(`${m.name} left`, nowMs);
+    }
+    this.missing.clear();
   }
 
   private forget(member: Member): void {
@@ -1730,12 +1747,27 @@ export class Host {
       m.pose.z = Math.round(at.z * STEPS_PER_CM);
       m.pose.height = Math.round(at.y * STEPS_PER_CM);
       copyWirePose(m.footing, m.pose);
-      this.poseVersion += 1;
-      m.version = this.poseVersion;
+      this.isPut(m);
     }
     this.tellRides(m.id, null);
     if (!led && r !== null) this.lender.lets(m, r, this.worldMs(this.steppedAt));
     if (words !== '') m.link?.port.send({ kind: 'no', words });
+  }
+
+  /** Her phone is silent: in a pocket, or out of reach. Nobody sees an animal then that this phone walks, and she would hang there where its back was. She stands on the ground for the others until something is heard of her. */
+  private setsDown(m: Member, y: number): void {
+    const height = Math.round(y * STEPS_PER_CM);
+    if (m.pose.height <= height) return;
+    m.pose.height = height;
+    this.isPut(m);
+  }
+
+  /** The host has put her there while her phone says nothing. As of now: with the time of her last word the others would take it for old. */
+  private isPut(m: Member): void {
+    m.pose.speed = 0;
+    m.stamp = Math.max(m.stamp + 1, this.steppedAt);
+    this.poseVersion += 1;
+    m.version = this.poseVersion;
   }
 
   /** As long as it lasts: is it still so that she can? */
@@ -1746,9 +1778,13 @@ export class Host {
         this.reins.ends(by.id);
         this.tellRides(by.id, null);
       } else if (m.link === null || !m.placed || isDead(m.life) || isIn(m.profile)) this.getsOff(m, '');
-      else if (r === null || !isUp(r)) this.getsOff(m, `${r?.name ?? 'It'} can’t go on`);
-      else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
+      else if (r === null) this.getsOff(m, 'Its owner has released it');
+      else if (!isUp(r)) this.getsOff(m, `${r.name} can’t go on`);
+      // What is somebody's goes with her when she leaves.
+      else if ((this.members.get(r.owner)?.seat ?? -1) < 0) this.getsOff(m, `${this.members.get(r.owner)?.name ?? 'Its owner'} has left, and ${r.name} with them`);
+      else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, this.lender.hasHeard(m.id, on) ? '' : `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
       else if (how === 'steer' && at !== undefined && Math.hypot(at.x - m.pose.x / STEPS_PER_CM, at.z - m.pose.z / STEPS_PER_CM) > RIDE.steer.far + RIDE.host.apart) this.getsOff(m, `${r.name} was too far from your ant`);
+      else if (how === 'ride' && at !== undefined && nowMs - m.link.heardAt > IN_TOUCH_MS) this.setsDown(m, at.y);
     }
   }
 
@@ -3292,6 +3328,8 @@ export class Host {
       }
       member.escort.restore(p.escort);
       member.gone = p.gone === true;
+      // Whoever is so long gone that nobody waits for her any more has left without a word: that is old news.
+      if (!this.alone && !member.gone && nowMs - p.seenAt < RETURN_MS) this.missing.add(p.player);
       this.members.set(p.player, member);
     }
   }

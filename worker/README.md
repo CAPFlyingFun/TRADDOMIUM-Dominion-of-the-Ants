@@ -49,7 +49,7 @@ Every server on your Cloudflare account shares these, Micro Battle's included. T
 
 | Free each day | What that is for this game |
 |---|---|
-| 100,000 requests. Twenty messages from a phone count as one. | About 36 hours of walking, all phones added up: 2 friends for 18 hours, or 16 people for a bit over 2 hours. Standing still uses almost nothing. |
+| 100,000 requests. Twenty messages from a phone count as one. | About 36 hours of walking, all phones added up, and 22 to 28 with animals about, in a fight or riding: 2 friends for 11 hours or more, or 12 people for about 2. Standing still uses almost nothing. [More](../docs/ROOM-COSTS.md) |
 | 13,000 GB-seconds of running time | About 28 hours of rooms being open, all rooms added up. How many people are in a room doesn't matter. |
 
 Messages from the server to phones are free. An empty room costs nothing. If a day's share runs out, rooms stop working until the next day and nothing is charged. Solo play never uses any of it.
@@ -67,6 +67,8 @@ Messages from the server to phones are free. An empty room costs nothing. If a d
 npm run relay:try
 ```
 builds the game, runs the server on this computer, puts two players in a room in two hidden browsers, and checks that they see each other move, that cheating is refused, and that they find their way back after the server restarts. Pictures go in `.scratch/two-players`. No account needed.
+
+`node scripts/room-server.mjs --goes` puts 2, 6 and 12 players without a picture on the server here and says how much of its time they take, and when the others hear that a phone was closed or locked.
 
 `npm run relay:dev` just runs the server here, for playing by hand: `npm run dev`, then add `?relay=ws://127.0.0.1:8787` to the game's address.
 

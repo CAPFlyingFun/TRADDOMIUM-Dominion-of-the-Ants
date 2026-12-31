@@ -196,9 +196,12 @@ describe('what the room says itself', () => {
     // Cleo had left before that, and everybody was told.
     new Guest(later, 'p-cleo', 'Cleo');
     expect(anna.texts.slice(seen)).toEqual(['(Cleo joined)']);
+    // Dan never came back after that, and has left like anybody whose connection broke.
+    later.pass(HOLD_MS + 1000);
+    expect(anna.texts.slice(seen)).toEqual(['(Cleo joined)', '(Dan left)']);
     later.pass(RETURN_MS);
     new Guest(later, 'p-dan', 'Dan');
-    expect(anna.texts.slice(seen)).toEqual(['(Cleo joined)', '(Dan joined)']);
+    expect(anna.texts.slice(seen)).toEqual(['(Cleo joined)', '(Dan left)', '(Dan joined)']);
   });
 
   it('is that somebody died', () => {

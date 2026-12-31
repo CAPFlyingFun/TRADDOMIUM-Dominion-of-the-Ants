@@ -137,11 +137,11 @@ describe('the server', () => {
     setAlarm: (at: number) => { alarmAt = at; return Promise.resolve(); }, deleteAlarm: () => Promise.resolve(), deleteAll: () => { kept.clear(); return Promise.resolve(); },
   };
   interface Served { fetch(r: unknown): Promise<unknown>; alarm(): Promise<void> }
-  const open = async (): Promise<Served> => {
+  const open = async (env: unknown = {}): Promise<Served> => {
     // Its types are the server's, which the game's own check knows nothing of.
     const path = '../../worker/src/Room.ts', { Room } = await import(path) as { Room: new (state: unknown, env: unknown) => Served };
     let read: Promise<void> = Promise.resolve();
-    const room = new Room({ storage, blockConcurrencyWhile: (f: () => Promise<void>) => { read = f(); return read; }, waitUntil: () => {} }, {});
+    const room = new Room({ storage, blockConcurrencyWhile: (f: () => Promise<void>) => { read = f(); return read; }, waitUntil: () => {} }, env);
     await read;
     return room;
   };
@@ -184,6 +184,52 @@ describe('the server', () => {
     expect(rows - written).toBeLessThan(8);
     await room.alarm();
     expect(kept.size).toBe(0);
+  });
+
+  it('tells Discord of each who comes and each who goes, once, however she goes: with a word, closed, or silent for good, and the last one too', async () => {
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: { body?: string }) => {
+      if (init.body !== undefined) posts.push(...(JSON.parse(init.body) as { content: string }).content.split('\n'));
+      return Promise.resolve({ ok: true, status: 204, headers: new Map() });
+    });
+    const room = await open({ DISCORD_WORLD_WEBHOOK: 'https://discord.com/api/webhooks/123456789012345678/abc-DEF_0123456789' });
+    const comes = async (player: string, name: string): Promise<Socket> => {
+      await room.fetch(null);
+      const socket = latest as unknown as Socket;
+      socket.say({ ...(hello(player) as object), name });
+      return socket;
+    };
+    /** So many seconds go by, and these phones stay in touch. */
+    const play = async (seconds: number, ...here: Socket[]): Promise<void> => {
+      for (let i = 0; i < seconds; i += 1) {
+        await vi.advanceTimersByTimeAsync(1000);
+        for (const s of here) s.say({ kind: 'who' });
+      }
+    };
+    const anna = await comes('p-anna', 'Anna'), ben = await comes('p-ben', 'Ben');
+    await comes('p-cat', 'Cat');
+    await play(3, anna, ben);
+    expect(posts).toEqual(['-# Anna joined', '-# Ben joined', '-# Cat joined']);
+    // Ben says so. Of Cat nothing more is heard, and her socket stays open.
+    ben.say({ kind: 'bye' });
+    await play(45, anna);
+    expect(posts.slice(3)).toEqual(['-# Ben left']);
+    await play(10, anna);
+    expect(posts.slice(3)).toEqual(['-# Ben left', '-# Cat left']);
+    // A line that breaks for a moment is nobody's business.
+    anna.hangUp();
+    await play(10);
+    const again = await comes('p-anna', 'Anna');
+    await play(5, again);
+    expect(posts).toHaveLength(5);
+    // The last of them closes the game: the room is still awake to say so, and then it rests.
+    again.hangUp();
+    await play(29);
+    expect(posts).toHaveLength(5);
+    await play(5);
+    expect(posts.slice(5)).toEqual(['-# Anna left']);
+    await play(600);
+    expect(posts).toHaveLength(6);
   });
 
   it('opens a room that was written down in one piece, and cuts it up', async () => {

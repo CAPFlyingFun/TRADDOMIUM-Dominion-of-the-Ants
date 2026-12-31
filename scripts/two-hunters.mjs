@@ -191,15 +191,18 @@ const goesFor = ({ name }) => {
   window.goes = name;
 
   // Something in her way: she goes round it.
-  const walk = { n: 0, until: 0, x: 0, z: 0 };
+  const walk = { n: 0, until: 0, x: 0, z: 0, drops: false };
   controls.read = (dt) => {
     if (walk.n % 90 === 0) {
       const { wx, wz } = body.at, gone = Math.hypot(wx - walk.x, wz - walk.z);
       if (walk.n > 0 && gone < 1) walk.until = walk.n + 70;
+      // Up on a blade of grass there is no way round: she lets herself drop.
+      walk.drops = walk.n > 0 && gone < 6 && body.height - world.detail.heightAt(body.at) > 1.5;
       Object.assign(walk, { x: wx, z: wz });
     }
     const frame = read(dt), m = world.perils.beasts.minds.moved.find((o) => o.name === window.goes);
     if (m === undefined || window.goes === '') return frame;
+    if (walk.drops) { walk.drops = false; return Object.assign(frame, { jump: true }); }
     const d = [m.at.wx - body.at.wx, m.height - body.height, m.at.wz - body.at.wz], { up } = body, over = d[0] * up.x + d[1] * up.y + d[2] * up.z;
     const [tx, ty, tz] = [d[0] - up.x * over, d[1] - up.y * over, d[2] - up.z * over], { ahead: a, up: u } = world.camera.view;
     const left = (a.y * tz - a.z * ty) * u.x + (a.z * tx - a.x * tz) * u.y + (a.x * ty - a.y * tx) * u.z, aside = (walk.n += 1) < walk.until ? 1.3 : 0, angle = Math.atan2(left, tx * a.x + ty * a.y + tz * a.z) + aside, far = Math.hypot(tx, ty, tz), fast = far < 0.8 ? 0 : far < 4 ? 0.5 : 1;
@@ -300,7 +303,7 @@ try {
 
     // What there is to eat they get from each other’s kill: here it is brought to them by the server’s own rules, a drop at a time out of the reserve, once somebody has filled that. Without any the host says so.
     await hers.page.evaluate((n) => { window.words = []; const { link } = window.dominion; link.onNo((w) => window.words.push(w)); link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: 'drop' }); }, name);
-    await both(700);
+    for (let i = 0; i < 8 && (await hers.page.evaluate(() => window.words.length)) === 0; i++) await both(500);
     const words = await hers.page.evaluate(() => window.words.join());
     check(words === 'Your reserve stomach is empty', `with nothing in her reserve she can’t feed it: “${words}”`);
     // Another one, for its meat. Stung and bitten dead, cut up, and brought to the first in her jaws.

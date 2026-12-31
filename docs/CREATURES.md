@@ -173,7 +173,7 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 
 **v3.0.108 Shared animals.** Done: taming together and claiming, the taming team, the page to share, asking, lending, taking back; an animal follows whoever told it to, and her phone walks it. *Without:* healing, riding, colonies.
 **v3.0.109 Riding and control.** Done, alone and in rooms: `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, their own bite and the jumping spider's leap; what happens to her ant. *Without:* the fly, climbing, a second place far away.
-**v3.0.110 Rooms and speed.** What `rides` and `lent` cost with a full room, two phones on one animal in the same moment, dropped connections, a loan that ends on the way; measured with `npm run relay:try`.
+**v3.0.110 Rooms and speed.** Done: measured with up to 12 players ([ROOM-COSTS.md](ROOM-COSTS.md)), and played through with three (`tests/game/roomTogether.test.ts`): an owner who leaves, whose line breaks, who takes one back in the middle of a leap or a fight or from far away, phones that are locked or closed, the server started again, rooms saved by v3.0.103 and v3.0.105. What was found and mended: whoever rode an animal whose owner left went on for seconds without it, or was stuck in it from afar.
 **After that, each by itself:** the fly in the air; climbing; the worm; colonies and allies.
 
 ### How riding is built, and where that is not as it was planned

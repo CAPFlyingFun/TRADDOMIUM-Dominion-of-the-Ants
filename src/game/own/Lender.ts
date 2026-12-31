@@ -66,6 +66,8 @@ export class Lender {
   /** What each player here has been told of which animal, by her id. */
   private readonly told = new Map<string, Map<string, string>>();
   private lookedAt = -Infinity;
+  /** To whom it was just said that this one isn't lent to her any more. */
+  private readonly farewells = new Set<string>();
 
   constructor(private readonly options: LenderOptions) {
     this.requests = new Requests(options.ties);
@@ -129,7 +131,13 @@ export class Lender {
 
   /** What was lent to her is over. `by`: who has taken it back, or null: she has given it back, or the time is up. */
   private isOver(r: Recruited, to: string, by: string | null): void {
+    this.farewells.add(`${to} ${r.id}`);
     this.options.says(to, by === null ? `${r.name} is back with its owner` : `${by} has taken ${r.name} back`);
+  }
+
+  /** Has she only just heard that it isn't lent to her any more, and why? Then nobody has to tell her so again. */
+  hasHeard(to: string, id: string): boolean {
+    return this.farewells.has(`${to} ${id}`);
   }
 
   // ---- With whom it goes -----------------------------------------------------------------------------------
@@ -221,6 +229,7 @@ export class Lender {
   step(nowMs: number, worldMs: number): void {
     if (nowMs - this.lookedAt < LOOKS) return;
     this.lookedAt = nowMs;
+    this.farewells.clear();
     const { tamer, says } = this.options, late = this.requests.tidy(worldMs);
     for (const { by, it } of late) says(by, `Nobody has answered about ${tamer.find(it)?.name ?? 'it'}`);
     for (const owner of new Set(late.map(({ it }) => tamer.find(it)?.owner))) if (owner !== undefined) this.tellsAsked(owner);
