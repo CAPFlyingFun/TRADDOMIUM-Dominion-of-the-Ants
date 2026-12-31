@@ -6,14 +6,15 @@
  *   TAMING          begins at nothing when it falls asleep, and goes up only when it eats
  *   EFFECTIVENESS   how well that went: so many levels it gets on top
  *
- * WHO CAN BE PUT TO SLEEP says its row in `data/creatures.json`, and who can be won over that way `data/tame.json`. An earthworm falls asleep like anybody, and is nobody's afterwards.
+ * WHO CAN BE PUT TO SLEEP says its row in `data/creatures.json`, and who can be won over that way `data/tame.json`. WHAT IT EATS THEN is its own prey table's to say (`data/habits.json`): whoever hunts eats any meat and drinks what an ant has in her
+ * second stomach, and an earthworm eats what rots on the ground and nothing else (Joshua, 2026-12-31).
  *
  * Pure. The server runs this file.
  */
 import type { Living } from '../ants/kinds';
 import raw from '../data/torpor.json';
 import { jawsOf } from '../fight/prey';
-import type { WorldSettings } from '../settings';
+import { WORM, type WorldSettings } from '../settings';
 import { tamingOf } from '../tame/trust';
 import { plain } from '../told';
 import { statsOf } from '../wild/numbers';
@@ -80,18 +81,40 @@ function bestOf(species: CreatureKey): number {
 /** What is left of any food in an ant's second stomach (`life/crop.ts`): all of them can drink that, and few like it much. */
 export const OF_CROP = 'crop';
 
-/** How gladly it eats meat of that animal, or what an ant gives it out of her crop: 0 only just .. 1 best of all there is meat of. Whoever hunts eats any. */
-export const wantsMeat = (species: CreatureKey, of: string): number => {
-  const best = bestOf(species), habits = habitsFor(species);
-  if (of === OF_CROP) return best <= 0 || habits === null ? 0 : Math.min(1, Math.max(likes(habits, 'nectar'), likes(habits, 'sap')) / best);
-  return best <= 0 ? 0 : Math.min(1, gladly(species, of) / best);
+/** What rots on the ground, a leaf, a twig or a piece of bark, as something laid before one that sleeps. */
+export const OF_LITTER = 'litter';
+/** How gladly it eats one of those, by its own table and against nothing else. */
+const sweetly = (species: CreatureKey): number => { const h = habitsFor(species); return h === null ? 0 : Math.max(likes(h, 'nectar'), likes(h, 'sap')); };
+const rotten = (species: CreatureKey): number => { const h = habitsFor(species); return h === null ? 0 : likes(h, 'litter'); };
+
+/** It hunts, or eats what is dead. */
+const eatsMeat = (species: CreatureKey): boolean => bestOf(species) > 0 || (habitsFor(species)?.hunts ?? null) !== null;
+
+/** Does it eat that at all while it sleeps: meat of that animal, a drop out of an ant's crop, or what rots? What it doesn't nobody can lay before it. Whoever hunts eats meat of any animal, and drinks a drop. */
+export const takesFood = (species: CreatureKey, of: string): boolean => (of === OF_LITTER ? rotten(species) > 0 : eatsMeat(species) || (of === OF_CROP && sweetly(species) > 0));
+
+/** How gladly it eats that: 0 only just, or not at all (`takesFood`) .. 1 best of all there is for it. */
+export const wantsFood = (species: CreatureKey, of: string): number => {
+  const best = Math.max(bestOf(species), rotten(species));
+  // An orb weaver lives on what flies, and there is no meat of that. So one is as good as another to her, as her card says, and none is a poor meal.
+  if (best <= 0) return of !== OF_LITTER && of !== OF_CROP && eatsMeat(species) ? 1 : 0;
+  return Math.min(1, (of === OF_LITTER ? rotten(species) : of === OF_CROP ? sweetly(species) : gladly(species, of)) / best);
 };
 
-/** The meat it likes best, in words, or '': one is as good as another. */
-export function likesMeat(species: CreatureKey): string {
-  const best = MEATS.filter((of) => wantsMeat(species, of) >= 0.99);
+/** What it likes best, in words. */
+export function likesBest(species: CreatureKey): string {
+  if (!takesFood(species, 'meat')) return 'Dead leaves, bark and twigs';
+  const best = MEATS.filter((of) => wantsFood(species, of) >= 0.99);
   if (best.length === 0 || best.length === MEATS.length) return 'Any meat';
   // Nobody has to read the name of every spider there is.
   const words = [...new Set(best.map((of) => CREATURES[of].meat?.name ?? ''))];
   return words.join(' or ');
 }
+
+/** What is to be brought to it, in a word or two: `meat`, or `dead leaves`. Whoever eats both is brought meat. */
+export const foodWord = (species: CreatureKey): string => (takesFood(species, 'meat') ? 'meat' : takesFood(species, OF_LITTER) ? 'dead leaves' : 'something sweet');
+
+/** cm from the end of one that lies there. */
+const BY_A_WORM = 4;
+/** So near to where it lies she has to be to see to it, cm: beside whichever part of it. Where a worm lies is told by its middle, and it is long. */
+export const reachTo = ({ species, size }: Pick<Being, 'species' | 'size'>): number => (species === 'earthworm' ? Math.max(TORPOR.food.reach, (WORM.long * size) / 2 + BY_A_WORM) : TORPOR.food.reach);

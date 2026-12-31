@@ -192,9 +192,9 @@
     },
     {
       "id": "how-to-tame", "revision": 1, "meets": "sleeper", "wild": true, "layer": "personal", "place": "world", "title": "How to Tame",
-      "why": "A spider never takes food from an ant. But put her to sleep, and she eats, and wakes up yours.",
-      "task": "Put a spider to sleep and feed it",
-      "steps": { "likes": "Sense a spider to see what it eats", "knocked": "Bring food, then sting it to sleep", "fed": "Feed it while it sleeps", "won": "Keep it asleep until it’s yours" },
+      "why": "A spider or a worm never takes food from an ant. But put it to sleep, and it eats, and wakes up yours.",
+      "task": "Put a spider or worm to sleep, feed it",
+      "steps": { "likes": "Sense a spider or worm to see its food", "knocked": "Bring food, then sting it to sleep", "fed": "Feed it while it sleeps", "won": "Keep it asleep until it’s yours" },
       "goal": { "do": "learn", "of": ["likes", "knocked", "fed", "won"], "count": 4 }, "xp": 10, "growth": 0, "after": []
     },
     {

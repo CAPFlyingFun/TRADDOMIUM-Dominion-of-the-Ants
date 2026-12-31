@@ -312,7 +312,11 @@ export class Pointer {
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
       // What she has in her jaws isn't before her: it can only be put down.
-      if (sortOf(c.id) === 'own' && c.id !== held) yield own(c.id, v3(c.at.wx, c.height + c.lengthMm * 0.02, c.at.wz), c.lengthMm * 0.05, v3(c.at.wx, c.height, c.at.wz));
+      if (sortOf(c.id) === 'own' && c.species === 'earthworm') {
+        // Of one of hers as many places as of any other, but only what of it is out of the ground.
+        const worm = insects?.worms.meshOf(c.id) == null ? null : insects.worms.jointsOf(c.id);
+        for (let i = 1; worm !== null && i < worm.x.length - 1; i += 2) if (worm.y[i] + worm.r[i] > this.options.surface.groundAt(world(worm.x[i], worm.z[i]))) yield own(c.id, v3(worm.x[i], worm.y[i], worm.z[i]), worm.r[i], v3(worm.x[i], worm.y[i] - worm.r[i], worm.z[i]));
+      } else if (sortOf(c.id) === 'own' && c.id !== held) yield own(c.id, v3(c.at.wx, c.height + c.lengthMm * 0.02, c.at.wz), c.lengthMm * 0.05, v3(c.at.wx, c.height, c.at.wz));
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));

@@ -3,7 +3,7 @@
  *
  *   SHE STINGS IT       a dose comes on, by how strong she is. From then on those who help her put it to sleep as well, for a while, or for as long as they were told to (`leads`)
  *   IT FALLS ASLEEP     everybody lets go of it. Whoever did it has it to feed, if it is of a kind that can be won over that way. How well that begins goes by the health it has left
- *   SHE FEEDS IT        what she has in her jaws is laid before it, and it eats a portion whenever it is hungry again. Nothing but that wins it over
+ *   SHE FEEDS IT        what she has in her jaws is laid before it, if that is anything it eats (`takesFood`), and it eats a portion whenever it is hungry again. Nothing but that wins it over
  *   SHE CALMS IT        and it sleeps on. That wins nothing, and costs nothing
  *   IN A ROOM           several may knock it out and feed it together. It will be whose dose put it to sleep, for one animal has one owner. When she has been gone from the room for longer than `HEIR`, or has no room for it, it will be whose who has
  *                       fed it most of those who are here (`heir`)
@@ -24,7 +24,7 @@ import type { Being } from '../wild/contract';
 import { CREATURES } from '../wild/species';
 import type { Wilds } from '../wild/Wilds';
 import { Drowsy, type Now } from './Drowsy';
-import { isFedAsleep, takesOf, TORPOR, wantsMeat } from './numbers';
+import { foodWord, isFedAsleep, OF_LITTER, reachTo, takesFood, takesOf, TORPOR, wantsFood } from './numbers';
 import { dosed, portionsIn, readDrowsing, type Attempt, type Drowsing, type Portion } from './state';
 
 /** A player, as far as it matters here. */
@@ -128,6 +128,12 @@ export class Knocks {
     return { ...d, attempt: { ...(by === undefined ? {} : { by }), trust: 0, well: Math.min(1, wild.leftOf(d.name, worldMs) / TORPOR.quality.clean), ate: 0, bag: [], next: Math.round((d.slept ?? worldMs) + TORPOR.food.first * 1000) } };
   }
 
+  /** Out of a save. A worm that was put to sleep before anybody could win one over (up to v3.0.106) sleeps on, and can be fed from now on by whoever is first. */
+  private begun(d: Drowsing): Drowsing {
+    const { wild, settings } = this.options, species = d.slept === undefined || d.attempt !== undefined ? undefined : wild.who(d.name, settings())?.species;
+    return species === undefined || !isFedAsleep(species) ? d : { ...d, attempt: { trust: 0, well: Math.min(1, wild.leftOf(d.name, d.at) / TORPOR.quality.clean), ate: 0, bag: [], next: Math.round((d.slept ?? d.at) + TORPOR.food.first * 1000) } };
+  }
+
   /** It has lost so much of all its health, 0..1. While it sleeps that is what makes it worth less. */
   hurt(name: string, share: number, worldMs: number): void {
     const now = this.drowsy.size === 0 ? null : this.drowsy.of(name, worldMs, this.options.settings()), attempt = now?.d.attempt;
@@ -144,7 +150,7 @@ export class Knocks {
       this.options.no(player, 'It isn’t asleep any more');
       return null;
     }
-    if (spot !== undefined && Math.hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) > TORPOR.food.reach + MOVED) {
+    if (spot !== undefined && Math.hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) > reachTo(now.who) + MOVED) {
       this.options.no(player, 'Get closer to it');
       return null;
     }
@@ -159,7 +165,7 @@ export class Knocks {
     return true;
   }
 
-  /** She lays what she has in her jaws before it. True: that has to be written down. */
+  /** She lays what she has in her jaws or her inventory before it: a piece of meat, something that rots on the ground, or a drop out of her second stomach. That it does rot, and is no pebble, only her phone can tell. True: that has to be written down. */
   feeds(her: Knocker, name: string, generation: number, gives: string, worldMs: number): boolean {
     const { holds, given, noRoom, no } = this.options, { player } = her, now = this.beside(her, name, generation, worldMs);
     if (now === null) return false;
@@ -178,8 +184,13 @@ export class Knocks {
       no(player, full);
       return false;
     }
-    if (has === null || has.of === undefined || !(has.holds > 0)) {
-      no(player, gives === DROP ? 'Your reserve stomach is empty' : 'Bring it a piece of meat in your jaws');
+    const word = foodWord(who.species), what = has === null ? undefined : has.of ?? OF_LITTER;
+    if (has === null || what === undefined) {
+      no(player, gives === DROP ? 'Your reserve stomach is empty' : `Bring it ${word} in your jaws`);
+      return false;
+    }
+    if (!takesFood(who.species, what)) {
+      no(player, `It doesn’t eat that. Bring it ${word}`);
       return false;
     }
     if (portionsIn(attempt.bag) >= TORPOR.food.most) {
@@ -187,15 +198,15 @@ export class Knocks {
       return false;
     }
     given(player, gives);
-    this.lays(now, attempt, player, has.of, has.holds, worldMs);
+    this.lays(now, attempt, player, what, has.holds, worldMs);
     return true;
   }
 
-  /** One of those who help this player has brought it a piece of meat (`Host.onDeliver`). False: it goes to nobody, and lies there. */
-  brings(player: string, name: string, { of, holds }: Held, at: Vec3, worldMs: number): boolean {
+  /** One of those who help this player has brought it something, a piece of meat or, without `of`, what rots on the ground (`Host.onDeliver`). False: it goes to nobody, and lies there. */
+  brings(player: string, name: string, { of = OF_LITTER, holds }: Held, at: Vec3, worldMs: number): boolean {
     const now = this.drowsy.of(name, worldMs, this.options.settings()), attempt = now?.d.attempt, spot = now?.d.spot;
-    if (now === null || !now.asleep || attempt === undefined || of === undefined || !(holds > 0) || (this.options.isHere === undefined && attempt.by !== undefined && attempt.by !== player) || portionsIn(attempt.bag) >= TORPOR.food.most) return false;
-    if (spot !== undefined && Math.hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) > TORPOR.food.reach + MOVED) return false;
+    if (now === null || !now.asleep || attempt === undefined || !takesFood(now.who.species, of) || (this.options.isHere === undefined && attempt.by !== undefined && attempt.by !== player) || portionsIn(attempt.bag) >= TORPOR.food.most) return false;
+    if (spot !== undefined && Math.hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) > reachTo(now.who) + MOVED) return false;
     this.lays(now, attempt, player, of, holds, worldMs);
     return true;
   }
@@ -273,7 +284,7 @@ export class Knocks {
   /** It is hungry again, and there is something for it. */
   private eats({ who, d }: Now, attempt: Attempt, worldMs: number): boolean {
     if (attempt.next > worldMs || attempt.bag.length === 0) return false;
-    const { species, level, name } = who, { won, settings } = this.options, best = attempt.bag.reduce((a, b) => (wantsMeat(species, b.of) > wantsMeat(species, a.of) ? b : a)), wants = wantsMeat(species, best.of);
+    const { species, level, name } = who, { won, settings } = this.options, best = attempt.bag.reduce((a, b) => (wantsFood(species, b.of) > wantsFood(species, a.of) ? b : a)), wants = wantsFood(species, best.of);
     const bag = attempt.bag.flatMap((p) => (p !== best ? [p] : p.many > 1 ? [{ ...p, many: p.many - 1 }] : []));
     const next: Attempt = {
       ...attempt, bag, ate: attempt.ate + 1, trust: attempt.trust + MEAL.worth * (MEAL.least + (1 - MEAL.least) * wants), well: Math.max(0, attempt.well - TORPOR.quality.poor * (1 - wants) * this.options.settings().tameLoss),
@@ -312,7 +323,7 @@ export class Knocks {
     this.drowsy.clear();
     for (const one of (Array.isArray(raw) ? raw : []).slice(0, 100)) {
       const d = readDrowsing(one);
-      if (d !== null) this.drowsy.put(d);
+      if (d !== null) this.drowsy.put(this.begun(d));
     }
   }
 }

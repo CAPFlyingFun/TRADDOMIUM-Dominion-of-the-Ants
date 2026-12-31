@@ -4,7 +4,7 @@
  *
  *   A LIMIT OF ITS OWN   what it holds is a stat (`pack` in `life/stats.ts`), twice what she lifts to begin with, and has nothing to do with what is in her jaws (Joshua, 2026-12-30). Both slow and tire her together (`carry/weight.ts`)
  *   FOUR PLACES    are kept apart: her own stomach, her reserve stomach (`life/crop.ts`) for what is sweet and for water, her jaws, and this, for solid food and everything else
- *   NOT BULKY      what is much longer than she is goes in no bag, however little it weighs. It has to be carried. Not so food: a piece of meat is soft, and only its weight counts
+ *   NOT BULKY      what is much longer than she is goes in no bag, however little it weighs. It has to be carried. Not so food, nor a dead leaf: those are soft, and only their weight counts
  *
  * GAME TUNING: no ant has a bag.
  *
@@ -49,15 +49,17 @@ export const BAG = plain(data) as unknown as BagNumbers;
 
 export const mgOf = (bag: readonly Item[] | undefined): number => (bag ?? []).reduce((sum, { mg }) => sum + mg, 0);
 
-const FOOD: ReadonlySet<number> = new Set([LOOK.seed, LOOK.meat]);
+const FOOD: ReadonlySet<number> = new Set([LOOK.seed, LOOK.meat]), ROTS: ReadonlySet<number> = new Set([LOOK.leaf, LOOK.wood, LOOK.bark]);
 /** Is that something to eat? */
 export const isFood = (look: number): boolean => FOOD.has(look);
+/** Does that rot on the ground: a dead leaf, a twig, a piece of bark? An ant has no use for it, but a beetle and an earthworm eat it (`litter` in `data/habits.json`). */
+export const isRotting = (look: number): boolean => ROTS.has(look);
 
 /** Why she can't put this in her bag, in words, or ''. `size`: from its middle to its farthest point, cm. `room`: how much more she can bear, mg. */
 export function whyNotIn({ look, size, mg }: { readonly look: number; readonly size: number; readonly mg: number }, her: Living, room: number, has: number, settings: WorldSettings): string {
   if (look === LOOK.moss) return 'You can’t take that along';
-  // Food is eaten small as it is put away: of a piece of meat only the weight counts.
-  if (!isFood(look) && 2 * size > BAG.bulky * bodyLength(her, settings)) return 'Too bulky. Carry it';
+  // Food is eaten small as it is put away, and a dead leaf folds up: of those only the weight counts. Nearly every leaf is longer than she is, and an earthworm wants ten of them.
+  if (!isFood(look) && look !== LOOK.leaf && 2 * size > BAG.bulky * bodyLength(her, settings)) return 'Too bulky. Carry it';
   if (has >= BAG.most) return 'Your inventory is full';
   return mg > room + EDGE ? 'Too heavy for your inventory' : '';
 }

@@ -280,7 +280,8 @@ try {
   };
   // Whoever thinks for her, she keeps her mind: once it is somebody's it stays there.
   for (const { page } of [anna, ben]) await page.evaluate((n) => { const m = window.dominion.inside.perils.beasts.minds, was = m.takesOver.bind(m); window.taken = 0; m.takesOver = (one, left) => { if (one.mind.seat.name === n) window.taken += 1; return was(one, left); }; }, web);
-  const hungry = ({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); if (mind !== null && m.isMine(n)) mind.hunger = 1; }, web);
+  // And she has made up her mind to begin with her: near a nest every other one lets an ant be.
+  const hungry = ({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); if (mind === null || !m.isMine(n)) return; mind.hunger = 1; for (const { who } of mind.home?.lodge.held ?? []) mind.meets(who).lot = 0; }, web);
   const full = ({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); if (mind !== null && m.isMine(n)) mind.hunger = 0; }, web);
   const pulls = ({ page }) => page.evaluate(() => { const { link, inside } = window.dominion; inside.snares.webOf(link.me)?.pulls(link.me); });
   // She is hungry, and feels Anna struggle. Ben looks on.

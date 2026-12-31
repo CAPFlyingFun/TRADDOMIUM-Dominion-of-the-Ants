@@ -13,7 +13,7 @@ import { after, bitten, BONUS, canBeWon, FORGETS, likedBy, MEAL, mealsFor, needO
 import { beingOf } from '../../src/game/wild/being';
 import type { Being } from '../../src/game/wild/contract';
 import { statsOf } from '../../src/game/wild/numbers';
-import { CREATURE_KEYS, type CreatureKey } from '../../src/game/wild/species';
+import { CREATURE_KEYS, CREATURES, type CreatureKey } from '../../src/game/wild/species';
 
 const MINUTE = 60_000, MEAT = 'm:12', LEAF = '1.2999.-1066.17', FLY = 'i:housefly:12.-7.3', WHO = { name: FLY, generation: 2, by: 'p-anna' } as const;
 const FOUR = ['aphid', 'housefly', 'stag-beetle', 'jumping-spider'] as const satisfies readonly CreatureKey[];
@@ -143,7 +143,7 @@ describe('what it is worth how well it went', () => {
     expect(new Set(names).size).toBe(30);
     expect(names[0]).toBe(nameFor(WORLD_SEED, who, new Set()));
     expect([raw.names.housefly.includes(names[0]), names[12]]).toEqual([true, `${names[0]} 2`]);
-    expect(nameFor(WORLD_SEED, one('earthworm', 3), new Set())).toBe('Earthworm');
+    expect(CREATURE_KEYS.every((key) => nameFor(WORLD_SEED, one(key, 3), new Set()) !== CREATURES[key].name)).toBe(true);
     for (const key of FOUR) for (const name of raw.names[key]) expect(name).toMatch(/^[A-Z][a-z]{1,11}$/);
     expect([sortOf(ownName(3)), sortOf('o:0'), sortOf('o:x')]).toEqual(['own', null, null]);
   });

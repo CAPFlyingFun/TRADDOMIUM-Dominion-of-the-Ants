@@ -7,6 +7,12 @@ import { FOODS, foodOf, placeOf, poolOf } from '../../src/game/forage/foods';
 import type { Bite, Harvest } from '../../src/game/harvest/contract';
 import type { HostedLink } from '../../src/game/net/HostedLink';
 import { STEPS_PER_CM } from '../../src/game/net/pose';
+import { looseAround } from '../../src/game/aim/around';
+import { isRotting } from '../../src/game/bag/bag';
+import { spanOf } from '../../src/game/ground/thingName';
+import { BITS, CRUMBS } from '../../src/game/ground/things';
+import type { Knocks } from '../../src/game/knock/Knocks';
+import { OF_LITTER } from '../../src/game/knock/numbers';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { pieceLoad } from '../../src/game/harvest/piece';
 import { v3 } from '../../src/game/vec';
@@ -163,6 +169,30 @@ describe('those who go with her', () => {
     await gather(s, p, 6);
     expect([...p.link.things.values()].filter((t) => t.by?.some((h) => h.id.startsWith('g:')) === true)).toEqual([]);
   }, 120_000);
+
+  it('told to gather for a worm that sleeps they bring it dead leaves and twigs, one after another, and it eats them', async () => {
+    // Somewhere with something rotten about.
+    const rots = (dx: number): number => {
+      const { wx, wz } = offHome(dx, 30);
+      for (let i = -2; i <= 2; i += 1) for (let k = -2; k <= 2; k += 1) for (const size of [CRUMBS, BITS]) lying.square(size, Math.floor(wx / spanOf(size)) + i, Math.floor(wz / spanOf(size)) + k);
+      return new Set([...looseAround(lying, v3(wx, heightAt(offHome(dx, 30)), wz), 35, isRotting)].filter((l) => (l.load()?.load.mg ?? 99) < 30).map(({ name }) => name)).size;
+    }, dx = Array.from({ length: 12 }, (_, i) => 80 + i * 25).sort((a, b) => rots(b) - rots(a))[0], at = offHome(dx, 30);
+    expect(rots(dx)).toBeGreaterThan(3);
+    const s = new Some(true), p = await s.join('p-anna', { settings: { ...GATHERS, tameSpeed: 5 }, at }), WORM = 'i:earthworm:1594.-572.81', spot = v3(at.wx + 4, heightAt(offHome(dx + 4, 30)), at.wz);
+    await s.run(3);
+    const { knocks } = s.host as unknown as { knocks: Knocks }, ms = (): number => p.link.worldMs();
+    for (let i = 0; i < 60 && knocks.drowsy.written(WORM)?.slept === undefined; i += 1) {
+      knocks.dosed('p-anna', { kind: 'soldier', growth: 1 }, 'sting', WORM, spot, ms());
+      await s.run(1);
+    }
+    expect(p.link.drowsy.written(WORM)?.attempt).toMatchObject({ mine: true, ate: 0 });
+    p.link.order({ who: 'guardians', order: 'gather', aim: { sort: 'insect', name: WORM, title: 'Earthworm', at: spot }, far: 'normal' });
+    const fed = (): number => (p.link.drowsy.written(WORM)?.attempt?.ate ?? 0) + (p.link.drowsy.written(WORM)?.attempt?.bag ?? []).reduce((n, { many }) => n + many, 0);
+    for (let i = 0; i < 240 && fed() < 3; i += 1) await gather(s, p, 1);
+    expect(fed()).toBeGreaterThanOrEqual(3);
+    expect(p.link.drowsy.written(WORM)?.attempt?.bag.every(({ of }) => of === OF_LITTER) ?? true).toBe(true);
+    expect(p.link.drowsy.written(WORM)?.attempt?.trust ?? 0).toBeGreaterThan(0);
+  }, 180_000);
 
   it('come along when she goes, stay with her where the world says so, and what one had is in no save', async () => {
     const s = new Some(true), p = await s.join('p-anna', { settings: GATHERS, at: offHome(90, 30) });

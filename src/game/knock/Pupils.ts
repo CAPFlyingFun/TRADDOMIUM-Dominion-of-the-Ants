@@ -5,7 +5,7 @@
  *   ONE THAT SLEEPS and that she may feed goes before everything else, for it wakes up: she is led back to it from wherever she gets its food
  *   ONE THAT IS AWAKE has to be of a kind that is fed asleep, and one that a few stings of hers put to sleep and that isn't far above her own level (`PUPILS`): nobody is sent up to one that is far too strong for her. Those that sit in a web she is never led to, but it
  *   counts when her crosshair is on one
- *   HAS SHE FOOD   a piece of meat in her jaws or her inventory, or enough of anything in her second stomach
+ *   HAS SHE FOOD   anything in her jaws or her inventory that this one eats, or enough in her second stomach for one that drinks it
  *
  * Pure.
  */
@@ -16,11 +16,11 @@ import { insectParts } from '../life/names';
 import type { WorldSettings } from '../settings';
 import { needOf } from '../tame/trust';
 import { habitsFor } from '../wildlife/habits';
-import { CREATURES, isCreature } from '../wild/species';
+import { CREATURE_KEYS, CREATURES, isCreature, type CreatureKey } from '../wild/species';
 import type { Wilds } from '../wild/Wilds';
 import { portionsFor } from './cards';
 import { stingsLeft, type Drowsy } from './Drowsy';
-import { isFedAsleep, takesOf, TORPOR } from './numbers';
+import { isFedAsleep, reachTo, takesFood, takesOf } from './numbers';
 import { portionsIn } from './state';
 
 /** How things stand between her and the one the lesson is about just now. */
@@ -34,8 +34,10 @@ export interface TameSight {
   readonly stirs: boolean;
   /** She has something with her that it eats. */
   readonly food: boolean;
+  /** That is what rots on the ground, and no meat (Joshua, 2026-12-31: earthworms). */
+  readonly leaves: boolean;
 }
-export const NO_TAMING: TameSight = Object.freeze({ awake: false, asleep: false, by: false, fed: false, stirs: false, food: false });
+export const NO_TAMING: TameSight = Object.freeze({ awake: false, asleep: false, by: false, fed: false, stirs: false, food: false, leaves: false });
 
 export interface Pupil {
   readonly name: string;
@@ -50,11 +52,12 @@ export const PUPILS = Object.freeze({ stings: 15, above: 30, near: 30, awake: 30
 export interface PupilsFrame {
   readonly me: string;
   readonly her: { readonly at: WorldPoint; readonly height: number } & Living;
-  readonly about: readonly Pick<Moved, 'name' | 'species' | 'at' | 'height' | 'act'>[];
+  readonly about: Iterable<Pick<Moved, 'name' | 'at' | 'height' | 'act'> & { readonly species: CreatureKey }>;
   /** Whom her crosshair is on, by name. */
   readonly on: string | null;
   readonly level: number;
-  readonly hasFood: boolean;
+  /** Has she anything with her that one of these eats? */
+  readonly hasFood: (species: CreatureKey) => boolean;
   readonly worldMs: number;
   readonly settings: WorldSettings;
 }
@@ -75,20 +78,22 @@ export class Pupils {
   /** Now and then. */
   update({ me, her, about, on, level, hasFood, worldMs, settings }: PupilsFrame): void {
     const { wild, drowsy } = this.options, farTo = (at: WorldPoint, height: number): number => Math.hypot(at.wx - her.at.wx, height - her.height, at.wz - her.at.wz);
-    let best: Pupil | null = null, least: number = PUPILS.asleep, fed = false, stirs = false;
+    let best: Pupil | null = null, least: number = PUPILS.asleep, fed = false, stirs = false, isBy = false, kind: CreatureKey | null = null;
     if (drowsy.size > 0) for (const name of drowsy.names()) {
       const now = drowsy.of(name, worldMs, settings), attempt = now?.d.attempt, spot = now?.d.spot;
       if (now?.asleep !== true || attempt === undefined || spot === undefined || !wild.isIn(name, worldMs) || !(attempt.mine === true || attempt.by === me || (attempt.by === undefined && attempt.helps !== true && attempt.ate === 0))) continue;
       const at = world(spot.x, spot.z), far = farTo(at, spot.y);
       if (far >= least) continue;
       least = far;
+      kind = now.who.species;
+      isBy = far <= reachTo(now.who);
       best = { name, at, height: spot.y, asleep: true };
       fed = attempt.trust >= needOf(now.who.species, now.who.level) || (attempt.bag.length > 0 && portionsIn(attempt.bag) >= portionsFor(now.who, attempt));
       stirs = now.d.torpor / Math.max(1e-6, now.takes.asleep) < PUPILS.soon;
     }
     if (best !== null) {
       this.to = best;
-      this.now = { awake: false, asleep: true, by: least <= TORPOR.food.reach, fed, stirs, food: hasFood };
+      this.now = { awake: false, asleep: true, by: isBy, fed, stirs, ...foodFor(kind, hasFood) };
       return;
     }
     let isNear = false;
@@ -101,9 +106,14 @@ export class Pupils {
       if (who === null || takes === null || who.level > level + PUPILS.above || stingsLeft({ takes, d: { name, generation: who.generation, torpor: 0, at: worldMs, doses: [] } }, her, settings, worldMs) > PUPILS.stings) continue;
       isNear ||= isAimed || far <= PUPILS.near;
       least = isAimed ? 0 : far;
+      kind = species;
       best = { name, at, height, asleep: false };
     }
     this.to = best;
-    this.now = { awake: isNear, asleep: false, by: false, fed: false, stirs: false, food: hasFood };
+    this.now = { awake: isNear, asleep: false, by: false, fed: false, stirs: false, ...foodFor(kind, hasFood) };
   }
 }
+
+const FED = CREATURE_KEYS.filter(isFedAsleep);
+/** Has she something for one of these, and what is it that it wants? With nobody near anything will do that any of them eats. */
+const foodFor = (kind: CreatureKey | null, has: PupilsFrame['hasFood']): Pick<TameSight, 'food' | 'leaves'> => (kind === null ? { food: FED.some(has), leaves: false } : { food: has(kind), leaves: !takesFood(kind, 'meat') });

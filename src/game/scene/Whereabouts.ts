@@ -111,7 +111,8 @@ export class Whereabouts {
     const { insects, beasts } = this.options, big = beasts?.about.find((b) => b.name === name), small = big === undefined ? insects?.about.find((c) => c.id === id) : undefined;
     if (big !== undefined) return { at: big.at, height: big.height };
     if (small === undefined) return 'unseen';
-    if (small.species !== 'earthworm') return { at: small.at, height: small.height };
+    // One of hers she knows of under the ground as well.
+    if (small.species !== 'earthworm' || sortOf(name) === 'own') return { at: small.at, height: small.height };
     const worm = insects?.worms.jointsOf(id) ?? null;
     if (worm === null || worm.shown < OUT) return 'unseen';
     const i = Math.floor(worm.x.length / 2);

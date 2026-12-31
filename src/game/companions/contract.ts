@@ -2,7 +2,7 @@
  * THE ANIMALS THAT ARE HERS, ON HER OWN PHONE (step 8 of the approved direction; `tame/` says how one becomes hers): what whoever walks them goes by. Who they are, how it is with them and what they have been told is the host's to say
  * (`life/recruited.ts`, `net/link.ts` as `hers`). Where each is and what it is at is said here, now and then (`OwnReport`).
  *
- * THEY GET ABOUT BY WHAT IS THERE ALREADY. A spider and a beetle have a mind of `hunters/`, as in the wild, and are told what for (`Serves`). A fly and an aphid are seated, fed and drawn by `insects/`. What is new is only what they do with
+ * THEY GET ABOUT BY WHAT IS THERE ALREADY. A spider and a beetle have a mind of `hunters/`, as in the wild, and are told what for (`Serves`). A fly and an aphid are seated, fed and drawn by `insects/`, and so is a worm, but for the way it goes. What is new is only what they do with
  * themselves beside her.
  *
  * Pure, but for the parts of the world it is handed.
@@ -32,6 +32,7 @@ export interface CompanionNumbers {
     readonly lands: Span; readonly sight: Span; readonly sinks: number; readonly leaves: number; readonly hops: Span; readonly shy: number; readonly up: number; readonly warns: number;
   };
   readonly aphid: { readonly reach: number; readonly leastReach: number; readonly drinks: number };
+  readonly worm: { readonly room: number; readonly moves: number; readonly dives: number; readonly deep: number; readonly slopes: number; readonly out: number; readonly under: number; readonly rests: number; readonly turns: number; readonly eats: number };
   readonly home: { readonly off: number };
   readonly goes: { readonly far: number; readonly lasts: number };
 }
@@ -43,7 +44,7 @@ export interface CompanionsOptions {
   /** Where a spider and a beetle have their minds, and where those are who hunt. */
   readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean } };
   /** Where a fly and an aphid are seated and fed. */
-  readonly insects: Pick<Insects, 'find' | 'worms' | 'table' | 'sitsOn'>;
+  readonly insects: Pick<Insects, 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'>;
   /** The ground they stand on, and where it is good to stand. */
   readonly country: Country;
   /** The ground with everything that lies and grows on it, for who flies between that. */

@@ -21,8 +21,8 @@
   },
 
   "kinds": {
-    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: put to sleep and fed while it sleeps (src/game/knock/). never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every. follows: false for one that can't come along by itself",
-    "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"], "follows": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"] },
+    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: put to sleep and fed while it sleeps (src/game/knock/). never: nobody ever can, and no kind in the game is like that any more. Whatever its size says one kind can say otherwise here: trust, perLevel, every. What it can do once it is hers is another table (can)",
+    "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"] },
     "housefly": { "way": ["feeds", "Sweet things, and meat even more"], "size": ["small", "As the workbook has it"] },
     "stag-beetle": { "way": ["feeds", "Sap, and rotten leaves"], "size": ["large", "As the workbook has it"] },
     "jumping-spider": { "way": ["feeds", "Flies and meat. She may take whoever brings it for prey"], "size": ["large", "As the workbook has it"] },
@@ -33,7 +33,23 @@
     "orb-weaver": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [55, "Used to waiting. A guess"], "size": ["large", "As the workbook has it"] },
     "cellar-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [40, "Thin, and eats little at a time. A guess"], "size": ["large", "As the workbook has it"] },
     "grass-spider": { "way": ["knockout", "She would never let an ant feed her awake"], "every": [50, "As most of them. A guess"], "size": ["large", "As the workbook has all spiders: she isn't in it herself"] },
-    "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
+    "earthworm": { "way": ["knockout", "It has no eyes and draws back from whoever touches it. Asleep it eats what lies before it: rotting leaves, bark and wood, and never meat or honeydew"], "size": ["large", "By far the biggest of them"] }
+  },
+
+  "can": {
+    "says": "What each kind can do once it is somebody's, each thing by itself (src/game/tame/can.ts; Joshua, 2026-12-31). Whether it can be tamed at all is its way above (never: it can't) and isn't said twice. commanded: it goes where it is told and comes along. mounted and controlled are only written down for later: nobody can ride or steer one yet, and no page of the game says so",
+    "aphid": { "commanded": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"], "mounted": [false, "Smaller than most who would ride it"], "controlled": [false, "There is nowhere to go with it"] },
+    "housefly": { "commanded": [true, "It flies along beside her"], "mounted": [true, "Twice as long as a Worker, and strong in the air"], "controlled": [true, "Quick, and it sees all round"] },
+    "stag-beetle": { "commanded": [true, "It walks along, slowly"], "mounted": [true, "Broad, flat on top and hard to hurt"], "controlled": [true, "It goes where it is turned"] },
+    "jumping-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Twice as long as a Worker, and steady on her feet"], "controlled": [true, "She sees best of them all"] },
+    "wolf-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Wolf spiders carry their own young on their backs"], "controlled": [true, "She hunts on foot, over any ground"] },
+    "cane-spider": { "commanded": [true, "She walks along"], "mounted": [true, "The biggest of the spiders, and flat"], "controlled": [true, "The fastest on foot"] },
+    "ant-mimic": { "commanded": [true, "She trots along like an ant"], "mounted": [false, "No bigger than a big ant, with a waist as thin"], "controlled": [true, "She goes about like an ant anyway"] },
+    "black-widow": { "commanded": [true, "She walks along, slowly"], "mounted": [true, "Twice as long as a Worker. Slow on the ground"], "controlled": [true, "She walks and climbs, only not fast"] },
+    "orb-weaver": { "commanded": [true, "She walks along, slowly"], "mounted": [true, "Long and broad. Slow on the ground"], "controlled": [true, "She walks and climbs, only not fast"] },
+    "cellar-spider": { "commanded": [true, "She walks along, slowly"], "mounted": [false, "A small body on legs like threads: they would give way"], "controlled": [true, "She walks and climbs, only not fast"] },
+    "grass-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Twice as long as a Worker, and quick"], "controlled": [true, "She runs well off her sheet too"] },
+    "earthworm": { "commanded": [true, "It crawls after her, and goes through the soil when she is far ahead"], "mounted": [true, "Long and calm, with room for many. It may carry somebody under the ground one day"], "controlled": [false, "It has no eyes and finds its own way. It is told where to go, and not steered"] }
   },
 
   "natural": {
@@ -97,6 +113,7 @@
     "black-widow": ["Ruby", "Midnight", "Raven", "Scarlet", "Noir", "Hourglass", "Velvet", "Garnet", "Nyx", "Coal", "Rose", "Eclipse"],
     "orb-weaver": ["Halo", "Goldie", "Wheel", "Sunny", "Weaver", "Spoke", "Lace", "Topaz", "Orbit", "Honeycomb", "Stripe", "Aura"],
     "cellar-spider": ["Wisp", "Daddy", "Thread", "Whirl", "Feather", "Stilts", "Ghost", "Willow", "Spindle", "Breeze", "Noodle", "Twig"],
-    "grass-spider": ["Funnel", "Meadow", "Fern", "Rustle", "Clover", "Sage", "Drum", "Hazel", "Thistle", "Dew", "Blade", "Sprint"]
+    "grass-spider": ["Funnel", "Meadow", "Fern", "Rustle", "Clover", "Sage", "Drum", "Hazel", "Thistle", "Dew", "Blade", "Sprint"],
+    "earthworm": ["Wiggles", "Digger", "Noodle", "Loam", "Squirm", "Tunnel", "Mudge", "Ribbon", "Rootsy", "Mole", "Compost", "Dusty"]
   }
 }

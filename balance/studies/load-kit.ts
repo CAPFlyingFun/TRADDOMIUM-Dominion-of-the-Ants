@@ -99,6 +99,10 @@ export function beastHauls(species: CreatureKey, share: number, far: number, { p
   const it = { species, size }, lifts = liftsOf(it, points, S), bears = bearsOf(it, points, S), mg = Math.min(bears, some ?? bears * share), full = ladenBy(mg, lifts, bears, S);
   let breath = 1, tired = false;
   const tires = (felt: number): void => { tired = felt > 0 && (breath <= 1e-3 || (tired && breath < SECOND_WIND)); }, keeps = (by: number): void => { breath = Math.min(1, Math.max(0, breath + by)); };
+  if (species === 'earthworm') {
+    // It comes along under the ground, and has no stamina a load could take: that makes it slower, and only where it has to hurry does it matter.
+    return with_(play({ breath, goes: (on) => Math.min(wants, COMPANIONS.worm.under * (on ? full : UNLADEN).slows), stands: () => undefined }, 100, far, minutes), lifts, bears, mg);
+  }
   if (!isHunter(species)) {
     // A fly. Out of breath it sits until it has some again.
     return with_(play({

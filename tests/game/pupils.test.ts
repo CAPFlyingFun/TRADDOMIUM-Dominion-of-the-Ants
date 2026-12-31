@@ -32,7 +32,7 @@ function yard(all: readonly { species: string; far: number; level?: number; act?
     } as unknown as Drowsy,
   });
   const look = (on: string | null = null, hasFood = false): TameSight => {
-    pupils.update({ me: 'p-anna', her, on, level: 5, hasFood, worldMs: NOW, settings: S, about: all.map(({ species, far, act = 'walks', n }) => ({ name: nameOf(species, n), species: species as BodyKey, at: world(far, 0), height: 0, act })) });
+    pupils.update({ me: 'p-anna', her, on, level: 5, hasFood: () => hasFood, worldMs: NOW, settings: S, about: all.map(({ species, far, act = 'walks', n }) => ({ name: nameOf(species, n), species: species as BodyKey, at: world(far, 0), height: 0, act })) });
     return pupils.now;
   };
   return { pupils, look, name };
@@ -67,6 +67,21 @@ describe('whom it is about', () => {
   });
 });
 
+describe('an earthworm', () => {
+  it('counts as well: she is led to one that is up, and what she needs for it are leaves', () => {
+    const y = yard([{ species: 'earthworm', far: 12 }, { species: 'wolf-spider', far: 25 }]);
+    expect(y.look()).toEqual({ ...NO_TAMING, awake: true, leaves: true });
+    expect(y.pupils.to?.name).toBe(nameOf('earthworm'));
+    expect(y.pupils.isOne(nameOf('earthworm'))).toBe(true);
+    // Beside a spider it is meat again.
+    expect(yard([{ species: 'wolf-spider', far: 12 }, { species: 'earthworm', far: 25 }]).look(null, true)).toEqual({ ...NO_TAMING, awake: true, food: true });
+  });
+  it('is long, and beside its end she is beside it', () => {
+    expect(yard([], { species: 'earthworm', far: 11 }).look()).toMatchObject({ asleep: true, by: true, leaves: true });
+    expect(yard([], { species: 'black-widow', far: 11 }).look()).toMatchObject({ asleep: true, by: false, leaves: false });
+  });
+});
+
 describe('its lines', () => {
   const doing = { quest: 'how-to-tame', finished: [], had: [], foe: false, taming: NO_TAMING } as unknown as Doing, lines = LESSONS.filter((l) => l.quest === 'how-to-tame');
   const on = (taming: Partial<TameSight>, had: readonly string[] = [], more: Partial<Doing> = {}): string | undefined => lines.find((l) => l.when({ ...doing, ...more, had, taming: { ...NO_TAMING, ...taming } }))?.id;
@@ -87,6 +102,8 @@ describe('its lines', () => {
     expect(on({ asleep: true, by: true }, ['knocked'])).toBe('tame-bring');
     expect(on({ asleep: true }, ['knocked'])).toBe('tame-bring');
     expect(on({ asleep: true, food: true }, ['knocked'])).toBe('tame-back');
+    // Of a worm nobody says a word of meat.
+    expect([on({ asleep: true, by: true, leaves: true }, ['knocked']), on({ awake: true, leaves: true }, ['likes'])]).toEqual(['tame-bring-leaves', 'tame-pack-leaves']);
   });
 
   it('are on her screen one step at a time, and all of them in the journal', () => {

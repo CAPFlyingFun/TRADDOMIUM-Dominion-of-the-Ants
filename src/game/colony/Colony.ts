@@ -36,6 +36,8 @@ import { FOODS, foodOf, poolOf } from '../forage/foods';
 import { FEEDING, offersOf } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { Growing } from '../ground/plantSolids';
+import { isRotting } from '../bag/bag';
+import { looseAround } from '../aim/around';
 import { inward, nearestOn } from '../ground/load';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
@@ -44,7 +46,9 @@ import { nearestDew, nearestSeed } from '../guide/look';
 import { isPiece, type Bite, type Harvest, type Remains } from '../harvest/contract';
 import type { Habitat } from '../../engine/world/habitat';
 import type { Ask } from '../life/happenings';
+import { takesFood } from '../knock/numbers';
 import type { Life } from '../life/life';
+import { insectParts } from '../life/names';
 import type { NestSite } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
 import type { Nest } from '../nest/Nest';
@@ -67,6 +71,7 @@ import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } 
 import { roomPlace, type Post } from './places';
 import { Scents, type Mark, type Smell } from './scent';
 import { mouthBetween, Trodden } from './route';
+import { isCreature } from '../wild/species';
 import { Walker, type Body, type Grounds, type Neighbour } from './Walker';
 
 const { takes, ranges } = COLONY_NUMBERS;
@@ -107,6 +112,8 @@ const TRIES = 2, FORGETS = 75;
 const BY_HER = 150;
 /** cm from the middle of an animal that sleeps: there they lay down what they bring it. */
 const BESIDE_IT = 3;
+/** cm: no farther than this from one that sleeps she looks for a dead leaf for it. */
+const LEAVES = 40;
 /** What a thing weighs whose weight nobody knows, mg. */
 const SOME = 15;
 
@@ -454,9 +461,17 @@ export class Colony implements Around, Grounds {
    */
   gathers(w: Walker, her: Body, turn: number, aim: AimAt | null = null, went = 0): { readonly what: Smell; readonly work: Generator<undefined, void> } | null {
     if (this.walkers.length === 0 || this.still !== null || w.kind !== 'worker') return null;
-    // Meat for one that sleeps, from wherever there is some near.
+    // Food for one that sleeps, from wherever there is some near: meat, or for a worm what rots on the ground.
     if (aim?.sort === 'insect') {
-      if (this.sleeperAt(aim.name) === null || !(this.dropped.some((name) => (this.claimed.get(name) ?? w) === w) || this.bodies.length > 0)) return null;
+      const spot = this.sleeperAt(aim.name), species = insectParts(aim.name)?.species ?? '';
+      if (spot !== null && isCreature(species) && !takesFood(species, 'meat')) {
+        const leaf = this.leafNear(w, spot);
+        if (leaf === null) return null;
+        this.eaters.set(w, aim.name);
+        // As often as with meat: until it has enough, or somebody says otherwise.
+        return { what: 'meat', work: goesBackFor(w, this, leaf) };
+      }
+      if (spot === null || !(this.dropped.some((name) => (this.claimed.get(name) ?? w) === w) || this.bodies.length > 0)) return null;
       this.eaters.set(w, aim.name);
       return { what: 'meat', work: fetchesMeat(w, this) };
     }
@@ -575,6 +590,21 @@ export class Colony implements Around, Grounds {
     if (seed === null) return null;
     this.claimed.set(seed.name, w);
     return this.find(seed.name);
+  }
+
+  /** The nearest dead leaf, twig or piece of bark to there that she can lift and nobody is after. Only where things are laid out, which is wherever the player is. */
+  private leafNear(w: Walker, at: Vec3): Find | null {
+    const { lying } = this.options.detail, { things } = this.options.link, most = mostFor(w.kind, this.settings);
+    let best: string | null = null, least = Infinity;
+    for (const { name, at: there, load } of looseAround(lying, at, LEAVES, isRotting)) {
+      const far = Math.hypot(there.x - at.x, there.y - at.y, there.z - at.z), after = this.claimed.get(name);
+      if (far >= least || far < BESIDE_IT || (after !== undefined && after !== w) || things.has(name) || this.isGivenUp(name) || (load()?.load.mg ?? Infinity) > most) continue;
+      least = far;
+      best = name;
+    }
+    if (best === null) return null;
+    this.claimed.set(best, w);
+    return this.find(best);
   }
 
   private find(name: string): Find | null {

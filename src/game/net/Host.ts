@@ -98,7 +98,7 @@ import type { Recruited } from '../life/recruited';
 import { DROP, isOwnName, type OwnSeen, type Trusting } from '../tame/contract';
 import { ABILITIES } from '../abilities/table';
 import { forPlayer, Knocks } from '../knock/Knocks';
-import { OF_CROP, TORPOR } from '../knock/numbers';
+import { OF_CROP, OF_LITTER, TORPOR } from '../knock/numbers';
 import type { Drowsing, Portion } from '../knock/state';
 import { Tamer, type Owner } from '../tame/Tamer';
 import { canBeWon } from '../tame/trust';
@@ -593,7 +593,7 @@ export class Host {
   /** Whom of the wild ones somebody is winning over, and all that are somebody's own (`tame/`). */
   private readonly tamer = new Tamer({
     wild: this.wild, settings: () => this.settings, most: () => limitsOf(this.alone ? 'own' : 'room').recruited,
-    holds: (her, name) => this.inJaws(her as Owner as Member, name), eaten: (her, name) => this.isEaten(her as Owner as Member, name),
+    holds: (her, name) => this.inJaws(her as Owner as Member, name), eaten: (her, name) => this.isEaten(her as Owner as Member, name), gone: (name) => this.change({ name }),
     leaves: (name, worldMs) => {
       this.referee.gone(name);
       this.herd.over(name);
@@ -1350,12 +1350,12 @@ export class Host {
     this.mustSave += 1;
   }
 
-  /** One who helps a player has laid a piece of meat before an animal that sleeps. */
+  /** One who helps a player has laid a piece of meat before an animal that sleeps, or something that rots on the ground. That it is no pebble only the phone that walks her can tell. */
   private onBrings(m: Doer, name: string, to: string, nowMs: number): void {
     const thing = this.moved.get(name), by = this.byId(m.id) ?? this.goesWith(m.id);
-    if (isDead(m.life) || by === undefined || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined || thing.piece === undefined) return;
+    if (isDead(m.life) || by === undefined || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined) return;
     const [x, y, z] = thing.at, at = { x: x / STEPS_PER_CM, y: y / STEPS_PER_CM, z: z / STEPS_PER_CM };
-    if (!this.knocks.brings(by.player, to, { of: thing.piece.of, holds: thing.piece.worth }, at, this.worldMs(nowMs))) return;
+    if (!this.knocks.brings(by.player, to, thing.piece === undefined ? { holds: 0 } : { of: thing.piece.of, holds: thing.piece.worth }, at, this.worldMs(nowMs))) return;
     m.laid = null;
     this.change({ name });
     this.mustSave += 1;
@@ -1698,9 +1698,9 @@ export class Host {
     this.mustSave += 1;
   }
 
-  /** What one that slept hadn't eaten lies where it lay, in pieces. What came out of somebody's crop has run into the ground. */
+  /** What one that slept hadn't eaten lies where it lay, in pieces. What came out of somebody's crop has run into the ground, and dead leaves are back among the others from the moment they were given. */
   private liesThere(bag: readonly Portion[], { x, y, z }: Vec3): void {
-    const mg = Math.round((TORPOR.food.portion / HARVEST.perMg) * 100) / 100, all = bag.flatMap(({ of, many }) => (of === OF_CROP ? [] : Array.from({ length: many }, () => of)));
+    const mg = Math.round((TORPOR.food.portion / HARVEST.perMg) * 100) / 100, all = bag.flatMap(({ of, many }) => (of === OF_CROP || of === OF_LITTER ? [] : Array.from({ length: many }, () => of)));
     for (const [i, of] of all.entries()) {
       const name = pieceName((this.pieces += 1)), turn = i * 2.4, far = 1.2 + 0.25 * i;
       this.change({ name, at: spotIn(x + Math.cos(turn) * far, y, z + Math.sin(turn) * far), piece: { of, mg, worth: TORPOR.food.portion, cut: Math.round(this.worldMs(this.steppedAt)) } });
@@ -1743,8 +1743,9 @@ export class Host {
   }
 
   /** It lives, and nobody is at it any more. How it has got its strength back in its tunnel only her phone has seen. */
-  private onLives(m: Member, { prey, generation = 0, left, gone }: Ask & { readonly ask: 'lives' }, nowMs: number): void {
-    const worldMs = this.worldMs(nowMs);
+  private onLives(m: Member, { prey, generation = 0, left, gone: isAway }: Ask & { readonly ask: 'lives' }, nowMs: number): void {
+    // Nobody gets away in her sleep.
+    const worldMs = this.worldMs(nowMs), gone = isAway && !this.sleeps(prey, nowMs);
     // In a room others may be at it yet, and how much is left of it the host knows better.
     if (!this.alone) {
       this.referee.gone(prey, (who) => who === m.id || this.walkerOf(who) === m);
@@ -2065,6 +2066,11 @@ export class Host {
     else this.maySave += 1;
   }
 
+  /** Is this one asleep (`knock/`)? */
+  private sleeps(name: string, nowMs: number): boolean {
+    return this.knocks.drowsy.of(name, this.worldMs(nowMs), this.settings)?.asleep === true;
+  }
+
   /** Nobody meets this worm for a while, as hurt as it is. */
   private getsAway(name: string, nowMs: number): void {
     const worldMs = this.worldMs(nowMs);
@@ -2076,8 +2082,10 @@ export class Host {
 
   /** Nobody thinks for these any more. A worm that was in the ground is gone with whoever fought it. */
   private areFree(all: readonly One[], nowMs: number, but?: Member): void {
-    for (const { now: { name, under } } of all) if (under) this.getsAway(name, nowMs);
-    this.showBeasts(all.filter(({ now }) => !now.under), but);
+    // One that sleeps goes nowhere, wherever it lies: whoever is near lays it there from now on.
+    const away = ({ now: { name, under } }: One): boolean => under && !this.sleeps(name, nowMs);
+    for (const one of all) if (away(one)) this.getsAway(one.now.name, nowMs);
+    this.showBeasts(all.filter((one) => !away(one)), but);
   }
 
   /** Can there be such a one there? A wild one lives in its square, and doesn't go far from it. */

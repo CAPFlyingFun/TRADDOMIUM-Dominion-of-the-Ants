@@ -19,8 +19,12 @@ describe('hauling', () => {
     for (const key of ALL) {
       const none = beastHauls(key, 0, FAR), half = beastHauls(key, 0.5, FAR), full = beastHauls(key, 1, FAR);
       expect(none.breath, key).toBe(0);
-      expect(full.breath, key).toBeGreaterThan(half.breath);
-      expect(half.breath, key).toBeGreaterThan(0);
+      // A worm has no stamina. It pays with its pace: as fast as it can it gets on more slowly.
+      if (key === 'earthworm') expect(beastHauls(key, 1, FAR, { wants: Infinity }).pace).toBeLessThan(0.8 * beastHauls(key, 0, FAR, { wants: Infinity }).pace);
+      else {
+        expect(full.breath, key).toBeGreaterThan(half.breath);
+        expect(half.breath, key).toBeGreaterThan(0);
+      }
       expect(full.pace / none.pace, key).toBeGreaterThan(0.5);
       expect(full.aMinute, key).toBeGreaterThan(half.aMinute);
     }

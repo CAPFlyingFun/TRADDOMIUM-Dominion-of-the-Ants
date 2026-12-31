@@ -14,19 +14,19 @@
       "name": "Aphid", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.15,
       "stats": { "health": { "base": 110, "each": 0.01, "bySize": true, "ready": false } },
       "ways": "keeps", "says": "Sips plant sap and gives off sweet honeydew. Real ants guard aphids to get it.",
-      "torpor": { "capacity": 150, "recovers": 1.5, "tameable": true }
+      "torpor": { "capacity": 150, "recovers": 1.5 }
     },
     "earthworm": {
       "name": "Earthworm", "ready": true, "xp": 80, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.6, "meat": { "name": "Worm meat", "holds": 900 },
       "stats": { "health": { "base": 150, "each": 0.01, "bySize": true } },
       "ways": "keeps", "says": "Has no eyes, but its skin feels light. Eats dead leaves and breathes through its skin.",
-      "torpor": { "capacity": 800, "recovers": 4.8, "tameable": false }
+      "torpor": { "capacity": 800, "recovers": 4.8 }
     },
     "housefly": {
       "name": "Housefly", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.45,
       "stats": { "health": { "base": 275, "each": 0.01, "bySize": true, "ready": false } },
       "ways": "keeps", "says": "Tastes with its feet. It can only drink, so it wets hard food with spit first.",
-      "torpor": { "capacity": 650, "recovers": 7.8, "tameable": true }
+      "torpor": { "capacity": 650, "recovers": 7.8 }
     },
     "jumping-spider": {
       "name": "Jumping spider", "latin": "Phidippus audax", "ready": true, "xp": 420, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24, "meat": { "name": "Spider meat", "holds": 300 },
@@ -37,7 +37,7 @@
         "bite": { "base": 15.8, "each": 0.03 }
       },
       "ways": "hunts", "says": "Hunts alone by day with very sharp eyes. Sneaks up, then pounces on a line of silk.",
-      "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
+      "torpor": { "capacity": 510, "recovers": 4.59 }
     },
     "stag-beetle": {
       "name": "Stag beetle", "latin": "Apterocyclus honoluluensis", "ready": true, "xp": 690, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.625, "meat": { "name": "Beetle meat", "holds": 700 },
@@ -48,7 +48,7 @@
         "bite": { "base": 18, "each": 0.03 }
       },
       "ways": "defends", "says": "Lives on Kauaʻi and nowhere else, and can’t fly. Its grubs eat rotting koa logs.",
-      "torpor": { "capacity": 2160, "recovers": 10.8, "tameable": true }
+      "torpor": { "capacity": 2160, "recovers": 10.8 }
     },
     "wolf-spider": {
       "name": "Wolf spider", "latin": "Hogna hawaiiensis", "ready": true, "xp": 600, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.938, "meat": { "name": "Spider meat", "holds": 480 },
@@ -59,7 +59,7 @@
         "bite": { "base": 22.3, "each": 0.03 }
       },
       "ways": "hunts", "says": "Needs no web: runs its prey down at night. Carries its young along on its back.",
-      "torpor": { "capacity": 720, "recovers": 6.48, "tameable": true }
+      "torpor": { "capacity": 720, "recovers": 6.48 }
     },
     "cane-spider": {
       "name": "Cane spider", "latin": "Heteropoda venatoria", "ready": true, "xp": 760, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.325, "meat": { "name": "Spider meat", "holds": 580 },
@@ -70,7 +70,7 @@
         "bite": { "base": 21.4, "each": 0.03 }
       },
       "ways": "hunts", "says": "Flat enough to hide under bark, and very fast. People let it stay, for it eats roaches.",
-      "torpor": { "capacity": 690, "recovers": 6.21, "tameable": true }
+      "torpor": { "capacity": 690, "recovers": 6.21 }
     },
     "ant-mimic": {
       "name": "Ant mimic", "latin": "Myrmarachne", "ready": true, "xp": 310, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.853, "meat": { "name": "Spider meat", "holds": 210 },
@@ -81,7 +81,7 @@
         "bite": { "base": 11.2, "each": 0.03 }
       },
       "ways": "defends", "says": "A spider that passes for an ant. Holds its front legs up like feelers when it stops.",
-      "torpor": { "capacity": 450, "recovers": 4.05, "tameable": true }
+      "torpor": { "capacity": 450, "recovers": 4.05 }
     },
     "black-widow": {
       "name": "Black widow", "latin": "Latrodectus", "ready": true, "xp": 440, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24, "meat": { "name": "Spider meat", "holds": 300 },
@@ -92,7 +92,7 @@
         "bite": { "base": 16.7, "each": 0.03 }
       },
       "ways": "hunts", "says": "Hangs belly up and feels who touches her web. Its glue threads pull ants off the ground.",
-      "torpor": { "capacity": 540, "recovers": 4.86, "tameable": true }
+      "torpor": { "capacity": 540, "recovers": 4.86 }
     },
     "orb-weaver": {
       "name": "Orb weaver", "latin": "Argiope appensa", "ready": true, "xp": 420, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.318, "meat": { "name": "Spider meat", "holds": 320 },
@@ -103,7 +103,7 @@
         "bite": { "base": 18.6, "each": 0.03 }
       },
       "ways": "hunts", "says": "Sits head down in her wheel and wraps what flies in. Scared, she shakes until she blurs.",
-      "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
+      "torpor": { "capacity": 510, "recovers": 4.59 }
     },
     "cellar-spider": {
       "name": "Cellar spider", "latin": "Pholcus phalangioides", "ready": true, "xp": 270, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.698, "meat": { "name": "Spider meat", "holds": 170 },
@@ -114,7 +114,7 @@
         "bite": { "base": 10.2, "each": 0.03 }
       },
       "ways": "hunts", "says": "Hangs in loose threads under rock. Touched, she whirls. Throws silk from afar, then bites.",
-      "torpor": { "capacity": 420, "recovers": 3.78, "tameable": true }
+      "torpor": { "capacity": 420, "recovers": 3.78 }
     },
     "grass-spider": {
       "name": "Grass spider", "latin": "Agelenopsis", "ready": true, "xp": 490, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.55, "meat": { "name": "Spider meat", "holds": 380 },
@@ -125,7 +125,7 @@
         "bite": { "base": 18.6, "each": 0.03 }
       },
       "ways": "hunts", "says": "Waits in her funnel and feels every step on her sheet. Rushes out, bites, drags you in.",
-      "torpor": { "capacity": 600, "recovers": 5.4, "tameable": true }
+      "torpor": { "capacity": 600, "recovers": 5.4 }
     }
   }
 }

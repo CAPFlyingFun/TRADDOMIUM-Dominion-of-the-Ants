@@ -36,10 +36,10 @@ import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { Companions } from '../companions/Companions';
 import { smallOnes, Theirs } from '../companions/Theirs';
-import { BAG, bearsOf } from '../bag/bag';
+import { BAG, bearsOf, isRotting } from '../bag/bag';
 import { LOOK } from '../ground/things';
-import { likesMeat, TORPOR } from '../knock/numbers';
-import { Pupils } from '../knock/Pupils';
+import { foodWord, likesBest, OF_CROP, OF_LITTER, reachTo, takesFood, TORPOR } from '../knock/numbers';
+import { Pupils, type PupilsFrame } from '../knock/Pupils';
 import { sumOf } from '../life/points';
 import { HARVEST } from '../settings';
 import type { Gift } from '../tame/contract';
@@ -113,7 +113,8 @@ import { Insects, type InsectsOptions } from '../insects/Insects';
 import type { WebFacts } from '../inspect/contract';
 import { SharedSmall } from '../insects/SharedSmall';
 import { SharedWorms } from '../insects/SharedWorms';
-import { hasPrey } from '../insects/wild';
+import { SleepingWorms } from '../insects/SleepingWorms';
+import { hasPrey, nameOf as wormNameOf } from '../insects/wild';
 import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
@@ -410,6 +411,8 @@ export class World {
   private readonly theirs: Theirs;
   /** Which of the worms another phone thinks for or fights. */
   private readonly sharedWorms: SharedWorms | null;
+  /** Those that sleep where nobody fights them. */
+  private readonly sleepingWorms: SleepingWorms | null;
   private readonly sharedSmall: SharedSmall | null;
   /** What all of them do where nobody is. */
   private readonly clockwork: Clockwork;
@@ -732,8 +735,9 @@ export class World {
     this.fight = insects === null || this.carcasses === null ? null : new Fight({
       insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), fighters: beasts,
     });
-    this.theirs = new Theirs(link);
+    this.theirs = new Theirs(link, this.insects);
     this.sharedWorms = insects === null ? null : new SharedWorms({ link, insects, fight: () => this.fight });
+    this.sleepingWorms = insects === null ? null : new SleepingWorms({ link, insects, fight: () => this.fight, groundAt: (at) => this.detail.heightAt(at) });
     this.sharedSmall = insects === null ? null : new SharedSmall({ link, insects, her: () => this.body.at });
     // In a room somebody else may have seen it fall, or come upon it first.
     this.offLeft = link.onLeft(({ carcass, tunnel }) => {
@@ -771,7 +775,10 @@ export class World {
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, companions: this.companions, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.feeding = new Feeding({ link, eaters: this.eaters, alive: () => this.pointer.alive(), loads: this.loads, fight: () => this.fight, still: this.still, won: (it) => this.hud.trusted(it) });
     const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
-    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, tells: (name) => this.perils?.beasts.tells(name) ?? null, meat: (species) => this.feeding.meatFor(species)?.of ?? null, web: (name) => this.webFacts(name) });
+    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, tells: (name) => this.perils?.beasts.tells(name) ?? null, gives: (species) => {
+      const it = this.feeding.foodFor(species);
+      return it === null ? null : it.of ?? OF_LITTER;
+    }, web: (name) => this.webFacts(name) });
     this.sensing = new Sensing({
       link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
       lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
@@ -1503,11 +1510,12 @@ export class World {
     // One that sleeps and that she may feed: what lies before it is its bag, and nothing is taken back.
     for (const name of link.drowsy.names()) {
       const now = link.drowsy.of(name, link.worldMs(), settings), spot = now?.d.spot, attempt = now?.d.attempt;
-      if (now?.asleep !== true || attempt === undefined || spot === undefined || farTo(worldPoint(spot.x, spot.z), spot.y) > TORPOR.food.reach) continue;
+      if (now?.asleep !== true || attempt === undefined || spot === undefined || farTo(worldPoint(spot.x, spot.z), spot.y) > reachTo(now.who)) continue;
+      const { species } = now.who;
       others.unshift({
-        id: name, title: calledOf(now.who), sort: 'sleeper', most: 0, why: '',
-        bag: attempt.bag.flatMap(({ of, many }, i) => Array.from({ length: many }, (_, k) => ({ name: `${i} ${k}`, mg: TORPOR.food.portion / HARVEST.perMg, look: LOOK.meat, piece: { of, mg: 1, worth: TORPOR.food.portion } }))),
-        says: `Taming ${Math.floor(100 * Math.min(1, attempt.trust / needOf(now.who.species, now.who.level)))}% · effectiveness ${Math.floor(100 * attempt.well)}% · likes ${likesMeat(now.who.species).toLowerCase()}`,
+        id: name, title: calledOf(now.who), sort: 'sleeper', most: 0, why: '', wants: foodWord(species), eats: (it) => (it.of !== '' ? takesFood(species, it.of) : isRotting(it.look) && takesFood(species, OF_LITTER)), drinks: takesFood(species, OF_CROP),
+        bag: attempt.bag.flatMap(({ of, many }, i) => Array.from({ length: many }, (_, k) => ({ name: `${i} ${k}`, mg: TORPOR.food.portion / HARVEST.perMg, ...(of === OF_LITTER ? { look: LOOK.leaf } : { look: LOOK.meat, piece: { of, mg: 1, worth: TORPOR.food.portion } }) }))),
+        says: `Taming ${Math.floor(100 * Math.min(1, attempt.trust / needOf(now.who.species, now.who.level)))}% · effectiveness ${Math.floor(100 * attempt.well)}% · likes ${likesBest(species).toLowerCase()}`,
       });
     }
     if (isIn(link.profile)) {
@@ -1553,14 +1561,17 @@ export class World {
   /** Over those that sleep near her, that they do. Not over the one whose card is open, nor the one the crosshair is on: there it stands already. */
   private sleepers(camera: THREE.PerspectiveCamera): readonly AnimalTag[] {
     const { link } = this.options, high = 2 * Math.tan((camera.fov * Math.PI) / 360), out: AnimalTag[] = [];
-    for (const { name, at, height, species, size, act } of this.perils?.beasts.about ?? []) {
-      if (act !== 'sleeps' || cockpit.looks.whom?.name === name) continue;
-      const { middle, round } = TRUNKS[species], { lx, lz } = toLocal(at), p = new THREE.Vector3(lx, height + (middle + round) * size, lz), far = p.distanceTo(camera.position), look = sizeAt(far), r = (round * size) / (high * Math.max(1, far));
+    /** Its middle, and how big it is there. */
+    const over = (name: string, at: WorldPoint, height: number, round: number): void => {
+      if (cockpit.looks.whom?.name === name) return;
+      const { lx, lz } = toLocal(at), p = new THREE.Vector3(lx, height + round, lz), far = p.distanceTo(camera.position), look = sizeAt(far), r = round / (high * Math.max(1, far));
       p.project(camera);
       const x = (p.x + 1) / 2, y = (1 - p.y) / 2, now = link.drowsy.of(name, link.worldMs(), link.settings.now), trust = now?.d.attempt?.trust ?? 0;
-      if (look === null || now === null || p.z >= 1 || x < 0 || x > 1 || y < 0 || y > 1) continue;
+      if (look === null || now === null || p.z >= 1 || x < 0 || x > 1 || y < 0 || y > 1) return;
       out.push({ name, x, y, round: r, low: r, words: trust > 0 ? `Unconscious · ${Math.floor((100 * trust) / needOf(now.who.species, now.who.level))}%` : 'Unconscious', strong: false, player: { color: '#cdb2f8', ...look } });
-    }
+    };
+    for (const { name, at, height, species, size, act } of this.perils?.beasts.about ?? []) if (act === 'sleeps') over(name, at, height + TRUNKS[species].middle * size, TRUNKS[species].round * size);
+    for (const { name, at, round } of this.sleepingWorms?.seen() ?? []) over(name, worldPoint(at.x, at.z), at.y, round);
     return out;
   }
 
@@ -1573,7 +1584,7 @@ export class World {
     looks.does = null;
     if (does !== null && now?.asleep === true) {
       const { name, generation } = now.d;
-      link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.meatFor(now.who.species)?.name ?? DROP });
+      link.ask(does === 'calm' ? { ask: 'knock', who: name, generation, does } : { ask: 'knock', who: name, generation, does, gives: this.feeding.foodFor(now.who.species)?.name ?? DROP });
     }
     if (link.drowsy.size === 0) {
       this.ate.clear();
@@ -1749,10 +1760,22 @@ export class World {
     const { body, pupils, life, options: { link } } = this, { on } = cockpit.sees;
     if (this.under || life.down || isIn(link.profile)) return;
     pupils.update({
-      me: link.me, her: body, level: link.life.level, about: this.perils?.beasts.about ?? NO_BEASTS, on: on?.sort === 'insect' ? on.name : null, worldMs: link.worldMs(), settings: link.settings.now,
-      hasFood: inCrop(link.life, 'honeydew') >= TORPOR.food.portion || this.loads.inJaws !== null && link.things.get(this.loads.inJaws.name)?.piece !== undefined || (link.life.bag ?? []).some(({ piece }) => piece !== undefined),
+      me: link.me, her: body, level: link.life.level, about: this.pupilsAbout(), on: on?.sort === 'insect' ? on.name : null, worldMs: link.worldMs(), settings: link.settings.now,
+      hasFood: (species) => this.feeding.foodFor(species) !== null || (inCrop(link.life, 'honeydew') >= TORPOR.food.portion && takesFood(species, OF_CROP)),
     });
     cockpit.taming = pupils.now;
+  }
+
+  /** Everybody near her who could be put to sleep and won over: whoever fights back, and worms that are out of the ground. */
+  private *pupilsAbout(): Generator<PupilsFrame['about'] extends Iterable<infer One> ? One : never> {
+    const { insects } = this;
+    yield* this.perils?.beasts.about ?? NO_BEASTS;
+    for (const { id, species, tier } of insects?.about ?? NO_ANIMALS) {
+      const name = species !== 'earthworm' || tier === 'far' || insects?.worms.meshOf(id) == null ? null : wormNameOf(id), worm = name === null ? null : insects?.worms.jointsOf(id) ?? null;
+      if (name === null || worm === null || worm.shown < 0.5) continue;
+      const i = worm.x.length >> 1;
+      yield { name, species: 'earthworm', at: worldPoint(worm.x[i], worm.z[i]), height: worm.y[i], act: 'walks' };
+    }
   }
 
   private pupilAbout(): Prey | null {
@@ -1988,6 +2011,7 @@ export class World {
     this.strays?.update(insects.about, perils?.beasts.about ?? [], dt);
     this.fears(others, dt);
     this.sharedWorms?.update(dt);
+    this.sleepingWorms?.update(dt);
     this.theirs.update();
     insects.update({
       passers: [body, ...others].map((ant) => {

@@ -20,7 +20,8 @@
     "grass-spider": [43, "not in the spreadsheet: spider 26 x 1, for the same weight"],
     "black-widow": [37, "not in the spreadsheet: spider 26 x 0.86, for 0.8 of the weight"],
     "ant-mimic": [29, "not in the spreadsheet: spider 26 x 0.67, for 0.55 of the weight"],
-    "cellar-spider": [25, "not in the spreadsheet: spider 26 x 0.59, for 0.45 of the weight"]
+    "cellar-spider": [25, "not in the spreadsheet: spider 26 x 0.59, for 0.45 of the weight"],
+    "earthworm": [39, "the spreadsheet gives worms no Carry at all, for no worm carried anything there. This is the mean of the ten above, so what the others are good at against one another stays as it is. A guess"]
   },
   "far": {
     "says": "The bell: her food or her water is low and the nearest she could get at is a long way off",

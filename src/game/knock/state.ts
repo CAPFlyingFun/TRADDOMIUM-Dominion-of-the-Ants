@@ -18,7 +18,7 @@ export interface Dose {
   readonly until: number;
 }
 
-/** Meat that lies before it: of which animal, and so many portions. */
+/** What lies before it: meat of which animal, a drop out of somebody's crop or what rots (`OF_CROP`, `OF_LITTER` in `numbers.ts`), and so many portions. */
 export interface Portion {
   readonly of: string;
   readonly many: number;

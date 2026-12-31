@@ -22,7 +22,7 @@
  */
 import type { Vec3 } from '../vec';
 
-/** `feeds`: with something it likes. `strokes`: with her feelers. `knockout`: step 9, and until then nobody can. `never`: nobody ever can. */
+/** `feeds`: with something it likes. `strokes`: with her feelers. `knockout`: put to sleep and fed while it sleeps (`knock/`). `never`: nobody ever can. */
 export const WAYS = ['feeds', 'strokes', 'knockout', 'never'] as const;
 export type Way = (typeof WAYS)[number];
 

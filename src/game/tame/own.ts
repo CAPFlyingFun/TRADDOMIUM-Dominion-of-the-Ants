@@ -8,9 +8,9 @@
  *
  * Pure. The server runs this file.
  */
-import { BAG, type Item } from '../bag/bag';
+import { BAG, isRotting, type Item } from '../bag/bag';
 import { isHunter } from '../hunters/acts';
-import { isFedAsleep, OF_CROP, wantsMeat } from '../knock/numbers';
+import { isFedAsleep, OF_CROP, OF_LITTER, takesFood, wantsFood } from '../knock/numbers';
 import { sortOf } from '../life/names';
 import type { Recruited } from '../life/recruited';
 import type { OrderId, Told } from '../orders/contract';
@@ -18,8 +18,9 @@ import { habitsFor } from '../wildlife/habits';
 import type { BeingStats } from '../wild/contract';
 import { CREATURES, isCreature } from '../wild/species';
 import { ownStats } from './bonus';
+import { canBe } from './can';
 import { DROP, type Gift } from './contract';
-import { MEAL, OWN, tamingOf, worthAs, worthOf } from './trust';
+import { MEAL, OWN, worthAs, worthOf } from './trust';
 
 const MINUTE = 60_000;
 
@@ -28,7 +29,7 @@ export const statsOfOwn = ({ species, size, life, points }: Pick<Recruited, 'spe
 
 /** Can it fight at all, and does it come along by itself? */
 export const canFight = (species: string): boolean => isHunter(species);
-export const canFollow = (species: string): boolean => isCreature(species) && tamingOf(species).follows;
+export const canFollow = (species: string): boolean => canBe(species, 'commanded');
 
 /** It is about: it has some health left, and hasn't been put by. */
 export const isUp = ({ until, steered }: Pick<Recruited, 'until' | 'steered'>): boolean => until === undefined && steered !== 'away';
@@ -70,23 +71,24 @@ export function passes(r: Recruited, seconds: number, worldMs: number): 'home' |
   return null;
 }
 
-/** Hungry, and with something in its bag that it likes: it eats a piece of that by itself. True: it has. */
-export function eatsOwn(r: Recruited): boolean {
+/** Hungry, and with something in its bag that it likes: it eats a piece of that by itself. What that was, or null: nothing. */
+export function eatsOwn(r: Recruited): Item | null {
   const { bag, life, species } = r;
-  if (bag === undefined || !isUp(r) || life.food > BAG.eats) return false;
+  if (bag === undefined || !isUp(r) || life.food > BAG.eats) return null;
   let best: Item | null = null, most = 0;
   for (const item of bag) {
-    const fills = item.piece === undefined ? 0 : fillsOf(species, item.name, item.piece.of, item.piece.worth);
+    // A pebble goes by the same sort of name as a leaf: what it is made of tells them apart.
+    const fills = item.piece !== undefined ? fillsOf(species, item.name, item.piece.of, item.piece.worth) : isRotting(item.look) ? fillsOf(species, item.name) : 0;
     if (fills <= most) continue;
     most = fills;
     best = item;
   }
-  if (best === null) return false;
+  if (best === null) return null;
   life.food = Math.min(1, life.food + most);
   const stay = bag.filter((item) => item !== best);
   if (stay.length > 0) r.bag = stay;
   else delete r.bag;
-  return true;
+  return best;
 }
 
 /** So many points are off its health. True: that was the last of it, and it lies there. */
@@ -99,9 +101,10 @@ export function isHurt(r: Recruited, points: number, worldMs: number): boolean {
   return true;
 }
 
-/** How much of its hunger a gift takes away, 0..1. 0: it doesn't eat that. One that was won over in its sleep eats what it ate then (`knock/numbers.ts`): any meat, and a drop when there is nothing better. */
+/** How much of its hunger a gift takes away, 0..1. 0: it doesn't eat that. One that was won over in its sleep eats what it ate then (`knock/numbers.ts`): any meat, and a drop when there is nothing better, or only what rots. */
 export function fillsOf(species: string, gift: Gift, of?: string, holds = 0): number {
   if (!isCreature(species)) return 0;
-  const drop = gift === DROP, worth = !isFedAsleep(species) ? worthOf(species, gift, of, holds) : drop || (sortOf(gift) === 'piece' && of !== undefined) ? worthAs(Math.max(0.01, wantsMeat(species, drop ? OF_CROP : of as string)), gift, holds) : 0;
-  return Math.min(1, (OWN.fills * worth) / MEAL.worth);
+  if (!isFedAsleep(species)) return Math.min(1, (OWN.fills * worthOf(species, gift, of, holds)) / MEAL.worth);
+  const sort = sortOf(gift), what = gift === DROP ? OF_CROP : sort === 'piece' ? of : sort === 'thing' ? OF_LITTER : undefined;
+  return what === undefined || !takesFood(species, what) ? 0 : Math.min(1, (OWN.fills * worthAs(Math.max(0.01, wantsFood(species, what)), gift, holds)) / MEAL.worth);
 }

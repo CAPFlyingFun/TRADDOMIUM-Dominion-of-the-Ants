@@ -44,11 +44,12 @@ describe('what stands on the card', () => {
     const worm = wild('earthworm'), card = cardOf(worm, true);
     expect([card.name, card.beside, card.latin, card.level]).toEqual(['Earthworm', 'Amynthas gracilis', true, `Level ${worm.who.level}`]);
     expect(card.health).toEqual(worm.health);
-    expect(card.rows.map((r) => r.icon)).toEqual(['size', ...(worm.who.level > 1 ? ['points'] : []), 'keeps', 'can']);
+    expect(card.rows.map((r) => r.icon)).toEqual(['size', ...(worm.who.level > 1 ? ['points'] : []), 'keeps', 'can', 'later']);
     expect(words(card)).toContain('Keeps to itself');
     expect(words(card)).toContain('Can be fought, then eaten or carried');
-    // Nobody ever wins it over, so nothing is said of that. The aphid can be.
-    expect(words(card)).not.toMatch(/won over/);
+    // Asleep it can be won over. Of riding or steering one nothing is said, for nobody can.
+    expect(words(card)).toContain('Can be tamed: knock it out with stings, then feed it');
+    for (const key of CREATURE_KEYS) expect(words(cardOf(wild(key), true)), key).not.toMatch(/rid(e|ing)|mount|steer|control/i);
     const aphid = cardOf(wild('aphid'), true);
     expect(aphid.health).toBeNull();
     expect(aphid.rows.map((r) => r.words).slice(1)).toEqual(['Keeps to itself', 'Can’t be fought, eaten or carried yet', 'Can be won over: stroke it with your feelers']);
@@ -63,7 +64,7 @@ describe('what stands on the card', () => {
     expect(won('jumping-spider', 0.384)).toBe('Trusts you 38%. Likes flies and meat');
     // Not all of it before it is hers.
     expect(won('aphid', 0.9999)).toBe('Trusts you 99%. Stroke it with your feelers');
-    expect([won('wolf-spider'), won('black-widow'), won('earthworm')]).toEqual(['Can be tamed: knock it out with stings, then feed it', 'Can be tamed: knock it out with stings, then feed it', undefined]);
+    expect([won('wolf-spider'), won('black-widow'), won('earthworm')]).toEqual(['Can be tamed: knock it out with stings, then feed it', 'Can be tamed: knock it out with stings, then feed it', 'Can be tamed: knock it out with stings, then feed it']);
     // From afar there is none of it.
     expect(words(cardOf(wild('housefly', { trust: 0.5 }), false))).not.toMatch(/won|trusts/i);
   });

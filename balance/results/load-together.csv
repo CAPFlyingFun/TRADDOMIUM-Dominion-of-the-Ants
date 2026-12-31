@@ -10,6 +10,7 @@ Worker,Grass spider,38.6
 Worker,Black widow,27.3
 Worker,Ant mimic,33.4
 Worker,Cellar spider,17.9
+Worker,Earthworm,37.1
 Soldier,nobody,17.7
 Soldier,Jumping spider,26.1
 Soldier,Wolf spider,26.1
@@ -21,6 +22,7 @@ Soldier,Grass spider,26.1
 Soldier,Black widow,24.9
 Soldier,Ant mimic,23.4
 Soldier,Cellar spider,22.6
+Soldier,Earthworm,25.3
 Flyer,nobody,3.2
 Flyer,Jumping spider,10.9
 Flyer,Wolf spider,10.9
@@ -32,3 +34,4 @@ Flyer,Grass spider,10.9
 Flyer,Black widow,9.8
 Flyer,Ant mimic,8.4
 Flyer,Cellar spider,7.7
+Flyer,Earthworm,10.2

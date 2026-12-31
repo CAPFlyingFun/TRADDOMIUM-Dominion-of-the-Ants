@@ -24,7 +24,7 @@ import { statsOfOwn } from '../tame/own';
 import { needOf, trustBy } from '../tame/trust';
 import { v3, type Vec3 } from '../vec';
 import type { KnockFacts } from '../knock/cards';
-import { TORPOR } from '../knock/numbers';
+import { reachTo } from '../knock/numbers';
 import { inCrop } from '../life/crop';
 import { calledOf, statsOf } from '../wild/numbers';
 import type { Pointer } from './Pointer';
@@ -41,12 +41,14 @@ export interface InspectorOptions {
   readonly fight: () => Fight | null;
   /** How it is with one that has a mind of its own, as far as this phone walks it: its breath and how full it is, 0..1. Null: nobody knows. */
   readonly tells?: (name: string) => { readonly stamina: number; readonly food: number } | null;
-  /** Which animal the meat is from that she could give to one of this species, or null: she has none. */
-  readonly meat?: (species: CreatureKey) => string | null;
+  /** What she has with her that one of this species eats: the animal the meat is from, or that it rots (`OF_LITTER`). Null: nothing. */
+  readonly gives?: (species: CreatureKey) => string | null;
   /** What there is to be said of the web of whoever has that seat. Null: none hangs near her. */
   readonly web?: (name: string) => Omit<WebFacts, 'isLivedIn'> | null;
 }
 
+/** cm: a little farther off than she can feed it from, its card is there already. */
+const OPENS = 2;
 const healthOf = (life: Life): Health => ({ left: life.health * mostOf(life, 'health'), most: mostOf(life, 'health') });
 
 export class Inspector {
@@ -85,12 +87,12 @@ export class Inspector {
     else if (looks.card === null) looks.close();
   }
 
-  /** One that sleeps right before her, the nearest. Its card opens by itself. */
+  /** One that sleeps right before her, the nearest for how big it is. Its card opens by itself. */
   private sleeper({ at, height }: AntBody): Whom | null {
     const { link } = this.options, { drowsy, wild, settings } = link, worldMs = (): number => link.worldMs();
-    let best: Whom | null = null, least = TORPOR.food.reach + 2;
+    let best: Whom | null = null, least = OPENS;
     if (drowsy.size > 0) for (const name of drowsy.names()) {
-      const now = drowsy.of(name, worldMs(), settings.now), spot = now?.asleep === true && wild.isIn(name, worldMs()) ? now.d.spot : undefined, far = spot === undefined ? Infinity : Math.hypot(spot.x - at.wx, spot.y - height, spot.z - at.wz);
+      const now = drowsy.of(name, worldMs(), settings.now), spot = now?.asleep === true && wild.isIn(name, worldMs()) ? now.d.spot : undefined, far = now === null || spot === undefined ? Infinity : Math.hypot(spot.x - at.wx, spot.y - height, spot.z - at.wz) - reachTo(now.who);
       if (now === null || far >= least) continue;
       least = far;
       best = { sort: 'insect', name, title: calledOf(now.who) };
@@ -109,9 +111,9 @@ export class Inspector {
 
   /** What more there is to be said of one that she senses, or that sleeps. Undefined: nothing. */
   private knock(name: string): KnockFacts | undefined {
-    const { link, tells, meat } = this.options, worldMs = link.worldMs(), now = link.drowsy.of(name, worldMs, link.settings.now);
+    const { link, tells, gives } = this.options, worldMs = link.worldMs(), now = link.drowsy.of(name, worldMs, link.settings.now);
     if (this.her === null || (now?.asleep !== true && !cockpit.abilities.is('sense', 'active'))) return undefined;
-    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), meat: now === null ? null : meat?.(now.who.species) ?? null, crop: inCrop(link.life, 'honeydew') };
+    return { now, settings: link.settings.now, worldMs, her: this.her, ...(tells?.(name) ?? {}), gives: now === null ? null : gives?.(now.who.species) ?? null, crop: inCrop(link.life, 'honeydew') };
   }
 
   /** Why there is nothing to be seen of it. */

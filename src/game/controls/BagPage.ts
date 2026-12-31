@@ -14,7 +14,7 @@ import { BAG, bearsOf, heapsOf, liftsOf, mgOf, type Heap, type Item } from '../b
 import { wordOfLook } from '../ground/load';
 import { pictureOfLook } from '../map/pictured';
 import { CREATURES, isCreature } from '../wild/species';
-import { OF_CROP, TORPOR } from '../knock/numbers';
+import { foodWord, OF_CROP, TORPOR } from '../knock/numbers';
 import { countOf, isStatId, sumOf, type StatId } from '../life/points';
 import { gainedBy, spareOf, type Recruited } from '../life/recruited';
 import { pointsWords } from '../life/spending';
@@ -42,6 +42,10 @@ export interface BagOther {
   readonly onlyFood?: true;
   /** Something more to say of it. */
   readonly says?: string;
+  /** Of one that sleeps: what is to be brought to it, in a word or two, whether it eats what lies on this heap, and whether it drinks out of her reserve. */
+  readonly wants?: string;
+  readonly eats?: (heap: Pick<Heap, 'look' | 'of'>) => boolean;
+  readonly drinks?: boolean;
 }
 
 export interface BagNow {
@@ -168,7 +172,7 @@ export class BagPage {
     if (other.own !== undefined && this.stats) return `${left}<div class="bag-side">${tabs}${headOf(other, true)}${statsOf(other.own, now.settings)}</div>`;
     const bar = other.sort === 'sleeper' ? `<p class="bag-says"><span>${safe(other.says ?? '')}</span></p>` : other.sort === 'ant' || other.most === 0 ? '' : other.onlyFood === true ? '' : other.sort === 'store' ? `<p class="bag-says"><b>${other.bag.length} / ${BAG.stored} things</b><span>${has > 0 ? `${weightWords(has)} · ` : ''}${safe(other.says ?? '')}</span></p>`
       : `<div class="bag-bars">${barOf('Inventory', has, other.most)}</div>`;
-    const none = other.sort === 'sleeper' ? 'No food lies before it. Give it meat, and it eats by itself' : other.sort === 'ant' ? 'She carries nothing. Give her food or water from your reserve' : other.most === 0 ? 'It can’t carry anything' : other.onlyFood === true ? 'Seeds go to your little sisters. Tap yours, then Store. What you keep goes out into the world with you' : other.sort === 'store' ? 'Nothing is stored here yet. Food goes straight into the colony’s food' : 'It carries nothing. Give it meat, and it eats by itself when it is hungry';
+    const none = other.sort === 'sleeper' ? `No food lies before it. Give it ${other.wants ?? 'meat'}, and it eats by itself` : other.sort === 'ant' ? 'She carries nothing. Give her food or water from your reserve' : other.most === 0 ? 'It can’t carry anything' : other.onlyFood === true ? 'Seeds go to your little sisters. Tap yours, then Store. What you keep goes out into the world with you' : other.sort === 'store' ? 'Nothing is stored here yet. Food goes straight into the colony’s food' : `It carries nothing. Give it ${ownWord(other.own)}, and it eats by itself when it is hungry`;
     return `${left}
       <div class="bag-side">
         ${tabs}${headOf(other, false)}
@@ -184,9 +188,9 @@ export class BagPage {
 
   private mineDoes({ bag, jaws }: BagNow, other: BagOther | null): string {
     const sleeps = other?.sort === 'sleeper', to = other !== null && other.why === '' && other.sort !== 'ant' && (sleeps || other.most > 0) ? other : null, word = to?.sort === 'store' ? 'Store' : 'Give';
-    if (jaws !== null && this.chosen.startsWith(`${JAWS}|`)) return does([['collect', 'Collect'], ...(to === null || (sleeps && jaws.piece === undefined) ? [] : [['lays', word] as const])]);
+    if (jaws !== null && this.chosen.startsWith(`${JAWS}|`)) return does([['collect', 'Collect'], ...(to === null || (sleeps && to.eats?.({ look: jaws.look, of: jaws.piece?.of ?? '' }) !== true) ? [] : [['lays', word] as const])]);
     const heap = this.heap('me', bag);
-    return heap === null ? does([]) : does([...both('drop', 'Drop', heap), ...(to === null || (sleeps && heap.of === '') ? [] : both('gives', word, heap))]);
+    return heap === null ? does([]) : does([...both('drop', 'Drop', heap), ...(to === null || (sleeps && to.eats?.(heap) !== true) ? [] : both('gives', word, heap))]);
   }
 
   private theirsDoes(other: BagOther): string {
@@ -197,7 +201,7 @@ export class BagPage {
 
   private shares({ food, water }: BagNow, other: BagOther | null): string {
     if (other === null || other.why !== '' || other.sort === 'creature' || other.onlyFood === true) return '';
-    if (other.sort === 'sleeper') return food >= TORPOR.food.portion ? '<button type="button" data-bag="share honeydew">Feed it</button>' : '';
+    if (other.sort === 'sleeper') return food >= TORPOR.food.portion && other.drinks !== false ? '<button type="button" data-bag="share honeydew">Feed it</button>' : '';
     return `${food >= 1 ? '<button type="button" data-bag="share honeydew">Give food</button>' : ''}${water >= 1 ? '<button type="button" data-bag="share water">Give water</button>' : ''}`;
   }
 
@@ -256,6 +260,8 @@ function statsOf(own: Recruited, settings: WorldSettings): string {
   return `<div class="bag-heaps is-stats">${auto}${again}${rows}<p class="bag-none">Level ${wild + 1} in the wild${given > 0 ? `, ${given} more for how well you tamed it` : ''}${gained > 0 ? `, ${gained} gained with you` : ''}. What it was born with stays as it is</p></div>`;
 }
 
+/** What one of hers eats out of its inventory, in a word or two. */
+const ownWord = (own: Recruited | undefined): string => (own !== undefined && isCreature(own.species) ? foodWord(own.species) : 'meat');
 const safe = (words: string): string => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const both = (verb: string, word: string, { names }: Heap): (readonly [string, string])[] => (names.length === 1 ? [[`${verb} all`, word]] : [[`${verb} one`, `${word} 1`], [`${verb} all`, `${word} all`]]);
 /** There is always room for them, or everything would jump at each tap. */

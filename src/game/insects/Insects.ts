@@ -107,7 +107,7 @@ export interface InsectsFrame {
   readonly stirs?: readonly Disturbance[];
   /** Dead ones in somebody's jaws (`Beasts.carried`). Left out: there are none. */
   readonly carried?: readonly InJaws[];
-  /** Flies and aphids that are hers (`companions/`). Whoever has them there moves them: they are only fed, seated and drawn here like the others, and are there for everybody to meet. Left out: there are none. */
+  /** Flies, aphids and worms that are hers (`companions/`). Whoever has them there moves them: they are only fed, seated and drawn here like the others, and are there for everybody to meet. Left out: there are none. */
   readonly own?: readonly CreatureState[];
   /** Those that a spider's web holds, by their number, and where (`webs/Strays.ts`). They are alive and about, and that is where they are, whatever they want. Left out: none is. */
   readonly held?: ReadonlyMap<string, InJaws>;
@@ -189,7 +189,7 @@ export class Insects {
   private readonly shown: CreatureState[] = [];
   private readonly drawn: CreatureState[] = [];
   /** There is nothing there that a worm so thick, cm, can't crawl over. */
-  readonly roomAt: (at: WorldPoint, radius: number) => boolean;
+  readonly roomAt: (at: WorldPoint, radius: number, canWait?: boolean) => boolean;
   /** What throws a shadow just now. */
   private readonly shading = new Set<THREE.Mesh>();
 
@@ -290,7 +290,13 @@ export class Insects {
   moodOf(name: string): Mood | null {
     const c = this.named(name), mood = c === null ? null : this.meals.moodOf(c);
     // Whoever hangs in a spider's web takes nothing from anybody.
-    return c === null || mood === null ? null : { ...mood, calm: mood.calm && !this.isHung(c.id), at: spotOn(this.shown.find(({ id }) => id === c.id) ?? c) };
+    return c === null || mood === null ? null : { ...mood, calm: mood.calm && !this.isHung(c.id), at: c.species === 'earthworm' ? this.headOf(c) : spotOn(this.shown.find(({ id }) => id === c.id) ?? c) };
+  }
+
+  /** Where a worm's mouth is: right at its front end. */
+  private headOf({ id, at, height }: CreatureState): Vec3 {
+    const worm = this.worms.jointsOf(id);
+    return worm === null ? v3(at.wx, height, at.wz) : v3(worm.x[0], worm.y[0], worm.z[0]);
   }
 
   offers(name: string, seconds: number): boolean {
@@ -474,7 +480,7 @@ export class Insects {
   *buried({ x, y, z }: Vec3): Generator<Buried> {
     for (const { id, species, at, height, lengthMm } of this.all) {
       const worm = species === 'earthworm' ? this.worms.jointsOf(id) : null;
-      if (species !== 'earthworm' || (worm !== null && worm.shown >= 0.5) || this.worms.led.get(id)?.limp === true) continue;
+      if (species !== 'earthworm' || sortOf(id) === 'own' || (worm !== null && worm.shown >= 0.5) || this.worms.led.get(id)?.limp === true) continue;
       let nearest = v3(at.wx, height, at.wz), least = Math.hypot(at.wx - x, height - y, at.wz - z), round = (WORM.thick * unitsOfMm(lengthMm)) / WORM.long;
       for (let i = 1; worm !== null && i < worm.x.length - 1; i += 3) {
         const far = Math.hypot(worm.x[i] - x, worm.y[i] - y, worm.z[i] - z);

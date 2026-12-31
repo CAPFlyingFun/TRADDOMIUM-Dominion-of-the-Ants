@@ -117,11 +117,11 @@ describe('an animal that carries its own food', () => {
   const one = (food: number, bag: readonly Item[]): Recruited => ({ id: 'o:1', owner: 'p-a', species: 'wolf-spider', size: 1, steered: 'itself', life: { food }, bag } as unknown as Recruited);
   it('eats of it when it is hungry, one piece at a time, and never a pebble', () => {
     const it = one(0.3, [item(1), meat(1), meat(2)]);
-    expect(eatsOwn(it)).toBe(true);
+    expect(eatsOwn(it)?.name).toBe('m:1');
     expect(it.life.food).toBeGreaterThan(0.3);
     expect(it.bag).toHaveLength(2);
-    expect(eatsOwn(one(0.9, [meat(1)]))).toBe(false);
-    expect(eatsOwn(one(0.1, [item(1)]))).toBe(false);
+    expect(eatsOwn(one(0.9, [meat(1)]))).toBeNull();
+    expect(eatsOwn(one(0.1, [item(1)]))).toBeNull();
   });
 });
 

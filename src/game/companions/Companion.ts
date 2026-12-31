@@ -1,6 +1,6 @@
 /**
  * ONE OF THOSE THAT ARE HERS, as her phone has it: where it is, what it has been told, where it belongs just now and how hungry it is. How it gets about is for its kind to say: on foot (`OnFoot.ts`), on its wings (`OnWings.ts`), or not at
- * all (`Sitter.ts`).
+ * all (`Sitter.ts`). A worm crawls, and goes through the soil (`Crawler.ts`).
  *
  *   COMES ALONG   it has been told to follow, and is one of as many as the world lets (`companions` in the settings). Whoever is over that stays where it is
  *   STAYS         where it was told to
@@ -106,8 +106,11 @@ export abstract class Companion {
 
   /** cm */
   abstract get length(): number;
-  /** Where it stands or sits, or is about to. Null: it is up in the air, or in her jaws. */
+  /** Where it stands or sits, or is about to. Null: it is up in the air, or in her jaws. And so much room it takes up there, cm. */
   abstract get claims(): WorldPoint | null;
+  get room(): number {
+    return this.length;
+  }
 
   // ---- What the host says ----------------------------------------------------------------------------
 

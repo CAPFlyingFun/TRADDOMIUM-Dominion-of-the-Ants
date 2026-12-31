@@ -1,6 +1,6 @@
 /**
  * PUTTING AN ANIMAL TO SLEEP INSTEAD OF KILLING IT (Joshua, 2026-12-26). What of it goes by the time, what is laid before one that sleeps and when it is hers is `knock/`. In a fight she is after one of two things (`INTENTS`), and that says how much of what an ability does
- * hurts, and how much of it makes drowsy. A species says how much of that it takes until it lies senseless, how fast it comes round, and whether it can be tamed then.
+ * hurts, and how much of it makes drowsy. A species says how much of that it takes until it lies senseless, and how fast it comes round. Whether it can be tamed then says `tame/can.ts`.
  *
  * Pure.
  */
@@ -21,5 +21,4 @@ export interface TorporSpec {
   /** Points until it is unconscious, and how many of them go again in a second. */
   readonly capacity: number | null;
   readonly recovers: number | null;
-  readonly tameable: boolean;
 }

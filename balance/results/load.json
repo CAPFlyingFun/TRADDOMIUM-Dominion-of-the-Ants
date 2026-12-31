@@ -7,7 +7,7 @@
   "an animal hauling by itself: in the game it comes along with its player, who loads it"
  ],
  "battlesPerMatchup": null,
- "game": "3.0.101",
+ "game": "3.0.105",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "tables": {
   "sources": [
@@ -110,6 +110,16 @@
     "in mg": 25.5,
     "carry in the game, mg": 25,
     "inventory in the game, mg": 50
+   },
+   {
+    "species": "earthworm",
+    "in the workbook": "",
+    "group": "spider",
+    "its Carry": 26,
+    "modifier": 1.41,
+    "in mg": 61.2,
+    "carry in the game, mg": 39,
+    "inventory in the game, mg": 78
    }
   ],
   "hauls": [
@@ -786,6 +796,54 @@
     "mg a minute": 29.4
    },
    {
+    "who": "Earthworm",
+    "load": "nothing",
+    "cm away": 200,
+    "mg": 0,
+    "out s": 20,
+    "home s": 20,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 0
+   },
+   {
+    "who": "Earthworm",
+    "load": "light",
+    "cm away": 200,
+    "mg": 15.6,
+    "out s": 20,
+    "home s": 20,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 20.8
+   },
+   {
+    "who": "Earthworm",
+    "load": "half",
+    "cm away": 200,
+    "mg": 39,
+    "out s": 20,
+    "home s": 20,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 52
+   },
+   {
+    "who": "Earthworm",
+    "load": "full",
+    "cm away": 200,
+    "mg": 78,
+    "out s": 20,
+    "home s": 20,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 104
+   },
+   {
     "who": "Worker",
     "load": "nothing",
     "cm away": 1000,
@@ -1456,6 +1514,54 @@
     "breath home": 206.2,
     "least breath": 0,
     "mg a minute": 5.3
+   },
+   {
+    "who": "Earthworm",
+    "load": "nothing",
+    "cm away": 1000,
+    "mg": 0,
+    "out s": 100,
+    "home s": 100,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 0
+   },
+   {
+    "who": "Earthworm",
+    "load": "light",
+    "cm away": 1000,
+    "mg": 15.6,
+    "out s": 100,
+    "home s": 100,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 4.6
+   },
+   {
+    "who": "Earthworm",
+    "load": "half",
+    "cm away": 1000,
+    "mg": 39,
+    "out s": 100,
+    "home s": 100,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 11.4
+   },
+   {
+    "who": "Earthworm",
+    "load": "full",
+    "cm away": 1000,
+    "mg": 78,
+    "out s": 100,
+    "home s": 100,
+    "cm/s home": 10,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 22.8
    }
   ],
   "flatOut": [
@@ -1938,6 +2044,54 @@
     "breath home": 206.2,
     "least breath": 0,
     "mg a minute": 5.3
+   },
+   {
+    "who": "Earthworm",
+    "load": "nothing",
+    "cm away": 1000,
+    "mg": 0,
+    "out s": 25,
+    "home s": 25,
+    "cm/s home": 40,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 0
+   },
+   {
+    "who": "Earthworm",
+    "load": "light",
+    "cm away": 1000,
+    "mg": 15.6,
+    "out s": 25,
+    "home s": 26.6,
+    "cm/s home": 37.59,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 16.5
+   },
+   {
+    "who": "Earthworm",
+    "load": "half",
+    "cm away": 1000,
+    "mg": 39,
+    "out s": 25,
+    "home s": 29.5,
+    "cm/s home": 33.9,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 39.3
+   },
+   {
+    "who": "Earthworm",
+    "load": "full",
+    "cm away": 1000,
+    "mg": 78,
+    "out s": 25,
+    "home s": 35.8,
+    "cm/s home": 27.93,
+    "breath home": 0,
+    "least breath": 1,
+    "mg a minute": 71.1
    }
   ],
   "worth": [
@@ -2555,6 +2709,11 @@
     "mg a minute": 17.9
    },
    {
+    "player": "Worker",
+    "beside": "Earthworm",
+    "mg a minute": 37.1
+   },
+   {
     "player": "Soldier",
     "beside": "nobody",
     "mg a minute": 17.7
@@ -2610,6 +2769,11 @@
     "mg a minute": 22.6
    },
    {
+    "player": "Soldier",
+    "beside": "Earthworm",
+    "mg a minute": 25.3
+   },
+   {
     "player": "Flyer",
     "beside": "nobody",
     "mg a minute": 3.2
@@ -2663,6 +2827,11 @@
     "player": "Flyer",
     "beside": "Cellar spider",
     "mg a minute": 7.7
+   },
+   {
+    "player": "Flyer",
+    "beside": "Earthworm",
+    "mg a minute": 10.2
    }
   ]
  }

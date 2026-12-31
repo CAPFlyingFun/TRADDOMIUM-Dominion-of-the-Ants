@@ -9,7 +9,8 @@
  * AND THE LAST BIT SHE GOES BY HERSELF (`nears`), until her mouth is at its mouth, or her feelers on its back. A fly is off as soon as an ant is a body length and a half from its middle, and the button is there from three on: no thumb
  * stops her in between. While she gives it something she may come nearer than anybody else, as long as she does it slowly.
  */
-import { wantsMeat } from '../knock/numbers';
+import { isRotting, type Item } from '../bag/bag';
+import { OF_LITTER, takesFood, wantsFood } from '../knock/numbers';
 import type { CreatureKey } from '../wild/species';
 import { NEAR as COMES } from '../quest/quests';
 import * as THREE from 'three';
@@ -24,7 +25,6 @@ import type { Loads } from '../carry/Loads';
 import { cockpit } from '../controls/cockpit';
 import type { Fight } from '../fight/Fight';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import { LOOK } from '../ground/things';
 import type { Recruited } from '../life/recruited';
 import type { WorldLink } from '../net/link';
 import type { Eaters } from '../tame/eaters';
@@ -58,8 +58,6 @@ export interface FeedingFrame {
   readonly idle: boolean;
 }
 
-/** What rots on the ground: a beetle likes that. */
-const ROTS: ReadonlySet<number> = new Set([LOOK.leaf, LOOK.wood, LOOK.bark]);
 /** So long after a bite of hers she is still at it, s. */
 const CALMS = 2;
 /** cm. No farther off than this she could be about to give it something, and is told what it likes if she has nothing of the kind. */
@@ -155,35 +153,42 @@ export class Feeding {
 
   /** What she has with her that somebody could like, in the words of the prey tables. */
   get brings(): readonly string[] {
-    return this.tending.brings(this.options.link.life, this.food);
+    return this.tending.brings(this.options.link.life, this.inJaws, this.packed);
   }
 
-  /** What she could give to one that sleeps: the meat in her jaws, or of all in her inventory what this one likes best. Null: she has no meat. */
-  meatFor(species: CreatureKey): InJaws | null {
-    const { inJaws } = this;
-    if (inJaws?.of !== undefined) return inJaws;
+  /** What she could give to one of these that sleeps, as a thing: what is in her jaws, if it eats that, or of all in her inventory what it likes best. Null: she has nothing of the kind. */
+  foodFor(species: CreatureKey): InJaws | null {
+    const { inJaws } = this, eats = (it: InJaws): boolean => takesFood(species, it.of ?? OF_LITTER);
+    if (inJaws !== null && eats(inJaws)) return inJaws;
     let best: InJaws | null = null, most = -1;
-    for (const { name, piece } of this.options.link.life.bag ?? []) {
-      const wants = piece === undefined ? -1 : wantsMeat(species, piece.of);
-      if (piece === undefined || wants <= most) continue;
+    for (const it of this.packed) {
+      const wants = eats(it) ? wantsFood(species, it.of ?? OF_LITTER) : -1;
+      if (wants <= most) continue;
       most = wants;
-      best = { name, of: piece.of, holds: piece.worth };
+      best = it;
     }
     return best;
   }
 
-  /** Food for somebody that she has with her as a thing: what is in her jaws, or else a piece of meat out of her inventory. */
-  private get food(): InJaws | null {
-    const packed = this.options.link.life.bag?.find(({ piece }) => piece !== undefined);
-    return this.inJaws ?? (packed?.piece === undefined ? null : { name: packed.name, of: packed.piece.of, holds: packed.piece.worth });
+  /** Whatever is food for somebody in her inventory: meat, and what rots. */
+  private get packed(): readonly InJaws[] {
+    const { bag } = this.options.link.life;
+    if (bag !== this.bag) {
+      this.bag = bag;
+      this.foods = (bag ?? []).flatMap(({ name, piece, look }): InJaws[] => (piece !== undefined ? [{ name, of: piece.of, holds: piece.worth }] : isRotting(look) ? [{ name, holds: 0 }] : []));
+    }
+    return this.foods;
   }
+  /** The inventory that was worked out for last. */
+  private bag: readonly Item[] | undefined = undefined;
+  private foods: readonly InJaws[] = [];
 
   /** Food for somebody that is in her jaws, or null. */
   get inJaws(): InJaws | null {
     const { loads, link } = this.options, { held } = loads;
     if (held === null) return null;
     const piece = link.things.get(held.name)?.piece;
-    return piece !== undefined ? { name: held.name, of: piece.of, holds: piece.worth } : ROTS.has(held.look) ? { name: held.name, holds: 0 } : null;
+    return piece !== undefined ? { name: held.name, of: piece.of, holds: piece.worth } : isRotting(held.look) ? { name: held.name, holds: 0 } : null;
   }
 
   /** Is there nothing solid between her, who stands with this side up, and that place? */
@@ -206,7 +211,7 @@ export class Feeding {
       const at = toWorld(local(e[12], e[14]));
       set(mouth, at.wx, e[13], at.wz);
     }
-    const now = { life: link.life, jaws: this.food, worldMs: link.worldMs(), settings: link.settings.now };
+    const now = { life: link.life, jaws: this.inJaws, packed: this.packed, worldMs: link.worldMs(), settings: link.settings.now };
     const words = tending.update({
       ...now, dt, mouth, speed: body.speed, near: () => insects(alive()), clear: (at) => this.clear(at, body.up), on: on?.name ?? null, foe: jaws?.facing ?? null, fights: hunted || jaws?.hangs === true || (jaws?.fought ?? Infinity) < CALMS,
       // Up in the air or lying down nobody feeds anybody.

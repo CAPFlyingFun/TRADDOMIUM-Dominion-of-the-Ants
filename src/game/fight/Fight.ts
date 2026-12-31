@@ -61,6 +61,7 @@ import { Burrow } from './Burrow';
 import { Guest } from './Guest';
 import type { Cause, Fighters, Hunt, Wounded } from './contract';
 import { costOf, strain } from './grip';
+import { HEARD } from './shares';
 import { APART, Holds } from './Holds';
 import { biteOf, canBeFought, HELP, isPrey, Prey, PREY } from './prey';
 import { newSeat, Quarries, type Quarry, type Touch } from './quarry';
@@ -799,7 +800,8 @@ export class Fight {
     }
     prey.isShared = this.isRoom;
     link.beasts?.claims(name);
-    const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity, goes: 0 };
+    // One that fell asleep on its way down is in its tunnel still.
+    const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: insects.worms.led.get(id)?.tunnel === true ? 0 : -Infinity, goes: 0 };
     this.begins(id, { id, name, generation, called, prey, isTold: false, worm });
     this.plan(worm);
     return true;
@@ -880,10 +882,20 @@ export class Fight {
     return this.lookedIn.is;
   }
 
+  /** Does one lie asleep in there? */
+  private get sleptIn(): boolean {
+    const { burrow, options: { link } } = this;
+    if (link.drowsy.size === 0) return false;
+    return link.drowsy.names().some((name) => {
+      const d = insectParts(name)?.species === 'earthworm' ? link.drowsy.written(name) : null;
+      return d?.slept !== undefined && d.spot !== undefined && burrow.holds(world(d.spot.x, d.spot.z), d.spot.y);
+    });
+  }
+
   /** Then nobody digs another, nor while somebody is in it. */
   private get isUsed(): boolean {
     const { burrow, her, mates } = this;
-    return burrow.open && ((her !== null && burrow.hasIn(her)) || [...mates.values()].some((m) => burrow.hasIn(m.body)) || this.leftIn);
+    return burrow.open && (this.sleptIn || (her !== null && burrow.hasIn(her)) || [...mates.values()].some((m) => burrow.hasIn(m.body)) || this.leftIn);
   }
 
   /** Where it will go into the ground: down a tunnel that is there and wide enough, and on from its end; or one of its own, which it has to look for first. */
@@ -977,6 +989,9 @@ export class Fight {
       return;
     }
     const { prey, worm, guest } = foe;
+    // It slept, nobody bit it, and it is gone: it is somebody's, and no fight has anything to do with it any more.
+    if ((worm !== null || guest !== undefined) && this.slept && prey.mood !== 'dead' && prey.unhurt > HEARD && !this.options.link.wild.isIn(foe.name, this.options.link.worldMs())) return this.lets(foe);
+    this.slept = (worm !== null || guest !== undefined) && this.sleeps(foe.name);
     if (worm !== null && this.isRoom && this.elsewhere(foe.name)?.wants === true) {
       // Two bit it in the same moment, and the other one was quicker.
       this.search = null;
@@ -990,11 +1005,25 @@ export class Fight {
     if (prey.mood === 'dead' && !foe.isTold) this.brings(foe);
     if (prey.mood === 'dead' && prey.since >= HARVEST.rests) return this.layDown(foe);
     // One that fights back sees to itself. She is done with it when it is gone, or when neither has touched the other for long.
+    // While a worm sleeps it lies where it is, whoever goes away from it (`insects/SleepingWorms.ts`), and whatever it was at waits until it wakes up.
+    if (worm !== null && this.slept && insects.find(foe.id) === null) return this.lets(foe);
     const over = guest !== undefined ? prey.mood === 'away' || (prey.mood !== 'dead' && prey.unhurt > FIGHT.done) : worm === null ? prey.mood !== 'dead' && (fighters?.prey(foe.id) == null || prey.unhurt > FIGHT.done) : prey.mood === 'away' || (prey.mood === 'rests' && worm.way === null) || insects.find(foe.id) === null;
     if (!over) return;
     this.spare(foe, worm !== null);
     this.foe = null;
     this.quiet = 0;
+  }
+
+  /** The worm she is at sleeps. */
+  private slept = false;
+
+  /** She is done with this one, and it with her. Nobody has to hear of it. */
+  private lets({ name }: Foe): void {
+    this.holds.clear(this.options.link.me);
+    this.foe = null;
+    this.slept = false;
+    this.quiet = 0;
+    if (this.called !== null && nameOf(this.called) === name) this.called = null;
   }
 
   /** A worm for another moment: it throws itself about, is on its way into the ground, or lies there. */
@@ -1053,6 +1082,7 @@ export class Fight {
     const { foe } = this;
     if (foe === null) return;
     if (foe.prey.mood === 'dead') this.layDown(foe);
+    else if (foe.worm !== null && this.sleeps(foe.name)) this.lets(foe);
     else this.spare(foe, (foe.worm?.deep ?? -1) >= 0);
     this.foe = null;
   }

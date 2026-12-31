@@ -58,6 +58,8 @@ export interface TamerOptions {
   readonly holds: (her: Owner, name: string) => Held | null;
   /** It has been eaten. */
   readonly eaten: (her: Owner, name: string) => void;
+  /** One of hers has eaten something that isn't meat out of its own bag: a leaf, by its name. Nobody has it any more. */
+  readonly gone?: (name: string) => void;
   /** Nobody sits there any more: it is somebody's. */
   readonly leaves: (name: string, worldMs: number) => void;
   /** To this player's own phone: how it is with some that trust her, and with some that are hers; and those that are no more. */
@@ -240,7 +242,11 @@ export class Tamer {
   pass({ player }: Owner, seconds: number, worldMs: number): boolean {
     const hers = this.of(player), home = hers.filter((r) => passes(r, seconds, worldMs) === 'home');
     if (hers.length === 0) return false;
-    const ate = hers.filter(eatsOwn);
+    const ate = hers.filter((r) => {
+      const what = eatsOwn(r);
+      if (what !== null && what.piece === undefined) this.options.gone?.(what.name);
+      return what !== null;
+    });
     if (ate.length > 0) this.tell(player, ate, worldMs);
     if (worldMs - (this.toldAt.get(player) ?? -Infinity) >= TELLS) this.tell(player, hers, worldMs);
     else if (home.length > 0) this.tell(player, home, worldMs);

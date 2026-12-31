@@ -30,6 +30,7 @@ import { isOwnName, type OwnReport } from '../tame/contract';
 import { along, isUp, whyNotIt } from '../tame/own';
 import type { Place } from '../trail/path';
 import { set, v3 } from '../vec';
+import { Crawler } from './Crawler';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsFrame, type CompanionsOptions, type Fellow } from './contract';
 import { OnFoot } from './OnFoot';
@@ -53,7 +54,7 @@ const apart = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, 
 export class Companions {
   /** Spiders and beetles, for `Beasts.own`. The same list every time. */
   readonly seats: HunterSeat[] = [];
-  /** Flies and aphids, for `InsectsFrame.own`; and those of them that lie there without any health, to be drawn. The same lists every time. */
+  /** Flies, aphids and worms, for `InsectsFrame.own`; and those of them that lie there without any health, to be drawn. The same lists every time. */
   readonly small: CreatureState[] = [];
   readonly lying: InJaws[] = [];
   /** Whatever is to be told of the aphid in her jaws, once. */
@@ -115,6 +116,10 @@ export class Companions {
       if ((c.isAwake || c.follows) && !c.isDown) c.step(round);
       if (c instanceof OnFoot) {
         if (c.isAwake && c.seat !== null) seats.push(c.seat);
+      } else if (c instanceof Crawler) {
+        if (!c.isAwake) continue;
+        if (c.isDown) c.lies();
+        small.push(c.c);
       } else if (c instanceof OnWings || c instanceof Sitter) {
         if (!c.isAwake) continue;
         if (c.isDown) lying.push(liesThere(c, country.heightAt(c.at)));
@@ -180,7 +185,7 @@ export class Companions {
 
   private adds(r: Recruited): void {
     const { all, o } = this, { species } = r, was = r.at === undefined ? this.wildOne(r) : null, begins: Begins = was?.begins ?? (r.at === undefined ? this.atHome(r) : { at: world(r.at.x, r.at.z), height: r.at.y, heading: Number(r.id.slice(2)) * GOLDEN });
-    const c = isHunter(species) ? new OnFoot(r, o, begins) : species === 'housefly' ? new OnWings(r, o, begins, was?.c ?? null) : species === 'aphid' ? new Sitter(r, o, begins, was?.c ?? null) : null;
+    const c = isHunter(species) ? new OnFoot(r, o, begins) : species === 'housefly' ? new OnWings(r, o, begins, was?.c ?? null) : species === 'aphid' ? new Sitter(r, o, begins, was?.c ?? null) : species === 'earthworm' ? new Crawler(r, o, begins, was?.c ?? null) : null;
     // Something only a newer version of the game knows.
     if (c === null) return;
     c.hears(r);
@@ -190,7 +195,7 @@ export class Companions {
   }
 
   /** The very animal it was a moment ago, or null: that isn't here. It leaves its place among the wild ones. */
-  private wildOne({ born }: Recruited): { readonly begins: Begins; readonly c: CreatureState | null } | null {
+  private wildOne({ id, born }: Recruited): { readonly begins: Begins; readonly c: CreatureState | null } | null {
     const { link: { wild }, beasts, insects } = this.o;
     if (born === undefined || wild.generationOf(born.seat) !== born.generation) return null;
     const mind = beasts.minds.find(born.seat);
@@ -200,7 +205,10 @@ export class Companions {
       return { begins: { at, height, heading: Math.atan2(forward.x, forward.z) }, c: null };
     }
     const c = insects.find(insectIdOf(born.seat) ?? '');
-    return c === null ? null : { begins: { at: c.at, height: c.height, heading: c.heading }, c: { ...c } };
+    // A worm lies as it lay, whoever's it is: where it was laid in its sleep, and not where the engine would have it by now.
+    const { at, height, heading } = (c === null ? null : insects.worms.led.get(c.id)) ?? c ?? HERE;
+    if (c?.species === 'earthworm') insects.worms.renames(c.id, id);
+    return c === null ? null : { begins: { at, height, heading }, c: { ...c } };
   }
 
   /** Beside the mound of its nest, each somewhere else round it. */
@@ -219,7 +227,7 @@ export class Companions {
     const all: Fellow[] = [...(this.f?.fellows() ?? [])];
     for (const c of this.all.values()) {
       const at = c === who ? null : c.claims;
-      if (at !== null) all.push({ at, length: c.length });
+      if (at !== null) all.push({ at, length: c.room });
     }
     return all;
   };
@@ -378,7 +386,7 @@ export class Companions {
   }
 }
 
-const NOBODY: ReadonlySet<Companion> = new Set();
+const NOBODY: ReadonlySet<Companion> = new Set(), HERE = { at: world(0, 0), height: 0, heading: 0 };
 
 /** A small one without any health lies on its back. */
 function liesThere({ c, r }: OnWings | Sitter, floor: number): InJaws {

@@ -10,12 +10,12 @@ import { mateName } from '../../src/game/colony/contract';
 import { clockWords, sensed, sleeping, type KnockFacts } from '../../src/game/knock/cards';
 import { Drowsy, stingsLeft } from '../../src/game/knock/Drowsy';
 import { forPlayer, Knocks } from '../../src/game/knock/Knocks';
-import { isFedAsleep, OF_CROP, stingOf, takesOf, TORPOR, wantsMeat, type Takes } from '../../src/game/knock/numbers';
+import { isFedAsleep, OF_CROP, OF_LITTER, stingOf, takesOf, TORPOR, wantsFood, type Takes } from '../../src/game/knock/numbers';
 import { atMs, dosed, readDrowsing, wakesIn, type Drowsing, type Portion } from '../../src/game/knock/state';
 import { Minds } from '../../src/game/hunters/mind/Minds';
 import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { doneWith, toldNow, whyNot, whyNotShe } from '../../src/game/orders/rules';
-import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
+import { DEFAULT_SETTINGS, WORM as WORM_BODY, type WorldSettings } from '../../src/game/settings';
 import { bonusFor } from '../../src/game/tame/bonus';
 import { DROP } from '../../src/game/tame/contract';
 import { Tamer, type Held, type Owner } from '../../src/game/tame/Tamer';
@@ -27,7 +27,7 @@ import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { fromIt } from './knockRig';
 import { groundHeight, Room } from './netRig';
 
-const WOLF = 'i:wolf-spider:12.-7.3', BEETLE = 'i:stag-beetle:12.-7.3', WORM = 'i:earthworm:12.-7.3', S = DEFAULT_SETTINGS, sec = 1000;
+const WOLF = 'i:wolf-spider:12.-7.3', BEETLE = 'i:stag-beetle:12.-7.3', WORM = 'i:earthworm:12.-7.3', S = DEFAULT_SETTINGS, sec = 1000, WORM_LONG = WORM_BODY.long;
 const takes: Takes = { most: 1000, awake: 10, asleep: 2 };
 const fresh: Drowsing = { name: WOLF, generation: 0, torpor: 0, at: 0, doses: [] };
 
@@ -133,7 +133,7 @@ describe('the host', () => {
   it('fed, it eats by itself when it is hungry, and is hers with half its level on top at the best', () => {
     const y = new Yard(), who = y.who();
     y.knocksOut();
-    const best = CREATURE_KEYS.reduce((a, b) => (wantsMeat('wolf-spider', b) > wantsMeat('wolf-spider', a) ? b : a), 'stag-beetle' as (typeof CREATURE_KEYS)[number]);
+    const best = CREATURE_KEYS.reduce((a, b) => (wantsFood('wolf-spider', b) > wantsFood('wolf-spider', a) ? b : a), 'stag-beetle' as (typeof CREATURE_KEYS)[number]);
     expect(y.gives(best, 600)).toBe(true);
     expect(y.jaws.size).toBe(0);
     const { every } = tamingOf('wolf-spider'), meals = Math.ceil(needOf('wolf-spider', who.level) / 100);
@@ -206,13 +206,66 @@ describe('the host', () => {
     expect(y.said).toEqual(['Somebody else is taming it', 'Get closer to it', 'You have as many animals as you can look after: 0']);
   });
 
-  it('a beetle and a worm fall asleep too, and nobody wins them over that way', () => {
-    for (const name of [BEETLE, WORM]) {
-      const y = new Yard();
-      expect(y.knocksOut(name)).toBeLessThan(100);
-      expect(y.now(name)?.d.attempt).toBeUndefined();
+  it('a beetle falls asleep too, and nobody wins it over that way', () => {
+    const y = new Yard();
+    expect(y.knocksOut(BEETLE)).toBeLessThan(100);
+    expect(y.now(BEETLE)?.d.attempt).toBeUndefined();
+    expect(CREATURE_KEYS.filter(isFedAsleep)).toEqual(['earthworm', 'wolf-spider', 'cane-spider', 'ant-mimic', 'black-widow', 'orb-weaver', 'cellar-spider', 'grass-spider']);
+  });
+
+  it('a worm eats what rots on the ground, in its sleep as well: no meat, no honeydew, and with a leaf each time it is hungry it is hers', () => {
+    const y = new Yard(), LEAF = '1.2999.-1066.17', who = y.who(WORM), gives = (name: string, held: Held | null): boolean => {
+      if (held !== null) y.jaws.set('p-anna01', [name, held]);
+      return y.knocks.feeds(y.anna, WORM, 0, name, y.ms);
+    };
+    expect(y.knocksOut(WORM)).toBeLessThan(20);
+    expect(gives('m:1', { of: 'stag-beetle', holds: 20 })).toBe(false);
+    expect(gives(DROP, null)).toBe(false);
+    expect(y.said).toEqual(['It doesn’t eat that. Bring it dead leaves', 'It doesn’t eat that. Bring it dead leaves']);
+    expect(y.jaws.size).toBe(1);
+    // A leaf is one meal of what it likes best, however big it is.
+    expect(gives(LEAF, { holds: 0 })).toBe(true);
+    expect(y.now(WORM)?.d.attempt?.bag).toEqual([{ of: OF_LITTER, many: 1 }]);
+    y.goes(TORPOR.food.first + 1);
+    expect(y.now(WORM)?.d.attempt).toMatchObject({ ate: 1, trust: 100, well: 1, bag: [] });
+    const { every } = tamingOf('earthworm'), meals = Math.ceil(needOf('earthworm', who.level) / 100);
+    for (let i = 1; i < meals; i += 1) {
+      expect(y.hers).toEqual([]);
+      gives(LEAF, { holds: 0 });
+      if (y.now(WORM)!.d.torpor < y.now(WORM)!.takes.most / 2) y.knocks.calms(y.anna, { kind: 'worker', growth: 1 }, WORM, 0, y.ms);
+      y.goes(every);
     }
-    expect(CREATURE_KEYS.filter(isFedAsleep)).toEqual(['wolf-spider', 'cane-spider', 'ant-mimic', 'black-widow', 'orb-weaver', 'cellar-spider', 'grass-spider']);
+    expect(y.hers).toHaveLength(1);
+    expect(y.hers[0]).toMatchObject({ species: 'earthworm', life: { level: who.level + bonusFor(who.level, 1) } });
+  });
+
+  it('and a spider takes no leaf, whoever brings it', () => {
+    const y = new Yard();
+    y.knocksOut();
+    y.jaws.set('p-anna01', ['1.2999.-1066.17', { holds: 0 }]);
+    expect(y.knocks.feeds(y.anna, WOLF, 0, '1.2999.-1066.17', y.ms)).toBe(false);
+    expect(y.jaws.size).toBe(1);
+    expect(y.knocks.brings('p-anna01', WOLF, { holds: 0 }, y.anna.at, y.ms)).toBe(false);
+    expect(y.knocks.brings('p-anna01', WOLF, { of: 'stag-beetle', holds: 20 }, y.anna.at, y.ms)).toBe(true);
+  });
+
+  it('a worm is long: from beside either end of it she can feed it, and from farther off she can’t', () => {
+    const y = new Yard(), { size } = y.who(WORM), feeds = (far: number): boolean => {
+      y.jaws.set('p-anna01', ['1.2999.-1066.17', { holds: 0 }]);
+      return y.knocks.feeds({ player: 'p-anna01', at: { x: far, y: 0, z: 0 } }, WORM, 0, '1.2999.-1066.17', y.ms);
+    };
+    y.knocksOut(WORM);
+    y.knocks.lies(WORM, 0, { x: 0, y: 0, z: 0 }, y.ms);
+    expect([feeds((WORM_LONG * size) / 2 + 2), feeds((WORM_LONG * size) / 2 + 30)]).toEqual([true, false]);
+  });
+
+  it('a worm that slept when the game was still older can be fed from now on', () => {
+    const y = new Yard();
+    y.knocksOut(WORM);
+    const { attempt: _, ...old } = y.now(WORM)!.d, z = new Yard();
+    z.ms = y.ms;
+    z.knocks.open([old]);
+    expect(z.now(WORM)?.d.attempt).toMatchObject({ trust: 0, ate: 0, bag: [] });
   });
 
   it('a hatchling’s venom is a hatchling’s, and the world’s own numbers count', () => {
@@ -246,7 +299,7 @@ describe('the host', () => {
 });
 
 describe('the cards', () => {
-  const y = new Yard(), who = y.who(), health = { left: 850, most: 1000 }, facts = (): KnockFacts => ({ now: y.now(), settings: S, worldMs: y.ms, her: { kind: 'worker', growth: 1 }, stamina: 0.8, food: 0.7, meat: null, crop: 0 });
+  const y = new Yard(), who = y.who(), health = { left: 850, most: 1000 }, facts = (): KnockFacts => ({ now: y.now(), settings: S, worldMs: y.ms, her: { kind: 'worker', growth: 1 }, stamina: 0.8, food: 0.7, gives: null, crop: 0 });
   it('awake: all it has, how to win it over, and no taming bar', () => {
     const card = sensed(who, health, facts(), '');
     expect(card.what).toBe('Wild · Knockout tame');
@@ -263,6 +316,17 @@ describe('the cards', () => {
     card = sleeping(who, health, y.now()!, { ...facts(), crop: 40 });
     expect(card.rows.map(({ words }) => words).join('|')).toMatch(/Food: 30 beetle meat.*Wakes up in \d+:\d\d · eats in/);
     expect(clockWords(168)).toBe('2:48');
+  });
+  it('of a worm: leaves, and never meat or her reserve', () => {
+    const y = new Yard(), who = y.who(WORM), of = (more: Partial<KnockFacts> = {}): KnockFacts => ({ now: y.now(WORM), settings: S, worldMs: y.ms, her: { kind: 'worker', growth: 1 }, gives: null, crop: 200, ...more }), all = (card: { readonly rows: readonly { readonly words: string }[] }): string => card.rows.map(({ words }) => words).join('|');
+    const awake = sensed(who, health, of(), '');
+    expect(awake.what).toBe('Wild · Knockout tame');
+    expect(all(awake)).toMatch(/Likes best: Dead leaves, bark and twigs/);
+    y.knocksOut(WORM);
+    expect(sleeping(who, health, y.now(WORM)!, of()).acts?.[0]).toEqual({ id: 'food', words: 'Bring it dead leaves', dim: true });
+    expect(sleeping(who, health, y.now(WORM)!, of({ gives: OF_LITTER })).acts?.[0]).toEqual({ id: 'food', words: 'Give dead leaves', dim: false });
+    for (let i = 0; i < 3; i += 1) y.knocks.brings('p-anna01', WORM, { holds: 0 }, y.anna.at, y.ms);
+    expect(all(sleeping(who, health, y.now(WORM)!, of()))).toMatch(/Food: 3 dead leaves\. Needs \d+/);
   });
 });
 

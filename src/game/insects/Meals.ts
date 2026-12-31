@@ -31,7 +31,7 @@ import { distance, world, type WorldPoint } from '../../engine/world/coords';
 import type { CellResources, ResourceSite } from '../../engine/world/ecology/resources';
 import { cellAt } from '../../engine/world/objects/cells';
 import { stableHash } from '../../engine/world/random';
-import type { Mood } from '../tame/contract';
+import { isOwnName, type Mood } from '../tame/contract';
 import { FORGETS } from '../tame/trust';
 import type { Told } from '../wildlife/clock';
 import { GIFTS, habitsFor, isFood, KNOWN, likes, type FoodWord, type Habits } from '../wildlife/habits';
@@ -275,7 +275,7 @@ export class Meals {
 
   /** How one of them is just now, but for where its mouth is, or null: that isn't one of those she could give anything. */
   moodOf(c: Readonly<CreatureState>): Omit<Mood, 'at'> | null {
-    const e = c.species === 'earthworm' || c.tier === 'far' ? null : this.eaterOf(c);
+    const e = (c.species === 'earthworm' && !isOwnName(c.id)) || c.tier === 'far' ? null : this.eaterOf(c);
     return e === null ? null : { calm: SITTING.has(c.behaviour) && c.alarm < ALARM_FLEES_AT, fright: this.seconds - e.shied };
   }
 
@@ -488,7 +488,8 @@ export class Meals {
   /** For a worm that is up: the nearest dead leaf it can crawl to, and it stops at the rim. */
   private leafFor(c: CreatureState, { finds }: Eater): Place | null {
     const { larder, isDamp, isClear } = this.options;
-    if (!isDamp()) return null;
+    // One that is somebody's is up here by day as well, and goes hungry if it can't eat then.
+    if (!isDamp() && !isOwnName(c.id)) return null;
     const within = finds.litter ?? 0, isFree = (p: Place): boolean => this.isFree(p, c) && isClear(c, p.at), leaf = larder.scrap(c.at, within, isFree) ?? larder.nearest('litter', c.at, within, isFree);
     if (leaf === null) return null;
     const far = distance(c.at, leaf.at), k = far <= leaf.round ? 0 : (far - leaf.round) / far;

@@ -26,6 +26,7 @@
     "black-widow": [[2, 6.5], "Slow on the ground. She falls behind a player who marches, and comes after"],
     "orb-weaver": [[2, 6.5], "And so is she"],
     "cellar-spider": [[2, 5], "The slowest, on legs that are made for hanging"],
+    "earthworm": [[0.6, 3], "It crawls. Whoever goes anywhere leaves it behind, and then it comes through the soil (worm)"],
     "catches": [0.9, "a second. So much of what it is off its place it makes good"],
     "unseen": [40, "cm/s. So fast it hurries after her when it is far behind and nobody can see it"]
   },
@@ -82,6 +83,20 @@
     "reach": [0.9, "of the player's own length, from her mouth to it. She can take it up"],
     "leastReach": [0.35, "cm. And at the least so far, however small she still is"],
     "drinks": [5, "cm. With a stem that bleeds sap as near as this it drinks, and isn't hungry"]
+  },
+
+  "worm": {
+    "says": "It crawls beside a player who stays about, and goes into the soil when she is far ahead or something stands in its way: head first, through one hole, and comes up beside her when she rests. Nobody sees it down there, so it goes as fast as it has to",
+    "room": [2, "cm. So much room its head takes up beside her and among the others who go with her. The rest of it lies wherever it came along"],
+    "moves": [5, "cm. Once it is at its place it lies still until that is so much farther off"],
+    "dives": [22, "cm. With its place farther off than this it goes there through the soil"],
+    "deep": [4, "times its radius. So far down nothing of it is to be seen"],
+    "slopes": [0.7, "cm down or up for each cm it gets on"],
+    "out": [0.8, "of its own length before its place it comes up, so that most of it lies on the ground there"],
+    "under": [40, "cm/s, once all of it is in the soil"],
+    "rests": [1, "s. When the player has stood still for so long it comes up beside her, and until then it waits below"],
+    "turns": [0.35, "radians for each cm it gets on, and more of it right before its place"],
+    "eats": [6, "s from one look for a dead leaf near it to the next, while it is hungry and sees to that by itself"]
   },
 
   "home": { "off": [7, "cm from the rim of her nest's mound. There one is that is back from lying somewhere without any health"] },

@@ -1,88 +1,10 @@
-/** A worm in a room: it lies in the same place for both, goes by the fight of whoever has bitten it first, and both have bitten it dead. */
-import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
-import { world } from '../../src/engine/world/coords';
-import type { Habitat } from '../../src/engine/world/habitat';
-import { WORLD_SEED } from '../../src/engine/world/objects/seed';
-import { setOrigin, toLocal } from '../../src/engine/world/origin';
-import { bodyLength } from '../../src/game/ants/kinds';
-import { Fight } from '../../src/game/fight/Fight';
-import { CombinedSurface } from '../../src/game/ground/surface';
-import { Insects } from '../../src/game/insects/Insects';
-import { SharedWorms } from '../../src/game/insects/SharedWorms';
-import { nameOf } from '../../src/game/insects/wild';
+/** A worm in a room: it lies in the same place for both, goes by the fight of whoever has bitten it first, and both have bitten it dead. And one that is put to sleep lies there for both, whoever walks off, until it is somebody's, and then both see whose it is. */
+import { describe, expect, it } from 'vitest';
+import { nameOf as thingName, spanOf } from '../../src/game/ground/thingName';
+import { BITS, LOOK } from '../../src/game/ground/things';
 import { insectIdOf } from '../../src/game/life/names';
-import type { Happened } from '../../src/game/life/happenings';
-import type { CreatureSim } from '../../src/engine/creatures/CreatureSim';
-import { groundHeight, Room, type Phone } from './netRig';
-import { YOUNG } from './roomBeastsRig';
-
-const meadow = { kind: 'shrubland', lake: 0, channel: false, slopeDegrees: 4 } as unknown as Habitat, bare = { solidsNear: () => [] }, FRAME = 1000 / 30;
-const over: (() => void)[] = [];
-afterEach(() => over.splice(0).forEach((end) => end()));
-
-type Inner = { bites(body: unknown, spot: { id: string; place: number }): void; meet(id: string): boolean; foe: { worm: unknown; guest?: unknown; prey: { health: number; mood: string } } | null };
-
-class Side {
-  readonly insects: Insects;
-  readonly fight: Fight;
-  readonly worms: SharedWorms;
-  readonly laid: string[] = [];
-  readonly happened: Happened[] = [];
-  constructor(readonly phone: Phone) {
-    const { link } = phone;
-    this.insects = new Insects({
-      seed: WORLD_SEED, rung: 'medium', loadModel: async (_path, standIn) => Object.assign(standIn(), { userData: { isPlaceholder: true } }), groundAt: groundHeight, normalAt: () => ({ nx: 0, ny: 1, nz: 0 }), habitatAt: () => meadow, plantsOf: () => [],
-      weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: false }), still: new CombinedSurface({ heightAt: groundHeight }, bare), lying: new CombinedSurface({ heightAt: () => -1e9 }, bare), nest: () => ({ at: world(0, 0), radius: 30 }), dotsAt: () => 100, bump: () => {},
-      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()) }, settings: () => link.settings.now,
-    });
-    this.fight = new Fight({
-      insects: this.insects, link, scene: new THREE.Scene(), baseHeight: groundHeight, detail: { heightAt: groundHeight, still: bare } as never, home: { nest: { under: () => true } } as never,
-      carcasses: { remains: [], lay: (carcass: { name: string }) => { this.laid.push(carcass.name); link.ask({ ask: 'lies', carcass } as never); } } as never,
-    });
-    this.worms = new SharedWorms({ link, insects: this.insects, fight: () => this.fight });
-    for (const what of ['felled'] as const) link.happenings.on(what, (h) => void this.happened.push(h));
-    over.push(() => { this.fight.dispose(); this.insects.dispose(); });
-  }
-  get inner(): Inner {
-    return this.fight as unknown as Inner;
-  }
-  one(id: string): ReturnType<CreatureSim['creature']> {
-    return (this.insects as unknown as { sims: readonly CreatureSim[] }).sims[0].creature(id);
-  }
-  frame(): void {
-    const { phone: { body, link }, insects, fight, worms } = this;
-    if (body === null) return;
-    const length = bodyLength(body, link.settings.now), mouth = toLocal(body.at), { height } = body;
-    for (const { on } of link.beasts.takeBits()) fight.hears(on);
-    fight.update({ body, length, dt: FRAME / 1000, idle: false, view: { mouth: (m: THREE.Matrix4) => { m.makeTranslation(mouth.lx, height, mouth.lz); return true; } } as never });
-    worms.update(FRAME / 1000);
-    insects.update({ passers: [{ at: body.at, height, length, speed: 0 }], eye: body.at, eyeHeight: height + 2, dt: FRAME / 1000 });
-    link.beasts.tell(() => worms.mine());
-  }
-}
-
-async function begin(): Promise<{ readonly room: Room; readonly a: Side; readonly b: Side; readonly id: string; readonly name: string; readonly run: (seconds: number, each?: () => void) => Promise<void> }> {
-  const room = new Room(), phones = ['p-anna01', 'p-ben001'].map((p) => room.phone(p, { settings: YOUNG }));
-  await room.run(2500);
-  setOrigin(phones[0].body!.at);
-  const [a, b] = phones.map((p) => new Side(p)), run = async (seconds: number, each = (): void => {}): Promise<void> => {
-    for (let t = 0; t < seconds; t += FRAME / 1000) {
-      await room.run(FRAME);
-      a.frame();
-      b.frame();
-      each();
-    }
-  };
-  await Promise.all([a.insects.ready(), b.insects.ready()]);
-  await run(1);
-  const at = phones[0].body!.at, near = a.insects.about.filter((c) => c.species === 'earthworm' && b.one(c.id) !== null).sort((x, y) => Math.hypot(x.at.wx - at.wx, x.at.wz - at.wz) - Math.hypot(y.at.wx - at.wx, y.at.wz - at.wz)), [worm] = near;
-  // It lies up on the ground beside them, on the phone that thinks for it.
-  const walker = a.phone.link.beasts.isMine(nameOf(worm.id)!) ? a : b;
-  Object.assign(walker.one(worm.id)!, { at: world(at.wx - 4, at.wz), height: groundHeight(at), heading: -Math.PI / 2, behaviour: 'surface', behaviourUntilS: 1e9, target: null, tier: 'full' });
-  await run(2);
-  return { room, a, b, id: worm.id, name: nameOf(worm.id)!, run };
-}
+import { nameOf } from '../../src/game/insects/wild';
+import { begin, FRAME, type Side } from './roomWormsRig';
 
 describe('a worm in a room', () => {
   it('goes by the fight of whoever bites it first, dies of the bites of both, and both learn from it once', async () => {
@@ -126,4 +48,108 @@ describe('a worm in a room', () => {
     await run(1);
     expect(other.phone.link.beasts.isMine(name)).toBe(true);
   }, 60_000);
+});
+
+describe('a worm that is put to sleep in a room', () => {
+  const LEAVES = Array.from({ length: 40 }, (_, i) => i);
+  const asleep = (s: Side, name: string): boolean => s.phone.link.drowsy.depth(name, s.phone.link.worldMs(), s.phone.link.settings.now) === 2;
+  /** One of them stings it until it sleeps. */
+  const put = async () => {
+    const all = await begin({ knockPower: 5, tameSpeed: 10, wildHighest: 1 }), { a, id, name, run } = all, sting = (): void => a.phone.link.ask({ ask: 'ability', id: 'sting', does: 'does', target: { on: name, place: 32, at: spotOn(a, id, 32) }, stamina: 1 });
+    if (a.inner.foe !== null || a.inner.meet(id)) a.inner.bites(a.phone.body, { id, place: 32 });
+    await run(0.5);
+    for (let i = 0; i < 5 && !asleep(a, name); i += 1) {
+      sting();
+      await run(4.2);
+    }
+    expect(asleep(a, name)).toBe(true);
+    await run(2);
+    return all;
+  };
+  const spotOn = ({ insects }: Side, id: string, place: number): [number, number, number] => {
+    const { x, y, z } = insects.worms.jointsOf(id)!;
+    return [x[place], y[place], z[place]];
+  };
+  const head = (s: Side, id: string): readonly number[] => spotOn(s, id, 1);
+  const far = (p: readonly number[], q: readonly number[]): number => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  /** Dead leaves out of the ground right round her, into her inventory. */
+  const collects = async (s: Side, run: (seconds: number) => Promise<void>, from: number, many: number): Promise<string[]> => {
+    const span = spanOf(BITS), { wx, wz } = s.phone.body!.at, names = LEAVES.slice(from, from + many).map((i) => thingName(BITS, Math.floor(wx / span), Math.floor(wz / span), i));
+    for (const thing of names) s.phone.link.ask({ ask: 'bag', does: 'in', thing, mg: 1, look: LOOK.leaf });
+    await run(0.6);
+    return names.filter((n) => s.phone.link.life.bag?.some((i) => i.name === n));
+  };
+  const feeds = (s: Side, name: string, gives: string): void => s.phone.link.ask({ ask: 'knock', who: name, generation: 0, does: 'food', gives });
+
+  it('lies still in the same place for both, whoever leaves it alone, and the other one goes on with it when she is gone', async () => {
+    const { a, b, id, name, run } = await put();
+    expect(asleep(b, name)).toBe(true);
+    const lay = [head(a, id), head(b, id)];
+    expect(far(lay[0], lay[1])).toBeLessThan(1);
+    // The host has heard where it lies: by its middle.
+    const spot = a.phone.link.drowsy.written(name)!.spot!;
+    expect(far([spot.x, spot.y, spot.z], spotOn(a, id, 32))).toBeLessThan(3);
+    // Her fight has nothing more to do with it, and it lies there all the same.
+    (a.fight as unknown as { leave(): void }).leave();
+    await run(3);
+    expect(a.inner.foe).toBeNull();
+    for (const [i, s] of [a, b].entries()) expect(far(head(s, id), lay[i])).toBeLessThan(0.5);
+    for (const s of [a, b]) expect(s.insects.worms.led.get(id)?.limp).toBe(true);
+    expect(a.phone.link.wild.isIn(name, a.phone.link.worldMs())).toBe(true);
+    const walker = a.phone.link.beasts.isMine(name) ? a : b, other = walker === a ? b : a, was = head(other, id);
+    walker.phone.link.close();
+    await run(6);
+    expect(other.phone.link.beasts.isMine(name)).toBe(true);
+    expect(asleep(other, name)).toBe(true);
+    expect(far(head(other, id), was)).toBeLessThan(0.5);
+  }, 120_000);
+
+  it('is fed with leaves by both, no pebble and no honeydew, and is hers who put it to sleep. Then both see it, and nobody can bite it', async () => {
+    const { a, b, id, name, run, room } = await put();
+    feeds(a, name, 'drop');
+    await run(0.5);
+    expect(a.phone.link.drowsy.written(name)?.attempt?.bag ?? []).toEqual([]);
+    const own = () => room.host.save(room.t)?.recruited ?? [];
+    for (let i = 0; i < 12 && own().length === 0; i += 1) {
+      const s = i % 2 === 0 ? a : b, [leaf] = await collects(s, run, i, 1);
+      expect(leaf, `leaf ${i}`).toBeDefined();
+      feeds(s, name, leaf);
+      await run(4.6);
+      // What has been given is gone out of her inventory, and lies where nature had it.
+      expect(s.phone.link.life.bag ?? []).toEqual([]);
+      expect(s.phone.link.things.get(leaf)?.off).toBeUndefined();
+    }
+    await run(1);
+    expect(own()).toHaveLength(1);
+    expect(own()[0]).toMatchObject({ species: 'earthworm', born: { seat: name, generation: 0 } });
+    const it = a.phone.link.hers.now?.[0];
+    expect([it?.species, b.phone.link.hers.now?.length ?? 0]).toEqual(['earthworm', 0]);
+    // Nobody has killed it, and no fight goes on with it.
+    expect([a.laid, b.laid, a.inner.foe, b.inner.foe]).toEqual([[], [], null, null]);
+    // Her phone walks it from now on.
+    const at = { ...a.phone.body!.at }, ownId = it!.id;
+    let t = 0;
+    a.own = () => [{ name: ownId, at: { wx: at.wx + 3 + t, wz: at.wz } as never, height: a.phone.body!.height, up: { x: 0, y: 1, z: 0 }, forward: { x: 1, y: 0, z: 0 }, speed: 1, act: 'walks', since: 0, weary: 0, after: null, holds: false, inWeb: false }];
+    for (let i = 0; i < 90; i += 1) {
+      t += FRAME / 1000;
+      await run(FRAME / 1000);
+    }
+    const seen = b.insects.worms.jointsOf(ownId);
+    expect(seen?.shown).toBe(1);
+    expect(Math.abs(seen!.x[0] - (at.wx + 3 + t))).toBeLessThan(1.2);
+    expect(b.insects.worms.touch({ wx: seen!.x[20], wz: seen!.z[20] } as never, seen!.y[20], 1)).toBeNull();
+    expect(b.insects.about.some((c) => nameOf(c.id) === name)).toBe(false);
+    expect(insectIdOf(name)).toBe(id);
+  }, 240_000);
+
+  it('wakes up as wild as before when nobody feeds it, and goes about again', async () => {
+    const { a, name, run } = await put();
+    (a.fight as unknown as { leave(): void }).leave();
+    a.phone.link.requestSettings({ sleepFade: 5 });
+    await run(200);
+    expect(asleep(a, name)).toBe(false);
+    const id = insectIdOf(name)!;
+    expect(a.insects.worms.led.get(id)?.limp ?? false).toBe(false);
+    expect(a.phone.link.wild.leftOf(name, a.phone.link.worldMs())).toBeGreaterThan(0.5);
+  }, 240_000);
 });

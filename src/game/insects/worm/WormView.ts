@@ -24,6 +24,7 @@ import { softly, unpackLine, type CarcassState } from '../../harvest/carcass';
 import type { BodyView } from '../../harvest/contract';
 import type { Quarry, Seat, Touch } from '../../fight/quarry';
 import { rotateAbout } from '../../ants/turn';
+import { isOwnName } from '../../tame/contract';
 import { cross, normalize, set, type Vec3 } from '../../vec';
 import { HARVEST, WORM } from '../../settings';
 import { WILD } from '../wild';
@@ -221,6 +222,15 @@ export class WormView implements Quarry, BodyView {
     return Array.from({ length: LINE }, (_, k) => Math.round((k / (LINE - 1)) * (n - 1))).map((i) => ({ x: crawl.x[i], y: crawl.y[i], z: crawl.z[i] }));
   }
 
+  /** One of them goes by another name from now on: it has just become somebody's, and lies as it lay. */
+  renames(id: string, name: string): void {
+    const w = this.worms.get(id);
+    if (w === undefined || this.worms.has(name)) return;
+    this.worms.delete(id);
+    this.led.delete(id);
+    this.worms.set(name, w);
+  }
+
   /** So much is left of each part of it, 0..1. */
   wear(name: string, shares: readonly number[]): void {
     const d = this.dead.get(name);
@@ -280,11 +290,11 @@ export class WormView implements Quarry, BodyView {
 
   // ---- Holding on to one ------------------------------------------------------------
 
-  /** The nearest place on any of the living to a point, no farther from its skin than `most`, cm. `only`: this one alone. */
-  touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
+  /** The nearest place on any of the living to a point, no farther from its skin than `most`, cm. `only`: this one alone. `hers`: those that are somebody's as well. Nobody bites those, but she can stand on them. */
+  touch(at: WorldPoint, height: number, most: number, only: string | null = null, hers = false): Touch | null {
     let best: Touch | null = null, least = most;
     for (const [id, { crawl: { x, y, z, r }, drawn }] of this.worms) {
-      if (!drawn.mesh.visible || (only !== null && id !== only)) continue;
+      if (!drawn.mesh.visible || (only !== null ? id !== only : !hers && isOwnName(id))) continue;
       for (let i = 1; i < x.length - 1; i += 1) {
         const gap = Math.hypot(x[i] - at.wx, y[i] - height, z[i] - at.wz) - r[i];
         if (gap >= least) continue;

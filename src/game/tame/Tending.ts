@@ -4,7 +4,7 @@
  *
  *   BEFORE HER   whoever she could win over and has in reach of her mouth or her feelers: the one the crosshair is on, or else the nearest. It has to be calm, and not have been bitten by her or hers in the last two minutes. An aphid
  *                on the other side of a leaf or a stem isn't before her, however near that is. While she is in the middle of a fight there is nobody
- *   HAS SHE GOT  something it likes: a drop out of her crop or what is in her jaws, whichever is worth more to it. With nothing of the kind there is no button for it, and the line under the crosshair says what it likes. Only with one that
+ *   HAS SHE GOT  something it likes: a drop out of her crop, what is in her jaws or something out of her inventory, whichever is worth most to it. With nothing of the kind there is no button for it, and the line under the crosshair says what it likes. Only with one that
  *                trusts her already the button stays, dimmed: her bite never comes to be where she has just fed it
  *   THE MEAL     one press. She stops, and then it takes a few seconds (`MEAL.takes`), in which she has to keep still. The last bit to its mouth she goes by herself (`scene/Feeding.ts`): nobody could stop a thumb so exactly
  *   HOW IT WENT  startled by her or by hers, or struck by somebody else: that was a mistake, and the host hears of it. Whom somebody else frightens just goes, and that is nobody's fault. Whoever walks off
@@ -59,6 +59,8 @@ export interface TendingFrame {
   readonly speed: number;
   readonly life: Life;
   readonly jaws: InJaws | null;
+  /** The same sort of thing in her inventory. Left out: nothing. */
+  readonly packed?: readonly InJaws[];
   /** Asked for a few times a second. */
   readonly near: () => Iterable<Beside>;
   /** Is there nothing solid between her and that place? Asked of the nearest aphids only. Left out: there never is. */
@@ -158,16 +160,16 @@ export class Tending {
   }
 
   /** What she has with her that somebody could like, in the words of the prey tables: that is what one that fights back lets her come near for. */
-  brings(life: Life, jaws: InJaws | null): readonly string[] {
-    return [...(hasDrop(life) ? wordsOf(DROP) : []), ...(jaws === null ? [] : wordsOf(jaws.name, jaws.of))];
+  brings(life: Life, jaws: InJaws | null, packed: readonly InJaws[] = NOTHING): readonly string[] {
+    return [...(hasDrop(life) ? wordsOf(DROP) : []), ...(jaws === null ? [] : wordsOf(jaws.name, jaws.of)), ...packed.flatMap((it) => wordsOf(it.name, it.of))];
   }
 
   /** What there is to add to its name, for the line under the crosshair, or ''. `isNear`: she could be about to give it something. */
-  says(name: string, { life, jaws, worldMs, settings }: Pick<TendingFrame, 'life' | 'jaws' | 'worldMs' | 'settings'>, isNear: boolean): string {
+  says(name: string, { life, jaws, packed, worldMs, settings }: Pick<TendingFrame, 'life' | 'jaws' | 'packed' | 'worldMs' | 'settings'>, isNear: boolean): string {
     const one = this.known(name, settings);
     if (one === null || one.isHers) return '';
     const likes = likedBy(one.species);
-    return isNear && likes !== '' && this.gift(one, life, jaws) === null ? `likes ${likes}` : this.trusts(name, worldMs, settings);
+    return isNear && likes !== '' && this.gift(one, life, jaws, packed) === null ? `likes ${likes}` : this.trusts(name, worldMs, settings);
   }
 
   /** `trusts you 38%`, or ''. */
@@ -253,10 +255,10 @@ export class Tending {
   // ---- What she could do for it --------------------------------------------------------------------------
 
   /** Whichever of what she has is worth most to it, or null. */
-  private gift(one: One, life: Life, jaws: InJaws | null): GiftOf | null {
+  private gift(one: One, life: Life, jaws: InJaws | null, packed: readonly InJaws[] = NOTHING): GiftOf | null {
     if (isStroked(one)) return { gives: STROKE, holds: 0 };
     let best: GiftOf | null = null, most = 0;
-    for (const gift of [...(hasDrop(life) ? [{ gives: DROP, holds: MEAL.drop }] : []), ...(jaws === null ? [] : [{ gives: jaws.name, of: jaws.of, holds: jaws.holds }])]) {
+    for (const gift of [...(hasDrop(life) ? [{ gives: DROP, of: undefined, holds: MEAL.drop }] : []), ...[...(jaws === null ? [] : [jaws]), ...packed].map(({ name, of, holds }) => ({ gives: name, of, holds }))]) {
       const worth = (one.isHers ? fillsOf : worthOf)(one.species as CreatureKey, gift.gives, gift.of, gift.holds);
       if (worth > most) [best, most] = [gift, worth];
     }
@@ -264,8 +266,8 @@ export class Tending {
   }
 
   /** Null: there is no button for that. `not`: why nothing would come of it, in words, or ''. */
-  private chance(one: One, { life, jaws, worldMs }: TendingFrame): { readonly gives: Gift | null; readonly fills: number; readonly along: number; readonly not: string } | null {
-    const { eaters, hers } = this.options, { name, species, generation, isHers } = one, mood = eaters.moodOf(name), gift = this.gift(one, life, jaws);
+  private chance(one: One, { life, jaws, packed, worldMs }: TendingFrame): { readonly gives: Gift | null; readonly fills: number; readonly along: number; readonly not: string } | null {
+    const { eaters, hers } = this.options, { name, species, generation, isHers } = one, mood = eaters.moodOf(name), gift = this.gift(one, life, jaws, packed);
     if (mood === null || !mood.calm || mood.fright < MEAL.settles) return null;
     const fills = gift === null || gift.gives === STROKE ? 0 : fillsOf(species, gift.gives, gift.of, gift.holds), gives = gift?.gives ?? null, busy = this.told?.one.name === name;
     if (isHers) {
@@ -285,10 +287,10 @@ export class Tending {
   // ---- A meal ------------------------------------------------------------------------------------------
 
   private goesOn(meal: Meal, f: TendingFrame): string {
-    const { dt, speed, worldMs, idle, jaws, life } = f, { eaters, wild, hers } = this.options, { one, gives } = meal, { name, generation, isHers } = one, mood = eaters.moodOf(name);
+    const { dt, speed, worldMs, idle, jaws, packed = NOTHING, life } = f, { eaters, wild, hers } = this.options, { one, gives } = meal, { name, generation, isHers } = one, mood = eaters.moodOf(name);
     this.now = { who: name, verb: gives === STROKE ? 'stroke' : 'feed', dim: false, along: Math.max(0, meal.went) / MEAL.takes };
     // It is gone, or she has something else to see to, or nothing to give it any more.
-    if (mood === null || idle || (gives === DROP && !hasDrop(life)) || (gives !== DROP && gives !== STROKE && jaws?.name !== gives)) return this.ends(meal);
+    if (mood === null || idle || (gives === DROP && !hasDrop(life)) || (gives !== DROP && gives !== STROKE && jaws?.name !== gives && !packed.some(({ name: has }) => has === gives))) return this.ends(meal);
     if (meal.went < 0) {
       if (!mood.calm || mood.fright < MEAL.settles) return this.ends(meal);
       meal.still = speed < GIFTS.still * STILL ? meal.still + dt : 0;
@@ -336,7 +338,7 @@ export class Tending {
   }
 }
 
-const WAITS = 'One moment';
+const WAITS = 'One moment', NOTHING: readonly InJaws[] = Object.freeze([]);
 /** cm from her mouth to its skin. */
 const gapTo = ({ at, round }: Beside, mouth: Vec3): number => Math.hypot(at.x - mouth.x, at.y - mouth.y, at.z - mouth.z) - round;
 const isStroked = ({ species }: Pick<One, 'species'>): boolean => tamingOf(species).way === 'strokes';

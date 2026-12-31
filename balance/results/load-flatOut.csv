@@ -39,3 +39,7 @@ Cellar spider,nothing,1000,0,200,200,5,0,1,0
 Cellar spider,light,1000,10,200,212.8,4.7,0,1,1.4
 Cellar spider,half,1000,25,200,288.5,3.47,154.2,0,3
 Cellar spider,full,1000,50,200,365.5,2.74,206.2,0,5.3
+Earthworm,nothing,1000,0,25,25,40,0,1,0
+Earthworm,light,1000,15.6,25,26.6,37.59,0,1,16.5
+Earthworm,half,1000,39,25,29.5,33.9,0,1,39.3
+Earthworm,full,1000,78,25,35.8,27.93,0,1,71.1

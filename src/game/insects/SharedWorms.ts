@@ -15,7 +15,7 @@ import { nameOf } from './wild';
 
 export interface SharedWormsOptions {
   readonly link: Pick<WorldLink, 'beasts' | 'wild' | 'worldMs' | 'settings'>;
-  readonly insects: Pick<Insects, 'about' | 'lead'>;
+  readonly insects: Pick<Insects, 'about' | 'lead' | 'worms'>;
   readonly fight: () => Pick<Fight, 'isLeading' | 'leads' | 'burrow'> | null;
 }
 
@@ -38,8 +38,9 @@ export class SharedWorms {
     for (const { id, species, tier, at: spot, height, heading } of insects.about) {
       const name = species === 'earthworm' && tier !== 'far' ? nameOf(id) : null;
       if (name === null || at?.isLeading(name) === true || !wild.isIn(name, this.options.link.worldMs()) || !beasts.isMine(name)) continue;
-      const goes = this.crawls.get(id)?.goes ?? 0;
-      yield { name, at: spot, height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes, act: goes > 0.01 ? 'walks' : 'stands', since: 0, weary: 0, after: null, holds: false, inWeb: false };
+      // One that sleeps lies where it is (`SleepingWorms.ts`).
+      const goes = this.crawls.get(id)?.goes ?? 0, led = insects.worms.led.get(id);
+      yield { name, at: spot, height, up: UP, forward: v3(Math.sin(heading), 0, Math.cos(heading)), speed: goes, act: goes > 0.01 ? 'walks' : 'stands', since: 0, weary: 0, after: null, holds: false, inWeb: false, ...(led?.limp === true ? { limp: true, under: led.tunnel } : {}) };
     }
   }
 
