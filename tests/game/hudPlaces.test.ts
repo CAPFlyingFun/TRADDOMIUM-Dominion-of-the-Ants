@@ -7,7 +7,7 @@ import { inside, onTop, type Spot } from '../../src/game/controls/room';
 
 const NOTHING: Design = { name: '', both: {}, ground: {}, air: {} };
 const LOW: Design = { ...NOTHING, looks: { needs: { low: true } } };
-const TOUCH: Kit = { wings: false }, WINGS: Kit = { wings: true };
+const TOUCH: Kit = { wings: false }, WINGS: Kit = { wings: true }, FLIER: Kit = { wings: true, flier: true };
 const SIDES = ['left', 'right'] as const;
 const sized = SCREENS.filter((s) => s.wide !== undefined);
 const glassOf = ({ wide = 1600, high = 900, inset = 0, home = 0 }: Screen): Glass => ({ wide, high, left: inset, right: inset, top: 0, bottom: home });
@@ -15,12 +15,12 @@ const missingIn = (s: Screen, side: 'left' | 'right'): Missing => missingOf(s, g
 const PLUS = screenOf('iphone-15-plus')!;
 
 /** Every piece of a mode as it lies on the glass. */
-function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Glass, { wings }: Kit, design: Design = NOTHING): (Spot & { id: string })[] {
+function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Glass, { wings, flier = false }: Kit, design: Design = NOTHING): (Spot & { id: string })[] {
   const at = (id: string, p: Placement, box?: { w: number; h: number }): Spot & { id: string } => ({ id, ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
   const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(rowsOf(design)), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
   return [
     ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' || id === 'chat' ? { ...at(id, p, id === 'chat' ? { w: CHAT_ROUND, h: CHAT_ROUND } : { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
-    ...PAD[mode].filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
+    ...PAD[mode].filter((id) => !flier || !['sting', 'grip', 'grab', 'hop'].includes(id)).filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
   ];
 }
 
@@ -58,6 +58,14 @@ describe('on Joshua’s phone', () => {
     // The pill is over the slots, on the side of that thumb.
     expect([act.h, act.x > 600, act.y + act.h / 2 < hotbar.y - hotbar.h / 2]).toEqual([44, true, true]);
     expect([stick.x < 110, stick.y > 300, needs.y > vitals.y, needs.x < 100, map.x > 780]).toEqual([true, true, true, true, true]);
+  });
+  it('is his picture of the dragonfly for whoever flies: the main deed in the middle, each of the others where nothing else ever is, and the slots where they always are', () => {
+    const places = placesFor(NOTHING, glass, missingIn(PLUS, 'left'), FLIER), air = Object.fromEntries(all(places, 'air', glass, FLIER).map((s) => [s.id, s])), ground = Object.fromEntries(all(places, 'ground', glass, FLIER).map((s) => [s.id, s])), { bite, up, down, land, more, hotbar } = air, { fly } = ground;
+    expect([bite, up, down, land, fly].map(({ w }) => Math.round(w))).toEqual([96, 70, 76, 70, 72]);
+    expect([up.y < bite.y, bite.y < down.y, fly.x < bite.x, land.x < bite.x, fly.y < land.y, more.x > up.x, hotbar.w]).toEqual([true, true, true, true, true, true, spots(NOTHING).hotbar.w]);
+    expect([ground.bite, ground.more]).toEqual([bite, more]);
+    // Take off is nowhere near where Ascend comes to be under the same thumb.
+    for (const s of [up, down, land, bite]) expect(onTop(fly, s, 0.2), 'id' in s ? String(s.id) : '').toBe(false);
   });
   it('keeps the arc whole when the camera comes to lie on that side, and moves it in', () => {
     const [left, right] = [spots(NOTHING), spots(NOTHING, 'right')], by = left.sting.x - right.sting.x;
@@ -145,9 +153,9 @@ describe('the chat’s button, which came when everybody had the rest as they li
 describe('every screen in the table, both ways round', () => {
   it.each(sized.flatMap((s) => SIDES.map((side) => [s.id, side] as const)))('%s, camera on the %s', (id, side) => {
     const s = screenOf(id)!;
-    for (const left of [undefined, true] as const) for (const look of [{}, { upright: true as const }, { double: true as const }]) for (const low of [undefined, true] as const) for (const kit of [TOUCH, WINGS]) {
+    for (const left of [undefined, true] as const) for (const look of [{}, { upright: true as const }, { double: true as const }]) for (const low of [undefined, true] as const) for (const kit of [TOUCH, WINGS, FLIER]) {
       const glass = glassOf(s), missing = missingOf(s, glass, side, s.inset ?? 0), design: Design = { ...NOTHING, left, looks: { hotbar: look, ...(low && { needs: { low } }) } }, places = placesFor(design, glass, missing, kit);
-      for (const mode of ['ground', 'air'] as const) check(`${id} ${side} ${JSON.stringify(design)} ${kit.wings ? 'wings' : ''} ${mode}`, all(places, mode, glass, kit, design), glass, missing);
+      for (const mode of ['ground', 'air'] as const) check(`${id} ${side} ${JSON.stringify(design)} ${kit.wings ? 'wings' : ''} ${kit.flier ? 'flier' : ''} ${mode}`, all(places, mode, glass, kit, design), glass, missing);
       expect(places.both.hotbar.size, `${id} ${JSON.stringify(design)}: a slot is as big as a thumb wants it`).toBeGreaterThanOrEqual(LEAST - 0.004);
       expect(showsLow(design, glass.wide)).toBe(low === true && glass.wide >= 890);
     }

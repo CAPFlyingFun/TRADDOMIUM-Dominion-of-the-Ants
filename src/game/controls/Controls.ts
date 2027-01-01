@@ -31,7 +31,7 @@ import type { AnimalTag } from '../dev/AnimalWatch';
 import { isDeed, isItem, isPage } from '../hotbar/bar';
 import type { HotbarBox, SlotUse } from '../hotbar/contract';
 import { Hotbar } from '../hotbar/Hotbar';
-import { ANT, menuOf, pickOf, setOf, type ActionSet, type BigId } from '../hotbar/sets';
+import { ANT, menuOf, pickOf, setOf, type ActionSet, type BigId, type Deed } from '../hotbar/sets';
 import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
 import { isAction, PlayerKeys } from '../keys/keys';
 import { Pad } from '../keys/Pad';
@@ -45,7 +45,7 @@ import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { CardDoes } from '../inspect/contract';
 import { ACT, CARD, CreatureCard, LOOK, PIN, TRACK } from './CreatureCard';
 import { Crosshair, OPENS } from './Crosshair';
-import type { Point } from './design';
+import type { Mode, Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
 import { firstHands, handsOf, isOnButton, isTyping } from './hands';
 import { HotbarView } from './HotbarView';
@@ -66,7 +66,7 @@ import { SET, Submenu } from './Submenu';
 import { pickedSting } from '../knock/stings';
 import type { SpeciesId } from '../ants/species';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
-import { INSIDE_BUTTON, UseButton } from './UseButton';
+import { INSIDE_BUTTON, UseButton, writeWord } from './UseButton';
 import { isThere, nowOf, wordOfUse } from './uses';
 import { SIGNAL, Wheel } from './Wheel';
 
@@ -259,6 +259,7 @@ export class Controls {
         cockpit.abilities.letGo('call');
       },
     });
+    layout.names = (id, mode) => this.nameOf(id, mode);
     this.build();
     this.listen();
     this.measure();
@@ -626,17 +627,17 @@ export class Controls {
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     // Arranged, they are as they are just now, or all of them have something in them. The other layout than the one she is in is only ever an example.
-    const posing = editing && (cockpit.examples || air !== flying), steers = posing ? null : cockpit.steers;
+    const posing = editing && (cockpit.examples || air !== flying);
     const panelOpen = hushed();
     if (this.ways.isOpen) this.ways.show({ eyes: firstPerson, night: this.mine.now.night });
     if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: posing ? RUSH : cockpit.most, flying: flying && !posing });
     const touch = cockpit.hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
     this.wheel.show(!touch);
-    // Whom she moves, and so which buttons there are and what lies in her slots.
-    const creature = steers === null ? ANT : steers.species ?? 'animal';
-    this.set = setOf({ creature, species: cockpit.species, wings, leaps: steers?.leaps === true });
-    layout.suit({ keys: !touch, wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen, creature });
+    // Whom she moves, and so which buttons there are and what lies in her slots. Arranged, they are still those of the one she moves.
+    const moved = cockpit.steers, creature = moved === null ? ANT : moved.species ?? 'animal';
+    this.set = setOf({ creature, species: cockpit.species, wings, leaps: moved?.leaps === true });
+    layout.suit({ keys: !touch, wings, flier: this.set.flies === true, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen, creature });
     layout.turn(air ? 'air' : 'ground');
     this.hotbar.turnTo(creature);
     const { set, hotbar } = this, { picks } = hotbar.now, isIn = (id: BigId): boolean => set.buttons.includes(id);
@@ -651,14 +652,16 @@ export class Controls {
     this.pills.element.classList.toggle('is-absent', editing && !posing && this.leading.now.main === null);
     this.more.show();
     this.fights.forEach((button, i) => {
-      if (isIn(FIGHTS[i])) button.show(FIGHTS[i], posing);
+      const deed = set.deeds?.[FIGHTS[i]];
+      if (deed !== undefined) button.acts(deed, posing ? 'ready' : this.stateOf(deed));
+      else if (isIn(FIGHTS[i])) button.show(FIGHTS[i], posing);
       button.marks(this.choicesOf(FIGHTS[i]) !== null);
     });
     if (isIn('grab')) this.load.lend(this.carries);
     this.load.marks(this.choicesOf('grab') !== null);
-    const { how, leaps } = steers ?? { how: null, leaps: false };
+    const { how, leaps } = moved ?? { how: null, leaps: false }, flier = set.flies === true;
     const pulls = cockpit.caught && !posing;
-    const now = `${how} ${set.buttons.join()} ${touch} ${this.lock.on} ${pulls} ${+air + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +wings * 64 + +this.isFixed * 2048 + +posing * 4096}`;
+    const now = `${how} ${creature} ${set.buttons.join()} ${touch} ${this.lock.on} ${pulls} ${+air + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +wings * 64 + +this.isFixed * 2048 + +posing * 4096}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -673,15 +676,19 @@ export class Controls {
     b('rise').hidden = !touch || !wings || !isIn('fly');
     b('rise').classList.toggle('is-resting', spent && !air);
     b('rise').classList.toggle('is-lift', air);
-    b('rise').setAttribute('aria-label', air ? 'Up' : 'Fly');
-    (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
+    const rises = flier ? (air ? 'Ascend' : 'Take off') : air ? 'Up' : 'Fly';
+    b('rise').setAttribute('aria-label', rises);
+    writeWord(b('rise'), b('rise').querySelector('span') as HTMLElement, rises);
     b('land').hidden = !touch || !air || !isIn('land');
     // On her feet every ant hops, wings or not. Up in the air the same button is Down. In a web a hop is a pull.
     b('jump').classList.toggle('is-resting', how === null && spent && !air);
+    this.layer.classList.toggle('is-flier', flier);
     b('jump').classList.toggle('is-sink', air);
-    const hops = air ? 'Down' : how !== null && leaps ? 'Leap' : 'Hop';
+    const hops = air ? (flier ? 'Descend' : 'Down') : how !== null && leaps ? 'Leap' : 'Hop';
     b('jump').setAttribute('aria-label', hops);
     (b('jump').querySelector('span') as HTMLElement).textContent = hops;
+    // The picture on Hop is of an ant.
+    (b('jump').querySelector(':scope > svg') as SVGElement).outerHTML = how !== null && leaps ? ICONS.leap : ICONS.jump;
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -690,6 +697,31 @@ export class Controls {
   private get along(): number {
     const verb = this.leading.now.main?.verb;
     return (verb === 'struggle' ? cockpit.web?.along : verb === 'feed' || verb === 'stroke' ? cockpit.tends?.along : 0) ?? 0;
+  }
+
+  /** What a button is called in the editor, for an animal the player moves. Null: as ever. */
+  private nameOf(id: string, mode: Mode): string | null {
+    const { set } = this, isUp = mode === 'air';
+    if (set.flies === true && id === 'rise') return isUp ? 'Ascend' : 'Take off';
+    if (set.flies === true && id === 'jump') return isUp ? 'Descend' : null;
+    return set.deeds?.[id as BigId]?.word ?? null;
+  }
+
+  /** How it is with something an animal she moves does. */
+  private stateOf({ does }: Deed): 'ready' | 'far' | 'active' {
+    const { steers } = cockpit;
+    return steers === null ? 'far' : does === 'shakes' ? (steers.beset ? 'ready' : 'far') : steers.wings?.feeds === true ? 'active' : steers.near ? 'ready' : 'far';
+  }
+
+  /** What an animal the player moves does with this button, if that isn't what an ant does with it. True: it does it. */
+  private acts(id: string): boolean {
+    const deed = this.set.deeds?.[id as BigId], { steers } = cockpit;
+    if (deed === undefined || steers === null) return false;
+    // Going on by itself it could sit down to nothing.
+    if (steers.wings !== null) this.unlock('player');
+    if (deed.does === 'main') steers.bites = true;
+    else steers.shakes = true;
+    return true;
   }
 
   /** What this button can be set to, or null: it does one thing. In the tutorial anthill there is no word of her inventory until its lesson comes. */
@@ -968,7 +1000,7 @@ export class Controls {
     const { mine } = this;
     switch (does) {
       case 'main': return this.use(does, 'bite');
-      case 'sting': case 'grip': if (this.set.buttons.includes(does)) this.use(does, this.useOf(does));
+      case 'sting': case 'grip': if (this.set.buttons.includes(does) && !this.acts(does)) this.use(does, this.useOf(does));
         return;
       case 'act': return this.begin(does, this.leading.now.main?.verb ?? null);
       // Lying down there is nothing to be carried, and one more thing to be done.
@@ -1108,7 +1140,7 @@ export class Controls {
     const isBig = id === 'grab' || (FIGHTS as readonly string[]).includes(id);
     if (isBig && this.choicesOf(id) !== null) this.landed = { finger, button: id, at: performance.now(), does: () => this.tapBig(id), opens: 'menu' };
     else if (id === 'grab') this.carry();
-    else if (isBig) this.use(id, this.useOf(id));
+    else if (isBig && !this.acts(id)) this.use(id, this.useOf(id));
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;

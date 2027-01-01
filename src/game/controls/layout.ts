@@ -131,8 +131,9 @@ export class LayoutBox {
 
   /** What whoever the player moves has on: its own, or else her ant's. */
   private own(): Design {
-    const { designs, wearer } = this;
-    return designs[wearer] ?? designs[ANT] ?? nothingMoved();
+    const { designs, wearer, fitted } = this, hers = designs[ANT] ?? nothingMoved();
+    // One that flies has its buttons where all of those have them. Where she has put an ant's says nothing about that.
+    return designs[wearer] ?? (fitted.flier === true && fitted.creature === wearer ? { ...hers, ground: {}, air: {} } : hers);
   }
 
   /** Every control there is, in the order they were handed in. */
@@ -161,8 +162,8 @@ export class LayoutBox {
 
   /** Somebody else, or another screen: everything goes where it belongs then. Once a frame is not too often. */
   suit(fit: Fit): void {
-    const { wings, grown = false, keys = false, screen, creature } = this.fitted;
-    if (this.suited && fit.wings === wings && (fit.keys ?? false) === keys && (fit.grown ?? false) === grown && fit.screen === screen && fit.creature === creature) return;
+    const { wings, grown = false, keys = false, flier = false, screen, creature } = this.fitted;
+    if (this.suited && fit.wings === wings && (fit.keys ?? false) === keys && (fit.grown ?? false) === grown && (fit.flier ?? false) === flier && fit.screen === screen && fit.creature === creature) return;
     this.fitted = { ...fit };
     this.suited = true;
     this.settle();
@@ -212,8 +213,12 @@ export class LayoutBox {
 
   /** What a control is called in this mode, and what its place is kept under. */
   called(item: Movable, mode = this.airborne): { readonly id: string; readonly label: string } {
-    return mode === 'air' && item.air !== undefined ? item.air : item;
+    const { id, label } = mode === 'air' && item.air !== undefined ? item.air : item;
+    return { id, label: this.names(item.id, mode) ?? label };
   }
+
+  /** What a button is called for whoever the player moves, if that is something else. Null: it isn't. */
+  names: (id: string, mode: Mode) => string | null = () => null;
 
   /** Which part of a design it is in, and under which name. */
   private keyOf(item: Movable, mode: Mode): readonly ['both' | Mode, string] {

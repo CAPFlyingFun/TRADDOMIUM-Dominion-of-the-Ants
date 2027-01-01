@@ -347,7 +347,7 @@ export class Insects {
   }
 
   /** What whoever moves those that are hers has to know of them: when one is here for the first time, so hungry (`begins`); what it has eaten, whether it is just given something, and where it finds something. */
-  get table(): Pick<Meals, 'begins' | 'ateOf' | 'isAtTable' | 'seeks' | 'tells'> {
+  get table(): Pick<Meals, 'begins' | 'ateOf' | 'isAtTable' | 'seeks' | 'finds' | 'tells'> {
     return this.meals;
   }
 

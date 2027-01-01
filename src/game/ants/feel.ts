@@ -1,7 +1,8 @@
 /**
  * HOW THE ANTS FEEL. Every time, rate and share the movement code uses, in one
  * place. Speeds and sizes are not here: those are world settings
- * (`game/settings.ts`) and the rows of `kinds.ts`.
+ * (`game/settings.ts`) and the rows of `kinds.ts`. Nor is how she flies: that is
+ * her row in `data/flight.json`, beside everybody else's who does (`flight.ts`).
  *
  * "L" below is her own body length, so a big ant and a small one move alike.
  *
@@ -17,11 +18,6 @@ export const EASY = 0.75;
  * change every few steps. Then she is given a whole pace more every `up` s, until she is at the one that was picked.
  */
 export const CRUISE = Object.freeze({ low: 0.15, back: 0.6, up: 1.5 });
-
-/** Level flight on a full bar, s: at 70 cm/s that is about one territory across. */
-export const FLY_SECONDS = 150;
-/** Climbing in the air costs this many times level flight. */
-export const CLIMB_COST = 2.5;
 
 // ── On foot ────────────────────────────────────────────────────────────────
 
@@ -70,33 +66,3 @@ export const LET_GO = 29;
 /** What a hop takes from the bar, and the least time between two, s. While she is up it goes on costing what the run she came off cost. */
 export const HOP_COST = 0.05;
 export const HOP_GAP = 0.12;
-
-// ── In the air ─────────────────────────────────────────────────────────────
-
-/** Shares of `flightSpeed`: the quickest climb and sink the lift control asks for. */
-export const CLIMB_SHARE = 0.45;
-export const SINK_SHARE = 0.9;
-/** Shares of `flightSpeed` on an empty bar: how fast she still flies, and how fast she comes down. */
-export const GLIDE_SHARE = 0.55;
-export const GLIDE_SINK = 0.25;
-/** The dive limit against `flightSpeed`. The host allows this much (`topSpeedOf` in kinds.ts). */
-export const DIVE_SHARE = 1.35;
-/** Time constants, s: answering the stick, slowing with hands off, answering the lift, and answering it from a tilted phone. */
-export const AIR_EASE = 0.4;
-export const COAST_EASE = 0.7;
-export const LIFT_EASE = 0.22;
-export const YOKE_EASE = 0.09;
-/** For this long after take-off she pushes away from what she stood on, at this share of `flightSpeed`, and can't land. */
-export const LEAVE_SECONDS = 0.5;
-export const LEAVE_SHARE = 0.3;
-/** Touching something slower than this share of `flightSpeed` lands her. */
-export const LAND_SHARE = 0.6;
-/** Touching something faster than that while pressing onto it: braking, per second. */
-export const SKID_BRAKE = 8;
-/** Turning in the air, per second; the lean into a turn and the nose down to speed up, rad. */
-export const AIR_TURN = 5;
-export const BANK = Math.PI / 6;
-export const NOSE = 0.4;
-/** Her body following all that: time constant s, top rate rad/s. */
-export const AIR_POSE_EASE = 0.12;
-export const AIR_POSE_RATE = 9;

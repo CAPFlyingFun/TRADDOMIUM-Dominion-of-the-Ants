@@ -605,7 +605,8 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   protected during(dt: number): void {
     const { act, n, size, home, prey: k } = this, { ways } = n;
-    if (act === ways.scares) {
+    // The cellar spider whirls before her bite as well as in a fright. When a player has shown her somebody it is for her bite, and she keeps her face to that one.
+    if (act === ways.scares && !(this.isReined && this.isSign)) {
       this.stays(dt);
       // All of her web goes with her, to and fro.
       if (home !== null && this.aloft && Math.floor(this.since / SWINGS) !== Math.floor((this.since - dt) / SWINGS)) this.quakes(home);

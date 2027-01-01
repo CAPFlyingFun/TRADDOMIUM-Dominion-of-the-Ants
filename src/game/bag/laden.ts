@@ -10,10 +10,11 @@
  * Pure. The server could run this file.
  */
 import { breathAt } from '../ants/stamina';
-import { CLIMB_COST, EASY, FLY_SECONDS } from '../ants/feel';
+import { EASY } from '../ants/feel';
+import { FLYER } from '../ants/flight';
 import { sumOf } from '../life/points';
 import type { Recruited } from '../life/recruited';
-import { numberOf, quicker, STAMINA } from '../life/stats';
+import { numberOf } from '../life/stats';
 import { CARRY, type WorldSettings } from '../settings';
 import { BAG, bearsOf, liftsOf, mgOf } from './bag';
 
@@ -50,8 +51,6 @@ export function breathWith({ felt, burden }: Laden, effort: number, rate: number
 }
 
 /** The share of its breath a fly loses in a second in the air, going level or climbing. */
-export const fliesWith = ({ felt, burden }: Laden, climbs: boolean, { staminaDrain }: WorldSettings): number => (felt * (1 + CARRY.tires * burden) * (climbs ? CLIMB_COST : 1) * staminaDrain) / FLY_SECONDS;
-/** And what comes back to it in a second as it sits: as to a Flyer who lies down. */
-export const sitsBack = ({ staminaRecovery }: WorldSettings): number => (numberOf('flyer', 'recovers', 1) * quicker('rest', 'recovers') * staminaRecovery) / STAMINA;
+export const fliesWith = ({ felt, burden }: Laden, climbs: boolean, { staminaDrain }: WorldSettings): number => (felt * (1 + CARRY.tires * burden) * (climbs ? FLYER.climbCosts : 1) * staminaDrain) / FLYER.lasts;
 /** Out of breath: the share of its top speed it goes at (`easyPace`). */
 export const easyShare = ({ staminaNeutral }: WorldSettings): number => (EASY * staminaNeutral) / 100;

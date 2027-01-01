@@ -563,6 +563,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
 
   private isSteered(r: Reins, dt: number): void {
     this.served = null;
+    if (r.shakes && this.shakesFor(r)) return;
     if (this.strikesFor(r, dt)) return;
     this.eyes = this.after = this.gone = null;
     this.goal = null;
@@ -601,6 +602,27 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.spent = r.strikes = this.hasBegun = false;
     r.says = 'It’s out of breath';
     return true;
+  }
+
+  /** It shakes itself as it would by itself. False: there is nobody to be thrown, or no breath for it. */
+  private shakesFor(r: Reins): boolean {
+    const { costs } = this.attack('shake');
+    r.shakes = false;
+    if (!this.isBesideIt) r.says = 'Nobody is at its sides';
+    else if (this.breath * this.seat.stats.stamina < costs) r.says = 'It’s out of breath';
+    else {
+      r.strikes = this.hasBegun = false;
+      this.forgetsAll();
+      this.spends(costs);
+      this.begins('shakes');
+      return true;
+    }
+    return false;
+  }
+
+  /** Somebody is on it, or so near to its sides that shaking itself throws her. */
+  get isBesideIt(): boolean {
+    return this.near.some((k) => this.isOn(k) || this.sweeps(k));
   }
 
   /** A player moves it: it gets away from nobody by itself. */

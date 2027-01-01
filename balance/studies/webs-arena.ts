@@ -28,7 +28,7 @@ import { mulberry32 } from '../../src/engine/world/random';
 import { world } from '../../src/engine/world/coords';
 import { ABILITIES, reachOf } from '../../src/game/abilities/table';
 import { newBody, type AntBody } from '../../src/game/ants/body';
-import { FLY_SECONDS } from '../../src/game/ants/feel';
+import { FLYER } from '../../src/game/ants/flight';
 import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import { MARCH, speedAt } from '../../src/game/ants/paces';
 import { spend } from '../../src/game/ants/stamina';
@@ -287,7 +287,7 @@ class Ant {
   private hovers({ mind: { moved: { at: { wx, wz }, height, up, size, act } }, low }: Caught, dt: number): void {
     const { at, body } = this, off = this.rests ? RESTS : BLURS.has(act) ? AWAY * size : 0.45 * this.length + 0.5 * size, x = wx + up.x * off, y = Math.max(low + 1, height + up.y * off), z = wz + up.z * off, far = Math.hypot(x - at.x, y - at.y, z - at.z) || 1, goes = Math.min(1, (3 * FLIES * dt) / far);
     set(at, at.x + (x - at.x) * goes, at.y + (y - at.y) * goes, at.z + (z - at.z) * goes);
-    if (!this.rests) body.stamina = Math.max(0, body.stamina - dt / FLY_SECONDS);
+    if (!this.rests) body.stamina = Math.max(0, body.stamina - dt / FLYER.lasts);
   }
 
   /** What she does about it. */

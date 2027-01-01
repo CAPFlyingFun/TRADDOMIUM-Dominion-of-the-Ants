@@ -18,7 +18,7 @@ const PUSHED = 0.02;
 export class Mount implements Steered {
   readonly body: AntBody;
   /** What its mind is told. The same object for as long as this lasts. */
-  readonly reins: Reins = { x: 0, z: 1, speed: 0, strikes: false, leaps: false, says: '' };
+  readonly reins: Reins = { x: 0, z: 1, speed: 0, strikes: false, leaps: false, shakes: false, says: '' };
 
   /** `least`: how long it counts at the least, cm: she is on it, and has to be in the picture. */
   constructor(readonly animal: OnFoot, readonly how: How, private readonly least: number) {

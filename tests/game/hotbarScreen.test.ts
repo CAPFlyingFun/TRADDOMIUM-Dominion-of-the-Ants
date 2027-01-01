@@ -171,21 +171,73 @@ describe('the five big buttons and the hotbar', () => {
     expect(tap('land').fly).toBe(true);
   });
   it('for an animal the player moves has its own: its bite, its leap if it leaps, and the way back', () => {
-    const bites = { how: 'steer' as const, name: 'Hopper', species: 'jumping-spider', leaps: true, near: true, speed: 0, paces: [1, 2, 3, 4, 5], vitals: { species: 'jumping-spider', level: 3, health: 10, most: 12, stamina: 1, breath: 1, food: 1, spent: false }, bites: false, leaves: false };
+    const bites = { how: 'steer' as const, name: 'Hopper', species: 'jumping-spider', leaps: true, near: true, beset: false, shakes: false, wings: null, speed: 0, paces: [1, 2, 3, 4, 5], vitals: { species: 'jumping-spider', level: 3, health: 10, most: 12, stamina: 1, breath: 1, food: 1, spent: false }, bites: false, leaves: false };
     const steers: Steers = { ...bites };
     cockpit.steers = steers;
     controls.read();
-    expect([big(), words('.pill'), words('.thumb-jump'), bar.now.creature]).toEqual([['bite', 'jump'], ['Back to ant'], ['Leap'], 'jumping-spider']);
+    expect([big(), words('.pill'), words('.thumb-jump'), words('.thumb-bite'), bar.now.creature]).toEqual([['bite', 'jump'], ['Back to ant'], ['Leap'], ['Pounce'], 'jumping-spider']);
+    expect(button('bite').getAttribute('aria-label')).toBe('Leap and bite');
     tap('bite');
     expect(steers.bites).toBe(true);
     tap('act');
     expect(steers.leaves).toBe(true);
     cockpit.steers = { ...bites, species: 'stag-beetle', leaps: false };
     controls.read();
-    expect(big()).toEqual(['bite']);
+    expect([big(), words('.thumb-bite'), words('.thumb-sting'), button('sting').dataset.state]).toEqual([['bite', 'sting'], ['Charge'], ['Shake off'], 'far']);
+    const beetle = cockpit.steers as Steers, press = vi.spyOn(cockpit.abilities, 'press');
+    beetle.beset = true;
+    controls.read();
+    expect(button('sting').dataset.state).toBe('ready');
+    tap('sting');
+    // No sting of hers, and no bite.
+    expect([beetle.shakes, beetle.bites, press.mock.calls.length]).toEqual([true, false, 0]);
     cockpit.steers = null;
     controls.read();
-    expect([big().length, bar.now.creature]).toEqual([5, 'ant']);
+    expect([big().length, bar.now.creature, words('.thumb-bite'), button('sting').dataset.deed]).toEqual([5, 'ant', ['Bite'], undefined]);
+  });
+  it('for one that flies are those of all who fly: its deed in the middle, Take off and Land, Ascend and Descend, each in its own place', () => {
+    // She has put Bite and Hop somewhere else for her ant.
+    layout.put('bite', { x: 500, y: 200 }, 1);
+    layout.put('jump', { x: 560, y: 240 }, 1);
+    layout.keep();
+    const hers = localStorage.getItem('dominion.layouts');
+    const wings = { flying: false, spent: false, feeds: false }, fly: Steers = { how: 'steer', name: 'Zip', species: 'housefly', leaps: false, near: false, beset: false, wings, speed: 0, paces: [1, 2, 3, 4, 5], vitals: { species: 'housefly', level: 1, health: 1, most: 4, stamina: 1, breath: 1, food: 1, spent: false }, bites: false, shakes: false, leaves: false };
+    cockpit.steers = fly;
+    hud.update(frame());
+    controls.read();
+    expect([big(), words('.thumb-bite'), words('.thumb-rise'), words('.pill'), bar.now.creature]).toEqual([['bite', 'rise'], ['Feed'], ['Take off'], ['Back to ant'], 'housefly']);
+    const at = (id: string): number[] => [button(id).style.left, button(id).style.top].map((v) => Math.round(parseFloat(v)));
+    const main = at('bite'), off = at('rise');
+    expect(main).toEqual([932 - 62, 430 - 148]);
+    expect(tap('rise').fly).toBe(true);
+    Object.assign(wings, { flying: true });
+    hud.update(frame());
+    controls.read();
+    expect([big(), words('.thumb-rise'), words('.thumb-jump'), words('.thumb-land')]).toEqual([['bite', 'jump', 'rise', 'land'], ['Ascend'], ['Descend'], ['Land']]);
+    const [up, down, land] = ['rise', 'jump', 'land'].map(at);
+    // As in the picture: up over the middle one and down under it, and to the left of those off over on.
+    expect([up[1] < main[1], main[1] < down[1], off[0] < main[0], land[0] < main[0], off[1] < land[1], at('bite')]).toEqual([true, true, true, true, true, main]);
+    touch(button('rise'), 'pointerdown');
+    expect(controls.read().lift).toBe(1);
+    touch(window, 'pointerup');
+    touch(button('jump'), 'pointerdown');
+    expect(controls.read()).toMatchObject({ lift: -1, jump: false });
+    touch(window, 'pointerup');
+    expect(tap('land').fly).toBe(true);
+    tap('bite');
+    expect(fly.bites).toBe(true);
+    cockpit.steers = { ...fly, near: true, wings: { ...wings, feeds: true } };
+    controls.read();
+    expect(button('bite').dataset.state).toBe('active');
+    // What is moved now is the fly's, in the air, and her ant keeps hers.
+    layout.put('land', { x: 640, y: 210 }, 1.1);
+    layout.keep();
+    const kept = JSON.parse(localStorage.getItem('dominion.layouts') ?? '{}') as Record<string, { air: Record<string, unknown>; ground: Record<string, unknown> }>;
+    expect([Object.keys(kept.housefly.air), kept.ant]).toEqual([['land'], (JSON.parse(hers ?? '{}') as typeof kept).ant]);
+    cockpit.steers = null;
+    hud.update(frame());
+    controls.read();
+    expect([big().length, at('bite')]).toEqual([5, [500, 200]]);
   });
   it('bites the moment the finger lands, and the button says how it is with it', () => {
     cockpit.abilities.offer('bite', true, true);

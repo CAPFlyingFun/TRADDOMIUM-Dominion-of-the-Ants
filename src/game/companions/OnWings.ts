@@ -9,6 +9,8 @@
  *
  *   WITH A LOAD         it is slower and flying takes its breath (`bag/laden.ts`). Out of breath it sits down, wherever she goes, until it has got some back
  *
+ *   A PLAYER GOES ABOUT AS IT  (`control/Flown.ts`) and it flies, lands and walks as her own ant would, by its own numbers (`ants/flight.ts`). What it has been told waits. Told to feed it goes to what there is right there, until the stick is pushed
+ *
  * It goes round nothing: a push away from whatever is near keeps it out of the stems. There is nothing in the air to get lost among, and when it is far behind it is fast.
  *
  * Pure.
@@ -16,6 +18,12 @@
 import { newCreature, type CreatureState } from '../../engine/creatures/state';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { stableHash } from '../../engine/world/random';
+import { aheadOn, headingOn } from '../../engine/creatures/surface';
+import { newBody, type AntBody } from '../ants/body';
+import { FLIERS } from '../ants/flight';
+import { isFlying, stepAnt } from '../ants/motion';
+import type { Soars } from '../control/Flown';
+import { RIDE } from '../control/ride';
 import { newHit } from '../ground/surface';
 import { WILD } from '../insects/wild';
 import type { Recruited } from '../life/recruited';
@@ -23,7 +31,9 @@ import { ORDERS } from '../orders/contract';
 import { isOwnName } from '../tame/contract';
 import { copy, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { GIFTS } from '../wildlife/habits';
-import { fliesWith, sitsBack } from '../bag/laden';
+import type { Place } from '../wildlife/larder';
+import { sitsBack } from '../ants/stamina';
+import { fliesWith } from '../bag/laden';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsOptions } from './contract';
 import { blocks, roundHer } from './places';
@@ -54,6 +64,8 @@ const LAGS = 60;
 /** Whoever goes no farther round from straight to it than this, as a cosine, comes up to it. */
 const TOWARD = 0.8;
 const SALT = 0x0f17, UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
+/** cm/s: slower than this on its feet it stands. A push of the stick as light as this is none. */
+const STANDS = 0.3, PUSHED = 0.02;
 const SITS: ReadonlySet<string> = new Set(['idle', 'feed', 'rest']);
 
 /** Where it sits, or is about to. `eats`: there is something for it. */
@@ -85,6 +97,8 @@ export class OnWings extends Companion {
   private counted = 0;
   /** The how manyth it is of the flies that come along, from 0: the first is on one side of her, the second on the other, and the next two are over those. */
   rank = 0;
+  /** A player goes about as it: what she wants of it. Null: nobody does. */
+  reins: Soars | null = null;
 
   constructor(r: Recruited, o: CompanionsOptions, begins: Begins, was: CreatureState | null) {
     super(r, o, begins);
@@ -129,6 +143,7 @@ export class OnWings extends Companion {
   }
 
   falls(): void {
+    this.reins = null;
     this.lets();
     this.isDown = true;
     this.doing = 'lies';
@@ -151,6 +166,11 @@ export class OnWings extends Companion {
     const ate = table.ateOf(c);
     this.ate += Math.max(0, ate - this.counted);
     this.counted = ate;
+    if (this.reins !== null && !this.isGone) {
+      // The picture is of it, however far off her ant is.
+      c.tier = 'full';
+      return this.isFlown(this.reins, round);
+    }
     // It stays for what she gives it.
     if (table.isAtTable(c)) {
       this.doing = 'eats';
@@ -174,6 +194,105 @@ export class OnWings extends Companion {
     } else this.settles(round);
     this.moved();
     this.doing = this.isGone ? 'goes' : c.behaviour === 'feed' ? 'eats' : this.follows ? 'follows' : this.stays ? (SITS.has(c.behaviour) ? 'stays' : 'goes') : SITS.has(c.behaviour) ? 'rests' : 'goes';
+  }
+
+  // ---- A player goes about as it --------------------------------------------------------------------------
+
+  /** As the movement of an ant has it (`ants/body.ts`), just as it is now. */
+  asBody(): AntBody {
+    const { c, breath, length } = this, body: AntBody = { ...newBody('flyer', c.at, c.height), as: { length, flight: FLIERS.housefly } };
+    body.stamina = breath;
+    this.embodies(body);
+    return body;
+  }
+
+  /** Where it has got to by itself its body is. */
+  private embodies(body: AntBody): void {
+    const { c, v } = this, sits = SITS.has(c.behaviour), up = sits ? c.up : UP;
+    body.at = c.at;
+    body.height = c.height;
+    body.mode = sits ? 'surface' : 'air';
+    body.speed = sits ? 0 : Math.hypot(v.x, v.y, v.z);
+    copy(body.velocity, v);
+    copy(body.up, up);
+    aheadOn(up, c.heading, body.forward);
+  }
+
+  private isFlown(r: Soars, round: Round): void {
+    const { c, v, laden, o: { still, link: { settings: { now } } } } = this, { dt } = round, { body, wish } = r, push = Math.hypot(wish.moveX, wish.moveY);
+    this.seesToHunger();
+    r.wish = { ...wish, fly: false };
+    if (r.feeds && (push > PUSHED || wish.fly || wish.lift !== 0)) this.leavesTable(r);
+    if (r.feeds && this.feeds(r, round)) {
+      // On its way there, and as it eats, it goes by itself.
+      this.moved();
+      this.embodies(body);
+      this.breathes(dt);
+      body.stamina = this.breath;
+      this.doing = c.behaviour === 'feed' ? 'eats' : 'goes';
+      return;
+    }
+    body.burden = laden.burden;
+    const wasUp = body.mode === 'air', slow = isFlying(body) ? laden.slows : 1;
+    stepAnt(body, { ...wish, moveX: wish.moveX * slow, moveY: wish.moveY * slow, slowed: laden.slows }, still, now, dt);
+    this.breath = body.stamina;
+    this.isTired = body.spent;
+    const isUp = body.mode === 'air', is = !isUp ? (body.speed > STANDS ? 'wander' : 'idle') : !wasUp ? 'takeoff' : c.behaviour === 'takeoff' && c.behaviourS < LEAPS ? 'takeoff' : 'fly';
+    if (c.behaviour !== is) {
+      c.behaviour = is;
+      c.behaviourS = 0;
+    }
+    c.hostId = null;
+    c.at = body.at;
+    c.height = body.height;
+    // In the air it leans by itself, as it is drawn.
+    c.up = isUp ? UP : { ...body.up };
+    c.heading = headingOn(c.up, body.forward);
+    c.pitch = 0;
+    copy(v, body.velocity);
+    // Where she leaves it sitting it sits on.
+    this.spot = isUp ? null : { at: c.at, height: c.height, up: c.up, eats: false };
+    this.moved();
+    this.doing = isUp || body.speed > STANDS ? 'goes' : 'rests';
+  }
+
+  /** It goes to what there is to eat right here and sits at it. False: that is over, or there is nothing. */
+  private feeds(r: Soars, round: Round): boolean {
+    const { c } = this;
+    if (this.spot?.eats !== true) {
+      const { table } = this.o.insects, place = table.seeks(c, RIDE.flies.feeds);
+      if (place === null) {
+        r.feeds = false;
+        r.says = table.tells(c).hunger < 0.02 ? `${this.r.name} is full` : 'Nothing it likes is near enough';
+        return false;
+      }
+      this.sitsAt(place);
+    }
+    if (c.hostId === null || (c.behaviour === 'feed' && c.hunger === 0)) {
+      r.says = c.hostId === null ? 'That is gone' : `${this.r.name} has had enough`;
+      this.leavesTable(r);
+      return false;
+    }
+    if (c.behaviour !== 'feed' && this.spot !== null) this.comesDown(this.spot, round);
+    return true;
+  }
+
+  private leavesTable(r: Soars): void {
+    const { c } = this;
+    r.feeds = false;
+    this.lets();
+    if (c.behaviour === 'feed') c.behaviour = 'idle';
+    this.embodies(r.body);
+  }
+
+  /** On its feet with what it has on it, cm/s, for a player who goes about as it. */
+  get fastest(): number {
+    return FLIERS.housefly.walks * this.laden.slows;
+  }
+
+  /** Is there something for it right here? For the button. */
+  get isFedHere(): boolean {
+    return this.o.insects.table.finds(this.c, RIDE.flies.feeds);
   }
 
   private moved(): void {
@@ -303,6 +422,11 @@ export class OnWings extends Companion {
   private goesToEat(): void {
     const { c, o: { insects } } = this, place = insects.table.seeks(c);
     if (place === null) return;
+    this.sitsAt(place);
+  }
+
+  private sitsAt(place: Place): void {
+    const { c, o: { insects } } = this;
     c.hostId = place.id;
     this.spot = { at: place.at, height: place.on?.height ?? insects.sitsOn(place.at), up: place.on?.up ?? UP, eats: true };
     this.sat = 0;

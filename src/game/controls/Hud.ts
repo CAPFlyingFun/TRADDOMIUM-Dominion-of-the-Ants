@@ -562,10 +562,12 @@ export class Hud {
     this.frameAt = now;
     this.stock(f.life.bag);
     cockpit.species = body.speciesId ?? '';
-    cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
-    cockpit.tooYoung = cockpit.flies && !canFly(body);
-    cockpit.flying = isFlying(body);
-    cockpit.spent = body.spent;
+    // Of whoever the player moves.
+    const by = cockpit.steers?.how === 'steer' ? cockpit.steers.wings : undefined;
+    cockpit.flies = by === undefined ? ANT_KINDS[body.kind].fliesFrom !== null : by !== null;
+    cockpit.tooYoung = by === undefined && cockpit.flies && !canFly(body);
+    cockpit.flying = by === undefined ? isFlying(body) : by?.flying === true;
+    cockpit.spent = by?.spent ?? body.spent;
     cockpit.stamina = body.stamina;
     cockpit.repose = body.repose;
     const soon = this.frames % SOON === 0;

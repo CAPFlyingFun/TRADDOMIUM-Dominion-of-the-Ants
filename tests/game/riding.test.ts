@@ -5,7 +5,8 @@ import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import { STILL, type AntIntent } from '../../src/game/ants/body';
 import { COMPANIONS } from '../../src/game/companions/contract';
 import { OnFoot } from '../../src/game/companions/OnFoot';
-import { RIDE, isRideable, whyNotRide, type How, type Rides } from '../../src/game/control/ride';
+import { setOf } from '../../src/game/hotbar/sets';
+import { leaps, RIDE, isRideable, whyNotRide, type How, type Rides } from '../../src/game/control/ride';
 import { Saddle } from '../../src/game/control/Saddle';
 import { CombinedSurface } from '../../src/game/ground/surface';
 import { HUNTER_KEYS } from '../../src/game/hunters/acts';
@@ -68,11 +69,12 @@ async function on(species: HunterKey, how: How = 'ride', at = spot(4, 0)): Promi
 const RIDDEN = HUNTER_KEYS.filter((key) => isRideable(key, 'ride')), STEERED = HUNTER_KEYS.filter((key) => isRideable(key, 'steer'));
 
 describe('which of them', () => {
-  it('can be ridden and steered: those on foot, by the one table there is. No worm, no fly, no aphid', () => {
+  it('can be ridden and steered: those on foot, by the one table there is. And a housefly is flown. No worm, no aphid', () => {
     expect([...RIDDEN].sort()).toEqual(['black-widow', 'cane-spider', 'grass-spider', 'jumping-spider', 'orb-weaver', 'stag-beetle', 'wolf-spider']);
     expect(STEERED).toHaveLength(9);
-    for (const key of ['earthworm', 'housefly', 'aphid']) expect([isRideable(key, 'ride'), isRideable(key, 'steer')]).toEqual([false, false]);
-    expect(CREATURE_KEYS.filter((key) => isRideable(key, 'steer'))).toHaveLength(9);
+    for (const key of ['earthworm', 'aphid']) expect([isRideable(key, 'ride'), isRideable(key, 'steer')]).toEqual([false, false]);
+    expect([isRideable('housefly', 'ride'), isRideable('housefly', 'steer')]).toEqual([false, true]);
+    expect(CREATURE_KEYS.filter((key) => isRideable(key, 'steer'))).toHaveLength(10);
   });
 
   it('carries whom: nobody longer than 0.6 of it, and she has to be beside it and to be allowed', () => {
@@ -202,6 +204,62 @@ describe('what it does for her', () => {
     b.goes(DT, { ...STILL, jump: true });
     b.goes(1, STILL, () => { up = Math.max(up, b.animal.height - GROUND); });
     expect(up).toBeLessThan(0.1);
+  }, LONG);
+});
+
+describe('every button an animal has', () => {
+  it.each(STEERED)('%s: does what it says, and that lands on somebody', async (species) => {
+    const r = await on(species, 'steer'), { p, animal, saddle } = r, foe = species === 'cellar-spider' ? 'i:ant-mimic:12.-7.4' : 'i:stag-beetle:12.-7.4', reach = longOf(species) * animal.r.size, acts = new Set<string>(), watch = (): void => void acts.add(p.beasts.minds.find(animal.name)!.moved.act), { deeds = {}, buttons } = setOf({ creature: species, leaps: leaps(species) });
+    const bring = (x: number, z: number): void => {
+      p.beasts.minds.leave(foe);
+      p.out.length = 0;
+      p.brings(foe, world(animal.at.wx + x, animal.at.wz + z));
+      r.goes(0.3);
+    }, blows = (): string[] => p.asked.flatMap((a) => (a.ask === 'struck' && a.by === animal.name && a.whom === foe ? [a.attack] : []));
+    for (const button of buttons) {
+      const deed = deeds[button as keyof typeof deeds];
+      acts.clear();
+      p.asked.length = 0;
+      if (button === 'hop') {
+        const from = animal.at;
+        p.beasts.minds.leave(foe);
+        p.out.length = 0;
+        r.goes(4, STILL);
+        r.goes(DT, push(0, 5, { jump: true }), watch);
+        r.goes(1, STILL, watch);
+        expect([acts.has('leaps'), Math.hypot(animal.at.wx - from.wx, animal.at.wz - from.wz) > 1.5]).toEqual([true, true]);
+      } else if (deed?.does === 'shakes') {
+        // Nobody there: it says so, and keeps its breath.
+        r.goes(4, STILL);
+        p.beasts.minds.leave(foe);
+        p.out.length = 0;
+        r.goes(6, STILL);
+        const { breath } = animal;
+        saddle.shakes();
+        r.goes(0.3, STILL, watch);
+        expect([acts.has('shakes'), saddle.news(), animal.breath >= breath]).toEqual([false, 'Nobody is at its sides', true]);
+        // Right at its side, where its jaws don't get.
+        bring(animal.ahead.z * 1.2, -animal.ahead.x * 1.2);
+        r.goes(0.2);
+        expect(animal.isBeset).toBe(true);
+        saddle.shakes();
+        r.goes(1.5, STILL, watch);
+        expect([acts.has('shakes'), blows()]).toEqual([true, ['shake']]);
+        expect(animal.breath).toBeLessThan(breath);
+      } else {
+        r.goes(1, push(0));
+        r.goes(0.3);
+        bring(animal.ahead.x * Math.max(1.3, reach * 2), animal.ahead.z * Math.max(1.3, reach * 2));
+        for (let i = 0; i < 4 && blows().length === 0; i += 1) {
+          saddle.strikes(saddle.before);
+          r.goes(4, STILL, watch);
+        }
+        expect(blows().length).toBeGreaterThan(0);
+        // The word on it is what is to be seen.
+        const says = { Leap: 'leaps', Charge: 'charges', Dart: 'darts', Lunge: 'lunges', Rear: 'rears', Whirl: 'whirls', Drum: 'drums' }[deed!.says.split(' ')[0] as 'Leap'];
+        expect([...acts], `${deed!.says}: ${[...acts].join()}`).toContain(says);
+      }
+    }
   }, LONG);
 });
 

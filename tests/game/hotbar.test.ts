@@ -1,3 +1,7 @@
+import { ICONS } from '../../src/game/controls/icons';
+import { isRideable } from '../../src/game/control/ride';
+import { isHunter, RUSHES } from '../../src/game/hunters/acts';
+import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { describe, expect, it, vi } from 'vitest';
 import type { Equipped } from '../../src/game/abilities/loadout';
 import { ABILITIES } from '../../src/game/abilities/table';
@@ -139,8 +143,24 @@ describe('what each creature has buttons for', () => {
     expect(setOf({ creature: ANT }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop']);
     expect(setOf({ creature: ANT, wings: true }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop', 'fly', 'land']);
   });
+  it('has the name and the picture of what each animal really does, and not the same for all', () => {
+    const main = Object.fromEntries(CREATURE_KEYS.filter((key) => isRideable(key, 'steer')).map((key) => [key, setOf({ creature: key }).deeds?.bite]));
+    expect(Object.fromEntries(Object.entries(main).map(([key, deed]) => [key, deed?.word]))).toEqual({
+      'jumping-spider': 'Pounce', 'stag-beetle': 'Charge', 'wolf-spider': 'Charge', 'cane-spider': 'Dart', 'grass-spider': 'Bite', 'ant-mimic': 'Lunge', 'black-widow': 'Lunge', 'orb-weaver': 'Bite', 'cellar-spider': 'Bite', housefly: 'Feed',
+    });
+    for (const [key, deed] of Object.entries(main)) {
+      expect(Object.hasOwn(ICONS, deed!.icon), key).toBe(true);
+      // What it is called is what its mind begins with.
+      if (!isHunter(key)) continue;
+      const rush = RUSHES[key], says = { leaps: 'Leap', charges: 'Charge', darts: 'Dart', lunges: 'Lunge' }[rush as 'leaps'];
+      if (says !== undefined && key !== 'grass-spider') expect(deed!.says.startsWith(says), key).toBe(true);
+    }
+    // Only the beetle throws whoever is at its sides, and nobody has a button for silk: one that is somebody's has no web.
+    expect(Object.keys(main).filter((key) => Object.values(setOf({ creature: key }).deeds ?? {}).some(({ does }) => does === 'shakes'))).toEqual(['stag-beetle']);
+  });
   it('is for an animal only what it can do', () => {
-    expect([setOf({ creature: 'stag-beetle' }).buttons, setOf({ creature: 'jumping-spider', leaps: true }).buttons]).toEqual([['bite'], ['bite', 'hop']]);
+    expect([setOf({ creature: 'stag-beetle' }).buttons, setOf({ creature: 'jumping-spider', leaps: true }).buttons]).toEqual([['bite', 'sting'], ['bite', 'hop']]);
+    expect(setOf({ creature: 'housefly' }).buttons).toEqual(['bite', 'fly', 'land']);
     expect(setOf({ creature: 'wolf-spider' }).may).not.toContain('sense');
   });
   it('opens a submenu only where there are two things to choose from', () => {

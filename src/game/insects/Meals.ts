@@ -135,6 +135,8 @@ const FEELS = unitsOfMm(contactMmOf(WILD.housefly) ?? WILD.housefly.senses.alarm
 const NO_SITES: readonly ResourceSite[] = Object.freeze([]);
 const ANY = (): boolean => true;
 
+/** So near to it, cm, and not only over the ground. */
+const nearTo = ({ at: { wx, wz }, height }: CreatureState, within: number) => ({ at, on }: Place): boolean => Math.hypot(at.wx - wx, (on?.height ?? height) - height, at.wz - wz) <= within;
 const between = ([a, b]: readonly number[], t: number): number => a + (b - a) * t;
 const sittingOf = ({ at, height, heading, up, hostId, behaviour, behaviourS, behaviourUntilS, pitch }: Readonly<CreatureState>): Sitting | null =>
   (SITTING.has(behaviour) ? { at, height, heading, up, hostId, behaviour, behaviourS, behaviourUntilS, pitch } : null);
@@ -397,13 +399,22 @@ export class Meals {
     return this.eaters.get(c.id)?.served != null;
   }
 
-  /** Where one goes for something to eat that nobody thinks for but whoever asks here. From now on that place is taken. Null: it isn't hungry enough for what there is, or there is nothing. */
-  seeks(c: CreatureState): Place | null {
-    const e = this.eaterOf(c), place = e === null ? null : this.goesFor(c, e);
+  /** Where one goes for something to eat that nobody thinks for but whoever asks here. From now on that place is taken. `within`: only so near, cm. Null: it isn't hungry enough for what there is, or there is nothing. */
+  seeks(c: CreatureState, within = Infinity): Place | null {
+    const e = this.eaterOf(c), place = e === null ? null : this.goesFor(c, e, within === Infinity ? ANY : nearTo(c, within));
     if (e === null || place === null) return null;
     e.eats = true;
     this.hold(place);
     return place;
+  }
+
+  /** Is there something for it so near, cm? Nothing is taken. */
+  finds(c: CreatureState, within: number): boolean {
+    const e = this.eaterOf(c);
+    if (e === null) return false;
+    const { eats } = e, place = this.goesFor(c, e, nearTo(c, within));
+    e.eats = eats;
+    return place !== null;
   }
 
   // ---- Waking up ------------------------------------------------------------------------------

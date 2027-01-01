@@ -71,6 +71,8 @@ export interface Reins {
   strikes: boolean;
   /** It is to leap that way. */
   leaps: boolean;
+  /** It is to shake itself, and throw off whoever is on it or right at its sides. */
+  shakes: boolean;
   /** Why nothing came of that, in words, or ''. */
   says: string;
 }

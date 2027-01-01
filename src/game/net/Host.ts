@@ -1783,7 +1783,7 @@ export class Host {
       // What is somebody's goes with her when she leaves.
       else if ((this.members.get(r.owner)?.seat ?? -1) < 0) this.getsOff(m, `${this.members.get(r.owner)?.name ?? 'Its owner'} has left, and ${r.name} with them`);
       else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, this.lender.hasHeard(m.id, on) ? '' : `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
-      else if (how === 'steer' && at !== undefined && Math.hypot(at.x - m.pose.x / STEPS_PER_CM, at.z - m.pose.z / STEPS_PER_CM) > RIDE.steer.far + RIDE.host.apart) this.getsOff(m, `${r.name} was too far from your ant`);
+      else if (how === 'steer' && at !== undefined && Math.hypot(at.x - m.pose.x / STEPS_PER_CM, at.y - m.pose.height / STEPS_PER_CM, at.z - m.pose.z / STEPS_PER_CM) > RIDE.steer.far + RIDE.host.apart) this.getsOff(m, `${r.name} was too far from your ant`);
       else if (how === 'ride' && at !== undefined && nowMs - m.link.heardAt > IN_TOUCH_MS) this.setsDown(m, at.y);
     }
   }

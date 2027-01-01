@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLY_SECONDS } from '../../src/game/ants/feel';
+import { FLYER } from '../../src/game/ants/flight';
 import { topSpeedOf } from '../../src/game/ants/kinds';
 import { isFlying } from '../../src/game/ants/motion';
 import { tossed } from '../../src/game/ants/notes';
@@ -170,7 +170,7 @@ describe('what flying costs', () => {
     const w = aloft(open(), 1 / 60);
     const before = w.body.stamina;
     w.run(push(0, 1), 3, 1 / 60);
-    expect(before - w.body.stamina).toBeCloseTo(3 / FLY_SECONDS, 3);
+    expect(before - w.body.stamina).toBeCloseTo(3 / FLYER.lasts, 3);
 
     w.run(push(0, 0, { lift: 1 }), 1.5, 1 / 60);
     w.body.stamina = 0.001;

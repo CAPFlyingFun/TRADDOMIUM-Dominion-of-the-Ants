@@ -12,6 +12,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { v3, type Vec3 } from '../vec';
 import type { Points } from '../life/points';
+import type { Mover } from './flight';
 import type { AntKindId } from './kinds';
 import { MARCH } from './paces';
 import type { Repose } from './repose';
@@ -22,6 +23,8 @@ export type MoveMode = 'surface' | 'air' | 'water';
 
 export interface AntBody {
   kind: AntKindId;
+  /** She is no ant but an animal the player goes about as, and this is what is different about it (`flight.ts`). Then `kind` says nothing. Left out: she is one. */
+  readonly as?: Mover;
   /** What species she is of (`species.ts`). Left out: none in particular. */
   speciesId?: SpeciesId;
   /** 0 just hatched .. 1 adult (`life/growth.ts`). The host says how grown she is, and all of her size and speed follows. */

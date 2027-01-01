@@ -6,7 +6,7 @@
   "steer": {
     "says": "Taking one over: her ant goes along by herself and guards it",
     "from": [500, "cm. From so far off she can begin"],
-    "far": [600, "cm. So far it can get ahead of her ant. Farther, and the player is back in her: nobody walks an animal that is farther from her than this (awake in data/companions.json)"],
+    "far": [600, "cm, and how high it is counts as well. So far it can get ahead of her ant. Farther, and the player is back in her: nobody walks an animal that is farther from her than this (awake in data/companions.json)"],
     "warns": [450, "cm. From here on a line says so"],
     "again": [6, "s from one time that line is said to the next"],
     "dying": [0.08, "of her ant's health. With less than this left the player is back in her, whatever she was at"]
@@ -29,6 +29,12 @@
     "within": [4.6, "times its length, from middle to middle. Nobody farther off is in reach"],
     "ahead": [1.2, "rad to either side of the way it faces"],
     "tries": [3, "s it tries to get at somebody. After that, or as soon as the stick is pushed, it is hers to steer again"]
+  },
+  "flies": {
+    "says": "One that flies (src/game/control/Flown.ts). How it flies is its row in data/flight.json",
+    "feeds": [60, "cm. So near something has to be that it likes for Feed: it goes there and eats. A fly by itself finds a flower from farther off, and the player is to find it"],
+    "looks": [0.4, "s from one look for that to the next"],
+    "eyes": [[0.3, 0.36], "times its length: so far over its feet and ahead of its middle its eyes are"]
   },
   "leaps": [[0.85, 0.6, 0.4], "of the farthest it leaps at anybody: so far it hops ahead, the first of these where it can come down"],
   "seat": {

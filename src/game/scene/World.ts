@@ -22,6 +22,7 @@ import { CrowdDetail, fadeReach, isBefore } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import type { Steered } from '../control/contract';
 import { HerAnt } from '../control/HerAnt';
+import { Flown } from '../control/Flown';
 import { Guarding } from '../control/Guarding';
 import { HOWS, isRideable, leaps, NEEDS, RIDE, rides as ridesAny, whyNotRide, type How } from '../control/ride';
 import { Saddle, sits } from '../control/Saddle';
@@ -30,7 +31,7 @@ import { newSeat } from '../fight/quarry';
 import type { Ways } from '../inspect/contract';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, type Living, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
-import { allowedSpeed, easyPace, levelAt, levelOf, PACES } from '../ants/paces';
+import { allowedSpeed, easyPace, levelAt, levelOf, PACES, speedAt } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { notesOf } from '../ants/notes';
 import { tire } from '../ants/stamina';
@@ -138,7 +139,7 @@ import type { Mover, Shine } from '../ground/MovedView';
 import { middleOf } from '../map/plants';
 import { MyLife } from '../life/MyLife';
 import { pointsLeft } from '../life/life';
-import { mostOf } from '../life/stats';
+import { mostOf, STAMINA } from '../life/stats';
 import { insectIdOf, insectParts, sortOf } from '../life/names';
 import type { Mine } from '../net/BeastLine';
 import type { Known, NestKnown } from '../map/contract';
@@ -1122,10 +1123,10 @@ export class World {
     // On her feet the stick's rings make her pace, and which way it points is only a direction. On her wings how far it is pushed is how fast.
     const push = Math.hypot(input.moveX, input.moveY);
     let share: number;
-    if (isFlying(body)) {
+    if (isFlying(steered.body)) {
       this.cruise.off();
       share = shareOfPush(push);
-      this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
+      this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(steered.body, steered.body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), isOn ? Infinity : this.breathes(locked, dt, settings)), dt) > 0 ? 1 : 0;
     if (input.fly && !down && !isOn) this.say(this.life.noWings);
     // An aphid of hers right at her mouth comes before whatever else lies there.
@@ -1135,10 +1136,10 @@ export class World {
     body.burden = burdenOf(this.loads.heavy, body, settings);
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
     const { bound } = this.loads;
-    if (bound && (input.fly || input.jump || input.rest)) this.say('Let go of it first');
+    if (bound && !isOn && (input.fly || input.jump || input.rest)) this.say('Let go of it first');
     // With a hurt wing she stays on the ground, or comes down to it.
     const grounded = this.perils?.grounded === true, pace = this.loads.speed(settings) * (this.perils?.pace ?? 1) * (inWeb?.pace ?? 1);
-    if (grounded && input.fly) this.say('Your wings are hurt');
+    if (grounded && input.fly && !isOn) this.say('Your wings are hurt');
     if (grounded || inWeb?.trips === true) notesOf(body).flying = false;
     // Whatever holds her in a web, nobody hops or lies down there, and more than one thread holds her wings.
     const isHeld = inWeb !== null && inWeb.held !== null, unfolds = !grounded && inWeb?.holdsWings !== true;
@@ -1156,7 +1157,7 @@ export class World {
       if (this.life.sleepsAt === null && inWeb?.carries(body, dt) !== true) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
     } else {
       steered.step({
-        moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound && unfolds, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound && !isHeld, rest: input.rest && !bound && !isHeld, turn: this.loads.turn, slowed: pace,
+        moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && (isOn || (!bound && unfolds)), lift: input.lift, yoke: input.yoke, jump: input.jump && !bound && !isHeld, rest: input.rest && !bound && !isHeld, turn: this.loads.turn, slowed: pace,
         ...(still ? this.feeding.nears(body, settings) : {}),
       }, dt);
     }
@@ -1191,8 +1192,8 @@ export class World {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
       set(going, going.x + ((body.at.wx - wx) / dt - going.x) * k, going.y + ((body.height - height) / dt - going.y) * k, going.z + ((body.at.wz - wz) / dt - going.z) * k);
-      const most = isFlying(body) ? flightSpeedOf(body, settings) : sprintSpeedOf(body, settings);
-      this.blur.update(body.speed, most, this.mine.now, dt);
+      const by = mount instanceof Flown ? mount.body : body, most = isFlying(by) ? flightSpeedOf(by, settings) : sprintSpeedOf(by, settings);
+      this.blur.update(by.speed, most, this.mine.now, dt);
     }
     if (locked) this.mindLock(dt);
     this.flew = isFlying(body) || (this.flew && body.mode === 'air');
@@ -1709,17 +1710,25 @@ export class World {
     }
     const { animal, how } = mount;
     if ((this.looksBefore -= dt) <= 0) {
-      this.looksBefore = LISTENS;
+      this.looksBefore = mount instanceof Flown ? RIDE.flies.looks : LISTENS;
       this.preyBefore = saddle.before;
+      this.feedsHere = mount instanceof Flown && mount.animal.isFedHere;
+      this.isBeset = !(mount instanceof Flown) && mount.animal.isBeset;
     }
-    if (steers?.bites === true) saddle.strikes(this.preyBefore);
-    const { fastest } = animal, paces = steers !== null && this.pacesFor === fastest ? steers.paces : PACES.map((_, i) => shareAtPace(i + 1) * fastest);
+    if (steers?.bites === true) {
+      if (mount instanceof Flown) saddle.feeds();
+      else saddle.strikes(this.preyBefore);
+    }
+    if (steers?.shakes === true) saddle.shakes();
+    const { fastest } = animal, settings = link.settings.now, paces = steers !== null && this.pacesFor === fastest ? steers.paces : PACES.map((_, i) => (mount instanceof Flown ? speedAt(mount.body, i + 1, settings) : shareAtPace(i + 1) * fastest));
     this.pacesFor = fastest;
-    cockpit.steers = { how, name: animal.r.name, species: animal.r.species, leaps: leaps(animal.r.species), near: this.preyBefore !== null, speed: mount.body.speed, paces, vitals: this.vitalsOf(animal), bites: false, leaves: false };
+    cockpit.steers = { how, name: animal.r.name, species: animal.r.species, leaps: leaps(animal.r.species), near: this.preyBefore !== null || this.feedsHere, speed: mount.body.speed, wings: mount instanceof Flown ? { flying: isFlying(mount.body), spent: mount.body.spent, feeds: mount.reins.feeds } : null, paces, vitals: this.vitalsOf(animal), beset: this.isBeset, bites: false, shakes: false, leaves: false };
     animal.rider = how === 'ride' ? this.weighs() : 0;
     this.say(saddle.news(), 3000);
   }
   private preyBefore: string | null = null;
+  private feedsHere = false;
+  private isBeset = false;
   private wasInJaws = false;
   private wasCaught = false;
 
@@ -1731,12 +1740,15 @@ export class World {
   }
 
   private vitalsOf({ r, breath, hunger }: NonNullable<Saddle['mount']>['animal']): ItsVitals {
-    const { health: most = 1, stamina = 1 } = statsOfOwn(r) ?? {};
+    // A fly fights nobody, so no stats of it say how long its breath is. It is as long as an ant's.
+    const { health: most = 1, stamina = STAMINA } = statsOfOwn(r) ?? {};
     return { species: r.species, level: r.life.level, health: r.life.health, most, stamina, breath, food: 1 - hunger, spent: breath <= 0.01 };
   }
 
   /** Where its eyes are. */
-  private eyesOf({ animal: { r: { species, size } } }: NonNullable<Saddle['mount']>): { readonly up: number; readonly ahead: number } | undefined {
+  private eyesOf(mount: NonNullable<Saddle['mount']>): { readonly up: number; readonly ahead: number } | undefined {
+    const { animal: { r: { species, size } } } = mount;
+    if (mount instanceof Flown) return { up: RIDE.flies.eyes[0] * mount.length, ahead: RIDE.flies.eyes[1] * mount.length };
     if (!isHunter(species)) return undefined;
     const { up, ahead } = EYES[species];
     return { up: up * size, ahead: ahead * size };
@@ -1756,7 +1768,7 @@ export class World {
     this.camera.follow(shot, long, inTheWay, 0, lay);
     this.passes.sync();
     // Out of its own eyes nothing of it is before them.
-    const mesh = mount.how === 'steer' && this.camera.firstPerson ? this.perils?.beasts.quarry.meshOf(mount.name) ?? null : null;
+    const mesh = mount.how === 'steer' && this.camera.firstPerson ? this.perils?.beasts.quarry.meshOf(mount.name) ?? this.insects?.bodyOf(mount.name) ?? null : null;
     if (mesh !== null) mesh.visible = false;
   }
 
@@ -2209,7 +2221,7 @@ export class World {
     yield* this.perils?.beasts.mine() ?? NO_MINE;
     yield* this.sharedWorms?.mine() ?? NO_MINE;
     yield* this.sharedSmall?.mine() ?? NO_MINE;
-    if (this.companions !== null) yield* smallOnes(this.companions.small, this.companions.lying);
+    if (this.companions !== null) yield* smallOnes(this.companions.small, this.companions.lying, (id) => (this.saddle.mount instanceof Flown && this.saddle.mount.name === id ? this.saddle.mount.body.speed : null));
   }
 
   /** One that was brought down in a room, and nobody who fought it has said how it lies: this phone does. */

@@ -4,11 +4,13 @@
  *   ride    she sits on its back and goes where it goes. The stick moves the animal. For what flies, and nothing does yet: nobody rides what goes on the ground (Joshua, 2026-12-31). And a Flyer rides nobody, she has wings of her own
  *   steer   the player goes about as the animal, and her own ant goes along by herself and guards it (`Guarding.ts`)
  *
- * Only animals that go on foot are steered, so far. A fly, a worm and going up a wall or along a web are for later.
+ * Steered are those that go on foot (`Mount.ts`) and the housefly, which flies as a Flyer ant does, by its own numbers (`Flown.ts`, `ants/flight.ts`). A worm, and going up a wall or along a web, are for later.
  *
  * Pure. The server runs this file.
  */
 import data from '../data/ride.json';
+import { unitsOfMm } from '../../engine/creatures/species';
+import { isFlier, type FlierId } from '../ants/flight';
 import { isHunter, RUSHES } from '../hunters/acts';
 import { longOf } from '../hunters/kinds';
 import type { AntKindId } from '../ants/kinds';
@@ -16,6 +18,7 @@ import type { HunterKey } from '../hunters/contract';
 import { BORROWS, type Right } from '../own/contract';
 import { canBe, type Capability } from '../tame/can';
 import { plain } from '../told';
+import { WILD } from '../insects/wild';
 
 export const HOWS = ['ride', 'steer'] as const;
 export type How = (typeof HOWS)[number];
@@ -34,6 +37,7 @@ interface Numbers {
   readonly guards: { readonly turns: readonly number[]; readonly least: number; readonly clear: number; readonly room: number; readonly dares: number; readonly leash: number; readonly patience: number; readonly forgets: number; readonly behind: number };
   readonly paces: readonly number[];
   readonly strikes: { readonly within: number; readonly ahead: number; readonly tries: number };
+  readonly flies: { readonly feeds: number; readonly looks: number; readonly eyes: readonly [up: number, ahead: number] };
   readonly leaps: readonly number[];
   readonly seat: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>>;
   readonly camera: { readonly long: number; readonly least: number };
@@ -46,15 +50,17 @@ export const RIDE = plain(data) as Numbers;
 /** What each of the two is as something a kind can be, and as a right. */
 export const NEEDS: Readonly<Record<How, { readonly can: Capability; readonly right: Right }>> = Object.freeze({ ride: { can: 'mounted', right: 'ride' }, steer: { can: 'controlled', right: 'steer' } });
 
-/** Is that offered at all with one of these? One that flies, crawls or sits still can be written down as rideable and not be it yet. */
-export const isRideable = (species: string, how: How): species is HunterKey => isHunter(species) && canBe(species, NEEDS[how].can) && (how === 'steer' || RIDE.seat[species] !== undefined);
+/** Whoever a player can go about on, or as. */
+export type Rideable = HunterKey | FlierId;
+/** Is that offered at all with one of these? One that crawls or sits still can be written down as rideable and not be it yet, and on what flies there is no seat yet. */
+export const isRideable = (species: string, how: How): species is Rideable => canBe(species, NEEDS[how].can) && (how === 'steer' ? isHunter(species) || isFlier(species) : isHunter(species) && RIDE.seat[species] !== undefined);
 /** What somebody asks for who asks to borrow one of these: nothing that can't be done with its kind. */
 export const asksFor = (species: string): readonly Right[] => BORROWS.filter((what) => (what !== 'ride' && what !== 'steer') || isRideable(species, what));
 /** Does one of these leap when it is asked to? */
 export const leaps = (species: string): boolean => isHunter(species) && RUSHES[species] === 'leaps';
 
 /** How long one is, cm. `size`: how many times as long as the mean of its kind. */
-export const lengthOf = (species: HunterKey, size: number): number => longOf(species) * size;
+export const lengthOf = (species: Rideable, size: number): number => (isFlier(species) ? unitsOfMm(WILD[species].lengthMm) : longOf(species)) * size;
 
 /** All there is to know of the two of them to say whether she can. */
 export interface Asking {

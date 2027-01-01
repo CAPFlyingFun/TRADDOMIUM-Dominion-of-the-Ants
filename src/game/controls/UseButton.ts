@@ -6,6 +6,7 @@
  * Pressing it is the thumbs' business (`Controls.ts`). The page is touched only when something looks different.
  */
 import type { SlotUse } from '../hotbar/contract';
+import type { Deed } from '../hotbar/sets';
 import { WORDS, type Chance } from './interact';
 import { labelOf, pictureOf } from './Pills';
 import { BUTTON } from './design';
@@ -128,6 +129,28 @@ export class UseButton {
     element.setAttribute('aria-label', labelOf(chance));
   }
 
+  /** What an animal the player goes about as does with it (`hotbar/sets.ts`). `state`: there is somebody or something for that just now, it is at it, or it has no breath. */
+  acts({ word, says, icon, does }: Deed, state: 'ready' | 'far' | 'active'): void {
+    const { element } = this, shown = `${does} ${word} ${state}`;
+    if (shown === this.shown) return;
+    this.shown = shown;
+    // Whatever comes after that is put on anew.
+    this.use = undefined;
+    delete element.dataset.flash;
+    delete element.dataset.verb;
+    element.classList.remove('is-empty', 'is-low', 'is-hot');
+    element.dataset.use = '';
+    element.dataset.deed = does === 'main' ? icon : does;
+    element.dataset.state = state;
+    this.icon.innerHTML = ICONS[icon as keyof typeof ICONS];
+    writeWord(element, this.word, word);
+    this.ring.classList.toggle('is-empty', state !== 'active');
+    this.ring.style.setProperty('--left', '0px');
+    this.bar.hidden = this.wait.hidden = true;
+    this.why.innerHTML = '';
+    element.setAttribute('aria-label', says);
+  }
+
   /** It can be set to something else: held for a moment, it asks to what. */
   marks(more: boolean): void {
     if (this.element.classList.contains('has-more') !== more) this.element.classList.toggle('has-more', more);
@@ -139,6 +162,7 @@ export class UseButton {
     this.shown = '';
     delete element.dataset.flash;
     delete element.dataset.verb;
+    delete element.dataset.deed;
     element.classList.toggle('is-empty', use === null);
     element.dataset.use = use ?? '';
     if (use === null) {

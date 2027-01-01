@@ -179,6 +179,11 @@ export class OnFoot extends Companion {
     this.reins.speed = 0;
   }
 
+  /** Somebody is right at its sides who can be thrown. */
+  get isBeset(): boolean {
+    return this.o.beasts.minds.find(this.name)?.isBesideIt === true;
+  }
+
   /** As fast as it goes with what it has on it, and with what breath it has left, cm/s. Its mind takes off what the load slows it (`Serves.slows`). */
   get fastest(): number {
     return this.isTired ? this.top * easyShare(this.o.link.settings.now) : this.top;

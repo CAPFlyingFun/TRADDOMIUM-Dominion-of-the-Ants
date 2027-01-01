@@ -217,9 +217,9 @@ describe('asking for one', () => {
     ben.asks(mimic.id);
     ben.asks(fly.id);
     await w.goes(500);
-    // Nobody can sit on a mimic, and nobody can do either with a fly yet.
+    // Nobody can sit on either of them, but both can be gone about as.
     const all4 = ['command', 'feed', 'deposit', 'withdraw'], whatOf = (id: string): readonly string[] | undefined => anna.f.phone.link.hers.asked.find(({ it: which }) => which === id)?.what;
-    expect([whatOf(mimic.id), whatOf(fly.id)]).toEqual([[...all4, 'steer'], all4]);
+    expect([whatOf(mimic.id), whatOf(fly.id)]).toEqual([[...all4, 'steer'], [...all4, 'steer']]);
   }, LONG);
 
   it('two answers at once are one, and so are a yes and a no: the first counts', async () => {

@@ -60,22 +60,27 @@ export interface ItsVitals {
   readonly spent: boolean;
 }
 
-/** The player moves an animal (`control/`). Written by the world, but for the last two, which the buttons write and the world takes back. */
+/** The player moves an animal (`control/`). Written by the world, but for the last three, which the buttons write and the world takes back. */
 export interface Steers {
   readonly how: How;
   /** What it is called, of what species it is, and whether it leaps when it is asked to. */
   readonly name: string;
   readonly species?: string;
   readonly leaps: boolean;
-  /** Something is before it that it could bite. */
+  /** Something is before it that it could bite, or, of a fly, that it could eat. */
   near: boolean;
+  /** It has wings and flies by them. Is it up, is it out of breath, and is it at something to eat or on its way there? Null: it goes on foot. */
+  readonly wings: { readonly flying: boolean; readonly spent: boolean; readonly feeds: boolean } | null;
   /** How fast it is, and what each pace comes to for it, cm/s. */
   speed: number;
   paces: readonly number[];
   /** What the big bars show meanwhile. Her own ant's health is small beside them. */
   readonly vitals: ItsVitals;
-  /** Bite was pressed. And that she wants to be on her own feet again. */
+  /** Somebody is right at its sides whom it could shake off. */
+  beset: boolean;
+  /** Its main button was pressed, the one that is Bite for an ant. That it shall shake itself. And that she wants to be on her own feet again. */
   bites: boolean;
+  shakes: boolean;
   leaves: boolean;
 }
 

@@ -2,6 +2,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { STILL, type AntIntent } from '../../src/game/ants/body';
+import { OnFoot } from '../../src/game/companions/OnFoot';
+import type { Mount } from '../../src/game/control/Mount';
 import type { How } from '../../src/game/control/ride';
 import { newSeat } from '../../src/game/fight/quarry';
 import type { HunterKey } from '../../src/game/hunters/contract';
@@ -122,6 +124,22 @@ describe('an owner on her own', () => {
     await w.goes(1500);
     expect([steered(w, anna), anna.saddle!.mount]).toEqual([null, null]);
     expect(anna.words.some((words) => /^Your ant (has died|is dying)$/.test(words))).toBe(true);
+  }, LONG);
+
+  it('shakes off whoever is at the sides of her beetle: the host takes the blow, and everybody hears of it', async () => {
+    const { w, all: [anna, ben], id } = await some(2, 'stag-beetle');
+    asks(anna, id, 'steer');
+    await w.goes(500);
+    const { at, ahead } = (anna.saddle!.mount as Mount).animal, foe = seatAt('stag-beetle', world(at.wx + ahead.z * 0.75, at.wz - ahead.x * 0.75), 5);
+    expect([anna.saddle!.mount!.animal instanceof OnFoot && anna.saddle!.mount!.animal.isBeset]).toEqual([false]);
+    w.lives.push(foe);
+    expect(await w.until(() => (anna.saddle!.mount as Mount).animal.isBeset, 4000)).toBe(true);
+    anna.saddle!.shakes();
+    let shook = false;
+    await w.goes(1800, () => void (shook ||= ben.of(id)?.act === 'shakes'));
+    expect(shook).toBe(true);
+    expect(anna.leftOf(foe.name)).toBeLessThan(1);
+    expect(ben.leftOf(foe.name)).toBeCloseTo(anna.leftOf(foe.name), 2);
   }, LONG);
 });
 

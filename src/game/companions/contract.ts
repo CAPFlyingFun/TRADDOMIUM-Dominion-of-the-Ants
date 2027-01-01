@@ -49,7 +49,7 @@ export interface CompanionsOptions {
   /** The ground they stand on, and where it is good to stand. */
   readonly country: Country;
   /** The ground with everything that lies and grows on it, for who flies between that. */
-  readonly still: Pick<SurfaceWorld, 'nearest'>;
+  readonly still: SurfaceWorld;
   /** What there is to bite, and that they are to go for this one, though nobody has bitten it yet (`fight/Fight.ts`). */
   readonly hunt: () => Hunt | null;
   readonly sets: (name: string) => void;

@@ -45,7 +45,7 @@ export class Theirs {
       c.height = now.height;
       c.up = { ...now.up };
       c.heading = headingOn(now.up, now.forward);
-      c.behaviour = now.act === 'leaps' ? 'fly' : 'idle';
+      c.behaviour = now.act === 'leaps' ? 'fly' : now.act === 'walks' && it.species === 'housefly' ? 'wander' : 'idle';
       if (it.species === 'earthworm') insects?.lead(name, now.act !== 'lies' ? null : { at: c.at, height: c.height, heading: c.heading, wild: 0, limp: true, tunnel: false, here: true });
       c.tier = 'full';
       small.push(c);
@@ -57,8 +57,8 @@ export class Theirs {
   }
 }
 
-/** Those of hers, for all others. `lies`: it has no health left. */
-export function* smallOnes(small: Iterable<CreatureState>, lying: Iterable<{ readonly id: string; readonly at: CreatureState['at']; readonly height: number; readonly heading: number }>): Generator<Mine> {
+/** Those of hers, for all others. `lies`: it has no health left. `flown`: how fast one is that the player goes about as, cm/s, or null: it isn't that one. */
+export function* smallOnes(small: Iterable<CreatureState>, lying: Iterable<{ readonly id: string; readonly at: CreatureState['at']; readonly height: number; readonly heading: number }>, flown: (id: string) => number | null = () => null): Generator<Mine> {
   const of = (c: Pick<CreatureState, 'id' | 'at' | 'height' | 'heading'>, act: Mine['act'], up = v3(0, 1, 0), speed = act === 'leaps' ? 1 : 0): Mine => {
     const s = Math.sin(c.heading), k = Math.cos(c.heading), d = s * up.x + k * up.z;
     return { name: c.id, at: c.at, height: c.height, up, forward: v3(s - up.x * d, -up.y * d, k - up.z * d), speed, act, since: 0, weary: 0, after: null, holds: false, inWeb: false };
@@ -66,7 +66,8 @@ export function* smallOnes(small: Iterable<CreatureState>, lying: Iterable<{ rea
   // How deep a worm is in the ground follows from how high it is: that it is under it isn't said, for that is for one that gets away.
   for (const c of small) {
     if (c.species === 'earthworm') yield of(c, c.behaviour === 'rest' ? 'lies' : CRAWLS.has(c.behaviour) ? 'walks' : 'stands', undefined, CRAWLS.has(c.behaviour) ? 1 : 0);
-    else yield of(c, c.behaviour === 'fly' ? 'leaps' : 'stands', v3(c.up.x, c.up.y, c.up.z));
+    // How fast one is that a player flies, or walks about as, the others have to know, or they would see it late (`Track`).
+    else yield of(c, c.behaviour === 'fly' || c.behaviour === 'takeoff' ? 'leaps' : c.behaviour === 'wander' ? 'walks' : 'stands', v3(c.up.x, c.up.y, c.up.z), flown(c.id) ?? undefined);
   }
   for (const c of lying) yield of(c, 'lies', v3(0, -1, 0));
 }

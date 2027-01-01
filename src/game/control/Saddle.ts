@@ -15,6 +15,7 @@ import type { AntBody } from '../ants/body';
 import { tire } from '../ants/stamina';
 import type { Companions } from '../companions/Companions';
 import { OnFoot } from '../companions/OnFoot';
+import { OnWings } from '../companions/OnWings';
 import { newSeat, type Seat } from '../fight/quarry';
 import type { SurfaceWorld } from '../ground/surface';
 import type { WorldLink } from '../net/link';
@@ -22,6 +23,7 @@ import { copy } from '../vec';
 import { world } from '../../engine/world/coords';
 import { GUARD_NUMBERS } from '../guard/contract';
 import type { Guarding } from './Guarding';
+import { Flown } from './Flown';
 import { Mount } from './Mount';
 import { placeOff } from './off';
 import { RIDE, type How, type Rides } from './ride';
@@ -57,7 +59,7 @@ const NEEDS_WORDS = [['', ''], ['Your ant is hungry', 'Your ant is thirsty'], ['
 
 export class Saddle {
   /** Whom the player moves instead of her own ant, or null. */
-  mount: Mount | null = null;
+  mount: Mount | Flown | null = null;
   private readonly seat = newSeat();
   /** What she has said is over, and s since. */
   private done: Rides | null = null;
@@ -102,15 +104,27 @@ export class Saddle {
   /** What is before it, that it could bite: its name, or null. */
   get before(): string | null {
     const { mount, o: { companions } } = this;
-    return mount === null ? null : companions?.before(mount.animal) ?? null;
+    return mount instanceof Mount ? companions?.before(mount.animal) ?? null : null;
   }
 
   /** Its own attack, at whoever is before it. */
   strikes(at: string | null): void {
     const { mount } = this;
-    if (mount === null || mount.reins.strikes) return;
+    if (!(mount instanceof Mount) || mount.reins.strikes) return;
     if (at === null) this.said = 'Nothing in reach';
     else mount.animal.goesFor(at);
+  }
+
+  /** It shakes itself, and throws whoever is right at its sides. */
+  shakes(): void {
+    const { mount } = this;
+    if (mount instanceof Mount) mount.reins.shakes = true;
+  }
+
+  /** It goes to what there is for it to eat right here, if it can. Pressed again it leaves that. */
+  feeds(): void {
+    const { mount } = this;
+    if (mount instanceof Flown) mount.reins.feeds = !mount.reins.feeds;
   }
 
   /** What there is to say, once, or ''. */
@@ -145,16 +159,17 @@ export class Saddle {
       return;
     }
     const animal = companions?.find(now.on) ?? null, { mount } = this;
-    if (!(animal instanceof OnFoot) || animal.isDown || animal.isGone) {
+    const moves = animal instanceof OnFoot || (animal instanceof OnWings && now.how === 'steer');
+    if (!moves || animal.isDown || animal.isGone) {
       // Handed over to this phone a moment ago it may not be here yet.
-      if (animal instanceof OnFoot || (this.lost += dt) > RIDE.waits) this.ends(animal === null ? '' : `${animal.r.name} can’t go on`);
+      if (moves || (this.lost += dt) > RIDE.waits) this.ends(animal === null ? '' : `${animal.r.name} can’t go on`);
       return;
     }
     this.lost = 0;
     if (mount?.animal !== animal || mount.how !== now.how) {
       // From one to another, or from its back to going about as it: off first, on the ground.
       this.leaves();
-      this.mount = new Mount(animal, now.how, RIDE.camera.least * bodyLength(body, link.settings.now));
+      this.mount = animal instanceof OnWings ? new Flown(animal) : new Mount(animal, now.how, RIDE.camera.least * bodyLength(body, link.settings.now));
       this.hungry = needOf(life);
       this.hurt = life.health < HURT.quits;
       this.warned = 0;
@@ -164,8 +179,8 @@ export class Saddle {
   }
 
   /** How it is with her ant while the player is somewhere else. */
-  private minds({ at, r: { name } }: OnFoot, life: Vital): void {
-    const { body } = this.o, far = Math.hypot(at.wx - body.at.wx, at.wz - body.at.wz), { steer: { far: MOST, warns, again, dying } } = RIDE, need = needOf(life);
+  private minds({ at, height, r: { name } }: OnFoot | OnWings, life: Vital): void {
+    const { body } = this.o, far = Math.hypot(at.wx - body.at.wx, height - body.height, at.wz - body.at.wz), { steer: { far: MOST, warns, again, dying } } = RIDE, need = needOf(life);
     if (far > MOST) return this.ends(`${name} was too far from your ant`);
     if (life.health < dying) return this.ends('Your ant is dying');
     if (need > this.hungry) this.said = NEEDS_WORDS[need][life.food <= life.water ? 0 : 1];

@@ -167,7 +167,7 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 | Beetle, spiders on foot | `Tread`, `Moves` and `Feet`, as now. A mind that serves is told one thing more, `Serves.reins`: which way, how fast, and which deed. With reins it decides nothing by itself | Its own attacks (`attacks` in `data/hunters.json`) with their own signs, times and breath. No new numbers |
 | Jumping spider | The same, and `Leap` to where the crosshair is, if the way is free | Leap |
 | Climbing | Not `Tread`, which keeps on top. `ants/walk.ts` rolls a ball over anything, and `Feet` finds places on any side: with a ball of the spider's size that is to be tried first on a trunk | |
-| Housefly | `ants/steer.ts` and `ants/air.ts` with a fly's numbers beside `AIRFRAMES`; it leans by itself | Up, down, land |
+| Housefly | Done (v3.0.114): all of `ants/motion.ts` with its row in `data/flight.json`, on its feet as well. Land brings it down on its wings | Feed, Ascend, Descend, Take off, Land |
 | A worm, later | `insects/worm/crawl.ts`: the head goes where the thumb points, the rest follows. Under the ground its own tunnel, with the camera on `Rail` | Dig |
 
 ### In a room
@@ -182,13 +182,16 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 **v3.0.109 Riding and control.** Done, alone and in rooms: `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, their own bite and the jumping spider's leap; what happens to her ant. *Without:* the fly, climbing, a second place far away.
 **v3.0.110 Rooms and speed.** Done: measured with up to 12 players ([ROOM-COSTS.md](ROOM-COSTS.md)), and played through with three (`tests/game/roomTogether.test.ts`): an owner who leaves, whose line breaks, who takes one back in the middle of a leap or a fight or from far away, phones that are locked or closed, the server started again, rooms saved by v3.0.103 and v3.0.105. What was found and mended: whoever rode an animal whose owner left went on for seconds without it, or was stuck in it from afar.
 **v3.0.112 Control, by Joshua's direction.** Done: no riding on the ground, her ant guards, the animal's own bars and eyes.
-**After that, each by itself:** the fly in the air; climbing; the worm; colonies and allies.
+**v3.0.114 The fly, and each one's own buttons.** Done: going about as a housefly, alone and in rooms; what each animal does stands on its buttons. *Without:* anybody who rides one.
+**After that, each by itself:** climbing; the worm; dragonflies and butterflies; colonies and allies.
 
 ### How riding is built, and where that is not as it was planned
 `control/HerAnt.ts` and `control/Mount.ts` are the two that can be moved. `control/Saddle.ts` is the phone's part: it asks the host, believes only what the host says (`link.beasts.rideOf`), sets her on the seat when the animal has moved, sees when it is over, and says why in one line. `control/Reins.ts` is the host's book of who is on what; `Host.onRides` looks at the right, the kind, the size, how near she is and that nobody else is on it, and `mindReins` looks again at every step. On the wire it is one message (`rides`). A mind that is steered (`Serves.reins`) goes where the stick says by its own feet, speed, breath and load, and decides nothing by itself: it runs from nobody and springs at nobody.
 
 - **Control is on its card**, not on the wheel. While she has it Back to ant is where Grab is. Mount will stand there too, for what can be mounted.
-- **Bite** goes for the wild worm, spider or beetle right before it, as the animal would by itself: its own sign, blow and breath. It tries for 3 s, and the stick ends that. Afterwards it stands for a moment, as after any blow. No player, nobody's animal, and no fly or aphid.
+- **Its main button** has the name of what it does (Pounce, Charge, Dart, Lunge, Bite) and goes for the wild worm, spider or beetle right before it, as the animal would by itself: its own sign, blow and breath. It tries for 3 s, and the stick ends that. Afterwards it stands for a moment, as after any blow. No player, nobody's animal, and no fly or aphid.
+- **Shake off** is the beetle's: whoever stands right at its sides is thrown. The spiders have none, for only ants can be on their backs, and those are her own. And nobody has Silk: a spider has that for whoever hangs in her web, and one that is somebody's has no web.
+- **The fly** has no bite. Feed sends it to something it likes within 60 cm, where it eats until it has had enough or the stick is pushed. How high it is counts in the 6 m from her ant.
 - **Hop** is the jumping spider's leap, a bit ahead of it and not where the crosshair is.
 - **From behind it or out of its own eyes**, by the View button. Nothing is signaled, eaten or carried meanwhile.
 - **The big bars are its own**, with its name, level and picture; her ant's health is small beside them, and blinks when it falls.
@@ -207,5 +210,5 @@ All of v3.0.108. `own/contract.ts` (the record, and reading it safely), `own/rig
 | D8 | How big may a rider be? | Up to 0.6 of the animal's length |
 | D9 | Can my ant be hurt while I steer an animal? | Yes. Decided: she defends herself, and I stay with the animal |
 | D10 | How far may I steer one from my ant? | 6 m, and she comes after it |
-| D11 | Which can be ridden and steered first? | All on foot that the table of v3.0.107 allows. Ridden: decided, none on the ground. Steered: stag beetle, jumping, wolf, cane and grass spider, widow, orb weaver, ant-mimic and cellar spider. The fly next, the worm later. Aphids never |
+| D11 | Which can be ridden and steered first? | All on foot that the table of v3.0.107 allows. Ridden: decided, none on the ground. Steered: stag beetle, jumping, wolf, cane and grass spider, widow, orb weaver, ant-mimic and cellar spider, and since v3.0.114 the housefly. The worm later. Aphids never |
 | D12 | Do animals come into nests? | No. They wait at the mouth |

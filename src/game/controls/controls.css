@@ -127,6 +127,17 @@
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
 .thumb-rise.is-lift > svg + svg, .thumb-jump.is-sink > svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
+/* ONE THAT FLIES (Joshua's and ChatGPT's picture of the dragonfly, 2026-12-31): its main deed in gold in the middle; up and down to rest have a green rim, off and down through the air a blue one, over the same dark earth as all the rest. */
+.is-flier :is(.thumb-rise.is-lift, .thumb-land) { --edge: #b9d67c; --glow: rgba(132, 190, 62, 0.32); --lit: rgba(66, 82, 34, 0.92); --deep: rgba(27, 29, 13, 0.92); --fill: rgba(44, 52, 22, 0.88); }
+.is-flier :is(.thumb-rise:not(.is-lift), .thumb-jump) { --edge: #9cc4dc; --glow: rgba(96, 160, 200, 0.3); --lit: rgba(44, 72, 88, 0.92); --deep: rgba(17, 25, 31, 0.92); --fill: rgba(28, 44, 54, 0.88); }
+.is-flier :is(.thumb-rise.is-lift, .thumb-jump) { font-size: 11px; letter-spacing: -0.01em; }
+.thumb-bite[data-deed]:not([data-deed='feed'], [data-deed='jaws']) { font-size: 11.2px; letter-spacing: -0.01em; }
+.thumb-bite[data-deed='feed'] { --edge: #f2c063; --glow: rgba(240, 176, 70, 0.5); --lit: rgba(134, 88, 26, 0.95); --deep: rgba(50, 30, 10, 0.95); --fill: rgba(90, 58, 18, 0.9); }
+.thumb-bite[data-deed='feed'] > .use-icon svg { color: #ffe0a0; }
+.thumb-sting[data-deed='shakes'] { --edge: var(--amber); --glow: rgba(238, 160, 70, 0.26); --lit: rgba(98, 62, 30, 0.92); --deep: rgba(34, 21, 12, 0.92); --fill: rgba(48, 30, 17, 0.88); }
+.thumb-sting[data-deed='shakes'] > .use-icon svg { color: var(--tint); }
+/* Two words stand under one another. */
+.thumb-button.is-pair > span { white-space: normal; width: min-content; font-size: 11.6px; line-height: 11.4px; text-align: center; }
 /* What is longer than its button is wide there. */
 .thumb-grab:is([data-verb='harvest'], [data-verb='deposit'], [data-verb='collect']) { font-size: 11.5px; letter-spacing: -0.01em; }
 .thumb-grab[data-verb]:not([data-verb='grab'], [data-state='far']) { --edge: var(--gold); }

@@ -210,10 +210,10 @@ export class Pasture {
   }
 }
 
-/** `wild`: small ones live there, as they do anywhere. Left out: nobody does. */
-export const pasture = async (wild = false): Promise<Pasture> => {
+/** `wild`: small ones live there, as they do anywhere. Left out: nobody does. `more`: what else there is for them. */
+export const pasture = async (wild = false, more: Parameters<typeof live>[0] = {}): Promise<Pasture> => {
   const settings: WorldSettings = wild ? DEFAULT_SETTINGS : { ...DEFAULT_SETTINGS, wildAphids: 0, wildFlies: 0, wildWorms: 0 }, wilds = new Wilds(), ms = (): number => p.t * 1000;
-  const p: Pasture = new Pasture(await live({ settings: () => settings, who: { get changes() { return wilds.changes; }, generationOf: (name) => wilds.generationOf(name), isIn: (name) => wilds.isIn(name, ms()) } }), wilds);
+  const p: Pasture = new Pasture(await live({ settings: () => settings, who: { get changes() { return wilds.changes; }, generationOf: (name) => wilds.generationOf(name), isIn: (name) => wilds.isIn(name, ms()) }, ...more }), wilds);
   return p;
 };
 export { BESIDE, clearInsects, GROUND, spot };

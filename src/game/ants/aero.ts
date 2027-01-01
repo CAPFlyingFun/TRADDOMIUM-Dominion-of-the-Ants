@@ -104,6 +104,9 @@ export interface Falling {
 }
 
 export function fallingOf(ant: Ant, settings: WorldSettings, height: number): Falling {
+  const as = typeof ant === 'string' ? undefined : ant.as;
+  // A fly is about as much body, leg and folded wing as a Flyer ant for its length. Nobody has measured its outline.
+  if (as !== undefined) return { frame: AIRFRAMES.flyer, mass: as.flight.weighs * 1e-6, length: as.length / 100, draggy: 1, density: airDensity(settings.airDensity, height) };
   const frame = AIRFRAMES[kindOf(ant)];
   return {
     // Twice the length is eight times the weight.

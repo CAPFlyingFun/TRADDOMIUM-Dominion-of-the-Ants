@@ -1,4 +1,5 @@
 /** Hand-made places for the ant tests, and a way to walk an ant through them while checking every frame. */
+import type { Mover } from '../../src/game/ants/flight';
 import { MARCH } from '../../src/game/ants/paces';
 import { expect } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
@@ -67,8 +68,8 @@ export class Walker {
   readonly seen: Walked = { gap: 0, overspeed: 0, upRate: 0, frames: 0 };
   private readonly hit = newHit();
 
-  constructor(readonly where: Place, kind: AntKindId = 'worker', x = 0, y = 0, z = 0, readonly settings: WorldSettings = DEFAULT_SETTINGS) {
-    this.body = newBody(kind, world(OX + x, OZ + z), y);
+  constructor(readonly where: Place, kind: AntKindId = 'worker', x = 0, y = 0, z = 0, readonly settings: WorldSettings = DEFAULT_SETTINGS, as?: Mover) {
+    this.body = { ...newBody(kind, world(OX + x, OZ + z), y), ...(as === undefined ? {} : { as }) };
   }
 
   get x(): number { return this.body.at.wx - OX; }
@@ -88,14 +89,14 @@ export class Walker {
     const b = this.body;
     const bx = this.x, by = this.y, bz = this.z, up = { ...b.up }, wasMode = b.mode;
     stepAnt(b, intent, this.where.surface, this.settings, dt);
-    const L = bodyLength(b.kind, this.settings);
+    const who = b.as === undefined ? b.kind : b, L = bodyLength(who, this.settings);
     const s = this.seen;
     s.frames++;
     expect(Math.abs(length(b.up) - 1)).toBeLessThan(1e-6);
     expect(Math.abs(length(b.forward) - 1)).toBeLessThan(1e-6);
     expect(Math.abs(dot(b.up, b.forward))).toBeLessThan(1e-6);
     const went = Math.hypot(this.x - bx, this.y - by, this.z - bz);
-    const top = topSpeedOf(b.kind, this.settings);
+    const top = topSpeedOf(who, this.settings);
     if (b.mode === wasMode) s.overspeed = Math.max(s.overspeed, (went - 0.2 * L) / (top * dt));
     s.upRate = Math.max(s.upRate, Math.acos(Math.min(1, dot(up, b.up))) / dt);
     if (b.mode === 'surface') s.gap = Math.max(s.gap, Math.abs(this.distance()) / L);

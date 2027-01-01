@@ -13,10 +13,10 @@
  *
  * Pure.
  */
-import { mostOf, numberOf, ownTimes, quicker, SECOND_WIND } from '../life/stats';
+import { mostOf, numberOf, ownTimes, quicker, SECOND_WIND, STAMINA } from '../life/stats';
 import { CARRY, type WorldSettings } from '../settings';
 import type { AntBody } from './body';
-import { CLIMB_COST, FLY_SECONDS } from './feel';
+import { flightOf } from './kinds';
 
 /** On her feet: the share of her top speed she goes at, 0 standing .. 1 flat out. Or on her wings, level or climbing. Or nothing that counts: falling, or carried by the air. */
 export type Effort = number | 'fly' | 'climb' | 'none';
@@ -34,12 +34,20 @@ export function breathAt(share: number, neutral: number): number {
 }
 
 /** What it does to her bar in a second, as a share of it. */
-export function rateOf(body: AntBody, effort: Effort, { staminaNeutral, staminaRecovery, staminaDrain }: WorldSettings): number {
+export function rateOf(body: AntBody, effort: Effort, settings: WorldSettings): number {
+  const { staminaNeutral, staminaRecovery, staminaDrain } = settings;
   if (effort === 'none') return 0;
-  if (typeof effort === 'string') return (-(1 + CARRY.tires * (body.burden ?? 0)) * (effort === 'climb' ? CLIMB_COST : 1) * staminaDrain) / (FLY_SECONDS * ownTimes(body, 'stamina'));
+  if (typeof effort === 'string') {
+    const { lasts, climbCosts } = flightOf(body);
+    return (-(1 + CARRY.tires * (body.burden ?? 0)) * (effort === 'climb' ? climbCosts : 1) * staminaDrain) / (lasts * ownTimes(body, 'stamina'));
+  }
+  if (body.as !== undefined) return sitsBack(settings);
   const { kind, growth, repose, burden = 0 } = body, loaded = 1 + CARRY.tires * burden, breath = breathAt(effort, staminaNeutral / 100);
   return (breath > 0 ? breath * numberOf(kind, 'recovers', growth) * quicker(repose, 'recovers') * staminaRecovery : breath * numberOf(kind, 'rush', growth) * staminaDrain * loaded) / mostOf(body, 'stamina');
 }
+
+/** The share of it that comes back in a second to a fly that sits, or walks about: as to a Flyer who lies down. */
+export const sitsBack = ({ staminaRecovery }: WorldSettings): number => (numberOf('flyer', 'recovers', 1) * quicker('rest', 'recovers') * staminaRecovery) / STAMINA;
 
 export function tire(body: AntBody, effort: Effort, settings: WorldSettings, dt: number): void {
   const now = body.stamina + rateOf(body, effort, settings) * dt;

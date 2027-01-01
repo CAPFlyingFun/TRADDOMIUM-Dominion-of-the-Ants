@@ -8,6 +8,10 @@
  * speeding up drops her nose and turning leans her. Taking off is a push away
  * from whatever she stood on that builds up, not a kick.
  *
+ * EVERYBODY WHO FLIES FLIES HERE: the Flyer ant, and an animal the player goes
+ * about as (`AntBody.as`). What is different about one of them is a number in
+ * `data/flight.json` (`flight.ts`), and nothing here asks who it is.
+ *
  * She moves as a small ball again, and never farther at once than the nearest
  * surface leaves free, so no speed takes her through anything. In open air that
  * is one or two questions to the surface a frame.
@@ -20,13 +24,10 @@ import { shareAt } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
-import {
-  AIR_EASE, AIR_POSE_EASE, AIR_POSE_RATE, AIR_TURN, BANK, CLIMB_SHARE, COAST_EASE, DIVE_SHARE, FLOAT_RISE, GLIDE_SHARE,
-  GLIDE_SINK, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE, YOKE_EASE,
-} from './feel';
+import { FLOAT_RISE, HOP_FLOOR, HOP_GAP, LET_GO } from './feel';
 import { AIR_STEP, fallingOf, fallStep, spreadAt } from './aero';
 import { beginHop, hopRise } from './hop';
-import { bodyLength, flightSpeedOf, hopHeightOf, sprintSpeedOf } from './kinds';
+import { bodyLength, flightOf, flightSpeedOf, hopHeightOf, sprintSpeedOf } from './kinds';
 import { Probe, type Notes } from './notes';
 import { steer } from './steer';
 import { clamp, easeUp, rotateAbout, square } from './turn';
@@ -37,6 +38,8 @@ const TRUST = 2.5;
 const MOST_STEPS = 64;
 /** Slower than this along the surface, cm/s, she is taken to have come straight in. */
 const SETTLED = 2;
+/** rad: sent farther round than this it is sent back. */
+const BEHIND = 2.2;
 const Y: Vec3 = Object.freeze(v3(0, 1, 0));
 
 const probe = new Probe();
@@ -53,12 +56,12 @@ const side = v3();
 export function takeOff(body: AntBody, notes: Notes): void {
   if (body.mode !== 'air') {
     set(body.velocity, notes.heading.x * notes.pace, notes.heading.y * notes.pace, notes.heading.z * notes.pace);
-    notes.leaving = LEAVE_SECONDS;
+    notes.leaving = flightOf(body).leaves;
     copy(notes.leftFrom, notes.normal);
   }
   body.mode = 'air';
   notes.flying = true;
-  notes.hop.on = false;
+  notes.hop.on = notes.settles = false;
   notes.steering.held = false;
   notes.bank = 0;
 }
@@ -112,7 +115,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   notes.bendRate = notes.wound = 0;
   notes.bendHeld = false;
   notes.slim = 1;
-  notes.flying = false;
+  notes.flying = notes.settles = false;
   notes.leaving = 0;
   notes.steering.held = false;
   body.mode = probe.wet ? 'water' : 'surface';
@@ -162,6 +165,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   const radius = BALL * length;
   const v = body.velocity;
   const fly = flightSpeedOf(body, settings);
+  const f = flightOf(body);
   const n = notes.normal;
   const hopping = notes.hop.on;
   if (notes.flying || hopping) notes.fall.on = false;
@@ -172,30 +176,32 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   copy(level, notes.heading);
   notes.steering.held = false;
   const push = notes.flying ? steer(notes.steering, intent, Y, dt, level) : 0;
-  const lift = notes.flying ? clamp(intent.lift, -1, 1) : 0;
-  const cruise = fly * push * (empty ? GLIDE_SHARE : 1);
+  // On its way down to land it goes on down by itself, until it is sent up again.
+  if (intent.lift > 0) notes.settles = false;
+  const lift = !notes.flying ? 0 : notes.settles ? -1 : clamp(intent.lift, -1, 1);
+  const cruise = fly * (push > 0 || f.hovers ? push : f.drifts) * (empty ? f.glides : 1);
   set(pushing, level.x * push, empty ? -1 : lift, level.z * push);
 
   if (notes.flying) {
-    let rise = lift * fly * (lift > 0 ? CLIMB_SHARE : SINK_SHARE);
-    if (empty) rise = Math.min(rise, -GLIDE_SINK * fly);
+    let rise = lift * fly * (lift > 0 ? f.climbs : f.sinks);
+    if (empty) rise = Math.min(rise, -f.glideSinks * fly);
     set(wish, level.x * cruise, rise, level.z * cruise);
     if (notes.leaving > 0) {
       notes.leaving -= dt;
-      const away = LEAVE_SHARE * fly;
+      const away = f.leavesBy * fly;
       const from = notes.leftFrom;
       // Never back into what she is leaving.
       const into = Math.min(0, dot(wish, from));
       set(wish, wish.x + from.x * (away - into), wish.y + from.y * (away - into), wish.z + from.z * (away - into));
     }
     // Climbing shares the wings with going forward; only a dive goes past flying speed.
-    const most = fly * (wish.y < 0 ? DIVE_SHARE : 1);
+    const most = fly * (wish.y < 0 ? f.dives : 1);
     const asked = size(wish);
     if (asked > most) set(wish, (wish.x * most) / asked, (wish.y * most) / asked, (wish.z * most) / asked);
-    const flat = 1 - Math.exp(-dt / (push > 0 || notes.leaving > 0 ? AIR_EASE : COAST_EASE));
-    const tall = 1 - Math.exp(-dt / (intent.yoke === true ? YOKE_EASE : LIFT_EASE));
+    const flat = 1 - Math.exp(-dt / (push > 0 || notes.leaving > 0 ? f.quickens : f.coasts));
+    const tall = 1 - Math.exp(-dt / (intent.yoke === true ? f.yokes : f.lifts));
     set(v, v.x + (wish.x - v.x) * flat, v.y + (wish.y - v.y) * tall, v.z + (wish.z - v.z) * flat);
-    const now = size(v), limit = fly * DIVE_SHARE;
+    const now = size(v), limit = fly * f.dives;
     if (now > limit) set(v, (v.x * limit) / now, (v.y * limit) / now, (v.z * limit) / now);
   } else if (hopping) {
     // Exactly as far up or down as the curve goes in this frame, however long the frame.
@@ -222,9 +228,9 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
       } else if (!notes.flying) {
         if (!(rising && m.y > 0.3) && (into <= 0 || d < radius * 0.5)) landed = true;
       } else if (notes.leaving <= 0 && dot(pushing, m) < 0.25) {
-        if (size(v) - Math.max(0, -into) <= fly * LAND_SHARE) landed = into < fly * 0.05;
+        if (size(v) - Math.max(0, -into) <= fly * f.lands) landed = into < fly * 0.05;
         else if (push === 0 || dot(pushing, m) < -0.3) {
-          const keep = Math.exp(-SKID_BRAKE * dt);
+          const keep = Math.exp(-f.brakes * dt);
           set(v, v.x * keep, v.y * keep, v.z * keep);
         }
       }
@@ -264,7 +270,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   }
 
   // Her feet swing in under her after leaving a wall or a ceiling.
-  easeUp(n, side, Y, 1 - Math.exp(-dt / AIR_POSE_EASE), AIR_POSE_RATE * dt, body.forward);
+  easeUp(n, side, Y, 1 - Math.exp(-dt / f.follows), f.whirls * dt, body.forward);
   body.at = world(centre.x - n.x * radius, centre.z - n.z * radius);
   body.height = centre.y - n.y * radius;
   body.speed = size(v);
@@ -275,15 +281,15 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   if (push > 0) {
     cross(side, notes.heading, level);
     off = Math.atan2(side.y, dot(notes.heading, level));
-    rotateAbout(notes.heading, Y, off * (1 - Math.exp(-AIR_TURN * shareAt(body.growth, 'turn') * dt)));
+    if (!f.backs || Math.abs(off) < BEHIND) rotateAbout(notes.heading, Y, off * (1 - Math.exp(-f.turns * shareAt(body.growth, 'turn') * dt)));
   }
   let tip = 0;
   if (notes.flying) {
     const along = v.x * notes.heading.x + v.z * notes.heading.z;
-    tip = Math.atan2(v.y, Math.max(0.3 * fly, along)) * 0.7 - NOSE * clamp((cruise * Math.cos(off) - along) / fly, -0.6, 1);
+    tip = Math.atan2(v.y, Math.max(0.3 * fly, along)) * 0.7 - f.noses * clamp((cruise * Math.cos(off) - along) / fly, -0.6, 1);
     tip = clamp(tip, -0.9, 0.7);
   }
-  notes.bank += (BANK * clamp(off / 0.6, -1, 1) - notes.bank) * (1 - Math.exp(-dt / AIR_POSE_EASE));
+  notes.bank += (f.banks * clamp(off / 0.6, -1, 1) - notes.bank) * (1 - Math.exp(-dt / f.follows));
   cross(side, Y, notes.heading);
   set(nose, notes.heading.x * Math.cos(tip), Math.sin(tip), notes.heading.z * Math.cos(tip));
   cross(back, nose, side);
@@ -293,12 +299,12 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   if (dot(body.up, back) < -0.2) {
     // Off a ceiling she rolls over sideways and keeps her nose where it was.
     cross(side, body.up, back);
-    rotateAbout(body.up, body.forward, (dot(side, body.forward) < 0 ? -1 : 1) * AIR_POSE_RATE * dt);
-  } else easeUp(body.up, body.forward, back, 1 - Math.exp(-dt / AIR_POSE_EASE), AIR_POSE_RATE * dt, copy(side, body.forward));
-  const k = 1 - Math.exp(-dt / AIR_POSE_EASE);
+    rotateAbout(body.up, body.forward, (dot(side, body.forward) < 0 ? -1 : 1) * f.whirls * dt);
+  } else easeUp(body.up, body.forward, back, 1 - Math.exp(-dt / f.follows), f.whirls * dt, copy(side, body.forward));
+  const k = 1 - Math.exp(-dt / f.follows);
   square(body.forward, body.up, nose);
   square(nose, body.up, body.forward);
   cross(side, body.forward, nose);
-  rotateAbout(body.forward, body.up, clamp(Math.atan2(dot(side, body.up), dot(body.forward, nose)) * k, -AIR_POSE_RATE * dt, AIR_POSE_RATE * dt));
+  rotateAbout(body.forward, body.up, clamp(Math.atan2(dot(side, body.up), dot(body.forward, nose)) * k, -f.whirls * dt, f.whirls * dt));
   square(body.forward, body.up, nose);
 }

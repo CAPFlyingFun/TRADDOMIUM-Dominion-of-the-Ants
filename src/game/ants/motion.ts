@@ -7,7 +7,8 @@
  *   paces.ts    how fast a push of the thumb is
  *   stamina.ts  what it costs her
  *   repose.ts   lying down and sleeping
- *   feel.ts     every number
+ *   flight.ts   how each of those who fly does
+ *   feel.ts     every other number
  *
  * Pure. The host and the tests run it too.
  */
@@ -17,7 +18,7 @@ import { copy, v3 } from '../vec';
 import { drop, hop, moveInAir, takeOff } from './air';
 import type { AntBody, AntIntent } from './body';
 import { HOP_COST, SWIM_SHARE } from './feel';
-import { ANT_KINDS, canFly } from './kinds';
+import { ANT_KINDS, canFly, flightOf } from './kinds';
 import { notesOf, sign } from './notes';
 import { allowedSpeed, shareOfTop } from './paces';
 import { lies } from './repose';
@@ -38,7 +39,10 @@ export function stepAnt(body: AntBody, wish: AntIntent, ground: SurfaceWorld, se
   const down = lies(body, notes, wish, asked > 0.02, dt), intent = down ? { ...wish, moveX: 0, moveY: 0, fly: false, jump: false } : wish;
 
   if (intent.fly && canFly(body)) {
-    if (body.mode === 'air' && notes.flying) drop(body, notes);
+    if (body.mode === 'air' && notes.flying) {
+      if (flightOf(body).settles) notes.settles = !notes.settles;
+      else drop(body, notes);
+    }
     else if (!body.spent) takeOff(body, notes);
   }
 
@@ -46,7 +50,7 @@ export function stepAnt(body: AntBody, wish: AntIntent, ground: SurfaceWorld, se
     // What a full push comes to just now.
     const most = allowedSpeed(body, intent.pace, body.spent, settings);
     notes.hopRest = Math.max(0, notes.hopRest - dt);
-    if (intent.jump === true && ANT_KINDS[body.kind].hop !== null && !body.spent && notes.hopRest === 0) {
+    if (intent.jump === true && body.as === undefined && ANT_KINDS[body.kind].hop !== null && !body.spent && notes.hopRest === 0) {
       copy(along, notes.heading);
       const way = steer(notes.steering, intent, notes.normal, dt, along);
       hop(body, notes, along, way * most, shareOfTop(body, way * most, settings, intent.slowed), settings);

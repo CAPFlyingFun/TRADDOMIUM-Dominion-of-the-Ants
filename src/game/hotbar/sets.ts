@@ -5,6 +5,8 @@
  * ONLY WHAT IT CAN REALLY DO IS HERE. What there is a button for isn't in the hotbar as well, so everything has one place.
  *
  *   A NEW CREATURE         is an entry in `SETS`, under the name of its species. Whoever has none has `BEAST`
+ *   ITS OWN DEEDS          are its `deeds`: what the button in that place does, its word and its sign. The main one is always in the biggest place, where an ant has Bite
+ *   ONE THAT FLIES         is built with `flies`: its main deed in the middle, and round it Ascend, Take off, Land and Descend in the same places for all of them (`FLYING` in `places.ts`)
  *   A SECOND STING         is one more choice in `STINGS`, beside the species it is for. The button has a submenu then by itself, and `cockpit.picks.sting` says which one she wants
  *
  * Where the buttons stand is `controls/places.ts`.
@@ -34,8 +36,22 @@ export interface Choice {
   readonly tint?: string;
 }
 
+/** What an animal the player goes about as does, with the button that stands there. */
+export interface Deed {
+  /** `main`: its own attack, or what it has instead of one. `shakes`: off with whoever is at its sides. */
+  readonly does: 'main' | 'shakes';
+  readonly word: string;
+  /** For whoever can't see the picture, and for the editor. */
+  readonly says: string;
+  readonly icon: string;
+}
+
 export interface ActionSet {
   readonly buttons: readonly BigId[];
+  /** What some of them do that isn't what they are called. Left out: an ant's own. */
+  readonly deeds?: Readonly<Partial<Record<BigId, Deed>>>;
+  /** It flies, and its buttons stand as those of all who do (`controls/places.ts`). The Flyer ant has her own places. */
+  readonly flies?: true;
   /** Held for a moment, a button asks which of these it shall do. It is only asked where there are two or more. */
   readonly menus: Readonly<Partial<Record<BigId, readonly Choice[]>>>;
   /** What may lie in its slots, and whether her things may. */
@@ -72,8 +88,27 @@ const HERS: ActionSet = {
 /** An animal of hers that has no entry of its own: its bite, and a leap if it leaps. Her orders, her inventory and the pages are there whoever she moves. */
 const BEAST: ActionSet = { buttons: ['bite', 'hop'], menus: {}, may: ['call', 'bag', ...PAGE_IDS], items: false, first: ['call', 'bag', 'map', 'journal', 'stats'] };
 
-/** By the species of the animal. What one of them can do besides comes with its buttons (v3.0.113). */
-const SETS: Readonly<Partial<Record<string, ActionSet>>> = {};
+/** On foot, with an attack of its own: as it really goes for somebody (`RUSHES` in `hunters/acts.ts`, `ways` in `data/hunters.json`). */
+const attacks = (word: string, says: string, icon: string, more: Readonly<Partial<Record<BigId, Deed>>> = {}): ActionSet => ({ ...BEAST, buttons: ['bite', ...(Object.keys(more) as BigId[]), 'hop'], deeds: { bite: { does: 'main', word, says, icon }, ...more } });
+const flies = (main: Deed): ActionSet => ({ ...BEAST, buttons: ['bite', 'fly', 'land'], deeds: { bite: main }, flies: true });
+
+/**
+ * By the species of the animal. ONLY WHAT IT REALLY DOES (Joshua, 2026-12-31). So none of them has Silk: one that is somebody's has no web, and a spider has silk for whoever hangs in hers. And only the beetle can shake somebody off: it throws
+ * whoever stands right at its sides. On a spider's back there is never anybody but ants, and those are her own.
+ */
+const SETS: Readonly<Partial<Record<string, ActionSet>>> = {
+  'jumping-spider': attacks('Pounce', 'Leap and bite', 'pounce'),
+  'stag-beetle': attacks('Charge', 'Charge and toss', 'charge', { sting: { does: 'shakes', word: 'Shake off', says: 'Shake off whoever is at its sides', icon: 'shake' } }),
+  'wolf-spider': attacks('Charge', 'Charge and bite', 'charge'),
+  'cane-spider': attacks('Dart', 'Dart and bite', 'dart'),
+  // She darts only over her own sheet. Away from it she walks up to somebody.
+  'grass-spider': attacks('Bite', 'Drum and bite', 'jaws'),
+  'ant-mimic': attacks('Lunge', 'Lunge and bite', 'lunge'),
+  'black-widow': attacks('Lunge', 'Lunge and bite', 'lunge'),
+  'orb-weaver': attacks('Bite', 'Rear up and bite', 'jaws'),
+  'cellar-spider': attacks('Bite', 'Whirl and bite', 'jaws'),
+  housefly: flies({ does: 'main', word: 'Feed', says: 'Go to something to eat right here', icon: 'feed' }),
+};
 
 /** What there is to know of whoever the player moves. `wings`: she has some, whether they carry her yet or not. `leaps`: it does when it is asked to. */
 export interface Creature {

@@ -92,7 +92,13 @@ type Ring = Readonly<Record<string, readonly [number, number, number]>>;
 const ARC: Ring = { bite: [62, 62, 96], sting: [52, 156, 80], grip: [149, 46, 72], grab: [132, 122, 64], hop: [120, 198, 64], fly: [192, 168, 60], land: [176, 234, 60] };
 /** The same on a small phone, over the slots. */
 const SMALL_ARC: Ring = { bite: [50, 98, 80], sting: [45, 177, 68], grip: [124, 92, 60], grab: [112, 153, 56], hop: [172, 137, 56], fly: [172, 196, 54], land: [231, 170, 54] };
-const MORE_AT = [34, 226] as const, SMALL_MORE = [112, 205] as const;
+/**
+ * ONE THAT FLIES, whatever it is (Joshua's and ChatGPT's picture of the dragonfly, 2026-12-31): its main deed in the middle, and round that Ascend over it, Descend under it, Take off to the upper left and Land to the lower left. A place is for that one thing
+ * only, and empty while it can't be done: what the thumb has learned on a fly is so on a dragonfly. The Flyer ant has more in her jaws than all of them, and keeps the arc.
+ */
+const FLYING: Ring = { ...ARC, bite: [62, 148, 96], up: [98, 228, 70], down: [66, 53, 76], fly: [166, 196, 72], land: [148, 119, 70] };
+const SMALL_FLYING: Ring = { ...SMALL_ARC, bite: [50, 164, 80], up: [122, 184, 58], down: [44, 92, 60], fly: [176, 140, 58], land: [118, 110, 58] };
+const MORE_AT = [34, 226] as const, SMALL_MORE = [112, 205] as const, FLYING_MORE = [34, 226] as const, SMALL_FLYING_MORE = [180, 192] as const;
 /** The stick beside them: its middle from the left and from the bottom, and its size. */
 const STICK = { x: 96, y: 96, size: 0.7 } as const;
 /** What the picture was drawn for, and the least it is made smaller by the glass. */
@@ -127,6 +133,8 @@ export interface Kit {
   readonly wings: boolean;
   /** She plays with a keyboard: there is nothing for thumbs, and nothing to make room for. */
   readonly keys?: boolean;
+  /** It is one that flies, and has its buttons where all of those have them (`FLYING`). Left out: an ant's. */
+  readonly flier?: boolean;
   /** She is grown: there is no bar for that any more, and nothing to keep free for it. */
   readonly grown?: boolean;
 }
@@ -152,7 +160,8 @@ interface Picture {
 }
 
 /** Whichever picture this glass has room for, as big as it goes there. */
-function pictureFor(design: Design, edges: Glass, { hole }: Missing, { keys }: Kit): Picture {
+function pictureFor(design: Design, edges: Glass, { hole }: Missing, { keys, flier = false }: Kit): Picture {
+  const arc = flier ? FLYING : ARC, [moreX, moreY] = flier ? FLYING_MORE : MORE_AT;
   const { wide, high } = edges, rows = rowsOf(design), bar = barBox(rows), isUpright = rows.across === 2;
   const over = (size: number, y: number, right: number, left: number): Pick<Record<string, Placement>, string> => {
     const top = y + (bar.h * size) / 2 + OVER;
@@ -166,7 +175,7 @@ function pictureFor(design: Design, edges: Glass, { hole }: Missing, { keys }: K
     const size = keys === true ? 1 : isUpright ? Math.max(LEAST, Math.min(k, 0.95)) : Math.max(LEAST - 0.002, Math.min(BAR * k, fits)), half = (bar.w * size) / 2, x = keys === true ? wide / 2 : Math.max(left + half, Math.min(end - half, wide / 2)), y = UNDER + (bar.h * size) / 2;
     return {
       thumb: {
-        ...ringOf(ARC, k, right), more: at('right bottom', MORE_AT[0] * k + right, MORE_AT[1] * k, 1), stick: at('left bottom', STICK.x * k, STICK.y * k, STICK.size * k),
+        ...ringOf(arc, k, right), more: at('right bottom', moreX * k + right, moreY * k, 1), stick: at('left bottom', STICK.x * k, STICK.y * k, STICK.size * k),
         ...(isUpright ? { hotbar: at('right middle', 290 * k + right, 0, size), act: at('middle bottom', 0, 42, 1), paces: at('middle bottom', -146, 32, 1) } : { hotbar: at('middle bottom', x - wide / 2, y, size), ...over(size, y, x + half, x - half) }),
         ...(keys === true && !isUpright ? { paces: at('middle bottom', -(bar.w + PACES.w) / 2 - 14, 34, 1) } : {}),
       },
@@ -175,7 +184,7 @@ function pictureFor(design: Design, edges: Glass, { hole }: Missing, { keys }: K
   }
   const size = Math.min(BAR, Math.max(LEAST, (wide - 40) / bar.w > LEAST ? LEAST : (wide - 16) / bar.w)), y = SMALL_UNDER + (bar.h * size) / 2, by = inward(SMALL_ARC, 1);
   return {
-    thumb: { ...ringOf(SMALL_ARC, 1, by), more: at('right bottom', SMALL_MORE[0] + by, SMALL_MORE[1], 1), stick: at('left bottom', 64, 118, 0.56), hotbar: at('middle bottom', 0, y, size), act: at('right bottom', 220 + by, y + (bar.h * size) / 2 + OVER + ACT.h / 2, 1), paces: at('left bottom', 194, y + (bar.h * size) / 2 + OVER + PACES.h / 2, 1) },
+    thumb: { ...ringOf(flier ? SMALL_FLYING : SMALL_ARC, 1, by), more: at('right bottom', (flier ? SMALL_FLYING_MORE : SMALL_MORE)[0] + by, (flier ? SMALL_FLYING_MORE : SMALL_MORE)[1], 1), stick: at('left bottom', 64, 118, 0.56), hotbar: at('middle bottom', 0, y, size), act: at('right bottom', 220 + by, y + (bar.h * size) / 2 + OVER + ACT.h / 2, 1), paces: at('left bottom', 194, y + (bar.h * size) / 2 + OVER + PACES.h / 2, 1) },
     texts: SMALL_SAID, isHis: false, isSmall: true,
   };
 }
@@ -276,6 +285,8 @@ const ORDER = ['bite', 'sting', 'grip', 'grab', 'hop', 'down', 'fly', 'up', 'lan
 /** One button with two names. */
 const TWIN: Readonly<Record<string, string>> = { down: 'hop', up: 'fly' };
 const WINGS: ReadonlySet<string> = new Set(['fly', 'up', 'land']);
+/** What one that flies has none of: nothing makes way for that. */
+const ANTS_OWN: ReadonlySet<string> = new Set(['sting', 'grip', 'grab', 'hop']);
 
 /** All of them but the chat's button. */
 function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
@@ -378,13 +389,14 @@ function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): Usua
   // Whoever has round buttons gets round ones.
   const worn = design.ground.hop?.shape, seen = new Map<string, Placement>(), low: Room = { ...room, top: Math.max(room.top, glass.high * 0.38) };
   const laySpot = (id: string): void => {
-    const twin = TWIN[id], hers = design.ground[id] ?? design.air[id], own = thumb[twin ?? id], usual = worn === undefined || own.shape === undefined ? own : { ...own, shape: worn };
+    // Up and Down are where Fly and Hop are, unless they have places of their own (`FLYING`).
+    const twin = thumb[id] === undefined ? TWIN[id] : undefined, hers = design.ground[id] ?? design.air[id], own = thumb[twin ?? id], usual = worn === undefined || own.shape === undefined ? own : { ...own, shape: worn };
     let p: Placement | undefined = hers ?? (twin === undefined ? undefined : seen.get(twin));
     if (p === undefined) {
       const want = spotOf(usual, boxOf(id)), spot = aside(want, taken, low, APART, missing.round);
       p = spot === want ? usual : placed(spot, usual, glass);
       // Without wings nobody misses them.
-      if (wings || !WINGS.has(id)) taken.push(spot);
+      if ((wings || !WINGS.has(id)) && !(kit.flier === true && ANTS_OWN.has(id) && (id !== 'hop' || thumb.down !== undefined))) taken.push(spot);
     }
     seen.set(id, p);
   };
@@ -408,7 +420,10 @@ function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): Usua
  * A button she has moved on the ground is there in the air as well, until she moves it there. Only what comes with her wings, which may be long after, finds a free place.
  */
 function freely({ free: _, ...design }: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
-  const still = laidOut({ ...design, both: {}, ground: {}, air: {} }, edges, missing, kit), glass = whole(edges), { wide: right, high: bottom } = glass, ground = { ...still.ground };
+  const still = laidOut({ ...design, both: {}, ground: {}, air: {} }, edges, missing, kit);
+  // Each of its buttons has one place for good, in the air or on the ground.
+  if (kit.flier === true) return still;
+  const glass = whole(edges), { wide: right, high: bottom } = glass, ground = { ...still.ground };
   const spotOf = (id: string, p: Placement, box = boxOf(id)): Spot => ({ ...pointOf(p, glass), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
   const settle = (id: string, usual: Placement, others: readonly Spot[]): Placement => {
     const want = spotOf(id, usual), spot = aside(want, others, { left: 0, top: 0, right, bottom });
