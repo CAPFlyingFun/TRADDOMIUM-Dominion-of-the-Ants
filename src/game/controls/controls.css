@@ -160,6 +160,9 @@
 .is-ability:is([data-state='tired'], [data-state='busy'], [data-state='unequipped'], [data-state='locked']):not(.is-down) { opacity: calc(0.6 * var(--see, 1)); }
 .is-ability:is([data-state='tired'], [data-state='busy'], [data-state='unequipped'], [data-state='locked']):not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
 .is-ability[data-state='cooling'] > .use-icon { opacity: 0.4; }
+/* Out of use until something else is done: none of its colour is left. A tap says what. */
+.is-ability[data-state='full'] { --edge: rgba(146, 128, 104, 0.6); --glow: rgba(0, 0, 0, 0); --lit: rgba(58, 50, 43, 0.82); --deep: rgba(26, 22, 18, 0.82); --fill: rgba(38, 32, 27, 0.8); }
+.is-ability[data-state='full'] > :is(.use-icon, span) { opacity: 0.4; filter: grayscale(0.9); }
 .use-why { position: absolute; right: 18%; top: 14%; color: #ffb27a; }
 .use-why svg { width: 13px; height: 13px; }
 .slot > .use-why { right: 3px; top: 3px; }
@@ -260,6 +263,9 @@
 .pill.is-resting > :is(.use-icon, span) { opacity: 0.55; }
 .pill-other { inset: auto; width: 104px; height: 44px; font-size: 15px; }
 .pill-other > .use-icon svg { width: 23px; height: 23px; }
+/* Beside Pick up and Put down. */
+.pill-other[data-verb='leave'] { font-size: 13px; padding: 0 8px 0 7px; gap: 4px; }
+.pill-other[data-verb='leave'] > .use-icon svg { width: 18px; height: 18px; }
 .acts[data-other='left'] > .pill-other { right: calc(100% + 6px); top: 0; }
 .acts[data-other='right'] > .pill-other { left: calc(100% + 6px); top: 0; }
 .acts[data-other='over'] > .pill-other { left: 10px; bottom: calc(100% + 6px); }
@@ -657,6 +663,7 @@
 .hud-help .help-does { grid-column: 1 / 3; display: flex; gap: 6px; margin-top: 6px; }
 .hud-help .help-does button { flex: 1; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1.3px solid var(--amber); background: rgba(246, 174, 69, 0.14); color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
 .hud-help .help-does button:active, .hud-help .help-does button[aria-pressed='true'] { background: var(--ember); color: #24150a; }
+.hud-help .card-room.is-far { border-style: dashed; opacity: 0.8; }
 .hud-help.is-danger { border-color: #e8543a; background: rgba(44, 11, 7, 0.94); }
 .hud-help.is-danger :is(i, strong) { color: #ff9a80; }
 .hud-help-again { position: absolute; left: calc(100% + 9px); top: 2px; z-index: 2; width: 44px; height: 44px; padding: 9px; box-sizing: border-box; display: grid; place-items: center; pointer-events: auto; touch-action: manipulation; border-radius: 50%; border: 1.6px solid var(--gold); background: rgba(20, 14, 8, 0.9); color: var(--ember); cursor: pointer; }

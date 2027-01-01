@@ -175,7 +175,7 @@ describe('the five big buttons and the hotbar', () => {
     const steers: Steers = { ...bites };
     cockpit.steers = steers;
     controls.read();
-    expect([big(), words('.pill'), words('.thumb-jump'), words('.thumb-bite'), bar.now.creature]).toEqual([['bite', 'jump'], ['Back to ant'], ['Leap'], ['Pounce'], 'jumping-spider']);
+    expect([big(), words('.pill'), words('.thumb-jump'), words('.thumb-bite'), bar.now.creature]).toEqual([['bite', 'grab', 'jump'], ['Back to ant'], ['Leap'], ['Pounce'], 'jumping-spider']);
     expect(button('bite').getAttribute('aria-label')).toBe('Leap and bite');
     tap('bite');
     expect(steers.bites).toBe(true);
@@ -183,7 +183,27 @@ describe('the five big buttons and the hotbar', () => {
     expect(steers.leaves).toBe(true);
     cockpit.steers = { ...bites, species: 'stag-beetle', leaps: false };
     controls.read();
-    expect([big(), words('.thumb-bite'), words('.thumb-sting'), button('sting').dataset.state]).toEqual([['bite', 'sting'], ['Charge'], ['Shake off'], 'far']);
+    expect([big(), words('.thumb-bite'), words('.thumb-sting'), button('sting').dataset.state]).toEqual([['bite', 'sting', 'grab'], ['Charge'], ['Shake off'], 'far']);
+    // Her own ant: from too far off, right before it, and in its jaws. The way back is there all the while.
+    const carry = (takes?: Steers['takes']): unknown => {
+      (cockpit.steers as Steers).takes = takes;
+      controls.read();
+      return [words('.thumb-grab')[0], button('grab').dataset.state, words('.pill')];
+    };
+    const attack = (): unknown => [button('bite').dataset.state, button('sting').dataset.state];
+    carry('has');
+    // What it would need its jaws for is out of use, and nothing else.
+    expect(attack()).toEqual(['full', 'far']);
+    carry('far');
+    expect(attack()).toEqual(['ready', 'far']);
+    expect([carry('far'), carry('near'), carry('has')]).toEqual([['Pick up', 'far', ['Back to ant']], ['Pick up', 'ready', ['Pick up', 'Back to ant']], ['Put down', 'ready', ['Put down', 'Back to ant']]]);
+    for (const [id, does] of [['grab', 'lifts'], ['act', 'lifts'], ['other', 'leaves']] as const) {
+      Object.assign(cockpit.steers as Steers, { lifts: false, leaves: false });
+      tap(id);
+      expect([does, (cockpit.steers as Steers).lifts, (cockpit.steers as Steers).leaves]).toEqual([does, does === 'lifts', does === 'leaves']);
+    }
+    (cockpit.steers as Steers).takes = 'never';
+    controls.read();
     const beetle = cockpit.steers as Steers, press = vi.spyOn(cockpit.abilities, 'press');
     beetle.beset = true;
     controls.read();

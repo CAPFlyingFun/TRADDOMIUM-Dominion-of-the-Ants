@@ -1,7 +1,7 @@
 {
   "says": "Sitting on an animal of hers and going where she likes, and taking one over from where she stands (src/game/control/, docs/CREATURES.md; Joshua, 2026-12-31). Which kinds can is said once, in data/tame.json (can). Every number has a plain line beside it",
 
-  "fits": [0.6, "times the animal's length. Whoever is longer than that is too big to sit on it"],
+  "fits": [0.6, "times the animal's length. Whoever is longer than that is too big to sit on it, in a world where that counts (transportWeights in src/game/settings.ts)"],
   "beside": [12, "cm from its middle, besides half its length: so near she has to be to get on"],
   "steer": {
     "says": "Taking one over: her ant goes along by herself and guards it",

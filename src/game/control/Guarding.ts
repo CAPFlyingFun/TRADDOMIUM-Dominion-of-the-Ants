@@ -147,10 +147,16 @@ export class Guarding {
     w.work = this.works(colony.wayOut(w));
   }
 
+  /** It is before her and could take her up: she waits, or comes to its jaws (`to`). Null: nobody wants her. */
+  calls(to: { readonly to: Body | null } | null): void {
+    this.wanted = to;
+  }
+  private wanted: { readonly to: Body | null } | null = null;
+
   /** The player is back in her: she stands where she is, and nothing of all this goes on. */
   ends(): void {
     const { walker: w, o: { body, abilities, hunt } } = this;
-    this.of = null;
+    this.of = this.wanted = null;
     w.work = null;
     w.forget();
     body.speed = body.mode === 'surface' ? 0 : body.speed;
@@ -355,10 +361,18 @@ export class Guarding {
     this.follows();
   }
 
+  private waitsFor(to: Body | null): void {
+    const { walker: w } = this;
+    if (to === null || w.flatTo(to) < w.length * 0.4) return w.stop();
+    w.forget();
+    w.straightTo({ at: to.at, height: this.o.body.height }, ALERT);
+  }
+
   private follows(): void {
     const { walker: w, company, follower: f, of } = this;
     if (of === null) return;
     w.doing = 'escorts';
+    if (this.wanted !== null) return this.waitsFor(this.wanted.to);
     company.follow(w, f, () => dice(7, this.asked += 1, 3));
   }
 

@@ -1,0 +1,32 @@
+{
+  "says": "An animal of hers that takes up somebody alive and carries her (src/game/control/hold.ts, docs/CREATURES.md; Joshua, 2026-12-31: carry, drag and ride are three things). Every number has a plain line beside it",
+
+  "most": [0.9, "of what it can carry. Nobody is taken up who would bring all it has on it over this. With so much it is down to a tenth of its speed"],
+  "jaws": {
+    "says": "What each of them takes hold with, and how much it carries, as a share of what it weighs itself (weighs in src/game/webs/bodies.ts). Apart from its combat weight, and apart from what it lifts for its inventory (data/bag.json): neither of them is read or changed here. Joshua and ChatGPT: 20 to 80 % for most insects. The shares are provisional: Joshua has confirmed them for now and looks at all of them again later. None of it is approved balance, and it counts only in a world with transportWeights on (src/game/settings.ts), which is off",
+    "jumping-spider": { "holds": "fangs", "bears": [0.8, "of 18 mg"] },
+    "wolf-spider": { "holds": "fangs", "bears": [0.7, "of 61 mg"] },
+    "cane-spider": { "holds": "fangs", "bears": [0.5, "of 281 mg. Far more than any other of them carries, for it is far heavier"] },
+    "grass-spider": { "holds": "fangs", "bears": [0.7, "of 49 mg"] },
+    "orb-weaver": { "holds": "fangs", "bears": [0.5, "of 61 mg"] },
+    "black-widow": { "holds": "fangs", "bears": [0.6, "of 21 mg"] },
+    "ant-mimic": { "holds": "fangs", "bears": [0.6, "of 3.9 mg: hardly more than a Worker and a half"] },
+    "cellar-spider": { "holds": "fangs", "bears": [0.5, "of 3.9 mg"] },
+    "stag-beetle": { "holds": "mandibles", "bears": [0.8, "of 61 mg"] },
+    "housefly": { "holds": "", "bears": [0.8, "of 4.9 mg. It has nothing to take hold with: no jaws, only a sponge. For whoever will sit on it one day"] }
+  },
+  "needs": {
+    "says": "Which part each of the things needs that an animal does with a button of its own (deeds in src/game/hotbar/sets.ts). What needs the part that holds somebody waits until she is put down, and nothing else does",
+    "main": { "fangs": "fangs", "mandibles": "mandibles" },
+    "shakes": "body",
+    "leaps": "legs"
+  },
+  "calls": [7, "cm from its jaws, measured over the ground. No farther off, and before it, she comes the last bit by herself, and while the animal turns to her she waits for it"],
+  "ahead": [1, "rad to either side of the way it faces. That is before it"],
+  "over": [1.6, "cm she may stand higher or lower than its feet"],
+  "takes": [0.55, "cm from its jaws, besides half of her own length. So near they close on her"],
+  "waits": [2.2, "s she has to get there. She may be stuck, and that is why she is wanted: then the jaws reach for her"],
+  "draws": [0.3, "s until she hangs there, and until she stands when she is put down"],
+  "hangs": [[0.1, 0.25], "of her own length her middle is below its jaws, and before them, or she would be in its own head"],
+  "nears": [15, "cm. The host hears of her and of the animal at different moments, and takes them to be so much nearer to each other than it has them"]
+}

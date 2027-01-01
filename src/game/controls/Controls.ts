@@ -58,6 +58,7 @@ import { carryOf, Leading, type Chance, type Verb } from './interact';
 import { Pills, SAMPLE } from './Pills';
 import { holeSpots } from './places';
 import type { Room, Spot } from './room';
+import { isTaken } from '../control/hold';
 import { HOLD, TILT } from '../settings';
 import { motion } from './motion';
 import { Throttle } from './throttle';
@@ -648,7 +649,7 @@ export class Controls {
     this.bar.show(!touch, posing);
     this.arranger.show();
     this.leadOn(posing, pickOf(set, picks, 'grab') === 'collect');
-    this.pills.show(this.leading.now, posing ? 0 : this.along, touch ? null : cockpit.repose === 'up' ? '' : 'other');
+    this.pills.show(this.leading.now, posing ? 0 : this.along, touch ? null : this.othersKey ? 'other' : '');
     this.pills.element.classList.toggle('is-absent', editing && !posing && this.leading.now.main === null);
     this.more.show();
     this.fights.forEach((button, i) => {
@@ -693,6 +694,11 @@ export class Controls {
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
 
+  /** Is the key for Carry the one for the second pill? */
+  private get othersKey(): boolean {
+    return cockpit.repose !== 'up' || cockpit.steers !== null;
+  }
+
   /** How far the struggle or the meal on the pill has come, or how long until it can be done again, 0..1. */
   private get along(): number {
     const verb = this.leading.now.main?.verb;
@@ -708,8 +714,10 @@ export class Controls {
   }
 
   /** How it is with something an animal she moves does. */
-  private stateOf({ does }: Deed): 'ready' | 'far' | 'active' {
+  private stateOf({ does }: Deed): 'ready' | 'far' | 'active' | 'full' {
     const { steers } = cockpit;
+    // It has her own ant in what it would need for that.
+    if (steers?.takes === 'has' && isTaken(steers.species ?? '', does)) return 'full';
     return steers === null ? 'far' : does === 'shakes' ? (steers.beset ? 'ready' : 'far') : steers.wings?.feeds === true ? 'active' : steers.near ? 'ready' : 'far';
   }
 
@@ -1004,7 +1012,7 @@ export class Controls {
         return;
       case 'act': return this.begin(does, this.leading.now.main?.verb ?? null);
       // Lying down there is nothing to be carried, and one more thing to be done.
-      case 'other': return this.leading.now.other !== null && cockpit.repose !== 'up' ? this.begin(does, this.leading.now.other.verb) : this.carry();
+      case 'other': return this.leading.now.other !== null && this.othersKey ? this.begin(does, this.leading.now.other.verb) : this.carry();
       case 'hop': return void (this.jump ||= !cockpit.flying);
       case 'fly': return void (this.fly ||= cockpit.flies);
       case 'rest': return this.lieDown();
@@ -1030,7 +1038,7 @@ export class Controls {
     cockpit.holds = cockpit.abilities.is('grip', 'active');
     if (posing) leading.now = SAMPLE;
     else leading.step(cockpit, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now(), collect });
-    this.carries = posing ? POSED : carryOf(cockpit, collect);
+    this.carries = posing && cockpit.steers === null ? POSED : carryOf(cockpit, collect);
     const { main, other } = leading.now, { aims, steers, caught, repose } = cockpit, isFree = steers === null && !caught && repose === 'up', food = [main?.verb, other?.verb].some((v) => v === 'eat' || v === 'drink');
     // In a fight nothing that lies about is marked, though Carry would take it.
     const things = isFree && !cockpit.foe && !cockpit.holds, foe = isFree && main?.verb !== 'feed' && main?.verb !== 'stroke';
@@ -1050,6 +1058,7 @@ export class Controls {
       case 'dismount': case 'leave':
         if (cockpit.steers !== null) cockpit.steers.leaves = true;
         return;
+      case 'lift': case 'lower': return this.carry();
       case 'sleep': return this.lieDown();
       case 'wake': return cockpit.repose === 'sleep' ? this.lieDown() : void (this.wake = true);
       default:
@@ -1058,8 +1067,10 @@ export class Controls {
 
   /** What her Carry button says it does. */
   private carry(): void {
-    if (cockpit.steers !== null || !this.set.buttons.includes('grab')) return;
-    if (this.carries.verb === 'collect') cockpit.collect = true;
+    if (!this.set.buttons.includes('grab')) return;
+    // It is the animal's jaws then, and her own ant they are for.
+    if (cockpit.steers !== null) cockpit.steers.lifts = true;
+    else if (this.carries.verb === 'collect') cockpit.collect = true;
     else this.grab = true;
   }
 

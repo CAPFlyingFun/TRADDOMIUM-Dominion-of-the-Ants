@@ -9,13 +9,13 @@ import { Waypoints } from '../../src/game/map/waypoints';
 
 const stuck = helpOf({ health: 1, isStuck: true, far: 240 }, null), danger = helpOf({ health: 0.12, isStuck: true, far: 240 }, null);
 
-function card(): { readonly it: HelpCard; now: Help | null; fights: boolean; located: boolean; readonly did: string[]; runs(seconds: number, free?: boolean): void; readonly isOn: boolean; readonly has: boolean } {
+function card(): { can: 'none' | 'far' | 'near'; readonly it: HelpCard; now: Help | null; fights: boolean; located: boolean; readonly did: string[]; runs(seconds: number, free?: boolean): void; readonly isOn: boolean; readonly has: boolean } {
   const did: string[] = [], o = {
-    now: null as Help | null, fights: false, located: false, did, it: null as unknown as HelpCard,
+    can: 'none' as 'none' | 'far' | 'near', now: null as Help | null, fights: false, located: false, did, it: null as unknown as HelpCard,
     runs(seconds: number, free = true) { for (let t = 0; t < seconds; t += 0.1) o.it.pass(0.1, free); },
     get isOn() { return !o.it.element.hidden; }, get has() { return !o.it.button.hidden; },
   };
-  o.it = new HelpCard({ now: () => o.now, fights: () => o.fights, located: () => o.located, on: (does) => void did.push(does) });
+  o.it = new HelpCard({ now: () => o.now, fights: () => o.fights, located: () => o.located, rescue: () => o.can, on: (does) => void did.push(does) });
   return o;
 }
 
@@ -27,7 +27,9 @@ describe('the alert', () => {
     c.now = stuck;
     c.runs(1);
     expect([c.isOn, c.has]).toEqual([true, true]);
-    expect(c.it.element.textContent).toBe('Your ant needs assistance!Your ant is 2.4 m away and struggling to follow.LocateReturn');
+    expect(c.it.element.textContent).toBe('Your ant needs assistance!Your ant is 2.4 m away and struggling to follow.LocateRescueReturn');
+    // Nobody here could carry her.
+    expect((c.it.element.querySelector('[data-does=rescue]') as HTMLElement).hidden).toBe(true);
     c.runs(STAYS);
     expect([c.isOn, c.has]).toEqual([false, true]);
     c.runs(120);
@@ -38,6 +40,20 @@ describe('the alert', () => {
     c.now = null;
     c.runs(0.1);
     expect([c.isOn, c.has]).toEqual([false, false]);
+  });
+
+  it('has Rescue as long as the animal can carry her, and shows when it is too far off for that', () => {
+    const c = card(), rescue = c.it.element.querySelector('[data-does=rescue]') as HTMLElement, seen = (can: typeof c.can): unknown => {
+      c.can = can;
+      c.runs(0.1);
+      return [rescue.hidden, rescue.classList.contains('is-far')];
+    };
+    c.now = stuck;
+    expect([seen('far'), seen('near'), seen('none'), seen('far')]).toEqual([[false, true], [false, false], [true, false], [false, true]]);
+    rescue.click();
+    c.runs(0.1);
+    // It makes way for the words, and for where she is.
+    expect([c.did, c.isOn]).toEqual([['rescue'], false]);
   });
 
   it('keeps out of a fight: only the button is there, and the card comes when it is over', () => {

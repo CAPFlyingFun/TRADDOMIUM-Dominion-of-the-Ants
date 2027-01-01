@@ -159,7 +159,9 @@ describe('what each creature has buttons for', () => {
     expect(Object.keys(main).filter((key) => Object.values(setOf({ creature: key }).deeds ?? {}).some(({ does }) => does === 'shakes'))).toEqual(['stag-beetle']);
   });
   it('is for an animal only what it can do', () => {
-    expect([setOf({ creature: 'stag-beetle' }).buttons, setOf({ creature: 'jumping-spider', leaps: true }).buttons]).toEqual([['bite', 'sting'], ['bite', 'hop']]);
+    expect([setOf({ creature: 'stag-beetle' }).buttons, setOf({ creature: 'jumping-spider', leaps: true }).buttons]).toEqual([['bite', 'sting', 'grab'], ['bite', 'grab', 'hop']]);
+    // Whoever can carry her own ant has the button for that, and nobody else (`control/hold.ts`).
+    expect(CREATURE_KEYS.filter((key) => setOf({ creature: key }).buttons.includes('grab')).sort()).toEqual(CREATURE_KEYS.filter((key) => isHunter(key)).sort());
     expect(setOf({ creature: 'housefly' }).buttons).toEqual(['bite', 'fly', 'land']);
     expect(setOf({ creature: 'wolf-spider' }).may).not.toContain('sense');
   });

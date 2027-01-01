@@ -6,6 +6,7 @@ import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { cellAt } from '../../src/engine/world/objects/cells';
 import { STILL, type AntBody, type AntIntent } from '../../src/game/ants/body';
 import { Companions } from '../../src/game/companions/Companions';
+import { antWeighs } from '../../src/game/control/hold';
 import { Saddle } from '../../src/game/control/Saddle';
 import type { Insects } from '../../src/game/insects/Insects';
 import { Beasts } from '../../src/game/hunters/Beasts';
@@ -90,7 +91,8 @@ export class Field {
   keeps(insects: Insects): void {
     const { phone: { link }, beasts } = this, isFree = (): boolean => true;
     this.companions = new Companions({ link, beasts, insects, still: surface, country: { settings: link.settings.now, heightAt: groundHeight, isGood: isFree, isFree }, hunt: () => null, sets: () => undefined, bleeds: () => false, sees: isFree });
-    this.saddle = new Saddle({ link, body: this.body, companions: this.companions, seatOf: (name, out) => beasts.quarry.saddleOf(name, out), still: surface });
+    this.saddle = new Saddle({ link, body: this.body, companions: this.companions, seatOf: (name, out) => beasts.quarry.saddleOf(name, out), still: surface, jawsOf: (name, long, out) => beasts.quarry.jawsOf(name, long, out),
+      weighs: () => antWeighs(this.body, 0, 0, link.settings.now), kept: () => '' });
   }
 
   get body(): AntBody {
@@ -114,7 +116,7 @@ export class Field {
       eye: body.at, eyeHeight: body.height + 1.5, dt: FRAME_MS / 1000,
     });
     companions?.after();
-    saddle?.follows();
+    saddle?.follows(dt);
     this.phone.isOn = saddle !== null && saddle.mount !== null;
     link.beasts.tell(() => [...beasts.mine(), ...this.also()]);
   }

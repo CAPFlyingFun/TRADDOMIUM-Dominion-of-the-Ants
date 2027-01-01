@@ -155,12 +155,17 @@ export interface WorldSettings {
    */
   readonly requireTutorial: number;
   readonly allowSkipping: number;
+  /**
+   * 1 or 0: does what somebody weighs, or how long she is, count when an animal carries her, drags her or has her on its back (`control/hold.ts`, which alone asks this)? Off for now (Joshua, 2027-01-01: “temporarily disable enforcement of the new weight
+   * restrictions and weight-based speed penalties”). The shares and limits behind it, in `data/hold.json` and `fits` in `data/ride.json`, are there to be tried and are NOT approved balance. It stands on no page of the settings.
+   */
+  readonly transportWeights: number;
 }
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. Those of a fight, of the XP from it, of guardians, of her breath and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'wild' | 'fight' | 'merit' | 'guard' | 'tame' | 'stamina' | 'tutorial';
+/** Where a setting is listed. Those of a fight, of the XP from it, of guardians, of her breath and of the tutorial are on the DEV page, and what is carried how is on none. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'wild' | 'fight' | 'merit' | 'guard' | 'tame' | 'stamina' | 'tutorial' | 'transport';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -282,6 +287,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
+  spec('transport', 'transportWeights', 'Carry, drag and ride: weight counts', '', 0, 0, 1, 1, true),
 ]);
 
 /**

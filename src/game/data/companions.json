@@ -32,7 +32,7 @@
   },
 
   "behind": {
-    "says": "She has gone where it can't follow, or on a journey. It is never lost: it is set down behind her where nobody looks, and walks up to her",
+    "says": "She has gone where it can't follow, or on a journey. It is never lost: it is set down behind her where nobody looks, and walks up to her. Not one the player has just gone about as: that comes from where it was",
     "far": [500, "cm. When it is farther from her than this and she is on the ground"],
     "stuck": [12, "s. Or when it hasn't come any nearer for so long and nobody sees it"],
     "from": [45, "cm, if it is as far as this from her"],

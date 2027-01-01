@@ -13,14 +13,18 @@ import type { Asker } from '../own/contract';
 import type { Vec3 } from '../vec';
 import type { How, Rides } from './ride';
 
-export interface Rein extends Rides {
+export interface Rein extends Pick<Rides, 'on' | 'how'> {
   readonly by: Asker;
   /** It went along with her already before she took it. Else it goes back to whoever it belongs to when she lets go of it. */
   readonly led: boolean;
   /** cm, as far as the host believes it: x = wx, y = height, z = wz. And when that was, ms of the host. */
   spot: Vec3;
   seenAt: number;
+  /** Whom it has in its jaws and carries, by her id, or null (`hold.ts`). */
+  jaws: string | null;
 }
+/** As everybody hears of it. */
+export const toldOf = ({ on, how, jaws }: Rein): Rides => ({ on, how, ...(jaws === null ? {} : { jaws }) });
 
 export class Reins {
   private readonly all = new Map<string, Rein>();
@@ -37,7 +41,7 @@ export class Reins {
   }
 
   begins(by: Asker, on: string, how: How, led: boolean, spot: Vec3, nowMs: number): Rein {
-    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led, spot: { ...spot }, seenAt: nowMs };
+    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led, spot: { ...spot }, seenAt: nowMs, jaws: null };
     this.all.set(by.id, rein);
     return rein;
   }
@@ -47,6 +51,12 @@ export class Reins {
     const { spot } = rein, far = Math.hypot(x - spot.x, y - spot.y, z - spot.z), most = (fastest * Math.max(0, nowMs - rein.seenAt)) / 1000, k = far > most ? most / far : 1;
     rein.seenAt = nowMs;
     rein.spot = { x: spot.x + (x - spot.x) * k, y: spot.y + (y - spot.y) * k, z: spot.z + (z - spot.z) * k };
+  }
+
+  /** What takes her own ant along just now, so that she goes as fast as that goes: one she sits on, or one that has her in its jaws. Null: she goes by herself. */
+  underOf(id: string): string | null {
+    const rein = this.of(id);
+    return rein !== null && (rein.how === 'ride' || rein.jaws === id) ? rein.on : null;
   }
 
   /** Where she is besides where her own ant is, or null: she is nowhere else. */

@@ -17,6 +17,7 @@ import { Looking } from '../inspect/Looking';
 import type { Hands } from '../keys/contract';
 import type { Ail } from '../life/ails';
 import type { How } from '../control/ride';
+import type { Hold } from '../control/Saddle';
 import { PAGE_IDS, type ItemUse, type PageId } from '../hotbar/contract';
 import { Signals } from '../orders/Signals';
 import type { Tend } from '../tame/Tending';
@@ -78,9 +79,12 @@ export interface Steers {
   readonly vitals: ItsVitals;
   /** Somebody is right at its sides whom it could shake off. */
   beset: boolean;
-  /** Its main button was pressed, the one that is Bite for an ant. That it shall shake itself. And that she wants to be on her own feet again. */
+  /** How it stands between its jaws and her own ant (`control/hold.ts`). Left out: one of these carries nobody. */
+  takes?: Hold;
+  /** Its main button was pressed, the one that is Bite for an ant. That it shall shake itself. That it shall take her own ant up, or put her down. And that she wants to be on her own feet again. */
   bites: boolean;
   shakes: boolean;
+  lifts?: boolean;
   leaves: boolean;
 }
 

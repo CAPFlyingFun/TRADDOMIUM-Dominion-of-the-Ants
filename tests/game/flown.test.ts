@@ -80,7 +80,7 @@ describe('which of them', () => {
     expect(asksFor('housefly')).toContain('steer');
     expect(asksFor('housefly')).not.toContain('ride');
     expect(lengthOf('housefly', 1)).toBeCloseTo(0.65, 6);
-    const ask = { how: 'steer' as const, kind: 'flyer' as const, species: 'housefly', size: 1, name: 'Zip', length: 0.8, far: 300, isDown: false, may: true, by: null };
+    const ask = { how: 'steer' as const, kind: 'flyer' as const, species: 'housefly', size: 1, name: 'Zip', length: 0.8, far: 300, isDown: false, may: true, by: null, settings: { transportWeights: 0 } };
     expect(whyNotRide(ask)).toBe('');
     expect(whyNotRide({ ...ask, how: 'ride', kind: 'worker', far: 1 })).toBe('Zip can’t be ridden');
   });

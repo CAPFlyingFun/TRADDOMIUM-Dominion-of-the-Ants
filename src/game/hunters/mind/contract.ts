@@ -69,8 +69,9 @@ export interface Reins {
   speed: number;
   /** It is to go for whom it has been shown (`Serves.foe`), and does that as it would by itself. False again as soon as it is through with that, or the player wants to go on. */
   strikes: boolean;
-  /** It is to leap that way. */
+  /** It is to leap that way. And of how far it would leap it does so much, 0..1: it has somebody in its jaws (`control/hold.ts`). */
   leaps: boolean;
+  light: number;
   /** It is to shake itself, and throw off whoever is on it or right at its sides. */
   shakes: boolean;
   /** Why nothing came of that, in words, or ''. */

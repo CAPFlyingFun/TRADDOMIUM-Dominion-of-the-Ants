@@ -388,7 +388,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     }
     for (; this.hops < RIDE.leaps.length; this.hops += 1) {
       if (!this.isFeeling) {
-        const far = RIDE.leaps[this.hops] * n.leaps[1];
+        const far = RIDE.leaps[this.hops] * n.leaps[1] * r.light;
         if (!leap.lays(at.wx + Math.sin(way) * far * size, at.wz + Math.cos(way) * far * size, clamp(n.rises * far, LOW, HIGH) * size)) continue;
       }
       leap.feels(LAST);

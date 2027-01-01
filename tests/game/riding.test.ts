@@ -14,6 +14,7 @@ import type { HunterKey } from '../../src/game/hunters/contract';
 import { longOf, TRUNKS } from '../../src/game/hunters/kinds';
 import type { Ask } from '../../src/game/life/happenings';
 import type { Capability } from '../../src/game/tame/can';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { clearInsects, DT, GROUND, makeBodies, ME, pasture, spot, type Pasture } from './companionsRig';
@@ -78,10 +79,13 @@ describe('which of them', () => {
   });
 
   it('carries whom: nobody longer than 0.6 of it, and she has to be beside it and to be allowed', () => {
-    const ask = { how: 'ride' as const, kind: 'worker' as AntKindId, species: 'jumping-spider', size: 1, name: 'Hopper', length: 0.45, far: 3, isDown: false, may: true, by: null };
+    const ask = { how: 'ride' as const, kind: 'worker' as AntKindId, species: 'jumping-spider', size: 1, name: 'Hopper', length: 0.45, far: 3, isDown: false, may: true, by: null, settings: { transportWeights: 1 } };
     expect(whyNotRide(ask)).toBe('');
     expect(whyNotRide({ ...ask, length: 0.8 })).toBe('You’re too big to ride Hopper');
     expect(whyNotRide({ ...ask, species: 'stag-beetle', length: 0.8 })).toBe('');
+    // How long she is counts only in a world with that switched on, and it is off. All the rest is as ever.
+    const off = { ...ask, settings: DEFAULT_SETTINGS };
+    expect([whyNotRide({ ...off, length: 0.8 }), whyNotRide({ ...off, length: 30 }), whyNotRide({ ...off, kind: 'flyer' }), whyNotRide({ ...off, far: 20 }), whyNotRide({ ...off, by: 'Ben' })]).toEqual(['', '', 'A Flyer rides nobody. She has wings of her own', 'Get closer to Hopper', 'Ben rides Hopper just now']);
     expect(whyNotRide({ ...ask, far: 20 })).toBe('Get closer to Hopper');
     expect(whyNotRide({ ...ask, how: 'steer', far: 300 })).toBe('');
     expect(whyNotRide({ ...ask, by: 'Ben' })).toBe('Ben rides Hopper just now');
@@ -216,7 +220,8 @@ describe('every button an animal has', () => {
       p.brings(foe, world(animal.at.wx + x, animal.at.wz + z));
       r.goes(0.3);
     }, blows = (): string[] => p.asked.flatMap((a) => (a.ask === 'struck' && a.by === animal.name && a.whom === foe ? [a.attack] : []));
-    for (const button of buttons) {
+    // What Carry does is in `carrying.test.ts`.
+    for (const button of buttons.filter((id) => id !== 'grab')) {
       const deed = deeds[button as keyof typeof deeds];
       acts.clear();
       p.asked.length = 0;

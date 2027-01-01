@@ -32,7 +32,7 @@ import { Drawn } from './Drawn';
 import { Floor } from './feet';
 import { KINDS, SCALES } from './kinds';
 import { Moves, numberOf } from './moves';
-import { hardenBody, isPlace, layPlaces, mouthAt, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
+import { hardenBody, isPlace, layPlaces, jawsAt, mouthAt, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
 import { lieOf, lineOf, pointOf, Remains, type Spot } from './remains';
 import type { OwnSkin, Rest } from './skin';
 import { saddleAt } from './saddles';
@@ -444,6 +444,13 @@ export class Hunters implements HunterBodies {
   saddleOf(id: string, out: Seat): boolean {
     const b = this.living.get(id), where = b === undefined ? undefined : RIDE.seat[b.moves.kind.key];
     return b !== undefined && where !== undefined && saddleAt(b.moves, where, out);
+  }
+
+  /** Where somebody so long, cm, hangs in its jaws, as it is drawn now. False: it isn't here. */
+  jawsOf(id: string, long: number, out: Seat): boolean {
+    const b = this.living.get(id);
+    if (b !== undefined) jawsAt(b.moves, long, out);
+    return b !== undefined;
   }
 
   zoneOf(species: BodyKey, place: number): Zone {

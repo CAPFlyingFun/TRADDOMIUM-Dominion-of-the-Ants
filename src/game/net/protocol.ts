@@ -70,7 +70,7 @@ import { isHow, type Rides } from '../control/ride';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 30;
+export const PROTOCOL = 31;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -494,7 +494,7 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.own) ? { kind: 'own', own: raw.own.slice(0, 40).map(readOwnSeen).filter((o) => o !== null) } : null;
     case 'rides': {
       const now = isObject(raw.now) ? raw.now : null;
-      return sortOf(raw.who) === 'player' ? { kind: 'rides', who: raw.who as string, now: now !== null && isOwnName(now.on) && isHow(now.how) ? { on: now.on, how: now.how } : null } : null;
+      return sortOf(raw.who) === 'player' ? { kind: 'rides', who: raw.who as string, now: now !== null && isOwnName(now.on) && isHow(now.how) ? { on: now.on, how: now.how, ...(sortOf(now.jaws) === 'player' ? { jaws: now.jaws as string } : {}) } : null } : null;
     }
     case 'hangs':
       return typeof raw.who === 'string' ? { kind: 'hangs', who: raw.who, on: isAnimal(raw.on) ? raw.on : null } : null;

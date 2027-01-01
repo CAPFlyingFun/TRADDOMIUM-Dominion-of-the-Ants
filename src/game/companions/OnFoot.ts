@@ -4,6 +4,7 @@
  *
  *   AT HER PACE   as long as somebody can see it, it goes no faster than its legs can. A beetle falls behind a player who marches, and comes after. When nobody sees it and it is far behind, it hurries
  *   LEFT BEHIND   it is set down behind her, where nobody looks, once she is on the ground again (`behind` in `data/companions.json`): she has flown off or been on a journey, or something stands in its way
+ *   LET GO OF      by a player who went about as it, it comes from where that was, on its own feet and no faster than they go (`isLeft`)
  *   WITH HER ON ITS BACK it stands still
  *   WITH A PLAYER WHO MOVES IT (`control/`) it goes where she wants, and all it was told waits until she lets go of it
  *   WITH A LOAD it is slower and short of breath sooner (`bag/laden.ts`). Its mind slows it wherever it walks, and here it is told how fast it goes before that
@@ -151,7 +152,7 @@ export class OnFoot extends Companion {
       this.mark = this.at;
       this.stuck = 0;
     } else this.stuck += dt;
-    if (her.mode === 'surface' && (far > BEHIND.far || (this.stuck > BEHIND.stuck && far > BEHIND.from && !isSeen))) {
+    if (!this.isLeft && her.mode === 'surface' && (far > BEHIND.far || (this.stuck > BEHIND.stuck && far > BEHIND.from && !isSeen))) {
       const place = round.unseen(this);
       if (place !== null) this.put(place);
       return;
@@ -192,6 +193,14 @@ export class OnFoot extends Companion {
     return this.isTired ? this.top * easyShare(this.o.link.settings.now) : this.top;
   }
 
+  /** With somebody in its jaws: the share of its top speed that all it has on it leaves it (`control/hold.ts`). 1: there is nobody. */
+  light = 1;
+
+  /** And the most it can go so, cm/s, in the same measure: what its inventory slows it is taken off besides, and must not count twice. */
+  get most(): number {
+    return this.light >= 1 ? this.fastest : Math.min(this.fastest, (this.top * this.light) / this.laden.slows);
+  }
+
   /** It stays right where it is. */
   private waits(): void {
     this.serves.to = this.at;
@@ -203,7 +212,7 @@ export class OnFoot extends Companion {
     const { serves, at, task } = this, { leader: { heading: { x, z } }, goes, going } = round, dx = to.wx - at.wx, dz = to.wz - at.wz, far = Math.hypot(dx, dz);
     if (!isSeen && far > BEHIND.from) {
       serves.to = to;
-      serves.pace = PACES.unseen;
+      serves.pace = this.isLeft ? this.pace(Infinity) : PACES.unseen;
       return;
     }
     const pace = Math.hypot(goes.x, goes.z), isGoing = going > 0 && pace > 0.5, off = isGoing && far < BEHIND.from / 2 ? dx * x + dz * z : far;

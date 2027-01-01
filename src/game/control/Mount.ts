@@ -18,7 +18,10 @@ const PUSHED = 0.02;
 export class Mount implements Steered {
   readonly body: AntBody;
   /** What its mind is told. The same object for as long as this lasts. */
-  readonly reins: Reins = { x: 0, z: 1, speed: 0, strikes: false, leaps: false, shakes: false, says: '' };
+  readonly reins: Reins = { x: 0, z: 1, speed: 0, strikes: false, leaps: false, light: 1, shakes: false, says: '' };
+
+  /** It is putting somebody down, and stands for that. */
+  stays = false;
 
   /** `least`: how long it counts at the least, cm: she is on it, and has to be in the picture. */
   constructor(readonly animal: OnFoot, readonly how: How, private readonly least: number) {
@@ -37,8 +40,8 @@ export class Mount implements Steered {
 
   step(wish: AntIntent): void {
     const { reins, animal } = this, { moveX, moveY, look, right, pace } = wish, push = Math.hypot(moveX, moveY);
-    if (wish.jump === true) reins.leaps = true;
-    if (push < PUSHED) {
+    if (wish.jump === true && !this.stays) reins.leaps = true;
+    if (push < PUSHED || this.stays) {
       reins.speed = 0;
       return;
     }
@@ -47,7 +50,8 @@ export class Mount implements Steered {
     if (long < 1e-6) return;
     reins.x = x / long;
     reins.z = z / long;
-    reins.speed = shareAt(pace) * animal.fastest;
+    // A load takes from the most it can go, and not from a pace that is below that (Joshua, 2026-12-31).
+    reins.speed = Math.min(shareAt(pace) * animal.fastest, animal.most);
   }
 
   /** When everybody has moved: where it is now. */
@@ -65,6 +69,7 @@ export class Mount implements Steered {
   /** She lets go of it, and it does again what it was told. */
   over(): void {
     if (this.animal.reins === this.reins) this.animal.reins = null;
+    if (this.how === 'steer') this.animal.isLetGo();
   }
 }
 

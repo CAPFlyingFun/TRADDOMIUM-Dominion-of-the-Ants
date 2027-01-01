@@ -1005,11 +1005,13 @@ describe('the menu panel', () => {
 
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
-    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight' || s.group === 'merit' || s.group === 'stamina' || s.group === 'guard'), later = live.filter((s) => s.group === 'tutorial');
+    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight' || s.group === 'merit' || s.group === 'stamina' || s.group === 'guard'), later = live.filter((s) => s.group === 'tutorial' || s.group === 'transport');
     expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length - tried.length - later.length);
     // Whether the tutorial has to be gone through is for custom rooms one day, and only on the DEV page so far.
-    expect(later).toHaveLength(2);
+    expect(later).toHaveLength(3);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
+    // And whether weight counts when animals carry somebody is on no page at all.
+    expect(ui.textContent).not.toMatch(/weight counts/i);
     // How a worm fights, what XP that gives, what running costs and who goes with her are tried out on the DEV page, where there is one.
     expect(tried).toHaveLength(23);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });

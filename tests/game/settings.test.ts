@@ -15,6 +15,11 @@ describe('settings', () => {
     }
   });
 
+  it('has the weights of what animals carry switched off, in new worlds, in old saves and with an older phone', () => {
+    const old = Object.fromEntries(Object.entries(DEFAULT_SETTINGS).filter(([id]) => id !== 'transportWeights'));
+    expect([DEFAULT_SETTINGS.transportWeights, readSettings(old).transportWeights, readSettings({ transportWeights: 1 }).transportWeights, changedSettings(DEFAULT_SETTINGS)]).toEqual([0, 0, 1, {}]);
+  });
+
   it('survives rubbish from a save or another phone', () => {
     expect(readSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ sprintSpeed: 'fast', maxPlayers: NaN })).toEqual(DEFAULT_SETTINGS);

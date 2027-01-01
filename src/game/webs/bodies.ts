@@ -44,6 +44,8 @@ const WORKER = ANT_KINDS.worker.lengthMm, DENSE = 0.018, LEGS = 0.55;
 /** How long somebody is, cm, by how far round her she reaches. */
 export const longOf = ({ round }: Pick<Body, 'round'>): number => round / LEGS;
 const weighsOf = (mm: number): number => DENSE * mm * mm * mm;
+/** What one of these animals weighs, mg. That is no combat weight. `size`: how many times as long as the mean of its kind. */
+export const massOf = (species: string, size: number): number => (Object.hasOwn(CREATURES, species) ? weighsOf(kindFor(species as Being['species']).lengthMm[1] * size) : 0);
 
 export function antBody(who: Living, settings: WorldSettings): Body {
   const mm = bodyLength(who, settings) * 10;

@@ -6,6 +6,7 @@
  *
  *   A NEW CREATURE         is an entry in `SETS`, under the name of its species. Whoever has none has `BEAST`
  *   ITS OWN DEEDS          are its `deeds`: what the button in that place does, its word and its sign. The main one is always in the biggest place, where an ant has Bite
+ *   ONE THAT CARRIES       has Carry as well, for the player's own ant: whoever can take her up by `control/hold.ts`, and nobody is named here for it
  *   ONE THAT FLIES         is built with `flies`: its main deed in the middle, and round it Ascend, Take off, Land and Descend in the same places for all of them (`FLYING` in `places.ts`)
  *   A SECOND STING         is one more choice in `STINGS`, beside the species it is for. The button has a submenu then by itself, and `cockpit.picks.sting` says which one she wants
  *
@@ -15,6 +16,7 @@
  */
 import { ABILITY_IDS, isPressed, type AbilityId } from '../abilities/table';
 import { SPECIES_IDS, type SpeciesId } from '../ants/species';
+import { canHold } from '../control/hold';
 import { isStingId, stingRow, stingsOf as stingsHers, type StingRow } from '../knock/stings';
 import { DEED_IDS, PAGE_IDS, SLOTS, type SlotUse } from './contract';
 
@@ -124,7 +126,7 @@ const known = new Map<string, ActionSet>();
 export function setOf({ creature, species = '', wings = false, leaps = false }: Creature): ActionSet {
   const key = creature === ANT ? `${ANT} ${species} ${wings}` : `${creature} ${leaps}`, was = known.get(key);
   if (was !== undefined) return was;
-  const beast = SETS[creature] ?? BEAST;
+  const its = SETS[creature] ?? BEAST, beast: ActionSet = canHold(creature) && !its.buttons.includes('grab') ? { ...its, buttons: [...its.buttons.filter((id) => id !== 'hop'), 'grab', ...its.buttons.filter((id) => id === 'hop')] } : its;
   // Of the stings only her own may lie in a slot: another species' venom is nothing she has.
   const hers: ActionSet = { ...HERS, may: HERS.may.filter((use) => !isStingId(use as AbilityId) || stingsHers(species as SpeciesId).includes(use as AbilityId)) };
   const set: ActionSet = creature === ANT ? { ...hers, buttons: wings ? [...hers.buttons, 'fly', 'land'] : HERS.buttons, menus: { ...HERS.menus, sting: stingsOf(species) } } : leaps ? beast : { ...beast, buttons: beast.buttons.filter((id) => id !== 'hop') };

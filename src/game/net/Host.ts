@@ -100,7 +100,8 @@ import { sharesOf, type Part } from '../knock/claim';
 import { UNCLAIMED } from '../knock/Drowsy';
 import { Lender, type Here } from '../own/Lender';
 import { isFlier } from '../ants/flight';
-import { Reins } from '../control/Reins';
+import { antWeighs, apartFrom, HOLD, isNearEnough, roomBeside, whyNotHold } from '../control/hold';
+import { Reins, toldOf } from '../control/Reins';
 import { NEEDS, RIDE, whyNotRide, type Rides } from '../control/ride';
 import type { OwnAsk } from '../own/wire';
 import { DROP, isOwnName, type OwnSeen, type Trusting } from '../tame/contract';
@@ -881,6 +882,7 @@ export class Host {
     else if (message.kind === 'ask' && (message.ask.ask === 'feeds' || message.ask.ask === 'names' || message.ask.ask === 'frees' || message.ask.ask === 'train' || message.ask.ask === 'walked')) this.onOwn(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'shares' || message.ask.ask === 'asks' || message.ask.ask === 'answers' || message.ask.ask === 'recalls')) this.onShared(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'rides') this.onRides(link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'holds') this.onHolds(link.member, message.ask);
     else if (message.kind === 'ask' && message.ask.ask === 'knock') this.onKnock(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'bag') this.onBag(link.member, message.ask);
     else if (message.kind === 'ask' && message.ask.ask === 'share') this.onGives(link.member, message.ask.what, message.ask.to, nowMs);
@@ -1019,7 +1021,7 @@ export class Host {
     for (let i = 0; i < drowsy.length; i += 5) link.port.send({ kind: 'drowsy', drowsy: drowsy.slice(i, i + 5) });
     this.tamer.greet(member, this.worldMs(nowMs));
     if (!this.alone) this.lender.greets(member);
-    for (const { by, on, how } of this.reins.list()) link.port.send({ kind: 'rides', who: by.id, now: { on, how } });
+    for (const rein of this.reins.list()) link.port.send({ kind: 'rides', who: rein.by.id, now: toldOf(rein) });
     this.tellStore(member);
     for (const lines of inParts(this.chat.list(nowMs))) link.port.send({ kind: 'said', lines, before: true });
   }
@@ -1722,7 +1724,7 @@ export class Host {
     if (r === null || at === undefined || isDead(m.life) || !m.placed || isIn(m.profile) || (was?.on === on && was.how === how)) return;
     const her = placeIn(m), why = this.isHeldAt(m) ? 'Something holds you' : whyNotRide({
       how, kind: antOf(m).kind, species: r.species, size: r.size, name: r.name, length: bodyLength(antOf(m), this.settings), far: Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z), isDown: !isUp(r),
-      may: this.tamer.allows(m, on, NEEDS[how].right, worldMs) !== null, by: other === null || other.by.id === m.id ? null : this.byId(other.by.id)?.name ?? 'Somebody',
+      may: this.tamer.allows(m, on, NEEDS[how].right, worldMs) !== null, by: other === null || other.by.id === m.id ? null : this.byId(other.by.id)?.name ?? 'Somebody', settings: this.settings,
     });
     if (why !== '') return says(why);
     if (was !== null) this.getsOff(m, '');
@@ -1730,6 +1732,31 @@ export class Host {
     this.reins.begins(m, on, how, led, at, nowMs);
     if (!led) this.lender.takes(m, r, worldMs);
     this.tellRides(m.id, { on, how });
+  }
+
+  /** The animal she goes about as is to take up her own ant, or to put her down. Nobody else's ant, so far: there is no asking her yet whether she wants to. */
+  private onHolds(m: Member, { on, who }: Ask & { readonly ask: 'holds' }): void {
+    const rein = this.reins.of(m.id), r = this.tamer.find(on), says = (words: string): void => m.link?.port.send({ kind: 'no', words });
+    if (rein === null || rein.on !== on || rein.how !== 'steer' || r === null) return;
+    if (who === null) {
+      if (rein.jaws === null) return;
+      rein.jaws = null;
+      return this.tellRides(m.id, toldOf(rein));
+    }
+    if (who !== m.id) return says('That isn’t your ant');
+    if (rein.jaws !== null || !m.placed || isDead(m.life)) return;
+    const mg = this.weighsNow(m), why = whyNotHold({ it: r, mg, settings: this.settings, kept: this.isHeldAt(m) ? 'Something holds your ant' : '', isFull: false });
+    if (why !== '') return says(why);
+    // In a world of her own the two are on the same phone, and that has looked.
+    const at = this.alone ? null : this.herd.placeOf(on), her = placeIn(m);
+    if (at !== null && !isNearEnough(apartFrom({ at: { wx: at.x, wz: at.z }, height: at.y, heading: Math.atan2(her.x - at.x, her.z - at.z), long: this.longOf(on) }, { at: { wx: her.x, wz: her.z }, height: her.y }), HOLD.nears)) return says(`Get ${r.name} closer to your ant`);
+    rein.jaws = m.id;
+    this.tellRides(m.id, toldOf(rein));
+  }
+
+  /** What an ant weighs with all she has on her, mg. Something in her jaws counts as the most she could have there: how heavy a thing is the host doesn't know. */
+  private weighsNow(m: Member): number {
+    return antWeighs(antOf(m), mgOf(m.life.bag), m.holding === null ? 0 : mostFor(antOf(m), this.settings), this.settings);
   }
 
   /** A web has her, or an animal's jaws do. */
@@ -1747,8 +1774,8 @@ export class Host {
   private getsOff(m: Member, words: string, lost = false): void {
     const rein = this.reins.ends(m.id);
     if (rein === null) return;
-    const { on, how, led } = rein, r = this.tamer.find(on), at = this.herd.placeOf(on);
-    if (lost && how === 'ride' && at !== null) {
+    const { on, how, led, jaws } = rein, r = this.tamer.find(on), at = this.herd.placeOf(on);
+    if (lost && (how === 'ride' || jaws === m.id) && at !== null) {
       const aside = Math.round(this.longOf(on) * RIDE.off.beside * STEPS_PER_CM);
       m.pose.x = Math.round(at.x * STEPS_PER_CM) + aside;
       m.pose.z = Math.round(at.z * STEPS_PER_CM);
@@ -1804,8 +1831,8 @@ export class Host {
 
   /** As long as it lasts: is it still so that she can? */
   private mindReins(nowMs: number): void {
-    for (const { by, on, how } of this.reins.list()) {
-      const m = this.byId(by.id), r = this.tamer.find(on), at = this.herd.placeOf(on) ?? r?.at;
+    for (const rein of this.reins.list()) {
+      const { by, on, how, jaws } = rein, m = this.byId(by.id), r = this.tamer.find(on), at = this.herd.placeOf(on) ?? r?.at;
       if (m === undefined) {
         this.reins.ends(by.id);
         this.tellRides(by.id, null);
@@ -1816,7 +1843,12 @@ export class Host {
       else if ((this.members.get(r.owner)?.seat ?? -1) < 0) this.getsOff(m, `${this.members.get(r.owner)?.name ?? 'Its owner'} has left, and ${r.name} with them`);
       else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, this.lender.hasHeard(m.id, on) ? '' : `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
       else if (how === 'steer' && at !== undefined && this.isBeyond(m, at, RIDE.steer.far + RIDE.host.apart)) this.getsOff(m, `${r.name} was too far from your ant`);
-      else if (how === 'ride' && at !== undefined && nowMs - m.link.heardAt > IN_TOUCH_MS) this.setsDown(m, at.y);
+      else if (this.reins.underOf(m.id) !== null && at !== undefined && nowMs - m.link.heardAt > IN_TOUCH_MS) this.setsDown(m, at.y);
+      // Other jaws have torn her out of it, or she has got into a web.
+      else if (jaws === m.id && this.isHeldAt(m)) {
+        rein.jaws = null;
+        this.tellRides(m.id, toldOf(rein));
+      }
     }
   }
 
@@ -1839,6 +1871,10 @@ export class Host {
         return Math.hypot(at.wx - store.wx, at.wz - store.wz) > wide + NEARLY ? 'Go to the food store for that' : '';
       }
       return Math.hypot(at.wx - site.at.wx, at.wz - site.at.wz) > BAG.near + NEARLY ? 'Go to your nest for that' : '';
+    },
+    room: (one) => {
+      const rein = this.reins.on(one.id), her = rein?.jaws == null ? undefined : this.byId(rein.jaws);
+      return her === undefined ? Infinity : roomBeside(one, this.weighsNow(her), this.settings);
     },
     tellOwn: (one) => this.tamer.tellOf(one.owner, new Set([one.id]), this.worldMs(this.steppedAt)),
     tellStore: (nest) => {
@@ -3060,7 +3096,7 @@ export class Host {
   private topSpeed(member: Member, nowMs: number): number {
     const ant = antOf(member), top = topSpeedOf(ant, this.settings);
     // On an animal she goes as fast as that.
-    if (this.reins.of(member.id)?.how === 'ride') return Math.max(top, RIDE.host.fastest);
+    if (this.reins.underOf(member.id) !== null) return Math.max(top, RIDE.host.fastest);
     return nowMs < this.easeUntil ? Math.max(top, topSpeedOf(ant, this.before)) : top;
   }
 
@@ -3113,7 +3149,7 @@ export class Host {
       this.refuse(link, m, nowMs);
       return;
     }
-    const rein = this.reins.of(m.id), under = rein?.how === 'ride' ? this.herd.placeOf(rein.on) : null;
+    const taken = this.reins.underOf(m.id), under = taken === null ? null : this.herd.placeOf(taken);
     if (!this.alone && ((under !== null && Math.hypot(under.x - next.x / STEPS_PER_CM, under.z - next.z / STEPS_PER_CM) > RIDE.host.apart) || !this.mayBeAloft(m, next, passed, nowMs))) {
       copyWirePose(m.pose, m.footing);
       this.refuse(link, m, nowMs);
@@ -3122,7 +3158,7 @@ export class Host {
 
     // Where she is put is no way she went. Nor is more than she could have gone, whatever her phone says of her own world.
     // And what an animal has carried her she hasn't walked.
-    if (m.placed && !m.freeHeight && rein?.how !== 'ride') {
+    if (m.placed && !m.freeHeight && taken === null) {
       const went = Math.min(cost, this.earned(m, Math.min(passed, SAVED_MS), nowMs));
       if (next.mode === SURFACE && m.pose.mode === SURFACE) m.walked += went;
       else if (next.mode === AIR && m.pose.mode === AIR && canFly(antOf(m))) m.flown += went;

@@ -54,5 +54,6 @@ export class Flown implements Steered {
 
   over(): void {
     if (this.animal.reins === this.reins) this.animal.reins = null;
+    this.animal.isLetGo();
   }
 }

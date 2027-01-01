@@ -11,11 +11,11 @@ import { ACT, OTHER } from './places';
 import { onTop, type Room, type Spot } from './room';
 
 const PICTURES: Readonly<Record<Verb, string>> = {
-  struggle: ICONS.struggle, feed: ICONS.feed, stroke: ICONS.stroke, eat: ICONS.food, drink: ICONS.water, grab: ICONS.box, collect: ICONS.bag, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest, dismount: ICONS.land, leave: ICONS.ant,
+  struggle: ICONS.struggle, feed: ICONS.feed, stroke: ICONS.stroke, eat: ICONS.food, drink: ICONS.water, grab: ICONS.box, collect: ICONS.bag, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest, dismount: ICONS.land, leave: ICONS.ant, lift: ICONS.grab, lower: ICONS.drop,
 };
 /** Into the flask it shows the flask, so that nobody has to wonder where that goes (Joshua, 2026-12-26). */
 export const pictureOf = ({ verb, store }: Chance): string => (store ? ICONS.crop : PICTURES[verb]);
-export const labelOf = ({ verb, store }: Chance): string => (store ? `${WORDS[verb]} and save it in your reserve` : verb === 'leave' ? 'Back to your ant' : WORDS[verb]);
+export const labelOf = ({ verb, store }: Chance): string => (store ? `${WORDS[verb]} and save it in your reserve` : verb === 'leave' ? 'Back to your ant' : verb === 'lift' ? 'Pick up your ant' : verb === 'lower' ? 'Put her down' : WORDS[verb]);
 /** What they are shown with while the controls are being arranged. */
 export const SAMPLE: Lead = Object.freeze({ main: Object.freeze({ verb: 'eat', dim: false, store: false }), other: null });
 /** Points between the two, and in how many steps one of them fills. */

@@ -62,7 +62,7 @@ const MOST_WAITING = 8;
  * wants it any more after a moment (a journey).
  * Joshua, 2026-12-31: "Your reserve stomach is empty" sometimes never came.
  */
-const BY_HAND: ReadonlySet<Ask['ask']> = new Set<Ask['ask']>(['knock', 'feeds', 'names', 'frees', 'train', 'spend', 'respec', 'equip', 'take', 'rides', 'bag', 'share', 'shares', 'asks', 'answers', 'recalls']);
+const BY_HAND: ReadonlySet<Ask['ask']> = new Set<Ask['ask']>(['knock', 'feeds', 'names', 'frees', 'train', 'spend', 'respec', 'equip', 'take', 'rides', 'holds', 'bag', 'share', 'shares', 'asks', 'answers', 'recalls']);
 const canWait = (ask: Ask): boolean => BY_HAND.has(ask?.ask) && !(ask.ask === 'knock' && ask.does === 'lies');
 /** Where she stopped is said again this often after she stops, in case the last word was lost. */
 const ECHOES = 2;

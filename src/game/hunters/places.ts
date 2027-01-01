@@ -19,6 +19,7 @@
  *
  * Pure. The server runs this file.
  */
+import { HOLD } from '../control/hold';
 import type { Seat } from '../fight/quarry';
 import type { SolidList } from '../ground/solidBox';
 import { set, v3, type Vec3 } from '../vec';
@@ -198,6 +199,19 @@ export function mouthAt(moves: Moves, out: Vec3): number {
   set(out, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return reach * size;
 }
+
+/** Somebody so long, cm, in its jaws: held by the middle, across the way it looks, her back as its own, and a little lower than its jaws. `long` 0: the jaws themselves. */
+export function jawsAt(moves: Moves, long: number, out: Seat): void {
+  out.r = mouthAt(moves, a);
+  const { x, y, z } = a;
+  moves.way(ACROSS, 0, out.z);
+  moves.way(ACROSS, 3, out.y);
+  moves.way(ACROSS, 6, out.x);
+  const low = HOLD.hangs[0] * long, on = HOLD.hangs[1] * long;
+  // Across it is her length, and ahead of it her side.
+  set(out.at, x - out.y.x * low + out.x.x * on, y - out.y.y * low + out.x.y * on, z - out.y.z * low + out.x.z * on);
+}
+const ACROSS = [1, 0, 0, 0, 1, 0, 0, 0, 1] as const;
 
 /** Where the silk of those who live in webs comes from, on their abdomen: in the middle between the tips of the tubes there (the `body.ts` of each). */
 export const SPINS: Readonly<Partial<Record<BodyKey, readonly [number, number, number]>>> = { 'black-widow': [0, 0.209, -0.548], 'orb-weaver': [0, 0.128, -0.522], 'cellar-spider': [0, 0.439, -0.303], 'grass-spider': [0, 0.3, -1.05] };

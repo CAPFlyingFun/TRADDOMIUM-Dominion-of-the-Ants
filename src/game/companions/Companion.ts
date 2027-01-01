@@ -70,6 +70,13 @@ export abstract class Companion {
   readonly obeys: Obeying;
   /** She is near enough, and it is walked. */
   isAwake = false;
+  /**
+   * A player has gone about as it and let go of it, maybe far from her: it stays where that was, and comes on its own feet (Joshua, 2026-12-31: “remains where it physically was, rather than teleporting behind her”). Until it is with her again nothing sets it down
+   * beside her, and nothing hurries it. Only when she is on a journey, or wakes up at home, it is as with all the others.
+   */
+  isLeft = false;
+  /** The host is to hear at once where that is. */
+  isNews = false;
   /** It has no health left. The host may not have said so yet. */
   isDown = false;
   /** She has let it go, and it is on its way. */
@@ -201,6 +208,11 @@ export abstract class Companion {
     const goes = this.obeys.wants(hunt, { far: this.farFrom(her.at), prey: () => prey, place: () => from(this.own) });
     // It is there for her, and not for the fight.
     return goes === 'hers' && prey > FIGHTS.leash ? null : goes;
+  }
+
+  /** A player lets go of it, right here. */
+  isLetGo(): void {
+    this.isLeft = this.isNews = true;
   }
 
   /** A player moves it (`control/`). */

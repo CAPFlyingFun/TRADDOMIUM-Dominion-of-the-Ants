@@ -34,6 +34,8 @@ export interface BagsOptions {
   readonly atNest: (player: string, nest: string) => string;
   /** She brings this to the food store of that nest. False: it is nothing to eat after all. */
   readonly feeds: (player: string, item: Item, nest: string) => boolean;
+  /** How much more one of hers may have in its inventory just now, mg, because it has somebody in its jaws (`control/hold.ts`). Left out, or Infinity: as much as there is room for. */
+  readonly room?: (one: Recruited) => number;
   /** Its bag is another one now. */
   readonly tellOwn: (one: Recruited) => void;
   readonly tellStore: (nest: string, bag: readonly Item[]) => void;
@@ -152,7 +154,8 @@ export class Bags {
     }
     const one = this.options.own(her.player, other, what);
     if (typeof one === 'string') return one;
-    const mg = bearsOf(one, sumOf(one.points.wild, one.points.bonus, one.points.earned), this.options.settings());
+    // With somebody in its jaws it takes no more than it can carry besides her.
+    const mg = Math.min(bearsOf(one, sumOf(one.points.wild, one.points.bonus, one.points.earned), this.options.settings()), mgOf(one.bag) + (this.options.room?.(one) ?? Infinity));
     return mg <= 0 ? `${one.name} can’t carry anything` : { name: one.name, isStore: false, onlyFood: false, bag: one.bag ?? [], most: { mg, many: BAG.most }, keep: (bag) => this.setOwn(one, bag) };
   }
 

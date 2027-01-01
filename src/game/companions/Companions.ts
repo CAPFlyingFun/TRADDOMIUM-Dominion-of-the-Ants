@@ -44,6 +44,8 @@ import { Sitter } from './Sitter';
 const { behind: BEHIND, home: HOME, goes: GOES, fly: FLY, aphid: APHID } = COMPANIONS;
 /** s: over so long it is looked at how she gets on. cm: farther than that in a frame she was put there. */
 const LOOKS = 0.1, PUT = 10;
+/** And this many in one frame are a journey, or she has woken up at home. */
+const JUMPS = 100;
 /** So many places are looked at for one that is to be set down, and s until it is tried again when somebody looks at all of them. */
 const TRIES = 9, AGAIN = 0.7;
 /** s: so often it is looked which part of a worm is the nearest that is out of the ground. How wide somebody is against how long (`wideOf` in `hunters/mind/Mind.ts`), and of its thickness so much of it has to be out. */
@@ -110,12 +112,14 @@ export class Companions {
     if (Math.hypot(dx, dy, dz) > PUT) set(goes, 0, 0, 0);
     else if (dt > 0) set(goes, goes.x + (dx / dt - goes.x) * e, goes.y + (dy / dt - goes.y) * e, goes.z + (dz / dt - goes.z) * e);
     this.was = { at: her.at, height: her.height };
+    const jumps = Math.hypot(dx, dy, dz) > JUMPS;
     const hunt = this.o.hunt(), round: Round = {
       ...f, leader: { at: her.at, height: her.height, length: f.length, heading: company.heading, eye: f.eye, spread: 1 }, goes, going: this.going, still: company.still, hunt, prey: this.farFrom(hunt, her.at), taken: this.taken, seconds: this.seconds, unseen: this.unseen,
     };
     const list = this.heard ?? [], comes = new Set(along(list).slice(0, settings.companions).map(({ id }) => id)), worldMs = link.worldMs();
     let flies = 0;
     for (const c of all.values()) {
+      if (c.isLeft && !c.isSteered && (jumps || apart(c.at, her.at) < BEHIND.from)) c.isLeft = false;
       c.minds(her.at, worldMs);
       c.heeds(round, comes.has(c.name));
       if (c instanceof OnWings && c.follows) c.rank = flies++;
@@ -124,8 +128,8 @@ export class Companions {
     for (const c of [...all.values(), ...gone.keys()]) {
       // Whoever a player moves goes for whom she shows it, and for nobody else.
       if (c instanceof OnFoot) c.foe = c.reins !== null ? (c.prey === null ? null : this.foeFor(c, c.prey)) : hunt !== null && fight.has(c) ? this.foeFor(c, hunt.prey) : null;
-      // Whoever comes along is set down near her, however far off it is.
-      if ((c.isAwake || c.follows) && !c.isDown) c.step(round);
+      // Whoever comes along is set down near her, however far off it is. But not one that was let go of over there: that waits until she is near enough for it to be walked.
+      if ((c.isAwake || (c.follows && !c.isLeft)) && !c.isDown) c.step(round);
       if (c instanceof OnFoot) {
         if (c.isAwake && c.seat !== null) seats.push(c.seat);
       } else if (c instanceof Crawler) {
@@ -154,7 +158,9 @@ export class Companions {
     const reports: OwnReport[] = [];
     for (const c of all.values()) {
       if (c instanceof OnFoot) c.notes();
-      if (c.isAwake && !this.handed.has(c)) reports.push(c.report());
+      if ((c.isAwake || c.isNews) && !this.handed.has(c)) reports.push(c.report());
+      this.atOnce ||= c.isNews;
+      c.isNews = false;
     }
     if (reports.length > 0) link.hers.tell(reports, this.atOnce);
     this.atOnce = false;
@@ -399,6 +405,11 @@ export class Companions {
     const c = this.all.get(name) ?? [...this.gone.keys()].find((o) => o.name === name);
     return c === undefined || c.isDown ? 0 : Math.max(0.001, c.r.life.health);
   };
+
+  /** Those a player has let go of somewhere, until they are with her again. */
+  get left(): readonly Companion[] {
+    return [...this.all.values()].filter((c) => c.isLeft && !c.isSteered && !c.isDown);
+  }
 
   /** Those who can be told something, for the wheel. */
   allies(her: Body): readonly Near[] {

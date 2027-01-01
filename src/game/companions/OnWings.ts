@@ -184,7 +184,7 @@ export class OnWings extends Companion {
     this.breathes(dt);
     this.seesToHunger();
     this.shies(dt);
-    if (this.follows && far > BEHIND.far && her.mode === 'surface') {
+    if (this.follows && !this.isLeft && far > BEHIND.far && her.mode === 'surface') {
       const place = round.unseen(this);
       if (place !== null) this.put({ ...place, height: place.height + FLY.over * 4 });
     }

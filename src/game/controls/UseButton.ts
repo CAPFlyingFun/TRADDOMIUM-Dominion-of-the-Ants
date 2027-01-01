@@ -129,8 +129,8 @@ export class UseButton {
     element.setAttribute('aria-label', labelOf(chance));
   }
 
-  /** What an animal the player goes about as does with it (`hotbar/sets.ts`). `state`: there is somebody or something for that just now, it is at it, or it has no breath. */
-  acts({ word, says, icon, does }: Deed, state: 'ready' | 'far' | 'active'): void {
+  /** What an animal the player goes about as does with it (`hotbar/sets.ts`). `state`: there is somebody or something for that just now, it is at it, or what it needs for that is full. */
+  acts({ word, says, icon, does }: Deed, state: 'ready' | 'far' | 'active' | 'full'): void {
     const { element } = this, shown = `${does} ${word} ${state}`;
     if (shown === this.shown) return;
     this.shown = shown;

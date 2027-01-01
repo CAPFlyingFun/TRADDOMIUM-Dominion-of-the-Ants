@@ -18,6 +18,8 @@ import type { HunterKey } from '../hunters/contract';
 import { BORROWS, type Right } from '../own/contract';
 import { canBe, type Capability } from '../tame/can';
 import { plain } from '../told';
+import type { WorldSettings } from '../settings';
+import { weightCounts } from './hold';
 import { WILD } from '../insects/wild';
 
 export const HOWS = ['ride', 'steer'] as const;
@@ -28,6 +30,8 @@ export const isHow = (v: unknown): v is How => v === 'ride' || v === 'steer';
 export interface Rides {
   readonly on: string;
   readonly how: How;
+  /** Whom it has in its jaws just now and carries, alive and a friend, by her id (`hold.ts`). Never an enemy's prey: that is what its own mind says of it (`holds` on the wire of the animals). Left out: nobody. */
+  readonly jaws?: string;
 }
 
 interface Numbers {
@@ -84,19 +88,20 @@ export interface Asking {
   readonly may: boolean;
   /** What whoever is on it already is called, or null: nobody is. */
   readonly by: string | null;
+  readonly settings: Pick<WorldSettings, 'transportWeights'>;
 }
 
 /** Whoever has wings of her own rides nobody, whatever it is (Joshua, 2026-12-31). */
 export const rides = (kind: AntKindId): boolean => kind !== 'flyer';
 
 /** Why she can't, in words a player can read, or '': she can. What of herself keeps her from it only her phone knows (`Saddle.ts`). */
-export function whyNotRide({ how, kind, species, size, name, length, far, isDown, may, by }: Asking): string {
+export function whyNotRide({ how, kind, species, size, name, length, far, isDown, may, by, settings }: Asking): string {
   if (how === 'ride' && !rides(kind)) return 'A Flyer rides nobody. She has wings of her own';
   if (!isRideable(species, how)) return `${name} can’t be ${how === 'ride' ? 'ridden' : 'controlled'}`;
   if (!may) return `You may not ${how === 'ride' ? 'ride' : 'control'} ${name}`;
   if (isDown) return `${name} can’t just now`;
   if (by !== null) return `${by} ${how === 'ride' ? 'rides' : 'has'} ${name} just now`;
   const long = lengthOf(species, size);
-  if (how === 'ride' && length > RIDE.fits * long) return `You’re too big to ride ${name}`;
+  if (how === 'ride' && weightCounts(settings) && length > RIDE.fits * long) return `You’re too big to ride ${name}`;
   return far > (how === 'ride' ? RIDE.beside + long / 2 : RIDE.steer.from) ? `Get closer to ${name}` : '';
 }

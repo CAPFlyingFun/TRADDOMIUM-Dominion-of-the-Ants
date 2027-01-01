@@ -85,6 +85,8 @@ export type Ask =
   /** She wants to sit on this animal, or to go about as it from where she is (`control/`). Null: neither any more. */
   | { readonly ask: 'rides'; readonly on: string; readonly how: How }
   | { readonly ask: 'rides'; readonly on: null }
+  /** The animal she goes about as takes up this ant, or (null) puts down whom it has. */
+  | { readonly ask: 'holds'; readonly on: string; readonly who: string | null }
   /** She puts points of one of hers into its stats (`Tamer.trains`). */
   | { readonly ask: 'train'; readonly who: string; readonly on: Points }
   /** The same, and where they go the game works out (`tame/spread.ts`). And once, for one from before v3.0.101: what was dealt to it by chance then is hers to put somewhere now. */
@@ -239,6 +241,8 @@ export function readAsk(raw: unknown): Ask | null {
       return sortOf(who) === 'own' ? { ask, who: who as string } : null;
     case 'rides':
       return on === null ? { ask, on } : sortOf(on) === 'own' && isHow(how) ? { ask, on: on as string, how } : null;
+    case 'holds':
+      return sortOf(on) === 'own' && (who === null || sortOf(who) === 'player') ? { ask, on: on as string, who: who as string | null } : null;
     case 'walked':
       return Array.isArray(all) ? { ask, all: all.slice(0, 100).flatMap((one) => readReport(one) ?? []) } : null;
     case 'web': {

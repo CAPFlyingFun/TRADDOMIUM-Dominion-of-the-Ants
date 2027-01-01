@@ -5,7 +5,7 @@
  * It comes once, stays for some seconds and folds up into a small button under the player's plate. There it is for as long as she needs somebody, and a tap opens it again. In a fight it doesn't come at all: only the small button does, and when the fight is
  * over and she still needs somebody, the card. It stops nothing and covers neither thumb.
  *
- * `card-room` is kept free for a third button: getting her out of there with an animal that can carry her (`Rescue`).
+ * `Rescue` is there only where the animal can really carry her (`control/hold.ts`): it goes and gets her, or, from too far off, says so and shows where she is.
  */
 import type { Help, Need } from '../control/help';
 import { ICONS } from './icons';
@@ -18,7 +18,9 @@ export interface Helping {
   readonly fights: () => boolean;
   /** Is it shown where she is? */
   readonly located: () => boolean;
-  readonly on: (does: 'locate' | 'return') => void;
+  /** Could the animal take her up? `far`: not from where it is. Left out: no. */
+  readonly rescue?: () => 'none' | 'far' | 'near';
+  readonly on: (does: 'locate' | 'rescue' | 'return') => void;
 }
 
 /** s the card stays by itself. */
@@ -33,20 +35,21 @@ export class HelpCard {
   private isOpen = false;
   private left = 0;
   private marked = false;
+  private can: 'none' | 'far' | 'near' = 'none';
 
   constructor(private readonly of: Helping) {
     const { element, button } = this;
     element.className = 'hud-help';
     element.hidden = button.hidden = true;
     element.setAttribute('role', 'alert');
-    element.innerHTML = `<i>${ICONS.help}</i><div><strong></strong><span></span></div><div class="help-does"><button type="button" data-does="locate">Locate</button><span class="card-room" hidden></span><button type="button" data-does="return">Return</button></div>`;
+    element.innerHTML = `<i>${ICONS.help}</i><div><strong></strong><span></span></div><div class="help-does"><button type="button" data-does="locate">Locate</button><button type="button" class="card-room" data-does="rescue" hidden>Rescue</button><button type="button" data-does="return">Return</button></div>`;
     button.type = 'button';
     button.className = 'hud-help-again';
     button.innerHTML = ICONS.help;
     button.addEventListener('click', () => this.opens(!this.isOpen));
     element.addEventListener('click', (e) => {
       const does = (e.target as HTMLElement).closest('button')?.dataset.does;
-      if (does === 'locate' || does === 'return') this.of.on(does);
+      if (does === 'locate' || does === 'rescue' || does === 'return') this.of.on(does);
       // Read, it makes way. Where she is can be seen now.
       this.opens(false);
     });
@@ -68,7 +71,13 @@ export class HelpCard {
       this.opens(true);
     }
     if (this.isOpen && (this.left -= dt) <= 0) this.opens(false);
-    const on = to !== null && this.isOpen && free, marked = this.of.located();
+    const on = to !== null && this.isOpen && free, marked = this.of.located(), can = to === null ? 'none' : this.of.rescue?.() ?? 'none';
+    if (can !== this.can) {
+      this.can = can;
+      const rescue = element.querySelector('.card-room') as HTMLElement;
+      rescue.hidden = can === 'none';
+      rescue.classList.toggle('is-far', can === 'far');
+    }
     if (to !== null && to !== this.now) {
       const say = (tag: string, words: string): void => { (element.querySelector(tag) as HTMLElement).textContent = words; };
       say('strong', to.title);
