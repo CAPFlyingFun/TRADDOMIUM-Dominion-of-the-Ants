@@ -5,12 +5,15 @@
  * THE BUTTONS HAVE TWO LAYOUTS, one for on the ground and one for in the air.
  * Everything else (the stick, the compass, View) has one place for both.
  *
+ * A DESIGN IS FOR A PHONE HELD SIDEWAYS: the game is played no other way (Joshua, 2026-12-31).
+ *
  * A PLACE IS MEASURED FROM A CORNER OF THE GLASS, in points: "50 from the right and 46
  * from the bottom". So a honeycomb is still one on a phone of another size. Buttons that
  * stand together are measured from the same corner (`anchored`), or a bigger screen would
  * pull them apart. Up to v3.0.55 it was measured inside what the phone's own edges take
  * (`measure: 1`). Such a design is made one of today's before it is worn (`renewed`), with every
- * piece where it was on the glass.
+ * piece where it was on the glass. Up to v3.0.110 there was one big button that did whatever was before her, and slots on pages (`old`): what
+ * becomes of a design from then is `bring.ts`.
  *
  * `READY` are the designs that come with the game. Where everything stands that nobody
  * has moved is `places.ts`: a design says only what was moved.
@@ -41,11 +44,12 @@ export interface Placement {
 export interface Look {
   /** How well it is to be seen, `FAINTEST` .. 1. Left out: 1. */
   readonly opacity?: number;
-  /** The hotbar: its slots one over the other, and without a word under each picture. */
+  /** The hotbar: two columns of five instead of a row, two rows of five, and without a word under each picture. */
   readonly upright?: true;
+  readonly double?: true;
   readonly bare?: true;
-  /** How she is (`needs`): in a panel under her portrait, five bars with a number each, and her growth beside her name, as it was up to v3.0.65 (`isLow`). */
-  readonly corner?: true;
+  /** How she is (`needs`): in one wide block at the bottom, as it was the Standard from v3.0.66 to v3.0.110 (`isLow`), and not in the panel under her portrait. */
+  readonly low?: true;
 }
 export type Looks = Readonly<Record<string, Look>>;
 
@@ -57,7 +61,9 @@ export interface Design {
   readonly left?: true;
   /** Nothing the game places makes way for what she has moved (`places.ts`): she has moved it since v3.0.67. */
   readonly free?: true;
-  /** Its places are from inside the phone's own edges, as they were up to v3.0.55. */
+  /** From up to v3.0.110: it has the buttons there were then, and is made one of today's before it is worn (`bring.ts`). */
+  readonly old?: true;
+  /** And its places are from inside the phone's own edges, as they were up to v3.0.55. */
   readonly measure?: 1;
   /** By the name a control has on the ground. */
   readonly looks?: Looks;
@@ -82,17 +88,16 @@ const FAR = 4000;
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
   both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'growth', 'map', 'quests', 'compass', 'place', 'alert', 'side', 'hotbar', 'chat'],
+  ground: ['hop', 'fly', 'bite', 'sting', 'grip', 'grab', 'act', 'more'],
+  air: ['down', 'up', 'land', 'bite', 'sting', 'grip', 'grab', 'act', 'more'],
+});
+/** The buttons there are in each. */
+export const PAD: Readonly<Record<Mode, readonly string[]>> = PARTS;
+/** And what one from up to v3.0.110 may: `main` was the big button, and there could be one for each thing instead of it. */
+const OLD_PARTS = Object.freeze({
+  both: PARTS.both,
   ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip', 'main', 'act', 'more'],
   air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip', 'main', 'act', 'more'],
-});
-
-/** A hotbar for most of what she does and one button that says what it would do (v3.0.56), or a button for each. */
-export const BUTTON_SETS = [{ id: 'hotbar', label: 'Hotbar' }, { id: 'each', label: 'One for each' }] as const;
-export type Buttons = (typeof BUTTON_SETS)[number]['id'];
-/** Which buttons there are then. A design keeps the places of both, so whoever turns back finds hers as it was. */
-export const PAD: Readonly<Record<Buttons, Readonly<Record<Mode, readonly string[]>>>> = Object.freeze({
-  hotbar: { ground: ['hop', 'fly', 'main', 'act', 'more'], air: ['down', 'up', 'main', 'act', 'more'] },
-  each: { ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip'], air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip'] },
 });
 
 /** How big a button is at size 1, points. A hexagon covers as much glass as the circle does. */
@@ -109,61 +114,33 @@ export const STICK_WIDE = 200;
 
 /** So far from the right and from the bottom, where the right thumb is. */
 const thumb = (x: number, y: number, shape: Shape = 'circle'): Placement => ({ from: 'right bottom', x, y, size: 1, shape });
-const FLAT = 'hexagon-flat', POINT = 'hexagon';
+const FLAT = 'hexagon-flat';
 
-const SINGLE: readonly Design[] = Object.freeze<Design[]>([
-  {
-    // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
-    name: 'Standard', measure: 1,
-    both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
-    // Grab came later (v3.0.30): in the notch beside the lowest two, in the same place in the air. Eat came after it, in the next notch up, and Rest
-    // (v3.0.40) in the lowest one farther in. Travel stands over that one,
-    // and Bite (v3.0.50) in the notch farther in, low where the thumb gets to it fast. Grip (v3.0.54) stands over it, and both are in the same place in the air.
-    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT), rest: thumb(163.2, 33.83, FLAT), travel: thumb(163.2, 105.52, FLAT), bite: thumb(225.3, 69.68, FLAT), grip: thumb(225.3, 141.37, FLAT) },
-    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT), bite: thumb(225.3, 69.68, FLAT), grip: thumb(225.3, 141.37, FLAT) },
-  },
-  {
-    name: 'Circles', measure: 1,
-    both: {},
-    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50), eat: thumb(132, 132), rest: thumb(214, 50), travel: thumb(214, 132), bite: thumb(286, 96), grip: thumb(286, 172) },
-    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132), eat: thumb(50, 214), bite: thumb(286, 96), grip: thumb(286, 172) },
-  },
-  {
-    // Up right over Down, and Land in the notch between them.
-    name: 'Small comb', measure: 1,
-    both: {},
-    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT), eat: thumb(112, 153.25, FLAT), rest: thumb(174, 46, FLAT), travel: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
-    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT), eat: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
-  },
-  {
-    // The main one in the middle, with room for a whole ring round it: two, three, two.
-    name: 'Honeycomb', measure: 1,
-    both: {},
-    ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT), rest: thumb(47.75, 53, POINT), travel: thumb(119.25, 177, POINT), bite: thumb(190.75, 53, POINT), grip: thumb(226.5, 115, POINT) },
-    air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT), bite: thumb(190.75, 53, POINT), grip: thumb(226.5, 115, POINT) },
-  },
-]);
+/**
+ * Where everything stood up to v3.0.55, when there was a button for each thing: Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23). What stands in an old design just here was never moved.
+ */
+export const WAS: Pick<Design, 'both' | Mode> = Object.freeze({
+  both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
+  ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT), rest: thumb(163.2, 33.83, FLAT), travel: thumb(163.2, 105.52, FLAT), bite: thumb(225.3, 69.68, FLAT), grip: thumb(225.3, 141.37, FLAT) },
+  air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT), bite: thumb(225.3, 69.68, FLAT), grip: thumb(225.3, 141.37, FLAT) },
+} satisfies Pick<Design, 'both' | Mode>);
 
-/** Where everything stood up to v3.0.55. */
-const WAS = SINGLE[0];
-
-/** What there is to load, by the buttons she has. With a hotbar everything stands where the game puts it, for the one hand or the other. */
-export const READY: Readonly<Record<Buttons, readonly Design[]>> = Object.freeze({
-  hotbar: [
-    { name: 'Standard', both: {}, ground: {}, air: {} },
-    { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} },
-    // The Standard up to v3.0.65, Joshua's own picture of it.
-    { name: 'Bars in the corner', looks: { needs: { corner: true } }, both: {}, ground: {}, air: {} },
-  ],
-  each: SINGLE,
-});
+/** What there is to load. In the Standard everything stands where the game puts it, for the one hand or the other. */
+export const READY: readonly Design[] = Object.freeze([
+  { name: 'Standard', both: {}, ground: {}, air: {} },
+  { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} },
+  // The Standard from v3.0.66 to v3.0.110.
+  { name: 'Bars at the bottom', looks: { needs: { low: true } }, both: {}, ground: {}, air: {} },
+] satisfies Design[]);
+/** The ready-made ones there were up to v3.0.110, by name. */
+export const OLD_READY: readonly string[] = ['Bars in the corner', 'Circles', 'Small comb', 'Honeycomb'];
+const isReadyName = (name: string): boolean => READY.some((d) => d.name === name) || OLD_READY.includes(name);
 
 /**
  * HOW SHE IS, AT THE BOTTOM: one wide block in the middle of the lower edge under what she can do, health with stamina under it, food and water in a circle to
- * either side, and her growth on top. The Standard since v3.0.66 (Joshua, 2026-12-27: "Yes, make it the standard"). A button for each thing has no hotbar to
- * go with it, and keeps the panel in the corner.
+ * either side, and her growth on top. It was the Standard from v3.0.66 on (Joshua, 2026-12-27), and is one to load since the big buttons came (2026-12-31).
  */
-export const isLow = ({ looks }: Pick<Design, 'looks'>, buttons: Buttons): boolean => buttons === 'hotbar' && looks?.needs?.corner !== true;
+export const isLow = ({ looks }: Pick<Design, 'looks'>): boolean => looks?.needs?.low === true;
 
 /** All of the glass, whatever the phone's edges take of it. */
 export const whole = ({ wide, high }: Pick<Glass, 'wide' | 'high'>): Glass => ({ wide, high, left: 0, right: 0, top: 0, bottom: 0 });
@@ -173,7 +150,7 @@ const map = (places: Places, to: (p: Placement, id: string) => Placement | null)
   return now === null ? [] : [[id, now]];
 }));
 
-const isSame = (a: Placement, b: Placement | undefined): boolean => b !== undefined && a.from === b.from && Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1 && Math.abs(a.size - b.size) < 1e-3 && a.shape === b.shape;
+export const isSame = (a: Placement, b: Placement | undefined): boolean => b !== undefined && a.from === b.from && Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1 && Math.abs(a.size - b.size) < 1e-3 && a.shape === b.shape;
 
 /** A design from up to v3.0.55 as one of today's: every piece stays where it is on this glass. What stood where the game had put it hasn't been moved, and goes where the game puts it now. */
 export function renewed({ measure, ...d }: Design, glass: Glass): Design {
@@ -181,7 +158,7 @@ export function renewed({ measure, ...d }: Design, glass: Glass): Design {
   const part = (id: 'both' | Mode): Places => map(d[id], (p, piece) => (isSame(p, WAS[id][piece]) ? null : { ...p, ...measured(pointOf(p, glass), p.from, whole(glass)) }));
   return { ...d, both: part('both'), ground: part('ground'), air: part('air') };
 }
-/** The single buttons as they stood then, on this glass. */
+/** As all of it stood then, on this glass. */
 export const oldPlaces = (glass: Glass): Pick<Design, 'both' | Mode> => {
   const part = (id: 'both' | Mode): Places => map(WAS[id], (p) => ({ ...p, ...measured(pointOf(p, glass), p.from, whole(glass)) }));
   return { both: part('both'), ground: part('ground'), air: part('air') };
@@ -190,7 +167,7 @@ export const oldPlaces = (glass: Glass): Pick<Design, 'both' | Mode> => {
 /** The same place on the other side of the screen. */
 export const across = (p: Placement): Placement => ({ ...p, from: p.from.replace(/left|right/, (side) => (side === 'left' ? 'right' : 'left')) as Corner, x: p.from.startsWith('middle') ? -p.x : p.x });
 /** What the thumbs have besides the buttons. */
-const THUMBS = ['stick', 'paces', 'hotbar'];
+export const THUMBS: readonly string[] = ['stick', 'paces', 'hotbar'];
 
 /** For the other hand: everything the thumbs have on the other side. What only says something stays. */
 export function mirrored({ left, ...d }: Design): Design {
@@ -271,9 +248,9 @@ function readPlace(raw: unknown, button: boolean): Placement | null {
   };
 }
 
-function readPlaces(raw: unknown, part: keyof typeof PARTS): Places {
+function readPlaces(raw: unknown, part: keyof typeof PARTS, old: boolean): Places {
   const out: Record<string, Placement> = {};
-  for (const id of PARTS[part]) {
+  for (const id of (old ? OLD_PARTS : PARTS)[part]) {
     const place = readPlace(own(raw, id), part !== 'both');
     if (place !== null) out[id] = place;
   }
@@ -281,7 +258,7 @@ function readPlaces(raw: unknown, part: keyof typeof PARTS): Places {
 }
 
 /** Every control by the name it has on the ground, or its only one. */
-const NAMES = [...new Set([...PARTS.both, ...PARTS.ground, 'land'])];
+const NAMES = [...new Set([...PARTS.both, ...PARTS.ground, ...OLD_PARTS.ground, 'land'])];
 
 /** Only what is out of the ordinary. */
 export function cleanLook(raw: unknown): Look {
@@ -289,8 +266,9 @@ export function cleanLook(raw: unknown): Look {
   return {
     ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
     ...(own(raw, 'upright') === true ? { upright: true as const } : {}),
+    ...(own(raw, 'double') === true ? { double: true as const } : {}),
     ...(own(raw, 'bare') === true ? { bare: true as const } : {}),
-    ...(own(raw, 'corner') === true ? { corner: true as const } : {}),
+    ...(own(raw, 'low') === true ? { low: true as const } : {}),
   };
 }
 
@@ -301,27 +279,39 @@ function readLooks(raw: unknown): Looks | undefined {
 
 export const cleanName = (raw: unknown): string => (typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).trim() : '');
 
-/** What a design says it is, `dominionHud`. 1: its places are from inside the phone's edges (`measure`). Up to 2 how she is stood in the corner, unless it said `wide`. */
-export const VERSION = 3;
+/**
+ * What a design says it is, `dominionHud`. 1: its places are from inside the phone's edges (`measure`). Up to 2 how she is stood in the corner, unless it said `wide`; in 3 it stood at the bottom, unless it said `corner`.
+ * Up to 3 it is `old`.
+ */
+export const VERSION = 4;
+const versionOf = ({ measure, old }: Pick<Design, 'measure' | 'old'>): number => measure ?? (old === true ? 3 : VERSION);
 
-/** Anything at all turned into a design that is safe to use, or null when it isn't one. One from before looks as it did then. */
+/** How it goes out: with what it says it is, and an old one in the words of its time. */
+export function written(design: Design): Readonly<Record<string, unknown>> {
+  const { old, measure, looks, ...rest } = design, version = versionOf(design), { low, ...needs } = looks?.needs ?? {}, says = version < 3 ? (low === true ? { wide: true } : {}) : low === true ? {} : { corner: true };
+  const its = old !== true ? looks : { ...looks, ...(Object.keys({ ...needs, ...says }).length === 0 ? {} : { needs: { ...needs, ...says } }) };
+  return { dominionHud: version, ...rest, ...(its === undefined || Object.keys(its).length === 0 ? {} : { looks: its }) };
+}
+
+/** Anything at all turned into a design that is safe to use, or null when it isn't one. One from before says so. */
 export function readDesign(raw: unknown): Design | null {
   const version = own(raw, 'dominionHud');
   if (!isNumber(version)) return null;
-  const read = readLooks(own(raw, 'looks')), stays = version < 3 && own(own(own(raw, 'looks'), 'needs'), 'wide') !== true;
-  const looks = stays ? { ...read, needs: { ...read?.needs, corner: true as const } } : read;
-  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(own(raw, 'free') === true ? { free: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
+  const old = version < VERSION, needs = own(own(raw, 'looks'), 'needs'), read = readLooks(own(raw, 'looks'));
+  const low = old && (version < 3 ? own(needs, 'wide') === true : own(needs, 'corner') !== true), looks = low ? { ...read, needs: { ...read?.needs, low: true as const } } : read;
+  return {
+    name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(own(raw, 'free') === true ? { free: true as const } : {}), ...(old ? { old: true as const } : {}),
+    ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both', old), ground: readPlaces(own(raw, 'ground'), 'ground', old), air: readPlaces(own(raw, 'air'), 'air', old),
+  };
 }
 
 /**
- * The one she has on. Whoever has moved nothing, changed nothing and given it no name of her own has the Standard, or the one for the left hand, and with that
- * what it looks like now.
+ * Has nobody made anything of it? It is one of the game's own by its name, or has none, nothing in it was moved, and nothing looks other than it did. `renewed`: its places are today's already.
  */
-export function readWorn(raw: unknown): Design | null {
-  const d = readDesign(raw);
-  if (d === null || own(raw, 'dominionHud') === VERSION || (d.name !== '' && !Object.values(READY).flat().some(({ name }) => name === d.name))) return d;
-  const { looks, ...rest } = d, isMoved = (['both', 'ground', 'air'] as const).some((part) => Object.entries(d[part]).some(([id, p]) => d.measure !== 1 || !isSame(p, WAS[part][id])));
-  return isMoved || Object.entries(looks ?? {}).some(([id, look]) => Object.keys(look).length > (id === 'needs' && look.corner === true ? 1 : 0)) ? d : rest;
+export function isPlain({ name, looks, measure, ...d }: Design): boolean {
+  if (name !== '' && !isReadyName(name)) return false;
+  if ((['both', 'ground', 'air'] as const).some((part) => Object.entries(d[part]).some(([id, p]) => measure !== 1 || !isSame(p, WAS[part][id])))) return false;
+  return !Object.entries(looks ?? {}).some(([id, look]) => Object.keys(look).some((key) => id !== 'needs' || key !== 'low'));
 }
 
 /** Text somebody pasted. There may be words round it, and a phone may have bent its quotation marks. */
@@ -341,13 +331,14 @@ export function parseDesign(text: string): Design | null {
 const tidy = (v: number): number => Number(v.toFixed(2));
 
 /** A design as text to copy or to put in a file, one control to a line. */
-export function designText({ name, left, free, measure, looks, ...parts }: Design, glass?: Glass): string {
+export function designText(design: Design, glass?: Glass): string {
+  const { name, left, free, ...parts } = design, { dominionHud, looks } = written(design) as { readonly dominionHud: number; readonly looks?: Looks };
   const line = ([id, says]: readonly [string, object]): string => `    "${id}": { ${Object.entries(says).map(([key, v]) => `"${key}": ${JSON.stringify(typeof v === 'number' ? tidy(v) : v)}`).join(', ')} }`;
-  const part = (id: keyof typeof PARTS | 'looks', from: Readonly<Record<string, object>> = parts[id as keyof typeof PARTS]): string => {
+  const part = (id: keyof typeof PARTS | 'looks', from: Readonly<Record<string, object>> = parts[id as keyof typeof PARTS] ?? {}): string => {
     const lines = Object.entries(from).map(line);
     return `  "${id}": {${lines.length === 0 ? '' : `\n${lines.join(',\n')}\n  `}}`;
   };
-  const head = [`  "dominionHud": ${measure ?? VERSION}`, `  "name": ${JSON.stringify(name)}`];
+  const head = [`  "dominionHud": ${dominionHud}`, `  "name": ${JSON.stringify(name)}`];
   if (left === true) head.push('  "left": true');
   if (free === true) head.push('  "free": true');
   if (glass !== undefined) head.push(`  "madeOn": "${glass.wide} x ${glass.high}"`);

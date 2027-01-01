@@ -1,16 +1,18 @@
 /**
- * HER HOTBAR (`contract.ts`): what lies in which slot, kept on this phone with whatever else is hers (`app/shelf.ts`), so that another character has another one.
+ * HER HOTBAR (`contract.ts`): what lies in which slot, for each creature she moves, kept on this phone with whatever else is hers (`app/shelf.ts`), so that another character has another one.
  *
  * It asks what she is, what she has equipped and when she last fought whenever it matters, and keeps none of that.
  *
  * Pure.
  */
-import { isEquipped, isUnlocked, usableBy, type Equipped } from '../abilities/loadout';
-import { isPressed, type AbilityId } from '../abilities/table';
+import { isEquipped, isUnlocked, type Equipped } from '../abilities/loadout';
+import { isAbilityId } from '../abilities/table';
 import { looseShelf, type Shelf } from '../app/shelf';
 import { FIGHT, type WorldSettings } from '../settings';
-import { fromKept, isDeed, kept, readBar, swapped, withUse } from './bar';
-import { DEED_IDS, SLOTS, type Bar, type HotbarBox, type NoChange, type PageId, type SlotUse } from './contract';
+import { broughtBars, isItem, kept, readBars, slotsFor, swapped, withUse, type Bars, type Own } from './bar';
+import { SLOTS, type Bar, type HotbarBox, type ItemUse, type NoChange, type Slots, type SlotUse } from './contract';
+import { readOldBar } from './old';
+import { ANT, firstSlots, setOf, type ActionSet } from './sets';
 
 export interface HotbarOptions {
   /** What she keeps on this phone. */
@@ -20,56 +22,74 @@ export interface HotbarOptions {
   readonly world: () => Pick<WorldSettings, 'fantasyAbilities'>;
   /** Seconds since she was last in a fight. */
   readonly fought: () => number;
+  /** What kinds of things are in her inventory. Left out: she has none. */
+  readonly items?: () => readonly ItemUse[];
 }
 
-const KEPT = 'hotbar';
+/** What it is kept under, and what it was kept under up to v3.0.110. That one is only read, and left as it was. */
+const KEPT = 'bars', BEFORE = 'hotbar';
+/** What was on the one big button up to then, or undefined: she never had one. */
+export const mainBefore = (shelf: Shelf | undefined): string | undefined => readOldBar(shelf?.read(BEFORE))?.main;
 const isSlot = (n: number): boolean => Number.isInteger(n) && n >= 0 && n < SLOTS;
 
 export class Hotbar implements HotbarBox {
+  private bars: Bars;
+  private creature = ANT;
   private value: Bar;
   private readonly shelf: Shelf;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly options: HotbarOptions) {
     this.shelf = options.shelf ?? looseShelf();
-    this.value = fromKept(this.shelf.read(KEPT));
+    const own = this.shelf.read(KEPT);
+    this.bars = own === null ? broughtBars(this.shelf.read(BEFORE)) : readBars(own);
+    if (own === null && Object.keys(this.bars).length > 0) this.shelf.write(KEPT, kept(this.bars));
+    this.value = this.show();
   }
 
   get now(): Bar {
     return this.value;
   }
 
-  /** Turning a page is no change to it, and goes in the middle of a fight. */
-  turn(page: PageId): void {
-    if (page !== this.value.page) this.keep({ ...this.value, page });
+  turnTo(creature: string): void {
+    if (creature === this.creature) return;
+    this.creature = creature;
+    this.value = this.show();
+    this.tell();
   }
 
-  put(page: PageId, slot: number, use: SlotUse | null): NoChange | null {
+  put(slot: number, use: SlotUse | null): NoChange | null {
     const no = this.keeps(use);
-    if (no === null && isSlot(slot)) this.fill(page, withUse(this.value.pages[page], slot, use));
+    if (no === null && isSlot(slot)) this.fill(withUse(this.value.slots, slot, use));
     return no;
   }
 
-  swap(page: PageId, a: number, b: number): NoChange | null {
+  swap(a: number, b: number): NoChange | null {
     const no = this.keeps(null);
-    if (no === null && isSlot(a) && isSlot(b) && a !== b) this.fill(page, swapped(this.value.pages[page], a, b));
+    if (no === null && isSlot(a) && isSlot(b) && a !== b) this.fill(swapped(this.value.slots, a, b));
     return no;
   }
 
-  setMain(id: AbilityId): NoChange | null {
-    const no = this.keeps(id);
-    if (no === null) this.keep({ ...this.value, main: id });
-    return no;
+  pick(button: string, choice: string): void {
+    const { picks } = this.value;
+    if (picks[button] !== choice) this.keep({ picks: { ...picks, [button]: choice } });
   }
 
   get choices(): readonly SlotUse[] {
-    const { who, world } = this.options;
-    return [...usableBy(who(), world()).filter(isPressed), ...DEED_IDS];
+    const { options: { who, world, items }, set } = this, her = who();
+    return [...set.may.filter((use) => !isAbilityId(use) || (isUnlocked(her, use, world()) && isEquipped(her, use))), ...(set.items ? items?.() ?? [] : [])];
   }
 
-  /** As every bar begins. Not in a fight either. */
-  reset(): void {
-    if (this.keeps(null) === null) this.keep({ ...readBar(null), page: this.value.page });
+  get spare(): readonly SlotUse[] {
+    const { slots } = this.value;
+    return this.choices.filter((use) => !slots.includes(use));
+  }
+
+  /** As it begins. Not in a fight either. */
+  reset(): NoChange | null {
+    const no = this.keeps(null);
+    if (no === null) this.fill(firstSlots(this.set));
+    return no;
   }
 
   onChange(cb: () => void): () => void {
@@ -79,22 +99,40 @@ export class Hotbar implements HotbarBox {
     };
   }
 
+  private get set(): ActionSet {
+    return setOf({ creature: this.creature });
+  }
+
   /** Why nothing, or why not this, can be moved just now. */
   private keeps(use: SlotUse | null): NoChange | null {
-    const { who, world, fought } = this.options;
+    const { options: { who, world, fought }, set } = this;
     if (fought() < FIGHT.peace) return 'fight';
-    if (use === null || isDeed(use)) return null;
+    if (use === null) return null;
+    if (isItem(use)) return set.items ? null : 'strange';
     const her = who();
-    return !isUnlocked(her, use, world()) || !isPressed(use) ? 'locked' : isEquipped(her, use) ? null : 'unequipped';
+    if (isAbilityId(use) && !isUnlocked(her, use, world())) return 'locked';
+    if (!set.may.includes(use)) return 'strange';
+    return isAbilityId(use) && !isEquipped(her, use) ? 'unequipped' : null;
   }
 
-  private fill(page: PageId, slots: Bar['pages'][PageId]): void {
-    this.keep({ ...this.value, pages: { ...this.value.pages, [page]: slots } });
+  private show(): Bar {
+    const { bars, creature } = this;
+    return Object.freeze({ creature, slots: slotsFor(bars, creature), picks: bars[creature]?.picks ?? {} });
   }
 
-  private keep(next: Bar): void {
-    this.value = readBar(next);
-    this.shelf.write(KEPT, kept(this.value));
+  private fill(slots: Slots): void {
+    this.keep({ slots });
+  }
+
+  private keep(what: Own): void {
+    const { creature } = this;
+    this.bars = { ...this.bars, [creature]: { ...this.bars[creature], ...what } };
+    this.shelf.write(KEPT, kept(this.bars));
+    this.value = this.show();
+    this.tell();
+  }
+
+  private tell(): void {
     for (const cb of [...this.listeners]) cb();
   }
 }

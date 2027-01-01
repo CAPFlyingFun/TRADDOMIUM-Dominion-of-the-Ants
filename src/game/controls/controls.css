@@ -15,6 +15,8 @@
 .thumbs svg, .hud svg { display: block; }
 /* The open paces lie here: it is out of their way until one is picked. */
 .is-behind { opacity: 0.1 !important; pointer-events: none !important; }
+/* What only says something lies over whatever has opened, and would be read through it. */
+.hud .is-behind { opacity: 0 !important; }
 
 /* While everything is arranged: it isn't there just now, and only an outline shows where it would be (`LayoutEditor.ts`). */
 :is(.hud, .thumbs) .is-absent { visibility: hidden !important; }
@@ -111,26 +113,27 @@
 @keyframes thumb-comes { from { opacity: 0; } }
 .thumb-button { --fill: rgba(40, 25, 15, 0.78); --edge: var(--amber); }
 .use-icon { display: block; color: var(--tint); }
+.use-icon img { display: block; width: 30px; height: 30px; }
 .thumb-button > svg, .thumb-button > .use-icon svg { width: 30px; height: 30px; color: var(--tint); }
-.thumb-main > .use-icon svg { width: 34px; height: 34px; color: #f3dcb6; }
-.thumb-main { font-size: 12px; }
-/* What is before her is put on it for as long as it is there (interact.ts): its edge is bright then, so that one sees it has changed. */
-.thumb-main[data-verb] { --edge: var(--gold); }
-.thumb-main[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
-/* A long word, and a ring round it that fills. */
-.thumb-main[data-verb='struggle'] { font-size: 10.5px; }
-.thumb-jump > svg { width: 38px; height: 34px; margin-top: -3px; }
+/* THE FIVE BIG ONES, and with wings what goes with those (Joshua and ChatGPT, 2026-12-31): a bright rim with a dark line inside it, a little light from above and a soft glow round it. Bite is red, Sting green, all others the amber of the rest. A hexagon has the
+   same colours without the glow, for it is cut to its shape. */
+.thumb-button { --glow: rgba(238, 160, 70, 0.26); --lit: rgba(98, 62, 30, 0.92); --deep: rgba(34, 21, 12, 0.92); --fill: rgba(48, 30, 17, 0.88); font-size: 13px; letter-spacing: 0.01em; text-transform: uppercase; font-weight: 750; }
+.thumb-button:not([data-shape^='hexagon'], .thumb-view, .thumb-lock) { border-width: 2px; background: radial-gradient(circle at 50% 24%, var(--lit), var(--deep) 72%); box-shadow: inset 0 0 0 1.5px rgba(13, 8, 3, 0.55), 0 0 9px var(--glow), 0 2px 5px rgba(13, 8, 3, 0.55); }
+.thumb-bite { --edge: #f0a07c; --glow: rgba(232, 84, 52, 0.5); --lit: rgba(178, 48, 30, 0.95); --deep: rgba(76, 14, 9, 0.95); --fill: rgba(120, 26, 16, 0.9); }
+.thumb-sting { --edge: #b9d67c; --glow: rgba(132, 190, 62, 0.42); --lit: rgba(70, 122, 38, 0.95); --deep: rgba(22, 48, 14, 0.95); --fill: rgba(40, 80, 24, 0.9); }
+.thumb-bite > .use-icon svg { width: 34px; height: 34px; color: #ffc3a2; }
+.thumb-sting > .use-icon svg { color: #cdf08e; }
+.thumb-jump > svg { width: 38px; height: 30px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
 .thumb-rise.is-lift > svg + svg, .thumb-jump.is-sink > svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
-/* The second picture on it is for when her jaws are full. */
-.thumb-grab > svg { width: 32px; height: 32px; }
-.thumb-grab:not(.is-full) > svg + svg, .thumb-grab.is-full > i + svg { display: none; }
-/* The second picture is for water. */
-.thumb-eat:not(.is-own) > svg:nth-of-type(3), .thumb-eat.is-own > svg:not(:nth-of-type(3)), .thumb-eat:not(.is-water) > svg:nth-of-type(2), .thumb-eat.is-water > svg:nth-of-type(1) { display: none; }
-.thumb-eat.is-water > svg { color: #8fd0f0; }
-.thumb-bite > .use-icon svg { color: #ff9c7a; }
-.thumb-bite .thumb-face path, .thumb-grip .thumb-face path { stroke: rgba(255, 156, 122, 0.8); }
+/* What is longer than its button is wide there. */
+.thumb-grab:is([data-verb='harvest'], [data-verb='deposit'], [data-verb='collect']) { font-size: 11.5px; letter-spacing: -0.01em; }
+.thumb-grab[data-verb]:not([data-verb='grab'], [data-state='far']) { --edge: var(--gold); }
+/* It can be set to something else (`Submenu.ts`): three small dots at its lower edge. */
+.use-more { display: none; position: absolute; left: 50%; bottom: 8px; width: 3.4px; height: 3.4px; margin-left: -1.7px; border-radius: 50%; background: var(--gold); box-shadow: -6px 0 0 var(--gold), 6px 0 0 var(--gold); }
+.has-more > .use-more { display: block; }
+.has-more > span { margin-bottom: 5px; }
 /* What she can do (UseButton.ts): a ring along the edge, in the button's own shape, and under the word how well it still holds. */
 .ability-ring { position: absolute; inset: 0; pointer-events: none; color: var(--gold); }
 .ability-ring svg { display: none; width: 100%; height: 100%; }
@@ -153,10 +156,11 @@
 /* Seconds until she can do it again. */
 .use-wait { position: absolute; left: 0; right: 0; top: 14%; text-align: center; font-size: 21px; line-height: 26px; font-weight: 750; color: #fff3da; font-variant-numeric: tabular-nums; }
 .slot > .use-wait { top: 5px; }
-.is-ability[data-state='active'] { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.78); }
+.is-ability[data-state='active'] { --edge: var(--gold); --fill: rgba(112, 60, 16, 0.9); --lit: rgba(166, 96, 28, 0.95); --deep: rgba(84, 44, 12, 0.95); }
 .is-ability[data-state='active'] .thumb-face path { stroke: var(--gold); }
 /* A longer word has to stay clear of the ring. */
 .is-ability[data-state='active'] > span { font-size: 12px; letter-spacing: -0.03em; }
+.thumb-button[data-state='active'] > span { font-size: 11px; }
 .is-ability.is-low > .ability-ring { color: #ff7a4a; }
 .ability-lasts { width: 34px; height: 4px; margin-top: -1px; border-radius: 2px; background: rgba(13, 8, 3, 0.7); overflow: hidden; text-decoration: none; }
 .ability-lasts[hidden] { display: none; }
@@ -177,13 +181,13 @@
 @keyframes ability-red-too { from, 50% { stroke: #ff5a3a; } to { stroke: rgba(255, 90, 58, 0); } }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: calc(0.45 * var(--see, 1)); }
-.thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
+.thumb-button.is-down { --fill: var(--ember); --lit: #ffb45c; --deep: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
 .thumb-button.is-down > :is(svg, .use-icon svg) { color: #24150a; }
 /* So small it is drawn, and so far beyond its edge it can still be hit: up to its neighbours, but not into them. */
-:is(.thumb-view, .hud-menu, .pill, .more, .picker-pill, .hotbar-page)::after { content: ''; position: absolute; inset: var(--more, -8px); }
+:is(.thumb-view, .hud-menu, .pill, .more, .picker-pill)::after { content: ''; position: absolute; inset: var(--more, -8px); }
 .thumb-view {
   position: absolute; min-width: 0; min-height: 0; width: 79.9px; height: 25.2px; padding: 0 9px 0 8px; border: 1.3px solid var(--amber); border-radius: 12.6px; background: var(--brown);
-  flex-direction: row; gap: 6px; font-size: 13px; --more: -8.6px -4px -7.5px -8px;
+  flex-direction: row; gap: 6px; font-size: 13px; font-weight: 650; letter-spacing: 0; text-transform: none; --more: -8.6px -4px -7.5px -8px;
 }
 .thumb-view.is-on { background: linear-gradient(to bottom, rgba(120, 66, 20, 0.86), rgba(84, 44, 12, 0.86)); }
 .thumb-view.is-down { background: var(--ember); }
@@ -193,7 +197,9 @@
 
 /* Its size is `barBox` in places.ts. */
 .hotbar { position: absolute; display: flex; gap: 4.7px; width: max-content; pointer-events: none; }
-.hotbar.is-upright { flex-direction: column; }
+/* In two columns, or in two rows (`rowsOf` in places.ts). */
+.hotbar:is(.is-upright, .is-double) { display: grid; grid-template-columns: repeat(5, 56.6px); }
+.hotbar.is-upright { grid-template-columns: repeat(2, 56.6px); }
 .slot {
   position: relative; flex: none; box-sizing: border-box; width: 56.6px; height: 54.4px; margin: 0; padding: 0 1px 1px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1.3px solid var(--amber); border-radius: 10px; background: var(--brown); color: var(--ink); font: inherit; font-size: 11.5px; line-height: 14px; font-weight: 600; text-shadow: var(--shade); isolation: isolate;
@@ -205,46 +211,48 @@
 /* There is room for something, and no more than that. */
 .slot.is-empty { border-color: rgba(205, 138, 66, 0.34); background: rgba(26, 16, 9, 0.3); }
 .slot.is-ability[data-state='active'] { background: linear-gradient(to bottom, rgba(126, 70, 20, 0.88), rgba(86, 45, 12, 0.88)); border-color: var(--gold); }
+/* So many of them she has. */
+.use-count { position: absolute; right: 4px; top: 2px; min-width: 9px; text-align: right; font-size: 11px; line-height: 13px; font-weight: 750; color: var(--gold); font-variant-numeric: tabular-nums; }
+.slot > .use-icon img { width: 27px; height: 27px; }
+.slot[data-state='far'] > .use-count { opacity: 0.6; }
+.slot > span { text-overflow: ellipsis; }
+.slot.is-pair > .use-icon :is(svg, img) { width: 21px; height: 21px; }
+.slot.is-pair > span { white-space: normal; font-size: 11.2px; line-height: 10.8px; max-height: 21.6px; text-align: center; }
 .slot.is-down { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; }
 .slot.is-down > .use-icon svg { color: #24150a; }
 .is-bare .slot > span { display: none; }
 .is-bare .slot > .use-icon svg { width: 35px; height: 35px; }
-/* The name of the page, over the first of them, and a dot for each there is. A tap there turns it. */
-.hotbar-page {
-  position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; height: 15px; margin: 0; padding: 0 6px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
-  border: 0; background: none; color: var(--ink); font: inherit; font-size: 11px; line-height: 15px; font-weight: 650; text-shadow: 0 0 3px rgba(13, 8, 3, 0.95), 0 1px 2px rgba(13, 8, 3, 0.9); --more: -27px -14px -1px;
-}
-.hotbar-page span { margin-right: 2px; }
-.hotbar-page i { width: 5px; height: 5px; border-radius: 50%; background: rgba(247, 235, 211, 0.4); box-shadow: 0 0 2px rgba(13, 8, 3, 0.9); }
-.hotbar-page i.is-on { background: var(--gold); }
-.hotbar-page.is-down { color: var(--gold); }
 /* What is written on the key that does the same. */
 .thumbs kbd { position: absolute; left: 3px; top: 2px; max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; font: inherit; font-size: 10px; line-height: 12px; font-weight: 700; color: var(--gold); }
 .thumbs kbd[hidden] { display: none; }
-.hotbar-page kbd { position: static; margin-left: 2px; }
+/* Which slot it is: with nothing on it to press, no more than a small number. */
+.thumbs kbd.is-number { font-size: 9px; line-height: 11px; font-weight: 650; color: var(--dim); opacity: 0.75; }
 
-/* ---- The pill, the little menu, and what goes in a slot ------------------- */
+/* ---- The pills, the little menu, a submenu, and what goes in a slot ------- */
 
-.acts { position: absolute; width: 87.4px; height: 30.2px; pointer-events: none; }
+.acts { position: absolute; width: 124px; height: 44px; pointer-events: none; }
 .pill {
-  position: absolute; inset: 0; box-sizing: border-box; margin: 0; padding: 0 8px 0 6px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px;
-  border: 1.3px solid var(--amber); border-radius: 15.1px; background: var(--brown); color: var(--ink); font: inherit; font-size: 14px; line-height: 17px; font-weight: 600; text-shadow: var(--shade); white-space: nowrap; --more: -11px -8px -4px -5px;
+  position: absolute; inset: 0; box-sizing: border-box; margin: 0; padding: 0 12px 0 9px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; display: flex; align-items: center; justify-content: center; gap: 7px; overflow: hidden;
+  border: 1.6px solid var(--gold); border-radius: 22px; background: var(--brown); color: var(--ink); font: inherit; font-size: 16px; line-height: 19px; font-weight: 700; text-shadow: var(--shade); white-space: nowrap; --more: -4px;
+  animation: thumb-comes 0.12s;
 }
-.pill > .use-icon svg { width: 21px; height: 21px; color: #f3dcb6; }
+.pill > .use-icon { position: relative; }
+.pill > span { position: relative; }
+.pill > .use-icon svg { width: 25px; height: 25px; color: #f3dcb6; }
+.pill:is([data-verb='eat'], [data-verb='feed']) > .use-icon svg { color: #a9d873; }
 .pill[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
-.pill:is([data-verb='harvest'], [data-verb='wake'], [data-verb='release']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
-.pill[data-verb='dismount'] { font-size: 13px; padding: 0 5px 0 3px; gap: 2px; }
-.pill[data-verb='dismount'] > .use-icon svg { width: 18px; height: 18px; }
-.pill[data-verb='leave'] { font-size: 13px; padding: 0 5px; }
-.pill[data-verb='leave'] > .use-icon { display: none; }
-.pill[data-verb='deposit'] { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; border-color: var(--gold); }
-.pill.is-resting { opacity: 0.5; }
-.pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -1px -8px -8px; }
-.pill-other > .use-icon svg { width: 18px; height: 18px; }
-.acts[data-other='left'] > .pill-other { right: calc(100% + 6px); top: 2.1px; }
-.acts[data-other='right'] > .pill-other { left: calc(100% + 6px); top: 2.1px; }
-.acts[data-other='over'] > .pill-other { left: 5.7px; bottom: calc(100% + 6px); }
-.acts[data-other='under'] > .pill-other { left: 5.7px; top: calc(100% + 6px); }
+.pill[data-verb='leave'] { font-size: 14px; padding: 0 9px 0 6px; gap: 5px; }
+/* How far it has come, or how long until it can be done again. */
+.pill-fill { position: absolute; inset: 0; background: linear-gradient(to right, rgba(238, 140, 42, 0.35), rgba(246, 174, 69, 0.6)); transform: scaleX(0); transform-origin: 0 50%; }
+.pill-other > .pill-fill { display: none; }
+.pill.is-resting { border-color: var(--amber); }
+.pill.is-resting > :is(.use-icon, span) { opacity: 0.55; }
+.pill-other { inset: auto; width: 104px; height: 44px; font-size: 15px; }
+.pill-other > .use-icon svg { width: 23px; height: 23px; }
+.acts[data-other='left'] > .pill-other { right: calc(100% + 6px); top: 0; }
+.acts[data-other='right'] > .pill-other { left: calc(100% + 6px); top: 0; }
+.acts[data-other='over'] > .pill-other { left: 10px; bottom: calc(100% + 6px); }
+.acts[data-other='under'] > .pill-other { left: 10px; top: calc(100% + 6px); }
 .pill kbd { position: static; }
 .more {
   position: absolute; box-sizing: border-box; width: 38.9px; height: 29.2px; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; display: grid; place-items: center;
@@ -253,15 +261,39 @@
 .more svg { width: 21px; height: 21px; }
 :is(.pill, .more, .picker-pill).is-down, .more.is-on { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; }
 .pill.is-down > .use-icon svg { color: #24150a; }
-.more-tray, .chooser { position: fixed; z-index: 2; box-sizing: border-box; padding: 6px; border: 1.3px solid var(--amber); border-radius: 14px; background: rgba(28, 18, 10, 0.92); pointer-events: auto; animation: thumb-comes 0.12s; }
-.more-tray, .chooser-row { display: flex; gap: 5px; }
+:is(.more-tray, .submenu, .arranger) { position: fixed; z-index: 2; box-sizing: border-box; padding: 6px; border: 1.3px solid var(--amber); border-radius: 14px; background: rgba(28, 18, 10, 0.96); pointer-events: auto; animation: thumb-comes 0.12s; }
+.more-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: min(380px, calc(100vw - 40px)); }
+.more-tray[hidden] { display: none; }
+.slot.is-edit { border-style: dashed; color: var(--gold); }
+.slot.is-edit > .use-icon svg { width: 24px; height: 24px; color: var(--gold); }
+/* What else a big button can do, round like the button it is of. */
+.submenu { display: flex; gap: 8px; padding: 7px 9px; border-color: var(--gold); border-radius: 40px; }
+.submenu .slot { width: 62px; height: 62px; border-radius: 50%; gap: 0; }
+.submenu .slot > .use-icon svg { width: 27px; height: 27px; }
+.submenu .is-there { border-color: var(--gold); box-shadow: inset 0 0 0 1.4px var(--gold); background: linear-gradient(to bottom, rgba(126, 70, 20, 0.92), rgba(86, 45, 12, 0.92)); }
 .view-line { position: relative; width: 118px; height: 40px; flex-direction: row; gap: 7px; justify-content: center; font-size: 13px; }
 .view-line svg { width: 20px; height: 20px; flex: none; }
 .view-line.is-on { background: linear-gradient(to bottom, rgba(120, 66, 20, 0.95), rgba(84, 44, 12, 0.95)); border-color: var(--gold); box-shadow: inset 0 0 0 1.2px var(--gold); color: var(--ink); }
-.chooser { padding: 5px 9px 9px; }
-.chooser-row { flex-wrap: wrap; justify-content: center; max-width: 372px; }
-.chooser p { margin: 0 0 6px; font-size: 13px; line-height: 17px; font-weight: 600; text-align: center; color: var(--ink); }
-.chooser .is-there { border-color: var(--gold); box-shadow: inset 0 0 0 1.2px var(--gold); }
+/* While she arranges them her big buttons are quiet, those beside the tray too: one of them shining there would seem to belong to it. */
+.thumbs.is-arranging .pad > .thumb-button:not(.thumb-view) { opacity: 0.3; }
+/* What lies in her slots, to be arranged (`Arranger.ts`). While it is open the slots themselves are lit, and an empty one shows where something could go. */
+.arranger { width: max-content; max-width: min(640px, calc(100vw - 20px)); padding: 6px 10px 10px; border-color: var(--gold); touch-action: none; }
+.arranger-head { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-bottom: 4px; }
+.arranger-head p { flex: 1 1 200px; margin: 0; font-size: 14px; line-height: 18px; font-weight: 650; color: var(--ink); }
+.arranger-head button { position: relative; flex: none; height: 34px; margin: 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 1.2px solid var(--amber); border-radius: 17px; background: rgba(120, 72, 28, 0.35); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; }
+.arranger-head button::after { content: ''; position: absolute; inset: -5px -3px; }
+.arranger-head button.is-dim { opacity: 0.45; }
+.arranger-head button:last-child { background: var(--ember); border-color: var(--ember); color: #24150a; }
+.arranger-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.arranger-row .slot { cursor: grab; }
+/* It lies in a slot already. */
+.arranger-row .is-in { opacity: 0.5; }
+.arranger-row.is-many .slot { width: 50px; height: 46px; font-size: 10px; }
+.arranger-row.is-many .slot > .use-icon :is(svg, img) { width: 22px; height: 22px; }
+.hotbar.is-arranged .slot { border-color: var(--gold); opacity: 1; }
+.hotbar.is-arranged .slot.is-empty { border-style: dashed; background: rgba(26, 16, 9, 0.62); }
+.slot:is(.is-armed, .is-over) { border-color: #ffe0a8; box-shadow: 0 0 0 2px #ffe0a8, 0 0 12px rgba(246, 174, 69, 0.8); opacity: 1 !important; }
+.arranger-ghost { position: fixed; left: -28px; top: -40px; z-index: 5; pointer-events: none; border-color: #ffe0a8; background: rgba(120, 66, 20, 0.95); box-shadow: 0 5px 14px rgba(13, 8, 3, 0.7); }
 
 /* ---- Her signals ------------------------------------------------------- */
 
@@ -798,7 +830,7 @@
 .hud-pointer.is-slide i { animation: lesson-slide 2.2s ease-in-out infinite; }
 .hud-pointer.is-push i { animation: lesson-push 1.9s ease-in-out infinite; }
 .hud-pointer:is(.is-ring, .is-frame) { border: 3px solid var(--gold); box-shadow: 0 0 16px rgba(246, 174, 69, 0.65), inset 0 0 12px rgba(246, 174, 69, 0.3); animation: lesson-pulse 1.1s ease-in-out infinite alternate; }
-.hud-pointer.is-ring { border-radius: 26px; }
+.hud-pointer.is-ring { border-radius: 999px; }
 .hud-pointer.is-frame { border-radius: 16px; }
 @keyframes lesson-slide { 0% { opacity: 0; transform: translateX(var(--far)); } 18% { opacity: 1; transform: translateX(var(--far)); } 78% { opacity: 1; transform: translateX(calc(-1 * var(--far))); } 100% { opacity: 0; transform: translateX(calc(-1 * var(--far))); } }
 @keyframes lesson-push { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: none; } 55%, 80% { opacity: 1; transform: translateY(-46px); } 100% { opacity: 0; transform: translateY(-46px); } }

@@ -7,7 +7,7 @@
  * `update` is called every frame and compares before it writes. What moves (the
  * compass, the bars) moves by `transform`, which costs no layout.
  */
-import { isFood } from '../bag/bag';
+import { heapsOf, isFood, type Item } from '../bag/bag';
 import type { FoeNow } from '../fight/Fight';
 import './controls.css';
 import type { AntBody } from '../ants/body';
@@ -39,7 +39,8 @@ import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { homeWords } from '../ui/placeNames';
 import type { Ways } from '../ui/ways';
-import type { HotbarBox, SlotUse } from '../hotbar/contract';
+import { itemUse } from '../hotbar/bar';
+import { PAGE_IDS, type HotbarBox, type ItemUse, type SlotUse } from '../hotbar/contract';
 import type { KeysBox } from '../keys/contract';
 import { PlayerKeys } from '../keys/keys';
 import { AskLine } from './AskLine';
@@ -47,7 +48,7 @@ import type { LoadoutOptions } from './AbilitiesPage';
 import type { StatsOptions } from './StatsPage';
 import { besideChat, chatRoom } from './chatRoom';
 import { ChatView, type RoomChat } from './ChatView';
-import { cockpit } from './cockpit';
+import { cockpit, NO_ITEMS } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { measureGlass, measureMissing } from './glass';
 import { GrowthBar } from './GrowthBar';
@@ -189,6 +190,8 @@ const TELL = 250;
 /** Milliseconds of loading before it is worth a word, and how long a refused move is talked about. */
 const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
+/** What she is told, once, when a layout she had made for herself was brought along, and how long, ms. */
+const KEPT_WORDS = 'Your own layout is kept. To see the new one: Edit controls, Designs, Standard', KEPT_FOR = 9000;
 
 const NOWHERE: readonly Aim[] = [];
 /** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
@@ -353,7 +356,7 @@ export class Hud {
     this.lessons = new Lessons(options.shelf);
     const piece = (id: string): HTMLElement | null => this.pieceOf(id);
     this.out = new SchoolCard((way) => options.onSchool?.(way), piece);
-    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, bar: () => this.hasBar, moreKey: () => (cockpit.hands === 'keys' ? this.keys.wordsFor('more') : '') });
+    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, inMenu: (what) => this.isInMenu(what), moreKey: () => (cockpit.hands === 'keys' ? this.keys.wordsFor('more') : '') });
     const under = document.createElement('div');
     under.className = 'hud-under';
     under.append(this.lesson.element, this.out.element);
@@ -412,6 +415,8 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
+    // In a world of her own there is nobody to talk to. While it is only there to be arranged everything is.
+    cockpit.pages = PAGE_IDS.filter((page) => options.still === true || (page === 'map' ? options.maps : page === 'stats' ? options.stats : page === 'abilities' ? options.loadout : page === 'chat' ? options.chat : page) !== undefined);
     for (const [name, label] of [['vitals', 'Portrait and name'], ['needs', 'Stamina, health, food and water'], ['growth', 'Growth'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name), ...(name === 'compass' ? { hangs: () => (this.marks.tagged ? TAG : 0) } : name === 'side' || name === 'quests' ? { spills: true as const } : {}) }));
     }
@@ -500,33 +505,32 @@ export class Hud {
     }
   }
 
-  /** Most of what she does is in the hotbar and on the big button (`Controls.ts`), and not on a button for each. */
-  private get hasBar(): boolean {
-    return this.layout.fit.buttons === 'hotbar' && this.options.hotbar !== undefined;
+  /** Is it something she finds only behind the three dots, for it lies in none of her slots? */
+  private isInMenu(what: string): boolean {
+    const { hotbar } = this.options;
+    return hotbar !== undefined && hotbar.spare.includes(what as SlotUse);
   }
 
-  /** What to point at for something: the piece of the layout of that name, or with a hotbar wherever that is there. */
+  /** What to point at for something: the piece of the layout of that name, or wherever that is just now, on the pill, in a slot or in the little menu. */
   private pieceOf(id: string): HTMLElement | null {
     // The menu's own button, and the one that asks for help with something heavy, are no pieces of the layout.
     if (id === 'menu') return this.element.querySelector<HTMLElement>('.hud-menu');
     if (id === 'ask') return document.querySelector<HTMLElement>('.ask-help');
-    const own = this.layout.items.find((i) => i.id === id)?.element ?? null, pad = this.layout.items.find((i) => i.id === 'main')?.element.closest<HTMLElement>('.thumbs') ?? null, { hotbar } = this.options;
+    const own = this.layout.items.find((i) => i.id === id)?.element ?? null, pad = this.layout.items.find((i) => i.id === 'bite')?.element.closest<HTMLElement>('.thumbs') ?? null;
     if (own !== null) return own;
     const call = this.element.querySelector<HTMLElement>('.foe-call:not([hidden])');
-    if (!this.hasBar || pad === null || hotbar === undefined) return id === 'call' ? call : null;
-    const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), does = (...verbs: Verb[]): HTMLElement | null => find(verbs.map((v) => `.thumb-main[data-verb="${v}"]:not([hidden])`).join()) ?? find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
+    if (pad === null) return id === 'call' ? call : null;
+    const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), does = (...verbs: Verb[]): HTMLElement | null => find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
+    if (id === 'pill') return find('.pill:not(.pill-other):not([hidden])');
     if (id === 'other') return find('.pill-other:not([hidden])');
     // The wheel is open, and the call for help is on it.
     if (id === 'call' && cockpit.signals.isOpen) return find('.wheel .is-help');
     if (id === 'eat') return does('eat', 'drink');
-    if (id === 'grab') return does('drop', 'deposit', 'grab', 'harvest');
-    if (id === 'collect') return does('collect');
-    if (id === 'land') return does('land');
+    if (id === 'struggle') return does('struggle');
+    if (id === 'collect') return does('collect') ?? find('.thumb-grab[data-verb="collect"]:not([hidden])');
     if (id === 'rest' && cockpit.repose !== 'up') return does('sleep') ?? does('wake');
-    // The big one before the small one, what is open before what isn't, and what is on another page behind the name of this one.
-    const slot = find(`.hotbar .slot[data-use="${id}"]:not([hidden])`), line = find(`.more-tray:not([hidden]) [data-button="do-${id}"]`);
-    if (id === 'rest' || id === 'reserve' || id === 'bag') return line ?? slot ?? find('.more:not([hidden])');
-    return find(`.thumb-main[data-use="${id}"]:not([hidden])`) ?? slot ?? call ?? (hotbar.choices.includes(id as SlotUse) || Object.values(hotbar.now.pages).some((page) => page.includes(id as SlotUse)) ? find('.hotbar-page') : null);
+    // What is open before what isn't.
+    return find(`.more-tray:not([hidden]) [data-button="do-${id}"]`) ?? find(`.hotbar .slot[data-use="${id}"]`) ?? call ?? (!this.isInMenu(id) ? null : id === 'call' && cockpit.signals.isOn ? find('.crosshair') : find('.more:not([hidden])'));
   }
 
   /** The big map lies over all of the game, and nothing of that is to be seen. */
@@ -556,6 +560,8 @@ export class Hud {
     const { body, link } = f;
     const now = performance.now(), passed = Math.min(0.25, (now - this.frameAt) / 1000);
     this.frameAt = now;
+    this.stock(f.life.bag);
+    cockpit.species = body.speciesId ?? '';
     cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
     cockpit.tooYoung = cockpit.flies && !canFly(body);
     cockpit.flying = isFlying(body);
@@ -599,6 +605,11 @@ export class Hud {
     if (soon) this.pace(body);
     if (soon && this.options.stats !== undefined) this.toSpend(this.options.stats.learning() || isDead(f.life) ? 0 : pointsLeft(f.life));
 
+    if (this.layout.brings) {
+      this.layout.brings = false;
+      cockpit.notice = KEPT_WORDS;
+      cockpit.noticeUntil = now + KEPT_FOR;
+    }
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
     this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : cockpit.testing ? '' : arrivingWords(f.arrived)));
@@ -641,15 +652,37 @@ export class Hud {
     this.panel.tellPoints(points);
   }
 
+  /** What is in her inventory, for her slots, and what is to be taken out of it: one of that kind, and it lies before her. */
+  private stock(bag: readonly Item[] | undefined): void {
+    if (bag !== this.bagged) {
+      this.bagged = bag;
+      cockpit.items = bag === undefined || bag.length === 0 ? NO_ITEMS : new Map(heapsOf(bag).map((heap): [ItemUse, number] => [itemUse(heap), heap.names.length]));
+    }
+    const { takesOut } = cockpit;
+    if (takesOut === null) return;
+    cockpit.takesOut = null;
+    const names = heapsOf(bag ?? []).find((heap) => itemUse(heap) === takesOut)?.names ?? [];
+    if (names.length > 0) this.options.bag?.on({ does: 'drop', names: names.slice(-1) });
+  }
+  private bagged: readonly Item[] | undefined = undefined;
+
   /** Travelling: what there is to choose from, and the way there. */
   private away({ ways = null, journey = null }: HudFrame, passed: number): void {
     if (ways !== this.ways) {
       this.ways = ways;
       this.panel.tellWays(ways);
     }
-    if (cockpit.asks !== null) {
-      this.asked(cockpit.asks === 'map');
+    const { asks } = cockpit;
+    if (asks !== null) {
       cockpit.asks = null;
+      if (asks === 'menu' || asks === 'map') this.asked(asks === 'map');
+      else if (asks === 'chat') this.chat.open(true);
+      else if (asks === 'edit') {
+        // The menu is what stills the game meanwhile. It makes way at once.
+        this.panel.open('settings');
+        this.arrange();
+      }
+      else this.panel.open(asks);
     }
     if (cockpit.wantsBag) {
       cockpit.wantsBag = false;
@@ -710,10 +743,9 @@ export class Hud {
     this.queen.pass(passed);
   }
 
-  /** Help lies in one of the slots there are to see: then it needs no button in the middle of the screen. */
+  /** Help lies in one of her slots: then it needs no button in the middle of the screen. */
   private get callInBar(): boolean {
-    const { hotbar } = this.options;
-    return hotbar !== undefined && this.hasBar && (hotbar.now.pages[hotbar.now.page].indexOf('call') + 1 || Infinity) <= this.layout.fit.slots;
+    return this.options.hotbar?.now.slots.includes('call') === true;
   }
 
   /** Whom she fights, and calling for help: before the first bite too, when something big is near. */
@@ -783,7 +815,7 @@ export class Hud {
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
         there: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
         bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
-        mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries, collects: cockpit.collects, bagged: (life.bag ?? []).filter(({ look }) => isFood(look)).length,
+        mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', saved: cockpit.reserve !== null, grabs: cockpit.grabs, carries: cockpit.carries, collects: cockpit.collects, bagged: (life.bag ?? []).filter(({ look }) => isFood(look)).length,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
         canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,
@@ -859,7 +891,10 @@ export class Hud {
     if (this.editor !== null) return;
     this.after = done;
     this.dressForMoving(true);
-    this.editor = new LayoutEditor(this.layout, () => this.arranged(), (on) => this.pose(on));
+    this.editor = new LayoutEditor(this.layout, () => this.arranged(), (on) => this.pose(on), this.options.still === true ? null : () => {
+      cockpit.arranges = true;
+      this.arranged();
+    });
     this.element.append(this.editor.element);
     this.editor.open();
   }

@@ -1,6 +1,5 @@
 /**
- * A CONTROL FOR SOMETHING SHE CAN DO, whichever that is: a slot of the hotbar, the big one for the main attack, a line of the little menu, or a button of its
- * own. It shows what `uses.ts` says of it and keeps nothing of that itself, so two of them for the same thing always agree. The ring along its edge fills while it
+ * A CONTROL FOR SOMETHING SHE CAN DO, whichever that is: a big button, a slot of the hotbar, or a line of the little menu or of the tray her slots are filled from. It shows what `uses.ts` says of it and keeps nothing of that itself, so two of them for the same thing always agree. The ring along its edge fills while it
  * is being held, empties while she has to wait, and is what is left of her stamina while it goes on and takes of that. A bar under its name is how much longer it
  * lasts by itself: of Grip, how well her jaws still hold.
  *
@@ -37,8 +36,13 @@ const RING = `<i class="ability-ring">${SHAPES.map((shape) => `<svg viewBox="0 0
 const SQUARE = `<i class="ability-ring"><svg viewBox="0 0 ${SLOT.w} ${SLOT.h}" class="is-square" aria-hidden="true">${twice(square())}</svg></i>`;
 
 /** What is in it, for a button with a shape and for a slot. */
-export const INSIDE_BUTTON = `${FACES}<i class="use-icon"></i><span></span>${RING}${REST}`;
-export const INSIDE_SLOT = `<i class="use-icon"></i><span></span>${SQUARE}${REST}<kbd hidden></kbd>`;
+export const INSIDE_BUTTON = `${FACES}<i class="use-icon"></i><span></span>${RING}${REST}<i class="use-more"></i><kbd hidden></kbd>`;
+/** On a slot two words stand under one another, for there is never room for both side by side. */
+export function writeWord(slot: HTMLElement, at: HTMLElement, word: string): void {
+  at.textContent = word;
+  slot.classList.toggle('is-pair', word.includes(' '));
+}
+export const INSIDE_SLOT = `<i class="use-icon"></i><span></span>${SQUARE}${REST}<b class="use-count" hidden></b><kbd hidden></kbd>`;
 
 /** The ring is drawn in so many steps, and the bar too. Below this share of it her hold is running out. */
 const STEPS = 60, SLIPPING = 0.4;
@@ -52,6 +56,7 @@ export class UseButton {
   private readonly bar: HTMLElement;
   private readonly wait: HTMLElement;
   private readonly why: HTMLElement;
+  private readonly count: HTMLElement | null;
   /** What it is for. Null: nothing, an empty slot. */
   private use: SlotUse | null | undefined = undefined;
   private shown = '';
@@ -67,6 +72,7 @@ export class UseButton {
     this.bar = find('.ability-lasts');
     this.wait = find('.use-wait');
     this.why = find('.use-why');
+    this.count = element.querySelector('.use-count');
     element.classList.add('is-ability');
   }
 
@@ -79,7 +85,7 @@ export class UseButton {
     if (now.failed !== this.failed) this.flash('failed');
     this.landed = now.landed;
     this.failed = now.failed;
-    const shown = `${state} ${ring} ${lasts} ${wait} ${now.low} ${now.hot} ${now.word}`;
+    const shown = `${state} ${ring} ${lasts} ${wait} ${now.low} ${now.hot} ${now.word} ${now.count}`;
     if (shown === this.shown) return;
     this.shown = shown;
     element.dataset.state = state;
@@ -93,14 +99,18 @@ export class UseButton {
     this.wait.hidden = wait === 0;
     if (wait > 0) this.wait.textContent = String(wait);
     this.why.innerHTML = WHY[state] ?? '';
+    if (this.count !== null) {
+      this.count.hidden = now.count === null;
+      this.count.textContent = now.count === null ? '' : String(now.count);
+    }
     if (this.word.textContent === now.word) return;
-    this.word.textContent = now.word;
-    element.setAttribute('aria-label', now.word);
+    writeWord(element, this.word, now.word);
+    element.setAttribute('aria-label', now.said ?? now.word);
   }
 
-  /** For as long as there is something else to be done with what is before her: this instead of what it is for. `along`: how far that has come, 0..1, if it takes more than one go. */
-  lend(chance: Chance, along = 0): void {
-    const { element } = this, ring = Math.round(STEPS * along), shown = `${chance.verb} ${chance.dim} ${chance.store} ${ring}`;
+  /** For what goes by what is before her, and is no ability: Carry with all it does. */
+  lend(chance: Chance): void {
+    const { element } = this, shown = `${chance.verb} ${chance.dim} ${chance.store}`;
     if (shown === this.shown) return;
     this.shown = shown;
     // Whatever comes after that is put on anew.
@@ -109,15 +119,18 @@ export class UseButton {
     element.classList.remove('is-empty', 'is-low', 'is-hot');
     element.dataset.use = '';
     element.dataset.verb = chance.verb;
-    // Dimmed with a ring, it only takes a while until she can again.
-    element.dataset.state = !chance.dim ? 'ready' : ring > 0 ? 'cooling' : 'far';
+    element.dataset.state = chance.dim ? 'far' : 'ready';
     this.icon.innerHTML = pictureOf(chance);
     this.word.textContent = WORDS[chance.verb];
-    this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);
-    this.ring.classList.toggle('is-empty', ring === 0);
+    this.ring.classList.add('is-empty');
     this.bar.hidden = this.wait.hidden = true;
     this.why.innerHTML = '';
     element.setAttribute('aria-label', labelOf(chance));
+  }
+
+  /** It can be set to something else: held for a moment, it asks to what. */
+  marks(more: boolean): void {
+    if (this.element.classList.contains('has-more') !== more) this.element.classList.toggle('has-more', more);
   }
 
   private wear(use: SlotUse | null): void {
@@ -132,6 +145,7 @@ export class UseButton {
       this.icon.innerHTML = this.why.innerHTML = this.word.textContent = '';
       this.ring.classList.add('is-empty');
       this.bar.hidden = this.wait.hidden = true;
+      if (this.count !== null) this.count.hidden = true;
       element.dataset.state = 'none';
       element.setAttribute('aria-label', 'Empty slot');
       return;

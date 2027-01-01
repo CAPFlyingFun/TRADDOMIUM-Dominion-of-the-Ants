@@ -7,9 +7,8 @@ import type { Living } from '../../src/game/ants/kinds';
 import { rateOf } from '../../src/game/ants/stamina';
 import { trained } from '../../src/game/life/stats';
 import { burdenOf, mostFor, packFor, speedOf, speedWith } from '../../src/game/carry/weight';
-import { onKeys } from '../../src/game/controls/Controls';
 import { loadedWords } from '../../src/game/controls/BagPage';
-import { leadOf, type Before } from '../../src/game/controls/interact';
+import { carryOf, leadOf, type Before } from '../../src/game/controls/interact';
 import { bearsWords } from '../../src/game/aim/words';
 import { nameOf } from '../../src/game/ground/thingName';
 import { LOOK } from '../../src/game/ground/things';
@@ -125,19 +124,15 @@ describe('an animal that carries its own food', () => {
   });
 });
 
-describe('the pill', () => {
-  const before: Before = { repose: 'up', caught: false, tends: null, foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'ready', cuts: false, stores: false, collects: true };
-  const verbs = (more: Partial<Before>): (string | undefined)[] => { const { main, other } = leadOf({ ...before, ...more }); return [main.verb, other?.verb]; };
-  it('is Collect beside Carry and beside Drop, and gives way to food, to a foe, and to what can’t go in', () => {
-    expect(verbs({})).toEqual(['grab', 'collect']);
-    expect(verbs({ grab: 'full' })).toEqual(['drop', 'collect']);
-    expect(verbs({ collects: false })).toEqual(['grab', undefined]);
-    expect(verbs({ eat: 'drink' })).toEqual(['drink', 'grab']);
-    expect(verbs({ foe: true })).toEqual(['strike', undefined]);
-    expect(verbs({ grab: 'none' })).toEqual(['strike', undefined]);
-    // On a keyboard Carry stays on the second key.
-    const keys = (more: Partial<Before>): string[] => onKeys(leadOf({ ...before, ...more })).map((c) => c.verb);
-    expect([keys({}), keys({ grab: 'full' }), keys({ collects: false }), keys({ eat: 'drink' })]).toEqual([['collect', 'grab'], ['collect', 'drop'], ['grab'], ['drink', 'grab']]);
+describe('Carry and Collect', () => {
+  const before: Before = { repose: 'up', caught: false, tends: null, foe: false, holds: false, eat: null, eatDim: false, eatStore: false, grab: 'ready', cuts: false, stores: false, collects: true };
+  const verbs = (more: Partial<Before>, collect = false): (string | undefined)[] => { const at = { ...before, ...more }, { main, other } = leadOf(at, collect); return [carryOf(at, collect).verb, main?.verb, other?.verb]; };
+  it('are both one tap away: one on her button and the other on the pill, whichever she has set that to', () => {
+    expect([verbs({}), verbs({}, true)]).toEqual([['grab', 'collect', undefined], ['collect', 'grab', undefined]]);
+    expect([verbs({ grab: 'full' }), verbs({ grab: 'full' }, true)]).toEqual([['drop', 'collect', undefined], ['collect', 'drop', undefined]]);
+    expect(verbs({ eat: 'drink' })).toEqual(['grab', 'drink', 'collect']);
+    // What can’t go in there is no question, and in a fight nothing comes up.
+    expect([verbs({ collects: false }), verbs({ collects: false }, true), verbs({ foe: true })]).toEqual([['grab', undefined, undefined], ['grab', undefined, undefined], ['grab', undefined, undefined]]);
   });
 });
 

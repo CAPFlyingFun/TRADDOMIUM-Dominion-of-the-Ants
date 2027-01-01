@@ -161,10 +161,10 @@ async function face({ page }, name) {
   let off = await where();
   for (let i = 0; i < 12 && Math.abs(off) > 0.03; i++) {
     const drag = Math.max(-300, Math.min(300, off * gain));
-    await page.mouse.move(560, 120);
+    await page.mouse.move(490, 225);
     await page.mouse.down();
-    await page.mouse.move(560 + drag / 2, 120);
-    await page.mouse.move(560 + drag, 120);
+    await page.mouse.move(490 + drag / 2, 225);
+    await page.mouse.move(490 + drag, 225);
     await page.mouse.up();
     const next = await where();
     // Learn how far a drag turns, in case the controls have been tuned.
@@ -329,7 +329,7 @@ try {
     const at = (await has(anna)).me?.at;
     if (at !== undefined) await ben.page.evaluate(goesTo, [at.x, at.y, at.z]);
     if (bitten === 3) await shot(ben, 'ben-bites-her-free', 'Anna');
-    if (await ben.page.evaluate(() => window.dominion.inside.inWeb.friend !== '')) { bitten += 1; await press(ben, 'Digit1', 200); }
+    if (await ben.page.evaluate(() => window.dominion.inside.inWeb.friend !== '')) { bitten += 1; await press(ben, 'KeyB', 200); }
     else await both(500);
     await looks();
   }

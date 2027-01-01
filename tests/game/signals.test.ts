@@ -245,6 +245,7 @@ function touch(target: EventTarget, type: string, id = 1, x = 512, y = 340): voi
 }
 const one = (what: string): HTMLElement => document.querySelector<HTMLElement>(what)!;
 const button = (id: string): HTMLElement => one(`[data-button="${id}"]`);
+let bar: Hotbar;
 let controls: Controls, mine: MineBox, layout: LayoutBox, clock: number;
 const tap = (id: string): void => {
   touch(button(id), 'pointerdown');
@@ -276,7 +277,8 @@ describe('the wheel', () => {
     Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
     mine = new MineBox();
     layout = new LayoutBox();
-    controls = new Controls(one('#app'), mine, layout, new PlayerKeys(), new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity }));
+    bar = new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
+  controls = new Controls(one('#app'), mine, layout, new PlayerKeys(), bar);
     Object.assign(cockpit.signals, { isOn: true, me: 'a1', near: [...HERS, ...MATES], noHelp: 'There’s nothing dangerous near' });
     looksAt(WORM);
     controls.read();
@@ -288,9 +290,9 @@ describe('the wheel', () => {
   });
 
   it('opens with a tap on the slot that calls for help in the tutorial anthill, and a tap says one of them', () => {
-    expect(button('slot-3').textContent).toContain('Signal');
+    expect(button('slot-2').textContent).toContain('Signal');
     expect(one('.wheel').hidden).toBe(true);
-    tap('slot-3');
+    tap('slot-2');
     expect(one('.wheel').hidden).toBe(false);
     expect(middle()).toEqual(['Earthworm', '3 guardians', 'Close']);
     expect(document.querySelectorAll('.wheel-one')).toHaveLength(RING.length);
@@ -300,9 +302,9 @@ describe('the wheel', () => {
     // In there it is the plain button it always was, and the lesson speaks of it by that name.
     cockpit.signals.isOn = false;
     controls.read();
-    expect(button('slot-3').textContent).toContain('Help');
+    expect(button('slot-2').textContent).toContain('Help');
     cockpit.abilities.offer('call', true, true);
-    tap('slot-3');
+    tap('slot-2');
     expect(one('.wheel').hidden).toBe(true);
     expect(cockpit.abilities.wish('call')).toBe('does');
   });
@@ -310,13 +312,13 @@ describe('the wheel', () => {
   it('says of one that has a level how strong it is, on a line of its own', () => {
     cockpit.signals.live = thing('insect', 'Earthworm · level 150', v3(0, 0.4, 20));
     controls.read();
-    tap('slot-3');
+    tap('slot-2');
     expect(middle()).toEqual(['Earthworm\nlevel 150', '3 guardians', 'Close']);
   });
 
   it('opens under a finger that stays down, which slides to one of them and lets go', () => {
     const slide = (dx: number, dy: number): void => {
-      touch(button('slot-3'), 'pointerdown');
+      touch(button('slot-2'), 'pointerdown');
       controls.read();
       touch(window, 'pointermove', 1, 512 + dx, 340 + dy);
       controls.read();
@@ -339,7 +341,7 @@ describe('the wheel', () => {
     controls.read();
     expect([one('.wheel').hidden, cockpit.signals.take()]).toEqual([true, []]);
     // Held for long and lifted where it was: the same.
-    touch(button('slot-3'), 'pointerdown');
+    touch(button('slot-2'), 'pointerdown');
     clock += 900;
     controls.read();
     touch(window, 'pointerup');
@@ -354,13 +356,13 @@ describe('the wheel', () => {
 
   it('closes with a tap on its middle, beside it, on its button, and when another button is used, and stays while she walks and looks', () => {
     const open = (): boolean => !one('.wheel').hidden;
-    tap('slot-3');
+    tap('slot-2');
     tap('signal-close');
     expect(open()).toBe(false);
-    tap('slot-3');
-    tap('slot-3');
+    tap('slot-2');
+    tap('slot-2');
     expect(open()).toBe(false);
-    tap('slot-3');
+    tap('slot-2');
     // The other thumb drags to look, and the stick is pushed: neither is a tap.
     touch(one('#app'), 'pointerdown', 4, 760, 200);
     touch(window, 'pointermove', 4, 700, 210);
@@ -377,14 +379,14 @@ describe('the wheel', () => {
     touch(window, 'pointerup', 6, 761, 201);
     controls.read();
     expect(open()).toBe(false);
-    tap('slot-3');
+    tap('slot-2');
     tap('jump');
     expect(open()).toBe(false);
   });
 
   it('says in its middle why something can’t be said, and what came of a mode, and stays open for both', () => {
     cockpit.signals.live = thing('spot', 'This spot', v3());
-    tap('slot-3');
+    tap('slot-2');
     expect(button('signal-attack').classList.contains('is-off')).toBe(true);
     tap('signal-attack');
     expect(middle()).toEqual(['', 'Point at what they should attack', 'Close']);
@@ -400,14 +402,14 @@ describe('the wheel', () => {
     expect(middle()[1]).toMatch(/^3 guardians: Passive/);
     // Let go over one that can't be said, there is nothing left to say it in: the line at the top does.
     tap('signal-close');
-    touch(button('slot-3'), 'pointerdown');
+    touch(button('slot-2'), 'pointerdown');
     touch(window, 'pointermove', 1, 554, 290);
     touch(window, 'pointerup', 1, 554, 290);
     expect(cockpit.notice).toBe('Point at what they should attack');
   });
 
   it('is for whom she picks on the left, and as far behind her as she picks on the right, for good', () => {
-    tap('slot-3');
+    tap('slot-2');
     expect(button('signal-who-one').hidden).toBe(true);
     expect([...document.querySelectorAll('.is-who .wheel-chip:not([hidden]) b')].map((b) => b.textContent)).toEqual(['3', '6', '', '9']);
     tap('signal-who-creatures');
@@ -428,13 +430,13 @@ describe('the wheel', () => {
     let heard = 0;
     const listens = (): void => { heard += 1; };
     window.addEventListener('keydown', listens);
-    key('Digit3');
+    key('Digit2');
     expect(one('.wheel').hidden).toBe(false);
     expect(one('.wheel').classList.contains('is-keys')).toBe(true);
     const before = heard;
     expect(key('Digit7')).toBe(true);
     expect([heard, cockpit.signals.take()[0].order, one('.wheel').hidden]).toEqual([before, 'follow', true]);
-    key('Digit3');
+    key('Digit2');
     key('Escape');
     expect([one('.wheel').hidden, cockpit.signals.take()]).toEqual([true, []]);
     expect(heard).toBe(before + 1);
@@ -446,7 +448,7 @@ describe('the wheel', () => {
   it('names what is to be carried in its middle, with its weight and how many it takes, but not over somebody she looks at', () => {
     const weighs = (): string => one('.wheel-mid em').textContent ?? '';
     Object.assign(cockpit.signals, { load: LEAF, live: thing('spot', 'This spot', v3()) });
-    tap('slot-3');
+    tap('slot-2');
     expect([...middle(), weighs()]).toEqual(['Leaf scrap', '3 guardians', 'Close', '24 mg · 1 of 3 ants']);
     expect(button('signal-carry').classList.contains('is-off')).toBe(false);
     // As it is now, and not as it was.
@@ -457,16 +459,16 @@ describe('the wheel', () => {
     expect(cockpit.signals.take()).toMatchObject([{ who: 'guardians', order: 'carry', aim: { name: LEAF.name }, mg: 24.3 }]);
     // One of her own before her is named beside it.
     cockpit.signals.live = thing('ant', 'Clover', v3(), { name: 'Clover' });
-    tap('slot-3');
+    tap('slot-2');
     expect([...middle(), weighs()]).toEqual(['Leaf scrap', 'Clover', 'Close', '24 mg · 3 ants']);
     tap('signal-close');
     cockpit.signals.who = 'guardians';
     cockpit.signals.live = WORM;
-    tap('slot-3');
+    tap('slot-2');
     expect([middle()[0], weighs()]).toEqual(['Earthworm', '']);
     // With the finger on it, what she has hold of is what it is about.
     tap('signal-close');
-    touch(button('slot-3'), 'pointerdown');
+    touch(button('slot-2'), 'pointerdown');
     controls.read();
     touch(window, 'pointermove', 1, 512, 400);
     controls.read();
@@ -476,7 +478,7 @@ describe('the wheel', () => {
     // Something she only points at.
     Object.assign(cockpit.signals, { load: { ...LEAF, held: false, has: 0 }, live: thing('spot', 'This spot', v3()) });
     controls.read();
-    key('Digit3');
+    key('Digit2');
     expect([middle()[0], weighs()]).toEqual(['Leaf scrap', '24 mg · takes 3 ants']);
     expect(one('.is-carry kbd').textContent).toBe('0');
     key('Digit0');
@@ -487,16 +489,16 @@ describe('the wheel', () => {
     cockpit.signals.noHelp = '';
     cockpit.abilities.offer('call', true, true);
     controls.read();
-    expect(button('slot-3').classList.contains('is-hot')).toBe(true);
-    tap('slot-3');
+    expect(button('slot-2').classList.contains('is-hot')).toBe(true);
+    tap('slot-2');
     expect(button('signal-help').classList.contains('is-off')).toBe(false);
     tap('signal-help');
     expect(cockpit.abilities.wish('call')).toBe('does');
     expect(one('.wheel').hidden).toBe(true);
   });
 
-  it('with a button for each thing the crosshair itself opens it', () => {
-    mine.change({ buttons: 'each' });
+  it('without a slot for it the crosshair itself opens it', () => {
+    bar.put(1, null);
     controls.read();
     expect(one('.crosshair').dataset.button).toBe('signal-open');
     tap('signal-open');
@@ -530,7 +532,7 @@ describe('the wheel', () => {
     controls.read();
     expect(cross.hidden).toBe(true);
     // The wheel goes for what is there all the same.
-    tap('slot-3');
+    tap('slot-2');
     expect(middle()[0]).toBe('Earthworm');
     // A menu closes it.
     cockpit.panelOpen = true;

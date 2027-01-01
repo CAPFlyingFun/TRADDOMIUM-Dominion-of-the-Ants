@@ -2,107 +2,155 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Equipped } from '../../src/game/abilities/loadout';
 import { ABILITIES } from '../../src/game/abilities/table';
 import { looseShelf } from '../../src/game/app/shelf';
-import { FIRST_BAR, pageAfter, readBar } from '../../src/game/hotbar/bar';
-import { DEED_IDS, PAGE_IDS, SLOTS, type PageId } from '../../src/game/hotbar/contract';
+import { SPECIES_IDS } from '../../src/game/ants/species';
+import { broughtBars, itemOf, itemUse, readBars } from '../../src/game/hotbar/bar';
+import { DEED_IDS, PAGE_IDS, SLOTS, type ItemUse } from '../../src/game/hotbar/contract';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
+import { ANT, menuOf, pickOf, setOf, STINGS, type ActionSet } from '../../src/game/hotbar/sets';
 import { FIGHT } from '../../src/game/settings';
 
+const FIRST = ['sense', 'call', 'reserve', 'rest', 'travel', 'bag', 'map', 'journal', 'stats', null];
 function bar(her: Partial<Equipped> = {}, shelf = looseShelf()) {
-  const now = { her: { kind: 'worker', growth: 0, ...her } as Equipped, fought: Infinity };
-  return { now, shelf, box: new Hotbar({ shelf, who: () => now.her, world: () => ({ fantasyAbilities: 1 }), fought: () => now.fought }) };
+  const now = { her: { kind: 'worker', growth: 0, ...her } as Equipped, fought: Infinity, items: [] as ItemUse[] };
+  return { now, shelf, box: new Hotbar({ shelf, who: () => now.her, world: () => ({ fantasyAbilities: 1 }), fought: () => now.fought, items: () => now.items }) };
 }
-const filled = (box: Hotbar, page: PageId): unknown[] => box.now.pages[page].filter((use) => use !== null);
+const row = (...uses: (string | null)[]): (string | null)[] => Array.from({ length: SLOTS }, (_, i) => uses[i] ?? null);
 
 describe('the hotbar', () => {
-  it('begins with what is in the game, and with nothing that isn’t', () => {
+  it('has ten slots, begins with what is in the game, and leaves out what has a button of its own', () => {
     const { box } = bar();
-    expect(PAGE_IDS.map((page) => filled(box, page))).toEqual([['bite', 'grip', 'call', 'sense', 'sting'], ['reserve', 'rest', 'travel', 'sense'], ['call', 'travel']]);
-    expect([box.now.page, box.now.main]).toEqual(['combat', 'bite']);
-    for (const page of PAGE_IDS) {
-      expect(box.now.pages[page]).toHaveLength(SLOTS);
-      for (const use of box.now.pages[page]) if (use !== null && use in ABILITIES) expect(ABILITIES[use as keyof typeof ABILITIES].ready).toBe(true);
-    }
-    expect(box.choices).toEqual(['bite', 'grip', 'sting', 'call', 'sense', ...DEED_IDS]);
+    expect(box.now.slots).toEqual(FIRST);
+    for (const use of box.now.slots) if (use !== null && use in ABILITIES) expect(ABILITIES[use as keyof typeof ABILITIES].ready).toBe(true);
+    expect(box.choices).toEqual(['call', 'sense', ...DEED_IDS, ...PAGE_IDS]);
+    // The rest is behind the three dots.
+    expect(box.spare).toEqual(['abilities', 'chat', 'settings', 'edit']);
   });
 
-  it('puts in, takes out and changes round, tells whoever listens, and is still so the next time', () => {
+  it('puts in, replaces, clears and changes round, tells whoever listens, and is still so the next time', () => {
     const { box, shelf } = bar(), heard = vi.fn();
     box.onChange(heard);
-    expect([box.put('combat', 4, 'rest'), box.put('combat', 2, null), box.swap('combat', 0, 1), box.setMain('grip')]).toEqual([null, null, null, null]);
-    // It lies on a page only once: put somewhere else, it is gone from where it was.
-    expect(box.put('combat', 9, 'grip')).toBeNull();
-    expect(box.now.pages.combat).toEqual([null, 'bite', null, 'sense', 'rest', null, null, null, null, 'grip']);
-    box.turn('survival');
-    expect(heard).toHaveBeenCalledTimes(6);
+    expect([box.put(9, 'chat'), box.put(8, 'settings'), box.put(2, null), box.swap(0, 1)]).toEqual([null, null, null, null]);
+    expect(box.now.slots).toEqual(['call', 'sense', null, 'rest', 'travel', 'bag', 'map', 'journal', 'settings', 'chat']);
+    // It lies there only once: put somewhere else, it is gone from where it was.
+    box.put(2, 'map');
+    expect(box.now.slots).toEqual(['call', 'sense', 'map', 'rest', 'travel', 'bag', null, 'journal', 'settings', 'chat']);
+    expect(box.spare).toEqual(['reserve', 'stats', 'abilities', 'edit']);
+    expect(heard).toHaveBeenCalledTimes(5);
     expect(bar({}, shelf).box.now).toEqual(box.now);
     // Somebody else's is her own.
-    expect(bar().box.now).toEqual(FIRST_BAR);
-    box.reset();
-    expect(box.now).toEqual({ ...FIRST_BAR, page: 'survival' });
+    expect(bar().box.now.slots).toEqual(FIRST);
+    expect(box.reset()).toBeNull();
+    expect(box.now.slots).toEqual(FIRST);
   });
 
-  it('has the sense by itself on a bar nobody has arranged, and leaves every other as it is', () => {
-    /** What v3.0.81 wrote down as soon as a page was turned. */
-    const row = (...uses: string[]): (string | null)[] => Array.from({ length: SLOTS }, (_, i) => uses[i] ?? null);
-    const before = { page: 'survival', main: 'bite', pages: { combat: row('bite', 'grip', 'call'), survival: row('reserve', 'rest', 'travel'), colony: row('call', 'travel') } };
-    const from = (raw: unknown) => {
-      const shelf = looseShelf();
-      shelf.write('hotbar', raw);
-      return bar({}, shelf);
-    };
-    expect(from(before).box.now).toEqual({ ...FIRST_BAR, page: 'survival' });
-    // Anything at all that she has moved, and nothing is changed for her.
-    for (const [pages, main] of [[{ ...before.pages, colony: row('call') }, 'bite'], [{ ...before.pages, combat: row('grip', 'bite', 'call') }, 'bite'], [before.pages, 'grip']] as const) {
-      const { now } = from({ page: 'combat', main, pages }).box;
-      // But for the sting, which came with v3.0.100: into the first slot of the fight page that was empty.
-      expect([now.main, now.pages]).toEqual([main, { ...pages, combat: row(...pages.combat.filter((u): u is string => u !== null), 'sting') }]);
-    }
-    // Taken out, it stays out, and she can have it back.
+  it('is another one for each creature', () => {
     const { box, shelf } = bar();
-    box.put('combat', 3, null);
-    box.put('combat', 4, null);
-    box.put('survival', 3, null);
-    expect(bar({}, shelf).box.now.pages).toEqual(before.pages);
-    box.reset();
-    expect(bar({}, shelf).box.now.pages).toEqual(FIRST_BAR.pages);
-    for (const since of [null, '1', {}, NaN]) expect(from({ ...before, since }).box.now.pages).toEqual(FIRST_BAR.pages);
+    box.put(0, 'chat');
+    box.turnTo('wolf-spider');
+    expect(box.now.slots).toEqual(row('call', 'bag', 'map', 'journal', 'stats'));
+    // It can't lie down for her, nor smell with her feelers.
+    expect([box.put(9, 'rest'), box.put(9, 'sense'), box.put(9, 'settings')]).toEqual(['strange', 'strange', null]);
+    const again = bar({}, shelf).box, at = (creature: string): unknown => {
+      again.turnTo(creature);
+      return [again.now.slots[0], again.now.slots[9]];
+    };
+    expect([at(ANT), at('wolf-spider'), at('stag-beetle')]).toEqual([['chat', null], ['call', 'settings'], ['call', null]]);
   });
 
-  it('can’t be moved about in a fight, nor for a while after, but its pages can be turned', () => {
+  it('holds kinds of things from her inventory, and keeps a slot for what she has run out of', () => {
+    const { box, now, shelf } = bar(), seeds = itemUse({ look: 3, of: '' }), meat = itemUse({ look: 10, of: 'wolf-spider' });
+    now.items = [seeds, meat];
+    expect(box.spare.slice(-2)).toEqual([seeds, meat]);
+    expect([box.put(9, seeds), box.put(8, meat)]).toEqual([null, null]);
+    now.items = [];
+    expect(bar({}, shelf).box.now.slots.slice(8)).toEqual([meat, seeds]);
+    expect([itemOf(meat), itemOf('item:99:'), itemOf('item:3'), itemOf('item:3:<b>')]).toEqual([{ look: 10, of: 'wolf-spider' }, null, null, null]);
+  });
+
+  it('can’t be moved about in a fight, nor for a while after, but a button can be set to something else', () => {
     const { box, now } = bar();
     now.fought = FIGHT.peace - 0.1;
-    expect([box.put('combat', 0, null), box.swap('combat', 0, 1), box.setMain('grip')]).toEqual(['fight', 'fight', 'fight']);
-    box.reset();
-    box.turn(pageAfter(box.now.page));
-    expect(box.now).toEqual({ ...FIRST_BAR, page: 'survival' });
+    expect([box.put(0, null), box.swap(0, 1), box.reset()]).toEqual(['fight', 'fight', 'fight']);
+    box.pick('grab', 'collect');
+    expect([box.now.slots, box.now.picks]).toEqual([FIRST, { grab: 'collect' }]);
     now.fought = FIGHT.peace;
-    expect(box.put('combat', 0, null)).toBeNull();
+    expect(box.put(0, null)).toBeNull();
   });
 
-  it('takes nothing she hasn’t unlocked or has put away', () => {
-    const { box, now } = bar({ unequipped: ['grip'] });
-    expect([box.put('colony', 5, 'fireball'), box.put('colony', 5, 'sting'), box.put('colony', 5, 'grip'), box.setMain('grip'), box.put('colony', 5, 'bite')]).toEqual(['locked', null, 'unequipped', 'unequipped', null]);
-    expect(box.choices).not.toContain('grip');
+  it('takes nothing she hasn’t unlocked or has put away, and nothing that has a button of its own', () => {
+    const { box, now } = bar({ unequipped: ['sense'] });
+    expect([box.put(9, 'fireball'), box.put(9, 'bite'), box.put(9, 'sense'), box.put(9, 'call')]).toEqual(['locked', 'strange', 'unequipped', null]);
+    expect(box.choices).not.toContain('sense');
     // What lies there already stays: it only doesn't work until she takes it up again.
-    expect(box.now.pages.combat[1]).toBe('grip');
+    expect(box.now.slots[0]).toBe('sense');
     now.her = { kind: 'worker', growth: 0 };
-    expect(box.choices).toContain('grip');
+    expect(box.choices).toContain('sense');
   });
 
   it.each([[-1], [SLOTS], [1.5], [NaN]])('knows no slot %d', (slot) => {
     const { box } = bar();
-    box.put('combat', slot, 'rest');
-    box.swap('combat', slot, 0);
-    expect(box.now).toEqual(FIRST_BAR);
+    box.put(slot, 'rest');
+    box.swap(slot, 0);
+    expect(box.now.slots).toEqual(FIRST);
   });
 
-  it.each([null, 3, 'bar', [], {}, { page: 'war', main: 'toString', pages: 4 }, { pages: { combat: 'bite' } }, { main: 'fireball', pages: { __proto__: [] } }])('makes the first bar of %j', (raw) => {
-    expect(readBar(raw)).toEqual(FIRST_BAR);
+  it.each([null, 3, 'bar', [], {}, { creatures: 4 }, { creatures: { __proto__: [] } }, { creatures: { 'A b': { slots: [] } } }, { creatures: [1] }])('makes nothing of %j', (raw) => {
+    expect(Object.values(readBars(raw)).every((own) => Object.keys(own).length === 0)).toBe(true);
   });
 
-  it('reads strictly: ten to a page, nothing twice, and nothing the game can’t do', () => {
-    const { pages, page, main } = readBar({ page: 'colony', main: 'call', pages: { combat: ['bite', 'bite', 'sting', 'constructor', 5, null, 'rest', 0, 0, 'travel', 'call', 'grip'], war: ['bite'] } });
-    expect(pages.combat).toEqual(['bite', null, 'sting', null, null, null, 'rest', null, null, 'travel']);
-    expect([page, main, pages.survival, Object.keys(pages)]).toEqual(['colony', 'call', FIRST_BAR.pages.survival, [...PAGE_IDS]]);
+  it('reads strictly: ten of them, nothing twice, and nothing the game can’t do', () => {
+    const { ant } = readBars({ creatures: { ant: { slots: ['sense', 'sense', 'map', 'constructor', 5, null, 'rest', 'fireball', 0, 'travel', 'call'], picks: { grab: 'collect', sting: 4, 'a b': 'c' } } } });
+    expect(ant).toEqual({ slots: ['sense', null, 'map', null, null, null, 'rest', null, null, 'travel'], picks: { grab: 'collect' } });
+  });
+});
+
+describe('a bar from up to v3.0.110, with its three pages and one big button', () => {
+  /** As v3.0.110 wrote them down. */
+  const old = (more: object = {}): object => ({ page: 'combat', main: 'bite', since: 2, pages: { combat: row('bite', 'grip', 'call', 'sense', 'sting'), survival: row('reserve', 'rest', 'travel', 'sense'), colony: row('call', 'travel') }, ...more });
+  const from = (raw: unknown) => {
+    const shelf = looseShelf();
+    shelf.write('hotbar', raw);
+    return { shelf, now: bar({}, shelf).box.now };
+  };
+  it('is today’s first one if nothing in it was ever moved, whichever version wrote it', () => {
+    const before = { page: 'survival', main: 'bite', pages: { combat: row('bite', 'grip', 'call'), survival: row('reserve', 'rest', 'travel'), colony: row('call', 'travel') } };
+    for (const raw of [null, old(), old({ page: 'colony' }), before]) expect(from(raw).now.slots).toEqual(FIRST);
+  });
+  it('is one bar in the order of the pages, each thing once, without what is a button now', () => {
+    const { now, shelf } = from(old({ pages: { combat: row('grip', 'bite', null, 'call', 'sting'), survival: row('rest', 'reserve', 'bag'), colony: row('travel', 'call') } }));
+    expect(now.slots).toEqual(row('call', 'rest', 'reserve', 'bag', 'travel'));
+    // The old one lies where it lay, for an older version of the game.
+    expect(shelf.read('hotbar')).toMatchObject({ main: 'bite', since: 2 });
+    // And from now on it is hers: nothing is brought along a second time.
+    shelf.write('hotbar', old({ main: 'grip' }));
+    expect(bar({}, shelf).box.now.slots).toEqual(now.slots);
+  });
+  it('has what was on the big button first of all, unless that has a button now', () => {
+    expect(from(old({ main: 'call' })).now.slots).toEqual(row('call', 'sense', 'reserve', 'rest', 'travel'));
+    expect(from(old({ main: 'sting' })).now.slots).toEqual(row('call', 'sense', 'reserve', 'rest', 'travel'));
+  });
+  it.each([3, 'bar', [], {}, { pages: 4 }, { main: 'fireball', pages: { combat: 'bite' } }])('makes the first bar of %j', (raw) => {
+    expect(broughtBars(raw)).toEqual({});
+  });
+});
+
+describe('what each creature has buttons for', () => {
+  it('is her five for an ant, and with wings Fly and Land', () => {
+    expect(setOf({ creature: ANT }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop']);
+    expect(setOf({ creature: ANT, wings: true }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop', 'fly', 'land']);
+  });
+  it('is for an animal only what it can do', () => {
+    expect([setOf({ creature: 'stag-beetle' }).buttons, setOf({ creature: 'jumping-spider', leaps: true }).buttons]).toEqual([['bite'], ['bite', 'hop']]);
+    expect(setOf({ creature: 'wolf-spider' }).may).not.toContain('sense');
+  });
+  it('opens a submenu only where there are two things to choose from', () => {
+    const set = setOf({ creature: ANT, species: 'solenopsis-invicta' });
+    expect(menuOf(set, 'grab')?.map((c) => c.word)).toEqual(['Carry', 'Collect']);
+    expect(['bite', 'sting', 'grip', 'hop'].map((id) => menuOf(set, id))).toEqual([null, null, null, null]);
+    expect([pickOf(set, {}, 'grab'), pickOf(set, { grab: 'collect' }, 'grab'), pickOf(set, { grab: 'gone' }, 'grab')]).toEqual(['carry', 'collect', 'carry']);
+    expect(Object.keys(STINGS).sort()).toEqual([...SPECIES_IDS].sort());
+    // A second sting is one more entry, and the button has its submenu.
+    const two: ActionSet = { ...set, menus: { sting: [...STINGS['solenopsis-invicta'], { id: 'calm', word: 'Calming', says: '' }] } };
+    expect(menuOf(two, 'sting')).toHaveLength(2);
   });
 });

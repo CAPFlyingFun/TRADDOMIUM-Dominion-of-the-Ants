@@ -14,7 +14,6 @@ import candidates from './data/candidates.json';
 import { isAntDetail, isFpsLimit, isLevel, isReflections, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics, type Reflections } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
-import { BUTTON_SETS, type Buttons } from './controls/design';
 import { SCREENS } from './controls/devices';
 import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
 import { STICKS, type StickKind } from './controls/thumbs';
@@ -100,8 +99,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly tilt: TiltMode;
   /** Are there buttons for her thumbs (`controls/hands.ts`)? */
   readonly touchShown: TouchShown;
-  /** A hotbar for most of it, or a button for each thing (`controls/design.ts`). */
-  readonly buttons: Buttons;
+  /** Up to v3.0.110: a hotbar for most of it, or a button for each thing. Since then there are both, and this only says where to look for what she had put somewhere (`controls/bring.ts`). It can't be chosen any more. */
+  readonly buttons: 'hotbar' | 'each';
   /** Which screen this is (`controls/devices.ts`), or `auto`: whatever it is found to be. */
   readonly screen: string;
   /** How many dots are drawn (`scene/sharpness.ts`). */
@@ -323,7 +322,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (STICKS.some((c) => c.id === from.stick)) out.stick = from.stick as StickKind;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
-  if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
+  if (from.buttons === 'each') out.buttons = from.buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
   for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'footsteps', 'othersNear', 'foeSign', 'chatButton', 'chatTimes', 'chatComings', 'crossTones', 'tagName', 'tagWeight', 'tagFar', 'carryLimit', 'playerNames'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];

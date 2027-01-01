@@ -157,7 +157,7 @@ async function face({ page }, name) {
     return Math.atan2(Math.sin(to - look), Math.cos(to - look));
   }, name);
   // Where nothing has the thumb: cards come up in the middle.
-  const from = share ? [610, 262] : [560, 120];
+  const from = share ? [610, 262] : [490, 225];
   let gain = -160;
   let off = await where();
   for (let i = 0; i < 12 && Math.abs(off) > 0.03; i++) {
@@ -275,10 +275,10 @@ try {
           window.stung = 0;
           link.ask = (what) => { if (what.ask === 'ability' && what.id === 'sting' && what.does === 'does') window.stung += 1; ask(what); };
         });
-        await page.keyboard.down('Digit5');
+        await page.keyboard.down('KeyJ');
       }
       for (let i = 0; i < 150 && !(await seen(anna, which)).asleep; i++) await both(400);
-      for (const { page } of [anna, ben]) await page.keyboard.up('Digit5');
+      for (const { page } of [anna, ben]) await page.keyboard.up('KeyJ');
       return Promise.all([anna, ben].map(({ page }) => page.evaluate(() => window.stung)));
     };
     const stings = await knocksOut(name);
@@ -293,7 +293,7 @@ try {
     await both(1500);
     // The other one bites it: it is worth less for that, and both see so.
     const well = (await seen(hers, name)).attempt?.well ?? 0, whole = (await seen(hers, name)).left;
-    for (let i = 0; i < 12 && (await seen(hers, name)).left >= whole; i++) { await both(300); await press(other, 'Digit1'); }
+    for (let i = 0; i < 12 && (await seen(hers, name)).left >= whole; i++) { await both(300); await press(other, 'KeyB'); }
     await both(900);
     [a, b] = [await seen(anna, name), await seen(ben, name)];
     check(a.left < whole && Math.abs(a.left - b.left) < 0.02, `${other.name} bites it, and both see that ${(100 * a.left).toFixed(0)} % of its health is left`);
@@ -312,7 +312,7 @@ try {
     const second = (await about(hers)).find((n) => n.startsWith('i:ant-mimic') && /\.9\d$/.test(n) && n !== name) ?? '';
     check(second !== '' && (await about(other)).includes(second), `another one comes, and both see it: ${second}`);
     await knocksOut(second);
-    for (let i = 0; i < 160 && (await seen(anna, second)).isIn; i++) { for (const { page } of [anna, ben]) await page.keyboard.down('Digit1'); await both(1500); for (const { page } of [anna, ben]) await page.keyboard.up('Digit1'); await both(100); }
+    for (let i = 0; i < 160 && (await seen(anna, second)).isIn; i++) { for (const { page } of [anna, ben]) await page.keyboard.down('KeyB'); await both(1500); for (const { page } of [anna, ben]) await page.keyboard.up('KeyB'); await both(100); }
     [a, b] = [await seen(anna, second), await seen(ben, second)];
     check(!a.isIn && !b.isIn, 'together they bite it dead, and it is dead for both');
     await both(5000);

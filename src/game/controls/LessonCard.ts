@@ -20,7 +20,7 @@ const SLIDE = { y: 0.62, thumb: 26, far: 48, ant: 34, to: 0.86 } as const;
 /** What may stand there. */
 const PIECES = ['map', 'quests', ...BUTTONS] as const;
 
-const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'grip', 'call', 'rest', 'reserve', 'fly', 'hop']);
+const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'grip', 'sting', 'struggle', 'collect', 'fly', 'hop']);
 /** With these the button that ends it all shows without a tap. */
 const FIRST: ReadonlySet<string> = new Set(['look', 'walk', 'pace']);
 
@@ -28,8 +28,8 @@ export interface LessonCardOptions {
   readonly lessons: Lessons;
   /** The piece of the layout of this id, or null. */
   readonly piece: (id: string) => HTMLElement | null;
-  /** She has the hotbar, and so other buttons than one for each thing. */
-  readonly bar?: () => boolean;
+  /** Is it only to be found behind the three dots? */
+  readonly inMenu?: (what: string) => boolean;
   /** What is written on the key for the little menu while there is no button for it to see, or ''. */
   readonly moreKey?: () => string;
   /** She wants to skip the tutorial. */
@@ -42,7 +42,7 @@ export class LessonCard {
   readonly pointer = document.createElement('div');
   private shown: Lesson | null = null;
   private praised = false;
-  private bar = false;
+  private hidden = false;
   private key = '';
   private school: SchoolNow | null = null;
   private frames = 0;
@@ -88,10 +88,10 @@ export class LessonCard {
 
   /** Once a frame. `free`: nothing else is being said just now. `school`: how it is with her in the tutorial anthill. */
   show(free: boolean, school: SchoolNow | null = null): void {
-    const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null, bar = this.options.bar?.() === true, key = this.options.moreKey?.() ?? '';
-    if (now !== this.shown || bar !== this.bar || key !== this.key || lessons.praised !== this.praised || school !== this.school) {
+    const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null, hidden = now?.menu !== undefined && now.shown !== null && this.options.inMenu?.(now.shown) === true, key = this.options.moreKey?.() ?? '';
+    if (now !== this.shown || hidden !== this.hidden || key !== this.key || lessons.praised !== this.praised || school !== this.school) {
       this.shown = now;
-      this.bar = bar;
+      this.hidden = hidden;
       this.key = key;
       this.school = school;
       this.praised = lessons.praised;
@@ -100,8 +100,8 @@ export class LessonCard {
       element.hidden = now === null;
       element.classList.toggle('is-done', now !== null && lessons.praised);
       if (now !== null) {
-        (element.querySelector('span') as HTMLElement).textContent = ((bar ? now.bar?.words : undefined) ?? now.words).replace('Tap •••', key === '' ? '$&' : `Press ${key}`);
-        (element.querySelector('p') as HTMLElement).textContent = (bar ? now.bar?.more : undefined) ?? now.more;
+        (element.querySelector('span') as HTMLElement).textContent = ((hidden ? now.menu : undefined) ?? now.words).replace('Tap •••', key === '' ? '$&' : `Press ${key}`);
+        (element.querySelector('p') as HTMLElement).textContent = now.more;
         const skip = element.querySelector('.lesson-skip') as HTMLElement;
         skip.textContent = now.quest === undefined ? 'No more tips' : school?.visits === true ? 'Leave the tutorial' : 'Skip tutorial';
         // Out of the tutorial anthill only where the world lets her go.
@@ -112,7 +112,7 @@ export class LessonCard {
     }
     const looks = this.frames++ % LOOKS === 0;
     if (now !== null && looks) this.beside.look();
-    const what = (bar ? now?.bar?.shown : undefined) ?? now?.shown ?? null;
+    const what = now?.shown ?? null;
     if (now === null || lessons.praised || what === null) {
       if (!pointer.hidden) pointer.hidden = true;
       return;

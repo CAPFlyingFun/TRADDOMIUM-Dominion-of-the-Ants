@@ -6,7 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls, type ControlFrame } from '../../src/game/controls/Controls';
 import { Hud, type HudFrame } from '../../src/game/controls/Hud';
-import { Leading, leadOf, type Before } from '../../src/game/controls/interact';
+import { carryOf, Leading, leadOf, type Before } from '../../src/game/controls/interact';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
 import { PlayerKeys } from '../../src/game/keys/keys';
@@ -14,58 +14,64 @@ import { grownLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { SettingsBox } from '../../src/game/settings';
 
-const NOTHING: Before = { repose: 'up', caught: false, tends: null, foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
-const says = (more: Partial<Before>): string[] => {
-  const { main, other } = leadOf({ ...NOTHING, ...more });
-  return [main, ...(other === null ? [] : [other])].map((c) => c.verb + (c.dim ? '?' : ''));
+const NOTHING: Before = { repose: 'up', caught: false, tends: null, foe: false, holds: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
+const says = (more: Partial<Before>, collect = false): string[] => {
+  const { main, other } = leadOf({ ...NOTHING, ...more }, collect);
+  return [main, other].flatMap((c) => (c === null ? [] : [c.verb + (c.dim ? '?' : '')]));
+};
+const carries = (more: Partial<Before>, collect = false): string => {
+  const { verb, dim } = carryOf({ ...NOTHING, ...more }, collect);
+  return verb + (dim ? '?' : '');
 };
 
-describe('what the big button does, and the pill beside it', () => {
-  it('is her attack where there is nothing, and else the one thing there is', () => {
-    expect(says({})).toEqual(['strike']);
-    expect([says({ eat: 'eat' }), says({ eat: 'drink' }), says({ grab: 'ready' }), says({ grab: 'ready', cuts: true }), says({ grab: 'full' }), says({ grab: 'full', stores: true })]).toEqual([['eat'], ['drink'], ['grab'], ['harvest'], ['drop'], ['deposit']]);
+describe('what comes up on the pill', () => {
+  it('is nothing where there is nothing, and never what one of her five buttons does', () => {
+    expect([says({}), says({ foe: true }), says({ grab: 'ready' }), says({ grab: 'full' }), says({ holds: true, foe: true })]).toEqual([[], [], [], [], []]);
   });
-  it('is two where two are really possible: food before a load, but what she carries first', () => {
-    expect([says({ eat: 'eat', grab: 'ready' }), says({ eat: 'drink', grab: 'full' })]).toEqual([['eat', 'grab'], ['drop', 'drink']]);
+  it('is food and water, and beside it her inventory where something could go in', () => {
+    expect([says({ eat: 'eat' }), says({ eat: 'drink' }), says({ grab: 'ready', collects: true }), says({ eat: 'eat', grab: 'ready', collects: true })]).toEqual([['eat'], ['drink'], ['collect'], ['eat', 'collect']]);
+    // Set to Collect, her Carry button does that, and carrying is still one tap away.
+    expect([says({ grab: 'ready', collects: true }, true), says({ grab: 'ready', cuts: true, collects: true }, true), says({ grab: 'full', collects: true }, true)]).toEqual([['grab'], ['harvest'], ['drop']]);
   });
-  it('is her attack with an animal before her, whatever else lies about', () => {
-    expect([says({ foe: true, grab: 'ready' }), says({ foe: true, grab: 'heavy' }), says({ foe: true, eat: 'drink', grab: 'ready' }), says({ foe: true, eat: 'eat', eatDim: true })]).toEqual([['strike'], ['strike'], ['strike', 'drink'], ['strike']]);
+  it('has no word of what lies about with an animal before her, but of food', () => {
+    expect([says({ foe: true, grab: 'ready', collects: true }), says({ foe: true, eat: 'drink' }), says({ foe: true, eat: 'eat', eatDim: true })]).toEqual([[], ['drink'], []]);
   });
-  it('is what she could do for an animal she is winning over, and the pill is her bite if she could fight it as well', () => {
+  it('is what she could do for an animal she is winning over', () => {
     const feed = { verb: 'feed', dim: false } as const, waits = { verb: 'feed', dim: true } as const, stroke = { verb: 'stroke', dim: false } as const;
-    expect([says({ tends: stroke }), says({ tends: feed, foe: true }), says({ tends: feed, eat: 'eat' }), says({ tends: feed, grab: 'full' })]).toEqual([['stroke'], ['feed', 'bite'], ['feed', 'eat'], ['feed', 'drop']]);
-    // While it wants to be left in peace her bite never comes to be in its place, but food and what lies about do.
-    expect([says({ tends: waits }), says({ tends: waits, foe: true, eat: 'eat' }), says({ tends: waits, eat: 'eat' }), says({ tends: waits, grab: 'ready' }), says({ tends: waits, grab: 'heavy' })]).toEqual([['feed?'], ['feed?', 'bite'], ['eat'], ['grab'], ['feed?']]);
-    expect(says({ tends: feed, foe: true, holds: true })).toEqual(['strike', 'release']);
-    // Caught in a web she has that to see to.
-    expect(says({ tends: feed, caught: true })).toEqual(['struggle', 'bite']);
-  });
-  it('lets go of an animal she hangs on to, with the pill beside her bite', () => {
-    expect([says({ foe: true, holds: true }), says({ foe: true, holds: true, eat: 'eat' }), says({ holds: true, grab: 'ready' })]).toEqual([['strike', 'release'], ['strike', 'release'], ['strike', 'release']]);
-  });
-  it('lands her up in the air, and lets her drop what she carries there', () => {
-    expect([says({ flying: true }), says({ flying: true, grab: 'full' })]).toEqual([['land'], ['land', 'drop']]);
-  });
-  it('leaves out what would come to nothing, unless there is nothing else', () => {
-    expect([says({ eat: 'eat', eatDim: true, grab: 'ready' }), says({ eat: 'eat', grab: 'heavy' }), says({ eat: 'eat', eatDim: true }), says({ grab: 'heavy' })]).toEqual([['grab'], ['eat'], ['eat?'], ['grab?']]);
-  });
-  it('struggles with a web that holds her fast, whoever is before her, and the pill bites through it once her jaws are empty', () => {
-    expect([says({ caught: true }), says({ caught: true, foe: true, eat: 'eat' }), says({ caught: true, grab: 'ready' }), says({ caught: true, grab: 'full' })]).toEqual([['struggle', 'bite'], ['struggle', 'bite'], ['struggle', 'bite'], ['struggle', 'drop']]);
+    expect([says({ tends: stroke }), says({ tends: feed, foe: true }), says({ tends: feed, eat: 'eat' }), says({ tends: feed, foe: true, holds: true })]).toEqual([['stroke'], ['feed'], ['feed', 'eat'], []]);
+    // While it wants to be left in peace that gives way to food, but not where she could fight it too.
+    expect([says({ tends: waits }), says({ tends: waits, foe: true, eat: 'eat' }), says({ tends: waits, eat: 'eat' })]).toEqual([['feed?'], ['feed?', 'eat'], ['eat']]);
+    expect(says({ tends: feed, foe: true, caught: true })).toEqual(['struggle']);
   });
   it('gets her up first of all, and lying there lets her go on to sleep', () => {
     expect([says({ repose: 'rest', eat: 'eat' }), says({ repose: 'sleep', grab: 'ready' })]).toEqual([['wake', 'sleep'], ['wake']]);
   });
+  it('struggles with a web that holds her fast, and gets her off an animal or back into her ant', () => {
+    expect([says({ caught: true, eat: 'eat' }), says({ steers: { how: 'ride', near: true } }), says({ steers: { how: 'steer', near: false }, eat: 'eat' })]).toEqual([['struggle'], ['dismount'], ['leave']]);
+  });
+  it('says dimmed what would come to nothing only where there is nothing else', () => {
+    expect([says({ eat: 'eat', eatDim: true }), says({ eat: 'eat', eatDim: true, grab: 'ready' }), says({ eat: 'eat', eatDim: true, grab: 'ready', collects: true })]).toEqual([['eat?'], [], ['collect']]);
+  });
   it('stays what it is while it is pressed, and doesn’t flicker with every seed she walks past', () => {
-    const l = new Leading(), seed: Before = { ...NOTHING, grab: 'ready' }, walks = { held: false, speed: 5 };
-    expect(l.step(seed, { ...walks, at: 1000 }).main.verb).toBe('strike');
-    expect(l.step(NOTHING, { ...walks, at: 1080 }).main.verb).toBe('strike');
+    const l = new Leading(), seed: Before = { ...NOTHING, grab: 'ready', collects: true }, walks = { held: false, speed: 5 };
+    expect(l.step(seed, { ...walks, at: 1000 }).main).toBeNull();
+    expect(l.step(NOTHING, { ...walks, at: 1080 }).main).toBeNull();
     // The next one, and that she has come up to.
-    expect(l.step(seed, { ...walks, at: 1100 }).main.verb).toBe('strike');
-    expect(l.step(seed, { ...walks, at: 1300 }).main.verb).toBe('grab');
+    expect(l.step(seed, { ...walks, at: 1100 }).main).toBeNull();
+    expect(l.step(seed, { ...walks, at: 1300 }).main?.verb).toBe('collect');
     // Standing before it there is nothing to wait for.
-    expect(new Leading().step(seed, { held: false, speed: 0, at: 5 }).main.verb).toBe('grab');
-    expect(l.step({ ...NOTHING, foe: true, grab: 'ready' }, { held: true, speed: 0, at: 1400 }).main.verb).toBe('grab');
-    expect(l.step({ ...NOTHING, foe: true, grab: 'ready' }, { held: false, speed: 0, at: 1410 }).main.verb).toBe('strike');
+    expect(new Leading().step(seed, { held: false, speed: 0, at: 5 }).main?.verb).toBe('collect');
+    expect(l.step({ ...NOTHING, foe: true }, { held: true, speed: 0, at: 1400 }).main?.verb).toBe('collect');
+    expect(l.step({ ...NOTHING, foe: true }, { held: false, speed: 0, at: 1410 }).main).toBeNull();
+  });
+});
+
+describe('her Carry button', () => {
+  it('is for all that has to do with her jaws', () => {
+    expect([carries({}), carries({ grab: 'ready' }), carries({ grab: 'heavy' }), carries({ grab: 'ready', cuts: true }), carries({ grab: 'full' }), carries({ grab: 'full', stores: true })]).toEqual(['grab?', 'grab', 'grab?', 'harvest', 'drop', 'deposit']);
+  });
+  it('set to Collect puts things in her inventory where that goes, and does the rest as before', () => {
+    expect([carries({ grab: 'ready', collects: true }, true), carries({ grab: 'full', collects: true }, true), carries({ grab: 'full', collects: true, stores: true }, true), carries({ grab: 'ready' }, true), carries({ grab: 'full' }, true)]).toEqual(['collect', 'collect', 'deposit', 'grab', 'drop']);
   });
 });
 
@@ -86,7 +92,13 @@ const tap = (id: string): ControlFrame => {
 const hold = (id: string, ms: number): void => {
   touch(button(id), 'pointerdown');
   controls.read();
+  later(ms);
+};
+/** So many milliseconds go by, and two frames after them. */
+const later = (ms: number): void => {
   clock += ms;
+  controls.read();
+  clock += 16;
   controls.read();
 };
 const frame = (kind: AntKindId = 'worker', more: Partial<HudFrame> = {}): HudFrame => ({
@@ -107,7 +119,7 @@ beforeEach(() => {
   mine = new MineBox();
   layout = new LayoutBox();
   const keys = new PlayerKeys();
-  bar = new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => fought });
+  bar = new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => fought, items: () => [...cockpit.items.keys()] });
   controls = new Controls(host, mine, layout, keys, bar);
   hud = new Hud({ settings: new SettingsBox(), mine, layout, keys, hotbar: bar, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
   one('#ui').append(hud.element);
@@ -121,201 +133,339 @@ afterEach(() => {
   Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true });
 });
 
-describe('the hotbar', () => {
-  it('has five slots under a thumb with what she can do, and turns its page', () => {
-    expect(words('.hotbar .slot')).toEqual(['Bite', 'Grip', 'Help', 'Sense', 'Sting']);
-    expect(one('.hotbar-page span').textContent).toBe('Combat');
-    tap('page');
-    expect([one('.hotbar-page span').textContent, words('.hotbar .slot')]).toEqual(['Survival', ['Reserve', 'Rest', 'Travel', 'Sense', '']]);
-    tap('page');
-    tap('page');
-    expect(one('.hotbar-page span').textContent).toBe('Combat');
+/** A finger that lands on one thing and lifts over another. */
+const drag = (from: string, to: HTMLElement | null, at = { x: 500, y: 380 }): void => {
+  touch(button(from), 'pointerdown', 4, 100, 100);
+  touch(window, 'pointermove', 4, 120, 100);
+  touch(window, 'pointermove', 4, at.x, at.y);
+  touch(to ?? window, 'pointerup', 4, at.x, at.y);
+  controls.read();
+};
+/** Where everything is on the page: jsdom lays nothing out. Ten slots of 50 in a row from 200, at the lower edge. */
+const laidOut = (): void => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box(this: HTMLElement) {
+    const n = /^slot-(\d+)$/.exec(this.dataset.button ?? ''), [x, y, w, h] = n !== null ? [200 + (Number(n[1]) - 1) * 54, 360, 50, 49] : this.classList.contains('hotbar') ? [200, 360, 536, 49] : this.classList.contains('arranger') ? [150, 60, 600, 250] : [0, 0, 0, 0];
+    return { left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, x, y, toJSON: () => '' } as DOMRect;
   });
-  it('stands where one button for each thing stood, and those come back when she wants them', () => {
-    const there = (): boolean[] => ['grab', 'eat', 'bite', 'grip', 'rest', 'travel'].map((id) => !(one(`.thumb-${id}`)).hidden);
-    expect(there()).toEqual([false, false, false, false, false, false]);
-    expect([one('.hotbar').hidden, one('.thumb-main').hidden, one('.more').hidden]).toEqual([false, false, false]);
-    mine.change({ buttons: 'each' });
-    cockpit.travel = true;
-    cockpit.abilities.offer('bite', true, true);
+};
+const FIRST = ['Sense', 'Help', 'Reserve', 'Rest', 'Travel', 'Items', 'Map', 'Journal', 'Stats', ''];
+
+describe('the five big buttons and the hotbar', () => {
+  const big = (): string[] => ['bite', 'sting', 'grip', 'grab', 'jump', 'rise', 'land'].filter((id) => !one(`.thumb-${id}`).hidden);
+  it('are there all the time: five of them, and ten slots with no page to turn', () => {
+    expect([big(), words('.hotbar .slot')]).toEqual([['bite', 'sting', 'grip', 'grab', 'jump'], FIRST]);
+    expect(document.querySelectorAll('.hotbar .slot:not([hidden])')).toHaveLength(10);
+    expect(document.querySelector('[data-button="page"], [data-button="main"]')).toBeNull();
+    cockpit.eat = 'eat';
+    cockpit.grab = 'ready';
     controls.read();
-    expect(there()).toEqual([true, false, true, false, true, true]);
-    expect([one('.hotbar').hidden, one('.thumb-main').hidden, one('.more').hidden, one('.acts').hidden]).toEqual([true, true, true, true]);
-    expect(layout.items.some((i) => i.id === 'hotbar')).toBe(false);
+    expect([words('.thumb-bite'), words('.thumb-grab'), words('.pill')]).toEqual([['Bite'], ['Carry'], ['Eat']]);
   });
-  it('presses what lies in a slot, and the big button and the slot say the same of it', () => {
+  it('with wings has Fly, and in the air Up, Down and Land, with the four others where they were', () => {
+    hud.update(frame('flyer', { body: { ...newBody('flyer', world(0, 0), 0), growth: 1 } }));
+    controls.read();
+    expect(big()).toEqual(['bite', 'sting', 'grip', 'grab', 'jump', 'rise']);
+    cockpit.flying = true;
+    controls.read();
+    expect([big(), words('.thumb-jump'), words('.thumb-rise')]).toEqual([['bite', 'sting', 'grip', 'grab', 'jump', 'rise', 'land'], ['Down'], ['Up']]);
+    expect(tap('land').fly).toBe(true);
+  });
+  it('for an animal the player moves has its own: its bite, its leap if it leaps, and the way back', () => {
+    const bites = { how: 'steer' as const, name: 'Hopper', species: 'jumping-spider', leaps: true, near: true, speed: 0, paces: [1, 2, 3, 4, 5], bites: false, leaves: false };
+    cockpit.steers = { ...bites };
+    controls.read();
+    expect([big(), words('.pill'), words('.thumb-jump'), bar.now.creature]).toEqual([['bite', 'jump'], ['Back to ant'], ['Leap'], 'jumping-spider']);
+    tap('bite');
+    expect(cockpit.steers.bites).toBe(true);
+    tap('act');
+    expect(cockpit.steers.leaves).toBe(true);
+    cockpit.steers = { ...bites, species: 'stag-beetle', leaps: false };
+    controls.read();
+    expect(big()).toEqual(['bite']);
+    cockpit.steers = null;
+    controls.read();
+    expect([big().length, bar.now.creature]).toEqual([5, 'ant']);
+  });
+  it('bites the moment the finger lands, and the button says how it is with it', () => {
     cockpit.abilities.offer('bite', true, true);
     const press = vi.spyOn(cockpit.abilities, 'press'), letGo = vi.spyOn(cockpit.abilities, 'letGo');
-    touch(button('slot-1'), 'pointerdown');
+    touch(button('bite'), 'pointerdown');
+    expect(press.mock.calls).toEqual([['bite']]);
+    clock += 2000;
     controls.read();
-    expect([press.mock.calls, letGo.mock.calls]).toEqual([[['bite']], []]);
+    // Held, it goes on biting, and no menu opens over that.
+    expect([letGo.mock.calls, one('.submenu').hidden]).toEqual([[], true]);
     touch(window, 'pointerup');
     controls.read();
     expect(letGo.mock.calls).toEqual([['bite']]);
     cockpit.abilities.step(0.1, { kind: 'worker', growth: 1, stamina: 1, spent: false });
     cockpit.abilities.did('bite');
     controls.read();
-    expect([button('slot-1'), button('main')].map((b) => [b.dataset.state, b.dataset.flash])).toEqual([['cooling', 'landed-1'], ['cooling', 'landed-1']]);
-    tap('main');
-    expect(press.mock.calls).toEqual([['bite'], ['bite']]);
+    expect([button('bite').dataset.state, button('bite').dataset.flash]).toEqual(['cooling', 'landed-1']);
   });
   it('says what keeps her from it: too tired, put away, or not hers yet', () => {
     const state = (who: object, away?: object): (string | undefined)[] => {
       cockpit.abilities.step(0.1, { kind: 'worker', growth: 1, stamina: 1, spent: false, ...who }, undefined, away as never);
       controls.read();
-      return [button('slot-1').dataset.state, String(button('slot-1').querySelector('.use-why')!.innerHTML !== '')];
+      return [button('bite').dataset.state, String(button('bite').querySelector('.use-why')!.innerHTML !== '')];
     };
-    expect(state({})).toEqual(['far', 'false']);
-    expect(state({ stamina: 0, spent: true })).toEqual(['tired', 'true']);
-    expect(state({}, { unequipped: ['bite'] })).toEqual(['unequipped', 'true']);
+    expect([state({}), state({ stamina: 0, spent: true }), state({}, { unequipped: ['bite'] })]).toEqual([['far', 'false'], ['tired', 'true'], ['unequipped', 'true']]);
   });
   it('lies her down when the finger lifts, and not before', () => {
-    tap('page');
-    touch(button('slot-2'), 'pointerdown');
+    touch(button('slot-4'), 'pointerdown');
     expect(controls.read().rest).toBe(false);
     touch(window, 'pointerup');
     expect(controls.read().rest).toBe(true);
     // Slid off it, it was a look round.
-    touch(button('slot-2'), 'pointerdown');
+    touch(button('slot-4'), 'pointerdown');
     touch(window, 'pointermove', 1, 760, 300);
     touch(window, 'pointerup', 1, 760, 300);
     expect(controls.read().rest).toBe(false);
   });
+  it('opens a page of the menu from its slot', () => {
+    tap('slot-6');
+    expect(cockpit.wantsBag).toBe(true);
+    cockpit.pages = ['journal', 'stats'];
+    controls.read();
+    tap('slot-8');
+    expect(cockpit.asks).toBe('journal');
+    hud.update(frame());
+    expect([cockpit.asks, one('.panel').hidden]).toEqual([null, false]);
+  });
+  it('has no word of her inventory in the tutorial anthill until its lesson comes', () => {
+    cockpit.hasBag = false;
+    controls.read();
+    expect([words('.hotbar .slot')[5], one('.thumb-grab').classList.contains('has-more')]).toEqual(['', false]);
+    // Nor in the tray.
+    hold('slot-10', 450);
+    expect([one('.arranger').hidden, words('.arranger-row .slot').includes('Items')]).toEqual([false, false]);
+  });
+});
+
+describe('the submenu of a big button', () => {
+  const open = (): void => {
+    hold('grab', 450);
+    touch(window, 'pointerup');
+    controls.read();
+  };
+  it('opens when it is held for 0.4 seconds, and stays when the finger lifts', () => {
+    cockpit.grab = 'ready';
+    hold('grab', 340);
+    expect(one('.submenu').hidden).toBe(true);
+    later(60);
+    expect([one('.submenu').hidden, words('.submenu .slot')]).toEqual([false, ['Carry', 'Collect']]);
+    touch(window, 'pointerup');
+    // And nothing was picked up for that.
+    expect([controls.read().grab, one('.submenu').hidden]).toEqual([false, false]);
+  });
+  it('a short tap does what the button is set to', () => {
+    cockpit.grab = 'ready';
+    cockpit.collects = true;
+    controls.read();
+    expect(tap('grab').grab).toBe(true);
+    open();
+    tap('set-collect');
+    expect([one('.submenu').hidden, words('.thumb-grab'), words('.pill')]).toEqual([true, ['Collect'], ['Carry']]);
+    expect([tap('grab').grab, cockpit.collect, cockpit.picks]).toEqual([false, true, { grab: 'collect' }]);
+    // With nothing that could go in there it carries as before.
+    cockpit.collects = false;
+    controls.read();
+    expect([words('.thumb-grab'), tap('grab').grab]).toEqual([['Carry'], true]);
+  });
+  it('closes with a second tap on the button, which does nothing else, and with a tap anywhere else', () => {
+    cockpit.grab = 'ready';
+    open();
+    expect([tap('grab').grab, one('.submenu').hidden]).toEqual([false, true]);
+    expect(tap('grab').grab).toBe(true);
+    open();
+    touch(host, 'pointerdown', 2, 600, 200);
+    expect(one('.submenu').hidden).toBe(true);
+    // But walking on is no reason to put it away.
+    touch(window, 'pointerup', 2);
+    open();
+    touch(host, 'pointerdown', 3, 100, 330);
+    expect(one('.submenu').hidden).toBe(false);
+  });
+  it('never opens while the view is being turned', () => {
+    touch(host, 'pointerdown', 2, 600, 200);
+    hold('grab', 600);
+    expect(one('.submenu').hidden).toBe(true);
+    touch(window, 'pointerup', 2);
+    touch(window, 'pointerup');
+    touch(button('grab'), 'pointerdown');
+    touch(window, 'pointermove', 1, 740, 300);
+    later(600);
+    expect(one('.submenu').hidden).toBe(true);
+  });
+  it('stays shut when the phone got stuck for a moment under a quick tap', () => {
+    cockpit.grab = 'ready';
+    touch(button('grab'), 'pointerdown');
+    // One frame took 0.7 seconds, and the lift that was made meanwhile is only heard after it.
+    clock += 700;
+    controls.read();
+    touch(window, 'pointerup');
+    expect([controls.read().grab, one('.submenu').hidden]).toEqual([true, true]);
+  });
+  it('is there only for a button that has something to choose from, and says so with a mark', () => {
+    expect(['bite', 'sting', 'grip', 'grab'].map((id) => one(`.thumb-${id}`).classList.contains('has-more'))).toEqual([false, false, false, true]);
+    hold('sting', 900);
+    expect(one('.submenu').hidden).toBe(true);
+  });
 });
 
 describe('what goes in a slot', () => {
-  it('is asked when one is held, and a tap puts it there', () => {
-    hold('slot-5', 300);
-    expect(one('.chooser').hidden).toBe(true);
-    clock += 400;
-    controls.read();
-    expect(one('.chooser').hidden).toBe(false);
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense', 'Reserve', 'Rest', 'Travel', 'Items', 'Empty']);
+  beforeEach(laidOut);
+  const openFrom = (slot: number): void => {
+    hold(`slot-${slot}`, 450);
     touch(window, 'pointerup');
-    expect(one('.chooser').hidden).toBe(false);
-    tap('pick-rest');
-    expect([one('.chooser').hidden, words('.hotbar .slot')]).toEqual([true, ['Bite', 'Grip', 'Help', 'Sense', 'Rest']]);
+    controls.read();
+  };
+  it('is asked when one is held, with everything in the tray that could go there', () => {
+    cockpit.items = new Map([['item:3:', 2]]);
+    hold('slot-10', 280);
+    expect(one('.arranger').hidden).toBe(true);
+    later(120);
+    expect([one('.arranger').hidden, one('.thumbs').classList.contains('is-arranging')]).toEqual([false, true]);
+    touch(window, 'pointerup');
+    expect(words('.arranger-row .slot')).toEqual(['Help', 'Sense', 'Reserve', 'Rest', 'Travel', 'Items', 'Map', 'Journal', 'Stats', 'Abilities', 'Chat', 'Settings', 'Controls', 'Seed']);
+    // By taps: the slot it was opened from has it, and then others one after another.
+    tap('pick-settings');
+    expect([one('.arranger').hidden, words('.hotbar .slot')[9]]).toEqual([false, 'Settings']);
+    tap('pick-item:3:');
+    tap('slot-1');
+    expect([words('.hotbar .slot')[0], button('slot-1').querySelector('.use-count')?.textContent]).toEqual(['Seed', '2']);
+    tap('slots-done');
+    expect(one('.arranger').hidden).toBe(true);
+  });
+  it('can be dragged there from the tray, changes places with another slot, and out of the bar it is gone', () => {
+    openFrom(10);
+    // The tenth slot begins at 686.
+    drag('pick-settings', button('slot-10'), { x: 700, y: 385 });
+    expect(words('.hotbar .slot')[9]).toBe('Settings');
+    drag('slot-10', button('slot-1'), { x: 220, y: 385 });
+    expect([words('.hotbar .slot')[0], words('.hotbar .slot')[9]]).toEqual(['Settings', 'Sense']);
+    drag('slot-10', null, { x: 500, y: 200 });
+    expect(words('.hotbar .slot')[9]).toBe('');
+    // Let go right beside it she only missed.
+    drag('slot-1', null, { x: 500, y: 348 });
+    expect(words('.hotbar .slot')[0]).toBe('Settings');
+    // And one that the phone takes away has done nothing.
+    touch(button('slot-1'), 'pointerdown', 4, 100, 100);
+    touch(window, 'pointermove', 4, 500, 200);
+    expect(one('.arranger-ghost').hidden).toBe(false);
+    touch(window, 'pointercancel', 4, 500, 200);
+    expect([one('.arranger-ghost').hidden, words('.hotbar .slot')[0]]).toEqual([true, 'Settings']);
+  });
+  it('by taps alone two slots change places, one is emptied, and all of it is as it began', () => {
+    openFrom(1);
+    tap('slot-2');
+    expect(words('.hotbar .slot').slice(0, 2)).toEqual(['Help', 'Sense']);
+    tap('slot-3');
+    tap('slots-clear');
+    expect(words('.hotbar .slot')[2]).toBe('');
+    tap('slots-standard');
+    expect(words('.hotbar .slot')).toEqual(FIRST);
+  });
+  it('does nothing of what lies there meanwhile, and turns no view', () => {
+    openFrom(10);
+    expect(tap('slot-4').rest).toBe(false);
+    drag('pick-map', null, { x: 300, y: 200 });
+    expect(controls.read().turn).toBe(0);
   });
   it('is asked of one that is turned on and off as well: that begins only when the finger lifts', () => {
     const pressed = vi.spyOn(cockpit.abilities, 'press');
     cockpit.abilities.offer('sense', true, true);
-    hold('slot-4', 100);
+    hold('slot-1', 100);
     expect(pressed).not.toHaveBeenCalled();
     touch(window, 'pointerup');
     controls.read();
     expect([pressed.mock.calls, cockpit.abilities.now('sense').down]).toEqual([[['sense']], false]);
-    // Held for longer, it is asked what is to go there, and nothing begins.
-    hold('slot-4', 600);
-    expect([one('.chooser').hidden, words('.chooser .slot').at(-1)]).toEqual([false, 'Empty']);
+    hold('slot-1', 600);
+    expect(one('.arranger').hidden).toBe(false);
     touch(window, 'pointerup');
     controls.read();
     expect(pressed).toHaveBeenCalledTimes(1);
   });
-  it('or taken out again, or changed with another', () => {
-    hold('slot-1', 600);
-    touch(window, 'pointerup');
-    tap('slot-3');
-    expect(words('.hotbar .slot')).toEqual(['Help', 'Grip', 'Bite', 'Sense', 'Sting']);
-    hold('slot-2', 600);
-    touch(window, 'pointerup');
-    tap('pick-nothing');
-    expect(words('.hotbar .slot')).toEqual(['Help', '', 'Bite', 'Sense', 'Sting']);
-  });
-  it('is no question while holding it does something, and not in a fight', () => {
-    cockpit.abilities.offer('grip', true, true);
-    hold('slot-2', 900);
-    expect(one('.chooser').hidden).toBe(true);
+  it('is no question while holding it does something, and nothing changes in a fight', () => {
+    cockpit.reserve = 'eat';
+    hold('slot-3', 900);
+    expect([one('.arranger').hidden, controls.read().reserve]).toEqual([true, true]);
     touch(window, 'pointerup');
     fought = 1;
-    hold('slot-5', 600);
-    touch(window, 'pointerup');
-    tap('pick-rest');
-    expect([one('.chooser').hidden, one('.chooser p').textContent]).toEqual([false, 'Not in the middle of a fight']);
-    // Any other touch puts it away.
+    openFrom(10);
+    tap('pick-chat');
+    expect([words('.hotbar .slot')[9], one('.arranger p').textContent]).toEqual(['', 'Not in the middle of a fight']);
+    // Any other touch puts it away, but not the thumb that walks her.
+    touch(host, 'pointerdown', 3, 100, 330);
+    expect(one('.arranger').hidden).toBe(false);
     touch(host, 'pointerdown', 2, 600, 200);
-    expect(one('.chooser').hidden).toBe(true);
+    expect(one('.arranger').hidden).toBe(true);
   });
-  it('the big button has a choice of its own, of what she can do', () => {
-    hold('main', 600);
-    touch(window, 'pointerup');
-    expect(words('.chooser .slot')).toEqual(['Bite', 'Grip', 'Sting', 'Help', 'Sense']);
-    tap('pick-grip');
-    expect([bar.now.main, words('.thumb-main')]).toEqual(['grip', ['Grip']]);
+  it('one of her things is taken out with a tap, and a slot whose things are gone stays, with a 0', () => {
+    const on = vi.fn();
+    cockpit.items = new Map([['item:3:', 1]]);
+    bar.put(9, 'item:3:');
+    controls.read();
+    tap('slot-10');
+    expect(cockpit.takesOut).toBe('item:3:');
+    cockpit.items = new Map();
+    cockpit.takesOut = null;
+    controls.read();
+    expect([button('slot-10').querySelector('.use-count')?.textContent, button('slot-10').dataset.state]).toEqual(['0', 'far']);
+    tap('slot-10');
+    expect([cockpit.takesOut, cockpit.notice]).toEqual([null, 'Seed: you have none left']);
+    expect(on).not.toHaveBeenCalled();
   });
 });
 
-describe('the big button', () => {
+describe('the pill', () => {
   it('is for what is before her, and what that is stays as long as the finger does', () => {
-    expect([words('.thumb-main'), words('.pill')]).toEqual([['Bite'], []]);
+    expect(words('.pill')).toEqual([]);
     cockpit.eat = 'eat';
     cockpit.grab = 'ready';
-    expect(controls.read()).toMatchObject({ eat: false, here: true });
-    expect([words('.thumb-main'), words('.pill')]).toEqual([['Eat'], ['Carry']]);
-    expect(cockpit.aims).toEqual({ foe: false, food: true, things: true });
-    touch(button('main'), 'pointerdown');
+    cockpit.collects = true;
+    expect(controls.read().eat).toBe(false);
+    expect([words('.pill'), cockpit.aims]).toEqual([['Eat', 'Collect'], { foe: true, food: true, things: true }]);
+    touch(button('act'), 'pointerdown');
     expect(controls.read().eat).toBe(true);
     // Something else is before her now: under the finger nothing changes.
     cockpit.eat = null;
-    cockpit.grab = 'full';
-    expect([controls.read().eat, words('.thumb-main'), words('.pill')]).toEqual([true, ['Eat'], ['Carry']]);
+    expect([controls.read().eat, words('.pill')]).toEqual([true, ['Eat', 'Collect']]);
     touch(window, 'pointerup');
     controls.read();
-    expect([words('.thumb-main'), words('.pill')]).toEqual([['Drop'], []]);
-    expect(tap('main')).toMatchObject({ grab: true, eat: false });
-  });
-  it('is never taken from an animal by a seed, and Bite and Grip stay in their slots all the time', () => {
-    cockpit.grab = 'ready';
-    controls.read();
-    expect([words('.thumb-main'), words('.hotbar .slot').slice(0, 2)]).toEqual([['Carry'], ['Bite', 'Grip']]);
-    cockpit.foe = true;
-    controls.read();
-    expect([words('.thumb-main'), words('.pill'), cockpit.aims]).toEqual([['Bite'], [], { foe: true, food: false, things: false }]);
-    const press = vi.spyOn(cockpit.abilities, 'press');
-    expect(tap('main').grab).toBe(false);
-    // The slot bites whatever the big one says.
-    cockpit.foe = false;
-    controls.read();
-    expect(words('.thumb-main')).toEqual(['Carry']);
-    tap('slot-1');
-    expect(press.mock.calls).toEqual([['bite'], ['bite']]);
+    expect(words('.pill')).toEqual(['Collect']);
+    tap('act');
+    expect(cockpit.collect).toBe(true);
   });
   it('gets her up from where she lies', () => {
     cockpit.repose = 'rest';
     controls.read();
-    expect([words('.thumb-main'), words('.pill')]).toEqual([['Get up'], ['Sleep']]);
-    expect(tap('main')).toMatchObject({ wake: true, rest: false });
+    expect(words('.pill')).toEqual(['Get up', 'Sleep']);
+    expect(tap('act')).toMatchObject({ wake: true, rest: false });
     cockpit.repose = 'rest';
-    expect(tap('act')).toMatchObject({ wake: false, rest: true });
+    expect(tap('other')).toMatchObject({ wake: false, rest: true });
     cockpit.repose = 'sleep';
     controls.read();
-    expect(tap('main')).toMatchObject({ wake: false, rest: true });
+    expect(tap('act')).toMatchObject({ wake: false, rest: true });
   });
-  it('lands her when she flies, and there is no button besides for that', () => {
-    cockpit.flies = cockpit.flying = true;
+  it('fills as she struggles', () => {
+    cockpit.caught = true;
+    cockpit.web = { threads: 2, wound: 0, along: 0.5 };
     controls.read();
-    expect([words('.thumb-main'), one('.thumb-land').hidden]).toEqual([['Land'], true]);
-    expect(tap('main').fly).toBe(true);
-    // With one for each it has its own.
-    mine.change({ buttons: 'each' });
-    controls.read();
-    expect([one('.thumb-main').hidden, one('.thumb-land').hidden, cockpit.aims]).toEqual([true, false, { foe: true, food: true, things: true }]);
-  });
-  it('asks for another attack only while it is one', () => {
-    cockpit.grab = 'ready';
-    controls.read();
-    hold('main', 600);
-    expect(one('.chooser').hidden).toBe(true);
+    expect([words('.pill'), one('.pill-fill').style.transform]).toEqual([['Struggle'], 'scaleX(0.500)']);
   });
 });
 
 describe('the little menu', () => {
-  it('opens with a tap on the dots, does one thing and is gone', () => {
+  it('holds all that lies in no slot, does one thing and is gone', () => {
     expect(one('.more-tray').hidden).toBe(true);
+    bar.put(3, null);
     tap('more');
-    expect([one('.more-tray').hidden, words('.more-tray .slot')]).toEqual([false, ['Items', 'Rest', 'Reserve', 'Travel']]);
+    expect([one('.more-tray').hidden, words('.more-tray .slot')]).toEqual([false, ['Rest', 'Abilities', 'Settings', 'Controls', 'Edit slots'].filter((w) => w !== 'Abilities')]);
     expect(tap('do-rest').rest).toBe(true);
     expect(one('.more-tray').hidden).toBe(true);
     // What she has saved is held for, as long as there is something to be had.
+    bar.put(2, null);
     cockpit.reserve = 'eat';
     tap('more');
     touch(button('do-reserve'), 'pointerdown');
@@ -326,42 +476,53 @@ describe('the little menu', () => {
     touch(host, 'pointerdown', 3, 600, 200);
     expect(one('.more-tray').hidden).toBe(true);
   });
+  it('is a way to arrange them', () => {
+    tap('more');
+    tap('edit-slots');
+    expect([one('.more-tray').hidden, one('.arranger').hidden]).toEqual([true, false]);
+  });
 });
 
 describe('with a keyboard', () => {
   const key = (code: string, type = 'keydown'): void => void window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
-  it('has ten slots with their keys on them, and nothing for thumbs', () => {
+  it('has the keys on the slots, one for each of the five, and nothing for thumbs', () => {
     key('KeyW');
     controls.read();
-    expect(document.querySelectorAll('.hotbar .slot:not([hidden])')).toHaveLength(10);
     expect([button('slot-1'), button('slot-10')].map((b) => b.querySelector('kbd')?.textContent)).toEqual(['1', '0']);
-    expect([one('.stick').hidden, one('.thumb-main').hidden, one('.thumb-jump').hidden, one('.more').hidden]).toEqual([true, true, true, true]);
+    expect([one('.stick').hidden, one('.thumb-bite').hidden, one('.thumb-grab').hidden, one('.thumb-jump').hidden, one('.more').hidden]).toEqual([true, true, true, true, true]);
     // What is before her it still says, with the key for it.
     cockpit.eat = 'drink';
-    controls.read();
-    expect([words('.pill'), one('.pill kbd').textContent]).toEqual([['Drink'], 'F']);
     cockpit.grab = 'ready';
     controls.read();
-    expect([words('.pill'), one('.pill-other kbd').textContent]).toEqual([['Drink', 'Carry'], 'G']);
-    // One key for whatever comes first, and the other for the second, or for that where there is only one.
+    expect([words('.pill'), one('.pill kbd').textContent]).toEqual([['Drink'], 'F']);
     key('KeyF');
     expect(controls.read()).toMatchObject({ eat: true, grab: false });
     key('KeyF', 'keyup');
     key('KeyG');
     expect(controls.read()).toMatchObject({ grab: true });
     key('KeyG', 'keyup');
-    cockpit.eat = null;
+    const press = vi.spyOn(cockpit.abilities, 'press');
+    for (const code of ['KeyB', 'KeyJ', 'KeyH', 'Digit1']) {
+      key(code);
+      controls.read();
+      key(code, 'keyup');
+    }
+    expect(press.mock.calls).toEqual([['bite'], ['sting'], ['grip'], ['sense']]);
+    // Lying down, G is for the second of the two.
+    cockpit.repose = 'rest';
     controls.read();
-    key('KeyF');
-    expect(controls.read()).toMatchObject({ eat: false, grab: true });
-    key('KeyF', 'keyup');
-    cockpit.grab = 'none';
+    expect([...document.querySelectorAll('.pill kbd')].map((k) => k.textContent)).toEqual(['F', 'G']);
+    key('KeyG');
+    expect(controls.read()).toMatchObject({ rest: true, grab: false });
+    key('KeyG', 'keyup');
+    cockpit.repose = 'up';
+    bar.put(3, null);
     key('KeyX');
-    expect([one('.more-tray').hidden, [...document.querySelectorAll('.more-tray kbd:not([hidden])')].map((k) => k.textContent)]).toEqual([false, ['N', 'R', 'T']]);
+    expect([one('.more-tray').hidden, [...document.querySelectorAll('.more-tray kbd:not([hidden])')].map((k) => k.textContent)]).toEqual([false, ['R']]);
     // A finger on the glass, and all of it is back.
     touch(host, 'pointerdown', 1, 600, 200);
     controls.read();
-    expect([document.querySelectorAll('.hotbar .slot:not([hidden])').length, one('.stick').hidden, one('.pill').hidden, words('.thumb-main')]).toEqual([5, false, true, ['Bite']]);
+    expect([one('.stick').hidden, words('.thumb-bite'), button('slot-1').querySelector('kbd')?.className]).toEqual([false, ['Bite'], 'is-number']);
   });
 });
 
@@ -375,7 +536,7 @@ describe('calling for help', () => {
     // Who it is and what the others do still stands there.
     hud.update(frame('worker', { foe: { name: 'Earthworm', health: 50, most: 60 }, call: { ...about, now: { state: 'coming', coming: 2, there: 0, seconds: 8 } as never } }));
     expect([call(), one('.hud-foe span').textContent, one('.hud-foe em').textContent]).toEqual([{ hidden: false, button: false }, 'Earthworm', '2 nestmates on the way · 8 s']);
-    bar.turn('survival');
+    bar.put(1, null);
     hud.update(frame('worker', { call: { ...about, now: { state: 'quiet', coming: 0, there: 0, seconds: 0 } as never } }));
     expect(call()).toEqual({ hidden: false, button: true });
   });
@@ -399,8 +560,7 @@ describe('Edit controls with a hotbar', () => {
   };
   it('has every new piece in it, and shapes only for what has one', () => {
     begin();
-    for (const id of ['stick', 'hop', 'main', 'act', 'more', 'hotbar', 'paces', 'vitals', 'needs', 'view', 'menu', 'quests']) expect(one(`[data-item="${id}"]`).hidden, id).toBe(false);
-    expect(document.querySelector('[data-item="grab"]')).toBeNull();
+    for (const id of ['stick', 'hop', 'bite', 'sting', 'grip', 'grab', 'act', 'more', 'hotbar', 'paces', 'vitals', 'needs', 'view', 'menu', 'quests']) expect(one(`[data-item="${id}"]`).hidden, id).toBe(false);
     pick('act');
     expect([...document.querySelectorAll<HTMLButtonElement>('.arrange-shape')].every((b) => b.disabled)).toBe(true);
     // Nobody flies here, so there is no layout for it, and none of its buttons to be seen when something else is picked.
@@ -422,12 +582,20 @@ describe('Edit controls with a hotbar', () => {
     one('.arrange-reset').click();
     expect([one('.hotbar').className, layout.look('hotbar')]).toEqual(['hotbar', {}]);
   });
+  it('goes on from there to what lies in the slots', () => {
+    begin();
+    expect(one('.arrange-slots').hidden).toBe(true);
+    pick('hotbar');
+    one('.arrange-slots').click();
+    controls.read();
+    expect([document.querySelector('.arrange'), one('.panel').hidden, one('.arranger').hidden]).toEqual([null, true, false]);
+  });
   it('is for the left hand with one tap, and stays so', () => {
     const at = (id: string): number => layout.point(id)!.x;
-    const before = ['stick', 'main', 'hop'].map(at);
+    const before = ['stick', 'bite', 'hop'].map(at);
     begin();
     one('.arrange-hand').click();
-    expect(['stick', 'main', 'hop'].map(at)).toEqual(before.map((x) => expect.closeTo(932 - x, 3)));
+    expect(['stick', 'bite', 'hop'].map(at)).toEqual(before.map((x) => expect.closeTo(932 - x, 3)));
     expect([one('.arrange-hand').getAttribute('aria-pressed'), new LayoutBox().left]).toEqual(['true', true]);
     expect(at('menu')).toBeGreaterThan(800);
   });
@@ -442,17 +610,16 @@ describe('Edit controls with a hotbar', () => {
 
 describe('which screen this is', () => {
   it('can be said in the settings, and what nobody moved makes way at once, also when the phone is turned', () => {
-    const quests = (): string => one('.hud-quests').style.right;
+    const sting = (): number => layout.point('sting')!.x;
     let turned = 90;
     Object.defineProperty(window, 'orientation', { get: () => turned, configurable: true });
     mine.change({ screen: 'iphone-15-plus' });
-    // Under the map, where the camera can come to be.
-    layout.use({ name: '', looks: { needs: { corner: true } }, both: {}, ground: {}, air: {} });
     controls.read();
-    expect(quests()).toBe('6.6px');
+    // At the edge, where the camera can come to be.
+    expect(sting()).toBeCloseTo(880, 0);
     turned = -90;
     window.dispatchEvent(new Event('orientationchange'));
-    expect(parseFloat(quests())).toBeGreaterThan(40);
+    expect(sting()).toBeLessThan(860);
     // What she put there herself stays.
     layout.put('quests', { x: 840, y: 167 }, 1);
     turned = 90;

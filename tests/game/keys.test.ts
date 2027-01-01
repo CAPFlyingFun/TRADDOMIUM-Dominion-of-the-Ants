@@ -9,7 +9,7 @@ describe('which key does what', () => {
   it('begins with every key that did something before there was a choice, and one key never does two things', () => {
     const box = new PlayerKeys(), does = (key: string) => box.actionOf(key);
     expect(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].map(does)).toEqual(['ahead', 'ahead', 'back', 'back', 'left', 'left', 'right', 'right']);
-    expect(['KeyE', 'KeyQ', 'KeyF', 'KeyG', 'KeyB', 'KeyH', 'KeyR', 'KeyC', 'KeyV', 'KeyL', 'Space', 'Escape'].map(does)).toEqual(['up', 'down', 'act', 'other', 'main', 'slot-2', 'rest', 'faster', 'view', 'cruise', 'hop', 'menu']);
+    expect(['KeyE', 'KeyQ', 'KeyF', 'KeyG', 'KeyB', 'KeyH', 'KeyR', 'KeyC', 'KeyV', 'KeyL', 'Space', 'Escape'].map(does)).toEqual(['up', 'down', 'act', 'other', 'main', 'grip', 'rest', 'faster', 'view', 'cruise', 'hop', 'menu']);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => does(`Digit${n}`))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `slot-${n}`));
     expect([does('Mouse0'), does('KeyP'), does('')]).toEqual(['main', null, null]);
     const all = Object.values(FIRST_KEYS).flat();

@@ -101,12 +101,12 @@ describe('her quests at the edge of the screen', () => {
 
   it('are a piece of the layout: an older one gets them in their usual place, and moves nothing else', () => {
     localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 1, name: 'mine', both: { menu: { from: 'left bottom', x: 40, y: 200, size: 1.5 }, needs: { from: 'left top', x: 120, y: 110, size: 1 } }, ground: {}, air: {} }));
-    const layout = new LayoutBox(), before = JSON.stringify(layout.now());
-    open(layout);
+    const layout = new LayoutBox(), box = open(layout), before = JSON.stringify(layout.now());
+    void box;
     play(0.1, SAMPLE_JOURNAL);
     expect(layout.now().both.quests).toBeUndefined();
     // Held by its edges, where Joshua has it.
-    expect([part('hud-quests').style.right, part('hud-quests').style.top, part('hud-quests').style.transform]).toEqual(['6.6px', '153.8px', 'none']);
+    expect([part('hud-quests').style.right, part('hud-quests').style.top, part('hud-quests').style.transform]).toEqual(['154.89px', '15.7px', 'none']);
     expect(layout.get('menu')).toEqual({ from: 'left bottom', x: 40, y: 200, size: 1.5 });
     expect(JSON.stringify(layout.now())).toBe(before);
     layout.put('quests', { x: 200, y: 300 }, 1.3);

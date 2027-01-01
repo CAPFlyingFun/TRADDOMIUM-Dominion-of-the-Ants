@@ -6,8 +6,8 @@
  */
 export const ACTION_IDS = [
   'ahead', 'back', 'left', 'right', 'up', 'down',
-  'main', 'act', 'other', 'hop', 'fly', 'rest', 'travel', 'bag', 'more', 'view', 'inspect', 'faster', 'slower', 'cruise', 'map', 'chat', 'menu',
-  'slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'page',
+  'main', 'sting', 'grip', 'act', 'other', 'hop', 'fly', 'rest', 'travel', 'bag', 'more', 'view', 'inspect', 'faster', 'slower', 'cruise', 'map', 'chat', 'menu',
+  'slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10',
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 

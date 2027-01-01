@@ -6,19 +6,19 @@
  * Loading one replaces what is on the screen at once, so there is an Undo. What
  * comes from outside is read by `design.ts`, which lets nothing through but places.
  */
-import { cleanName, designText, LONGEST_NAME, LONGEST_TEXT, parseDesign, readDesign, READY, renewed, VERSION, type Design } from './design';
-import { measureGlass } from './glass';
+import { cleanName, designText, LONGEST_NAME, LONGEST_TEXT, OLD_READY, parseDesign, readDesign, READY, written, type Design } from './design';
 import type { LayoutBox } from './layout';
 import { copyText, saveFile } from '../ui/handOver';
 
-const KEY = 'dominion.hudDesigns';
+/** Since v3.0.111. What was saved before lies under the other name, and stays there for an older version of the game. */
+const KEY = 'dominion.hudShelf', BEFORE = 'dominion.hudDesigns';
 /** Milliseconds in which a second tap on Delete means it. */
 const SURE_FOR = 3000;
 
 /** The designs saved on this phone, the newest first. */
 export function savedDesigns(): Design[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(BEFORE) ?? '[]');
     return Array.isArray(raw) ? raw.map(readDesign).filter((d) => d !== null && d.name !== '') as Design[] : [];
   } catch {
     return [];
@@ -27,7 +27,7 @@ export function savedDesigns(): Design[] {
 
 function keep(designs: readonly Design[]): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(designs.map((d) => ({ dominionHud: d.measure ?? VERSION, ...d }))));
+    localStorage.setItem(KEY, JSON.stringify(designs.map(written)));
     return true;
   } catch {
     return false;
@@ -37,7 +37,7 @@ function keep(designs: readonly Design[]): boolean {
 /** What the file is called: `dominion-hud-left-thumb.json`. */
 export const fileName = (name: string): string => `dominion-hud-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'mine'}.json`;
 
-const isReady = (name: string): boolean => Object.values(READY).flat().some((d) => d.name.toLowerCase() === name.toLowerCase());
+const isReady = (name: string): boolean => [...OLD_READY, ...READY.map((d) => d.name)].some((ready) => ready.toLowerCase() === name.toLowerCase());
 
 export class Shelf {
   readonly element = document.createElement('div');
@@ -76,7 +76,7 @@ export class Shelf {
     this.paste = find('.shelf-paste');
     this.pasted = find('textarea');
     this.title();
-    for (const design of READY[layout.fit.buttons]) find('.shelf-ready').append(this.row(design));
+    for (const design of READY) find('.shelf-ready').append(this.row(design));
     this.list();
 
     find('.shelf-back').addEventListener('click', onClose);
@@ -248,8 +248,9 @@ export class Shelf {
 
   /** What she had made of her screen and never saved is saved before another one takes its place. Returns under which name, or ''. */
   private spare(was: Design): string {
-    const glass = measureGlass(), plain = (d: Design): string => designText({ ...renewed(d, glass), name: '' }), all = savedDesigns(), own = plain(was);
-    if ([...READY.hotbar, ...READY.each, ...all].some((d) => plain(d) === own)) return '';
+    // Whichever was moved first, it is the same design.
+    const plain = (d: Design): string => designText({ ...d, name: '' }).split(/,?\n/).sort().join('\n'), all = savedDesigns(), own = plain(was);
+    if ([...READY, ...all].some((d) => plain(d) === own)) return '';
     const names = all.map((d) => d.name.toLowerCase());
     let name = 'My layout';
     for (let i = 2; names.includes(name.toLowerCase()); i += 1) name = `My layout ${i}`;

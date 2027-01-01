@@ -22,25 +22,26 @@
  * except the lifting of fingers, which is the whole point of it.
  */
 import { putAway } from '../abilities/loadout';
-import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
+import { ABILITIES, ABILITY_IDS, isAbilityId } from '../abilities/table';
 import type { Target } from '../aim/contract';
 import type { Tag } from '../aim/Highlight';
 import { SQUARE } from '../aim/style';
 import { RUSH, type PaceId } from '../ants/paces';
 import type { AnimalTag } from '../dev/AnimalWatch';
-import { isDeed, pageAfter } from '../hotbar/bar';
-import { SHOWN, type HotbarBox, type SlotUse } from '../hotbar/contract';
+import { isDeed, isItem, isPage } from '../hotbar/bar';
+import type { HotbarBox, SlotUse } from '../hotbar/contract';
 import { Hotbar } from '../hotbar/Hotbar';
+import { ANT, menuOf, pickOf, setOf, type ActionSet, type BigId } from '../hotbar/sets';
 import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
 import { isAction, PlayerKeys } from '../keys/keys';
 import { Pad } from '../keys/Pad';
 import { MineBox } from '../mine';
 import { ORDERS } from '../orders/contract';
-import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
+import { Arranger } from './Arranger';
 import { AimTag } from './AimTag';
 import { AnimalTags, type Box } from './AnimalTags';
 import type { CardRoom } from './cardSpot';
-import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
+import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { CardDoes } from '../inspect/contract';
 import { ACT, CARD, CreatureCard, LOOK, PIN, TRACK } from './CreatureCard';
 import { Crosshair, OPENS } from './Crosshair';
@@ -50,21 +51,21 @@ import { firstHands, handsOf, isOnButton, isTyping } from './hands';
 import { HotbarView } from './HotbarView';
 import { FACES, ICONS } from './icons';
 import { isButton, LayoutBox, type Movable } from './layout';
-import { DO, MoreMenu } from './MoreMenu';
+import { DO, EDIT, MoreMenu } from './MoreMenu';
 import { SEES, ViewMenu } from './ViewMenu';
 import { PacePicker } from './PacePicker';
-import { leadOf, Leading, NOTHING, WORDS, type Chance, type Lead, type Verb } from './interact';
+import { carryOf, Leading, type Chance, type Verb } from './interact';
 import { Pills, SAMPLE } from './Pills';
 import { holeSpots } from './places';
 import type { Room, Spot } from './room';
-import { TILT } from '../settings';
-import type { Tend } from '../tame/Tending';
+import { HOLD, TILT } from '../settings';
 import { motion } from './motion';
 import { Throttle } from './throttle';
 import { LOCK_ROUND, placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
+import { SET, Submenu } from './Submenu';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 import { INSIDE_BUTTON, UseButton } from './UseButton';
-import { NEXT, nowOf } from './uses';
+import { isThere, nowOf, wordOfUse } from './uses';
 import { SIGNAL, Wheel } from './Wheel';
 
 export interface ControlFrame {
@@ -89,8 +90,6 @@ export interface ControlFrame {
   readonly eat: boolean;
   /** The same, and out of her second stomach, whatever is before her. */
   readonly reserve: boolean;
-  /** What she has in her second stomach has a control of its own, so `eat` is only for what is before her. */
-  readonly here: boolean;
   /** Pressed since the last frame: lie down, sleep, get up. And: get up, and nothing else. */
   readonly rest: boolean;
   readonly wake: boolean;
@@ -109,10 +108,10 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'main' | 'grab' | 'eat' | 'bite' | 'grip' | 'rest' | 'travel' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'bite' | 'sting' | 'grip' | 'view' | 'lock';
 
-/** What she can do in a fight and has a button of its own when there is one for each, which goes by the same name. */
-const FIGHTS = ['grip', 'bite'] as const satisfies readonly (AbilityId & ButtonId)[];
+/** What she can do in a fight, each on a big button that goes by the same name. */
+const FIGHTS = ['bite', 'sting', 'grip'] as const;
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -123,8 +122,6 @@ const SAY_FOR = 2600;
 const HANGS_OUT = '.crosshair > span, .hud-aim, .hud-foe, .hud-heavy, .hud-queen, .hud-quests > *, .hud-side > *, .creature, .chat';
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
-/** Milliseconds a slot is held until it asks what is to go in it. */
-const HELD = 550;
 const SLOT = 'slot-';
 /** Pieces of the screen that are pressed, besides the buttons (`isButton`). All others only say something. */
 const PRESSED: ReadonlySet<string> = new Set(['hotbar', 'paces', 'view', 'menu', 'map', 'chat']);
@@ -137,8 +134,8 @@ const LOCK_BOUNCE = 250;
 /** How far the throttle's handle goes either way from the middle, as a share of the stick's radius. */
 const TRAVEL = 0.8;
 
-/** What is before her is done with one of these, a button or a key of that name (`interact.ts`). As long as one of them is pressed, they stay what they are. */
-const LEADS = ['main', 'act', 'other'] as const;
+/** What is before her is done with one of these, a pill or the key for the first of them (`interact.ts`). As long as one of them is pressed, they stay what they are. */
+const LEADS = ['act', 'other'] as const;
 type LeadId = (typeof LEADS)[number];
 
 /** Keys that would scroll the page or press whatever was last clicked. */
@@ -146,12 +143,8 @@ const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowR
 /** Milliseconds from one turn of the wheel that counts as a key to the next: on a flat pad one stroke is dozens. */
 const WHEEL_APART = 120;
 const NOWHERE: Move = Object.freeze({ x: 0, y: 0 });
-/** With a keyboard her attack has a key of its own, and so has what lands her. Carry and drop stay on their key when what she could take could be collected as well: that is on the other one. */
-export function onKeys({ main, other }: Lead): readonly Chance[] {
-  const all = [...(main.verb === 'strike' || main.verb === 'land' || main.verb === 'attack' ? [] : [main]), ...(other === null ? [] : [other])];
-  return other?.verb === 'collect' ? all.reverse() : all;
-}
-
+/** What Carry says while everything is there to be arranged. */
+const POSED: Chance = Object.freeze({ verb: 'grab', dim: false, store: false });
 /** A bar for whoever has none: only as long as the game is open. */
 export const looseBar = (): HotbarBox => new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
 
@@ -162,10 +155,14 @@ export class Controls {
   private readonly presses = new Map<string, SlotUse>();
   /** The same for what is before her. */
   private readonly doing = new Map<LeadId, Verb>();
-  /** What the big button does just now, and the pill. */
+  /** What is on the pill just now, and on the second one. */
   private readonly leading = new Leading();
-  /** The slot, or the big button, a finger has landed on: what lies in it, and whether holding it does nothing else. */
-  private landed: { readonly finger: number; readonly button: string; readonly at: number; readonly use: SlotUse | null; readonly opens: boolean } | null = null;
+  /** The slot, or the big button that can be set to several things, a finger has landed on: what a tap does, once it lifts, and what holding it opens, if that does nothing else. */
+  private landed: { readonly finger: number; readonly button: string; readonly at: number; readonly does: (() => void) | null; readonly opens: 'menu' | 'slots' | null; due?: boolean } | null = null;
+  /** What whoever the player moves can do. */
+  private set: ActionSet = setOf({ creature: ANT });
+  /** What Carry does just now. */
+  private carries: Chance = { verb: 'grab', dim: true, store: false };
   /** What was used last. */
   private used: Hands = firstHands();
   private readonly pad = new Pad();
@@ -190,8 +187,6 @@ export class Controls {
   private jump = false;
   private grab = false;
   private eat = false;
-  /** With a button for each thing: that one was pressed to feed somebody, and she doesn't eat herself for as long as it is held. */
-  private giving = false;
   private lie = false;
   private wake = false;
   private pull = false;
@@ -210,7 +205,8 @@ export class Controls {
   private readonly more: MoreMenu;
   /** What there is under View. */
   private readonly ways = new ViewMenu((tray) => this.makeWay(tray));
-  private readonly chooser: Chooser;
+  private readonly submenu = new Submenu((tray) => this.makeWay(tray));
+  private readonly arranger: Arranger;
   /** What she can tell others to do, and what she points at (`orders/`). */
   private readonly wheel: Wheel;
   private readonly cross = new Crosshair();
@@ -226,9 +222,9 @@ export class Controls {
   /** The finger that landed beside the wheel while that was open. */
   private aside: { readonly finger: number; readonly x: number; readonly y: number; readonly at: number } | null = null;
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
-  /** The big one, and those of `FIGHTS`, in the same order. */
-  private readonly big: UseButton[] = [];
+  /** Those of `FIGHTS`, in the same order, and Carry. */
   private readonly fights: UseButton[] = [];
+  private load!: UseButton;
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
   /** The pointer that landed last, and where. */
@@ -237,7 +233,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, here: false, rest: false, wake: false, pull: false, pulls: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, rest: false, wake: false, pull: false, pulls: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -249,8 +245,11 @@ export class Controls {
     this.using(this.used);
     this.bar = new HotbarView(hotbar, box);
     this.pills = new Pills(box);
-    this.more = new MoreMenu(box, (tray) => this.makeWay(tray));
-    this.chooser = new Chooser(hotbar, (tray) => this.makeWay(tray));
+    this.more = new MoreMenu(hotbar, box, (tray) => this.makeWay(tray));
+    this.arranger = new Arranger(hotbar, this.bar.element, (tray) => {
+      this.layer.classList.toggle('is-arranging', tray !== null);
+      this.makeWay(tray);
+    });
     this.wheel = new Wheel({
       signals: () => cockpit.signals, far: () => this.mine.now.followFar, onFar: (followFar) => this.mine.change({ followFar }), tell: (words) => this.tell(words), onOpen: (parts) => this.makeWay(parts),
       onHelp: () => {
@@ -281,6 +280,10 @@ export class Controls {
     }
     this.still = hushed();
     this.holdOn();
+    if (cockpit.arranges && !this.still) {
+      cockpit.arranges = false;
+      this.arrange();
+    }
     const { tilt, tiltSense, pitchSense } = this.mine.now, tilted = motion.tilt.read(tilt, cockpit.flying, this.still, tiltSense / 100, pitchSense / 100, dt);
     f.turn += tilted.turn;
     f.tilt += tilted.pitch;
@@ -350,8 +353,7 @@ export class Controls {
     f.jump = this.jump;
     f.grab = this.grab;
     // A tap is one mouthful, however short it was.
-    this.giving &&= this.thumbs.held('eat');
-    f.eat = this.eat || (this.thumbs.held('eat') && !this.giving);
+    f.eat = this.eat;
     f.pulls = false;
     for (const [by, verb] of this.doing) {
       if (!this.isOn(by)) this.doing.delete(by);
@@ -359,7 +361,6 @@ export class Controls {
       else if (verb === 'struggle') f.pulls = true;
     }
     f.reserve = this.pressing('reserve');
-    f.here = this.layout.fit.buttons === 'hotbar';
     // However a press ended, it is over.
     for (const [by, use] of this.presses) {
       if (this.thumbs.held(by) || this.held(by) === 1) continue;
@@ -502,31 +503,30 @@ export class Controls {
     };
     // Under the round ones, so that what they can be hit by beyond their edge takes nothing of those.
     pad.append(this.pills.element, this.more.element);
-    off.push(layout.track({ id: 'act', label: 'Second choice', element: this.pills.element, air: { id: 'act', label: 'Second choice' }, only: 'hotbar' }), layout.track({ id: 'more', label: 'More', element: this.more.element, air: { id: 'more', label: 'More' }, only: 'hotbar' }));
-    movable('main', INSIDE_BUTTON, pad, { id: 'main', label: 'Bite, Carry, Eat', air: { id: 'main', label: 'Land' }, only: 'hotbar' });
-    this.big.push(new UseButton(this.buttons.get('main') as HTMLButtonElement));
-    movable('rise', `${FACES}${ICONS.fly}${ICONS.up}<span>Fly</span>`, pad, { id: 'fly', label: 'Fly', air: { id: 'up', label: 'Up' } });
-    movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true, only: 'each' });
-    movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
-    movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Carry</span>`, pad, { id: 'grab', label: 'Carry', air: { id: 'grab', label: 'Carry' }, only: 'each' });
-    movable('eat', `${FACES}${ICONS.food}${ICONS.water}${ICONS.crop}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' }, only: 'each' });
+    off.push(layout.track({ id: 'act', label: 'What’s before her', element: this.pills.element, air: { id: 'act', label: 'What’s before her' } }), layout.track({ id: 'more', label: 'More', element: this.more.element, air: { id: 'more', label: 'More' } }));
     for (const id of FIGHTS) {
       const { name } = ABILITIES[id];
-      movable(id, INSIDE_BUTTON, pad, { id, label: name, air: { id, label: name }, only: 'each' });
+      movable(id, INSIDE_BUTTON, pad, { id, label: name, air: { id, label: name } });
       this.fights.push(new UseButton(this.buttons.get(id) as HTMLButtonElement));
     }
-    movable('rest', `${FACES}${ICONS.rest}<span>Rest</span>`, pad, { id: 'rest', label: 'Rest', groundOnly: true, only: 'each' });
-    movable('travel', `${FACES}${ICONS.travel}<span>Travel</span>`, pad, { id: 'travel', label: 'Travel', groundOnly: true, only: 'each' });
+    movable('grab', INSIDE_BUTTON, pad, { id: 'grab', label: 'Carry', air: { id: 'grab', label: 'Carry' } });
+    this.load = new UseButton(this.buttons.get('grab') as HTMLButtonElement);
+    movable('rise', `${FACES}${ICONS.fly}${ICONS.up}<span>Fly</span>`, pad, { id: 'fly', label: 'Fly', air: { id: 'up', label: 'Up' } });
+    movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true });
+    movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
     movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'How she sees');
     // Last, so they lie over a stick that was put down close to them.
     layer.append(this.bar.element, picker.element);
-    off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
-    layer.append(this.creature.element, this.more.tray, this.ways.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
+    off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
+    layer.append(this.creature.element, this.more.tray, this.ways.tray, this.submenu.element, this.arranger.element, this.arranger.ghost, this.label.element, this.cross.element, this.wheel.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
       this.show();
-    }), this.box.onChange(() => this.show()));
+    }), this.box.onChange(() => {
+      this.pills.forget();
+      this.show();
+    }));
     this.surface.append(layer);
   }
 
@@ -540,7 +540,6 @@ export class Controls {
     this.drawStick();
     this.bar.dress(this.layout.look('hotbar'));
     this.creature.look();
-    if (this.layout.fit.buttons !== 'hotbar') return;
     const spots = this.layout.spots(this.layout.mode), act = this.layout.items.filter(isButton).findIndex((i) => i.id === 'act'), at = spots[act];
     if (at !== undefined) this.pills.place(at, spots.filter((o) => o !== at), { left: 0, top: 0, right: this.glass.wide, bottom: this.glass.high });
   }
@@ -626,48 +625,38 @@ export class Controls {
     const air = editing ? this.layout.mode === 'air' : flying;
     // Arranged, they are as they are just now, or all of them have something in them. The other layout than the one she is in is only ever an example.
     const posing = editing && (cockpit.examples || air !== flying), steers = posing ? null : cockpit.steers;
-    const repose = posing ? 'up' : cockpit.repose, grab = posing ? 'ready' : cockpit.grab, eat = posing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !posing, eatOwn = cockpit.eatOwn && !posing, eatStore = cockpit.eatStore && !posing, travel = posing || cockpit.travel;
-    /** Not there just now. Arranged, only an outline of it is. */
-    const gone = (b: HTMLElement, isGone: boolean): void => {
-      b.hidden = isGone && !editing;
-      b.classList.toggle('is-absent', isGone && editing);
-    };
     const panelOpen = hushed();
     if (this.ways.isOpen) this.ways.show({ eyes: firstPerson, night: this.mine.now.night });
     if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: posing ? RUSH : cockpit.most, flying: flying && !posing });
-    const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
+    const touch = cockpit.hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
     this.wheel.show(!touch);
-    // With a button for each thing there are no slots, and none for this: there the crosshair itself is what opens the wheel.
-    this.cross.show({ sees: cockpit.sees, signals: cockpit.signals, mine: own, firstPerson, still: panelOpen || editing, opens: touch && own.buttons === 'each', looks: cockpit.looks });
+    // Whom she moves, and so which buttons there are and what lies in her slots.
+    const creature = steers === null ? ANT : steers.species ?? 'animal';
+    this.set = setOf({ creature, species: cockpit.species, wings, leaps: steers?.leaps === true });
+    layout.suit({ keys: !touch, wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen, creature });
+    layout.turn(air ? 'air' : 'ground');
+    this.hotbar.turnTo(creature);
+    const { set, hotbar } = this, { picks } = hotbar.now, isIn = (id: BigId): boolean => set.buttons.includes(id);
+    cockpit.picks = picks;
+    // While there is no slot for it, the crosshair itself is what opens the wheel.
+    this.cross.show({ sees: cockpit.sees, signals: cockpit.signals, mine: own, firstPerson, still: panelOpen || editing, opens: touch && !hotbar.now.slots.includes('call'), looks: cockpit.looks });
     this.creature.show(cockpit.looks, panelOpen || editing || this.wheel.isOpen, () => this.cardRoom());
-    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen });
-    const one = layout.fit.buttons === 'hotbar';
-    this.layout.turn(air ? 'air' : 'ground');
-    if (one) {
-      const byKeys = !touch;
-      this.bar.show(SHOWN[hands], byKeys, posing);
-      this.leadOn(air, posing);
-      const { main, other } = this.leading.now, second = other === null ? [] : [other];
-      if (main.verb === 'strike') this.big[0].show(this.hotbar.now.main, posing);
-      else this.big[0].lend(main, main.verb === 'struggle' ? cockpit.web?.along : main.verb === 'feed' || main.verb === 'stroke' ? cockpit.tends?.along : 0);
-      const chances = byKeys ? onKeys(this.leading.now) : second, none = editing && !posing && chances.length === 0;
-      this.pills.show(posing || none ? [SAMPLE] : chances, byKeys);
-      this.pills.element.classList.toggle('is-absent', none);
-      this.more.show();
-    } else {
-      cockpit.aims = ALL_AIMS;
-      this.fights.forEach((button, i) => {
-      const isIts = steers !== null && FIGHTS[i] === 'bite';
-      if (isIts) button.lend({ verb: 'attack', dim: !steers.near, store: false });
-      else button.show(FIGHTS[i], posing);
-      const { element } = button, hides = !posing && !isIts && (steers !== null || !cockpit.abilities.now(FIGHTS[i]).shown);
-      if (element.hidden !== (hides && !editing) || element.classList.contains('is-absent') !== (hides && editing)) gone(element, hides);
-      });
-    }
+    this.bar.show(!touch, posing);
+    this.arranger.show();
+    this.leadOn(posing, pickOf(set, picks, 'grab') === 'collect');
+    this.pills.show(this.leading.now, posing ? 0 : this.along, touch ? null : cockpit.repose === 'up' ? '' : 'other');
+    this.pills.element.classList.toggle('is-absent', editing && !posing && this.leading.now.main === null);
+    this.more.show();
+    this.fights.forEach((button, i) => {
+      if (isIn(FIGHTS[i])) button.show(FIGHTS[i], posing);
+      button.marks(this.choicesOf(FIGHTS[i]) !== null);
+    });
+    if (isIn('grab')) this.load.lend(this.carries);
+    this.load.marks(this.choicesOf('grab') !== null);
     const { how, leaps } = steers ?? { how: null, leaps: false };
-    const pulls = cockpit.caught && !posing, tends = posing ? null : this.tends;
-    const now = `${how}${leaps} ${one} ${touch} ${this.lock.on} ${pulls} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose} ${tends?.verb} ${tends?.dim}`;
+    const pulls = cockpit.caught && !posing;
+    const now = `${how} ${set.buttons.join()} ${touch} ${this.lock.on} ${pulls} ${+air + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +wings * 64 + +this.isFixed * 2048 + +posing * 4096}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -676,56 +665,34 @@ export class Controls {
     this.layer.classList.toggle('is-keys', !touch);
     // Without a finger on the glass there is no stick. Locked, it shows that she is.
     this.ring.hidden = !touch && !this.lock.on;
-    this.bar.element.hidden = this.pills.element.hidden = !one;
-    this.more.element.hidden = b('main').hidden = !one || !touch;
-    b('jump').hidden = !touch;
-    b('rise').hidden = !touch || (one ? !wings : !flies && !editing);
-    if (one) for (const id of ['grab', 'eat', 'rest', 'travel', ...FIGHTS] as const) b(id).hidden = true;
-    // Too young for her wings she can still press it, and is told so.
-    b('rise').classList.toggle('is-resting', (spent || tooYoung) && !air);
+    this.more.element.hidden = !touch;
+    for (const id of [...FIGHTS, 'grab'] as const) b(id).hidden = !touch || !isIn(id);
+    b('jump').hidden = !touch || (!air && !isIn('hop'));
+    b('rise').hidden = !touch || !wings || !isIn('fly');
+    b('rise').classList.toggle('is-resting', spent && !air);
     b('rise').classList.toggle('is-lift', air);
     b('rise').setAttribute('aria-label', air ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
-    b('land').hidden = !touch || !air || one;
-    // On her feet every ant hops, wings or not. Up in the air the same button is Down.
-    b('jump').classList.toggle('is-resting', how !== null ? !leaps : spent && !air);
+    b('land').hidden = !touch || !air || !isIn('land');
+    // On her feet every ant hops, wings or not. Up in the air the same button is Down. In a web a hop is a pull.
+    b('jump').classList.toggle('is-resting', how === null && spent && !air);
     b('jump').classList.toggle('is-sink', air);
-    // With a button for each thing this is the one she struggles with. A hop is a pull there in any case.
-    const hops = air ? 'Down' : pulls && !one ? 'Struggle' : how !== null && leaps ? 'Leap' : 'Hop';
+    const hops = air ? 'Down' : how !== null && leaps ? 'Leap' : 'Hop';
     b('jump').setAttribute('aria-label', hops);
     (b('jump').querySelector('span') as HTMLElement).textContent = hops;
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
-    if (one) return;
-    // Dim while there is nothing in reach, or nothing she could lift. Up in the air that is nearly always, so there it is gone.
-    gone(b('grab'), grab === 'none' && air);
-    // What she carries has no use while she moves an animal, and its place is where she gets off.
-    const drops = how === 'ride' ? WORDS.dismount : how === 'steer' ? WORDS.leave : grab === 'full' ? 'Drop' : 'Carry';
-    b('grab').classList.toggle('is-resting', how === null && (grab === 'none' || grab === 'heavy'));
-    b('grab').classList.toggle('is-full', grab === 'full');
-    b('grab').setAttribute('aria-label', drops);
-    (b('grab').querySelector('span') as HTMLElement).textContent = drops;
-    // There only while there is something to be had. It keeps what it last said, so nothing changes under a thumb as it goes.
-    gone(b('eat'), how !== null || (eat === null && tends === null));
-    if (tends !== null) {
-      for (const [what, is] of [['is-water', false], ['is-own', false], ['is-resting', tends.dim]] as const) b('eat').classList.toggle(what, is);
-      b('eat').setAttribute('aria-label', WORDS[tends.verb]);
-      (b('eat').querySelector('span') as HTMLElement).textContent = WORDS[tends.verb];
-    } else if (eat !== null) {
-      const says = eat === 'eat' ? 'Eat' : 'Drink';
-      b('eat').classList.toggle('is-water', eat === 'drink');
-      b('eat').classList.toggle('is-resting', eatDim);
-      // Out of the flask and into it, it shows the flask, so that nobody has to wonder where that comes from or goes (Joshua, 2026-12-26).
-      b('eat').classList.toggle('is-own', eatOwn || eatStore);
-      b('eat').setAttribute('aria-label', eatOwn ? `${says} from your reserve` : eatStore ? `${says} and save it in your reserve` : says);
-      (b('eat').querySelector('span') as HTMLElement).textContent = says;
-    }
-    b('rest').hidden = air;
-    b('rest').classList.toggle('is-on', repose !== 'up');
-    b('rest').setAttribute('aria-label', NEXT[repose]);
-    (b('rest').querySelector('span') as HTMLElement).textContent = NEXT[repose];
-    if (air) b('travel').hidden = true;
-    else gone(b('travel'), !travel);
+  }
+
+  /** How far the struggle or the meal on the pill has come, or how long until it can be done again, 0..1. */
+  private get along(): number {
+    const verb = this.leading.now.main?.verb;
+    return (verb === 'struggle' ? cockpit.web?.along : verb === 'feed' || verb === 'stroke' ? cockpit.tends?.along : 0) ?? 0;
+  }
+
+  /** What this button can be set to, or null: it does one thing. In the tutorial anthill there is no word of her inventory until its lesson comes. */
+  private choicesOf(id: string): ReturnType<typeof menuOf> {
+    return id === 'grab' && !cockpit.hasBag ? null : menuOf(this.set, id);
   }
 
   /** Straight from the touch, not once a frame: the drawn thumb must never trail the real one. */
@@ -781,6 +748,15 @@ export class Controls {
       const button = (e.target as Element).closest<HTMLElement | SVGElement>('[data-button]');
       const id = button?.dataset.button ?? '';
       const { clientX: x, clientY: y } = e;
+      // While her slots are arranged a finger on one of them, or on what could go in, takes hold of that and does nothing else.
+      if (this.arranger.owns(id)) {
+        if (!touch) {
+          this.mouseBusy = true;
+          surface.setPointerCapture?.(e.pointerId);
+        }
+        this.arranger.down(e.pointerId, id, x, y);
+        return;
+      }
       // A mouse looks round, unless it takes hold of the stick itself.
       const steers = (touch || cockpit.hands === 'touch') && this.steers(x, y, touch);
       if (!touch) this.mouseBusy = steers || id !== '';
@@ -794,9 +770,12 @@ export class Controls {
       Object.assign(this.newestAt, { x, y });
       // Any other touch puts the paces away, and does what it came for.
       if (!id.startsWith(PACE)) this.picker.open(false);
-      if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
+      if (!id.startsWith(DO) && id !== EDIT && id !== 'more') this.more.open(false);
       if (!id.startsWith(SEES) && id !== 'view') this.ways.open(false);
-      if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
+      if (job !== 'stick' && (e.target as Element).closest('.arranger') === null) this.arranger.close();
+      // A tap on the button it belongs to puts a submenu away as well, and does nothing else.
+      const wasFor = this.submenu.at;
+      if (job !== 'stick' && !id.startsWith(SET)) this.submenu.close();
       if (id === LOOK || id === PIN) this.looked = cockpit.sees.on;
       this.aside = this.wheel.isOpen && job === 'look' ? { finger: e.pointerId, x, y, at: performance.now() } : null;
       // With the wheel open she can walk and look round. Any other button is for something else.
@@ -805,7 +784,7 @@ export class Controls {
       if (!touch) surface.setPointerCapture?.(e.pointerId);
       if (id !== '') {
         button?.classList.add('is-down');
-        this.press(id, e.pointerId);
+        if (id !== wasFor) this.press(id, e.pointerId);
       }
       if (job === 'stick') {
         if (isStick) this.anchor = spot;
@@ -816,6 +795,10 @@ export class Controls {
       // The finger that opened the wheel and stays down points at what is on it, and turns no camera.
       if (this.wheel.holds(e.pointerId)) {
         this.wheel.drag(e.clientX, e.clientY);
+        return;
+      }
+      if (this.arranger.has(e.pointerId)) {
+        this.arranger.move(e.pointerId, e.clientX, e.clientY);
         return;
       }
       const { stick } = thumbs;
@@ -838,6 +821,10 @@ export class Controls {
         this.unpress();
         return;
       }
+      if (this.arranger.has(e.pointerId)) {
+        this.arranger.lift(e.pointerId, (e.target as Element | null)?.closest?.<HTMLElement>('[data-button]')?.dataset.button ?? '', e.clientX, e.clientY, lifted);
+        return;
+      }
       const { aside } = this;
       if (aside?.finger === e.pointerId) {
         this.aside = null;
@@ -852,7 +839,8 @@ export class Controls {
       else if (tapped === 'more') this.openMore();
       else if (tapped === 'view') this.openWays();
       else if (tapped.startsWith(SEES)) this.sees(tapped.slice(SEES.length));
-      else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
+      else if (tapped === EDIT) this.arrange();
+      else if (tapped.startsWith(SET)) this.choose(tapped.slice(SET.length));
       else if (tapped === OPENS) this.signal();
       else if (tapped === LOOK) cockpit.looks.press(this.looked);
       else if (tapped === CARD) cockpit.looks.dismiss();
@@ -861,7 +849,7 @@ export class Controls {
       else if (tapped === PIN) cockpit.looks.pins = this.looked;
       else if (tapped.startsWith(SIGNAL)) this.wheel.tap(tapped);
       else if (tapped.startsWith(DO)) this.does(tapped.slice(DO.length));
-      else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.does(this.landed.use);
+      else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.landed.does?.();
       if (this.landed?.finger === e.pointerId) this.landed = null;
       if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
       this.unpress();
@@ -918,7 +906,7 @@ export class Controls {
     this.on<MouseEvent>(surface, 'mousedown', ({ button }) => {
       const key = `Mouse${button}`;
       // It looks round with the same button, so without anything there to be done it does only that.
-      if (hushed() || this.mouseBusy || this.wheel.isOpen || (this.box.actionOf(key) === 'main' && cockpit.steers === null && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
+      if (hushed() || this.mouseBusy || this.wheel.isOpen || (this.box.actionOf(key) === 'main' && cockpit.steers === null && !cockpit.abilities.now('bite').shown)) return;
       this.keyDown(key);
     });
     this.on<MouseEvent>(window, 'mouseup', ({ button }) => void this.keys.delete(`Mouse${button}`), true, true);
@@ -975,11 +963,14 @@ export class Controls {
 
   /** What is held is read once a frame (`read`); this is what happens at once. The map, the menus and what is in them are the screen's (`Hud.ts`). */
   private act(does: ActionId): void {
-    const { hotbar: { now }, mine } = this;
+    const { mine } = this;
     switch (does) {
-      case 'main': return this.use(does, now.main);
-      case 'act': return this.begin(does, this.onKey(0) ?? 'eat');
-      case 'other': return this.begin(does, this.onKey(1) ?? this.onKey(0) ?? 'grab');
+      case 'main': return this.use(does, 'bite');
+      case 'sting': case 'grip': if (this.set.buttons.includes(does)) this.use(does, does);
+        return;
+      case 'act': return this.begin(does, this.leading.now.main?.verb ?? null);
+      // Lying down there is nothing to be carried, and one more thing to be done.
+      case 'other': return this.leading.now.other !== null && cockpit.repose !== 'up' ? this.begin(does, this.leading.now.other.verb) : this.carry();
       case 'hop': return void (this.jump ||= !cockpit.flying);
       case 'fly': return void (this.fly ||= cockpit.flies);
       case 'rest': return this.lieDown();
@@ -994,70 +985,58 @@ export class Controls {
       case 'faster': return mine.nextPace();
       case 'slower': return mine.nextPace(-1);
       case 'cruise': return this.turnLock();
-      case 'page':
-        this.chooser.close();
-        return this.hotbar.turn(pageAfter(now.page));
       case 'more': return this.openMore();
-      default: if (does.startsWith('slot-')) this.use(does, now.pages[now.page][Number(does.slice(5)) - 1]);
+      default: if (does.startsWith(SLOT)) this.use(does, this.inSlot(does));
     }
   }
 
-  /** What there is before her, and what of it can be seen (`cockpit.aims`). Once a frame. */
-  private leadOn(air: boolean, editing: boolean): void {
+  /** What there is before her, and what of it can be seen (`cockpit.aims`). Once a frame. `collect`: that is what Carry is set to. */
+  private leadOn(posing: boolean, collect: boolean): void {
     const { leading } = this;
     cockpit.holds = cockpit.abilities.is('grip', 'active');
-    if (editing) leading.now = air ? leadOf({ ...cockpit, repose: 'up', tends: null, foe: false, holds: false, flying: true, eat: null, grab: 'none' }) : NOTHING;
-    else leading.step(cockpit, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now() });
-    const { main: { verb }, other } = leading.now, food = verb === 'eat' || verb === 'drink' || other?.verb === 'eat' || other?.verb === 'drink', things = verb === 'grab' || verb === 'harvest' || other?.verb === 'grab' || other?.verb === 'harvest';
-    const { aims } = cockpit, foe = verb === 'strike';
+    if (posing) leading.now = SAMPLE;
+    else leading.step(cockpit, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now(), collect });
+    this.carries = posing ? POSED : carryOf(cockpit, collect);
+    const { main, other } = leading.now, { aims, steers, caught, repose } = cockpit, isFree = steers === null && !caught && repose === 'up', food = [main?.verb, other?.verb].some((v) => v === 'eat' || v === 'drink');
+    // In a fight nothing that lies about is marked, though Carry would take it.
+    const things = isFree && !cockpit.foe && !cockpit.holds, foe = isFree && main?.verb !== 'feed' && main?.verb !== 'stroke';
     if (aims.food !== food || aims.things !== things || aims.foe !== foe) cockpit.aims = { food, things, foe };
   }
 
-  /** What the first or the second key for what is before her does, or null: there is nothing. */
-  private onKey(nth: 0 | 1): Verb | null {
-    return onKeys(this.leading.now)[nth]?.verb ?? null;
-  }
-
-  /** What the button to eat with is for instead, where there is one for each thing: whoever wants something from her comes first. */
-  private get tends(): Tend | null {
-    const { tends, eat } = cockpit;
-    return tends !== null && (!tends.dim || eat === null) ? tends : null;
-  }
-
   /** One of the things that can be done with what is before her, and with what it was begun. */
-  private begin(by: LeadId, verb: Verb): void {
+  private begin(by: LeadId, verb: Verb | null): void {
+    if (verb === null) return;
     this.doing.set(by, verb);
     switch (verb) {
       case 'eat': case 'drink': return void (this.eat = true);
       case 'grab': case 'harvest': case 'drop': case 'deposit': return void (this.grab = true);
       case 'collect': return void (cockpit.collect = true);
-      case 'land': return void (this.fly = true);
       case 'struggle': return void (this.pull = true);
       case 'feed': case 'stroke': return void (cockpit.gives = true);
-      case 'bite': return this.use(by, 'bite');
-      case 'attack': case 'dismount': case 'leave':
-        if (cockpit.steers !== null) cockpit.steers[verb === 'attack' ? 'bites' : 'leaves'] = true;
+      case 'dismount': case 'leave':
+        if (cockpit.steers !== null) cockpit.steers.leaves = true;
         return;
-      // Pressed once more, a grip lets go.
-      case 'release':
-        cockpit.abilities.press('grip');
-        return cockpit.abilities.letGo('grip');
       case 'sleep': return this.lieDown();
       case 'wake': return cockpit.repose === 'sleep' ? this.lieDown() : void (this.wake = true);
       default:
     }
   }
 
+  /** What her Carry button says it does. */
+  private carry(): void {
+    if (cockpit.steers !== null || !this.set.buttons.includes('grab')) return;
+    if (this.carries.verb === 'collect') cockpit.collect = true;
+    else this.grab = true;
+  }
+
   /** Out in the world her call for help is one of her signals, and the button for it opens the wheel. */
   private isSignal(button: string): boolean {
     if (!cockpit.signals.isOn) return false;
-    if (button === 'main') return this.leading.now.main.verb === 'strike' && this.inSlot('main') === 'call';
-    return button.startsWith(SLOT) && this.inSlot(Number(button.slice(SLOT.length)) - 1) === 'call';
+    return button.startsWith(SLOT) && this.inSlot(button) === 'call';
   }
 
-  private inSlot(at: SlotAt): SlotUse | null {
-    const { now } = this.hotbar;
-    return at === 'main' ? now.main : now.pages[now.page][at];
+  private inSlot(button: string): SlotUse | null {
+    return this.hotbar.now.slots[Number(button.slice(SLOT.length)) - 1] ?? null;
   }
 
   /** The wheel opens, or closes again. `finger`: the one that is on its button, and may stay there. */
@@ -1067,7 +1046,8 @@ export class Controls {
       wheel.close();
       return;
     }
-    this.chooser.close();
+    this.arranger.close();
+    this.submenu.close();
     this.picker.open(false);
     this.more.open(false);
     wheel.open(finger === undefined ? undefined : { id: finger, x, y });
@@ -1077,12 +1057,16 @@ export class Controls {
   private use(by: string, use: SlotUse | null): void {
     if (use === null) return;
     // On an animal, or going about as one, it is that one that bites.
-    if (cockpit.steers !== null && (use === 'bite' || use === 'sting' || by === 'main')) {
+    if (cockpit.steers !== null && use === 'bite') {
       cockpit.steers.bites = true;
       return;
     }
     if (use === 'call' && cockpit.signals.isOn) {
       this.signal();
+      return;
+    }
+    if (isPage(use) || isItem(use)) {
+      this.opens(use);
       return;
     }
     this.presses.set(by, use);
@@ -1092,68 +1076,101 @@ export class Controls {
     } else if (use !== 'reserve') this.act(use);
   }
 
+  /** A page of the menu, or one of her things to be taken out. */
+  private opens(use: SlotUse): void {
+    if (isItem(use)) {
+      if ((cockpit.items.get(use) ?? 0) > 0) cockpit.takesOut = use;
+      else this.tell(`${wordOfUse(use)}: you have none left`);
+    } else if (!isThere(use)) this.tell('There is nobody to talk to in a world of your own');
+    else if (isPage(use)) cockpit.asks = use;
+  }
+
   /** `finger`: the one that landed on it. */
   private press(id: string, finger: number): void {
-    if (id.startsWith(SLOT) || (id === 'main' && this.leading.now.main.verb === 'strike')) {
+    if (id.startsWith(SLOT)) {
       this.pressSlot(id, finger);
       return;
     }
-    if (id === 'main' || id === 'act' || id === 'other') {
+    if (id === 'act' || id === 'other') {
       const { main, other } = this.leading.now;
-      if (id !== 'main' && cockpit.hands === 'keys') this.act(id);
-      else if (id === 'main') this.begin(id, main.verb);
-      else if (other !== null) this.begin(id, other.verb);
+      this.begin(id, (id === 'act' ? main : other)?.verb ?? null);
       return;
     }
     // These wait for the finger to lift: it may only be on its way.
-    if (id === 'more' || id === 'view' || id.startsWith(SEES) || id === LOOK || id === CARD || id.startsWith(ACT) || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
+    if (id === 'more' || id === EDIT || id === 'view' || id.startsWith(SEES) || id === LOOK || id === CARD || id.startsWith(ACT) || id.startsWith(SET) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
       if (id === `${DO}reserve`) this.use(id, 'reserve');
       return;
     }
     if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
+    // A button that can be set to several things waits until the finger lifts, for held it asks which. All others act as it lands, and nothing in a fight is a moment later for that.
+    const isBig = id === 'grab' || (FIGHTS as readonly string[]).includes(id);
+    if (isBig && this.choicesOf(id) !== null) this.landed = { finger, button: id, at: performance.now(), does: () => this.tapBig(id), opens: 'menu' };
+    else if (id === 'grab') this.carry();
+    else if (isBig) this.use(id, id as SlotUse);
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;
-    if (id === 'grab' && cockpit.steers !== null) cockpit.steers.leaves = true;
-    else if (id === 'grab') this.grab = true;
-    if (id === 'eat' && this.tends !== null) this.giving = cockpit.gives = true;
-    else if (id === 'eat') this.eat = true;
-    if (isAbilityId(id)) this.use(id, id);
     // Any other button goes by the name of what it does.
-    else if (isAction(id)) this.act(id);
+    if (!isBig && isAction(id)) this.act(id);
     this.show();
   }
 
-  /** An ability begins when the finger lands. One that is turned on and off, and what she lies down or travels with, waits until it lifts, for held on the slot asks what is to go in it. */
-  private pressSlot(id: string, finger: number): void {
-    const { chooser } = this, slot = id === 'main' ? 'main' : Number(id.slice(SLOT.length)) - 1, use = this.inSlot(slot);
-    if (chooser.at !== null) {
-      if (slot === 'main') chooser.close();
-      else chooser.swap(slot);
-      return;
+  /** A tap on a big button that has a submenu: what it is set to. */
+  private tapBig(id: string): void {
+    if (id === 'grab') this.carry();
+    else {
+      this.use(id, id as SlotUse);
+      if (isAbilityId(id)) cockpit.abilities.letGo(id);
     }
+  }
+
+  /** What a big button does from now on. */
+  private choose(choice: string): void {
+    const { submenu: { at } } = this;
+    this.submenu.close();
+    if (at !== null) this.hotbar.pick(at, choice);
+  }
+
+  /** What is held to be eaten begins when the finger lands. All else in a slot waits until it lifts, for held it opens the tray that the slots are filled from. */
+  private pressSlot(id: string, finger: number): void {
     if (this.isSignal(id)) {
       this.signal(finger);
       return;
     }
-    const isSwitch = use !== null && isAbilityId(use) && ABILITIES[use].press === 'toggle', waits = use === 'rest' || use === 'travel' || use === 'bag' || isSwitch, isBusy = use !== null && isAbilityId(use) && !isSwitch && (cockpit.abilities.now(use).shown || nowOf(use).state !== 'far' && nowOf(use).state !== 'ready');
-    this.landed = { finger, button: id, at: performance.now(), use: waits ? use : null, opens: !isBusy && !(use === 'reserve' && cockpit.reserve !== null) };
+    const use = this.inSlot(id), isSwitch = use !== null && isAbilityId(use) && ABILITIES[use].press === 'toggle', waits = use !== null && (isSwitch || !isAbilityId(use)) && use !== 'reserve', isBusy = use !== null && isAbilityId(use) && !isSwitch && (cockpit.abilities.now(use).shown || !['far', 'ready'].includes(nowOf(use).state));
+    this.landed = { finger, button: id, at: performance.now(), does: waits ? () => this.does(use) : null, opens: isBusy || (use === 'reserve' && cockpit.reserve !== null) ? null : 'slots' };
     if (!waits) this.use(id, use);
   }
 
-  /** Held for a moment where there is nothing else to be done by it, a slot asks what is to go in it. Once a frame. */
+  /** Held for a moment where there is nothing else to be done by it, a big button opens its submenu, and a slot the tray. Never while the view is being turned. Once a frame. */
   private holdOn(): void {
     const { landed, thumbs } = this;
-    if (landed === null || !landed.opens || performance.now() - landed.at < HELD) return;
+    if (landed === null || landed.opens === null || performance.now() - landed.at < HOLD * 1000) return;
+    // One frame more: after a frame that got stuck the lift may only just be on its way, and a quick tap stays a tap.
+    if (!landed.due) {
+      landed.due = true;
+      return;
+    }
     this.landed = null;
-    const { button } = landed, use = this.presses.get(button);
-    if (thumbs.tapping(landed.finger) !== button) return;
+    const { button, opens } = landed, use = this.presses.get(button);
+    if (thumbs.tapping(landed.finger) !== button || thumbs.looks) return;
     this.presses.delete(button);
     if (use !== undefined && isAbilityId(use)) cockpit.abilities.still(use);
-    const at: SlotAt = button === 'main' ? 'main' : Number(button.slice(SLOT.length)) - 1, element = this.layer.querySelector(`[data-button="${button}"]`);
+    if (opens === 'slots') {
+      this.arrange(Number(button.slice(SLOT.length)) - 1);
+      return;
+    }
+    const choices = this.choicesOf(button), element = this.buttons.get(button as ButtonId);
+    if (choices === null || element === undefined) return;
     this.picker.open(false);
     this.more.open(false);
-    if (element !== null) this.chooser.open(at, (at === 'main' ? element : this.bar.element).getBoundingClientRect());
+    this.submenu.open(button as BigId, choices, pickOf(this.set, this.hotbar.now.picks, button as BigId), element.getBoundingClientRect());
+  }
+
+  /** What lies in her slots is to be changed. `slot`: the one that was held, from 0. */
+  private arrange(slot: number | null = null): void {
+    this.putAway();
+    this.arranger.open(slot);
   }
 
   /** One of what she does besides (`DEED_IDS`), or an ability that has waited for it, once the finger has lifted. */
@@ -1163,20 +1180,22 @@ export class Controls {
       cockpit.abilities.letGo(what);
       return;
     }
-    if (!isDeed(what)) return;
     this.more.open(false);
-    if (what !== 'reserve') this.act(what);
+    if (isPage(what) || isItem(what)) this.opens(what);
+    else if (isDeed(what) && what !== 'reserve') this.act(what);
   }
 
   private openMore(): void {
-    this.chooser.close();
+    this.arranger.close();
+    this.submenu.close();
     this.picker.open(false);
-    if (this.layout.fit.buttons === 'hotbar') this.more.open(!this.more.isOpen, cockpit.hands === 'keys');
+    this.more.open(!this.more.isOpen, cockpit.hands === 'keys');
   }
 
   /** How she sees: her eyes or from behind, and with Night Vision or without. */
   private openWays(): void {
-    this.chooser.close();
+    this.arranger.close();
+    this.submenu.close();
     this.picker.open(false);
     this.more.open(false);
     this.ways.show({ eyes: cockpit.firstPerson, night: this.mine.now.night });
@@ -1193,7 +1212,8 @@ export class Controls {
     this.picker.open(false);
     this.more.open(false);
     this.ways.open(false);
-    this.chooser.close();
+    this.submenu.close();
+    this.arranger.close();
     this.wheel.close();
   }
 

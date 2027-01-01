@@ -415,6 +415,9 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
  */
 export const SHEETS = Object.freeze({ side: 1024, count: 7, finest: 1 / 256, last: 256, move: 48, dots: 200_000, hurry: 12_000_000, most: 900_000, fast: 3100, from: 12, wide: 40, low: Object.freeze([3, 4.5] as const), next: 0.8, toEye: 0.35, sharper: 0.7, finer: 0.6, finerLong: 0.3, brightest: 1.25, gentle: 1.5 });
 
+/** Seconds a big button or a slot is held until it opens what else there is to it: a button its submenu, a slot the tray with all that could lie there (Joshua and ChatGPT, 2026-12-31: “approximately 0.4 seconds”). */
+export const HOLD = 0.4;
+
 /**
  * TILTING THE PHONE (`controls/tilt.ts`), degrees at a sensitivity of 100%. In flight, to the `side` and `ahead`: nothing within `still` of level counts and
  * `full` is all there is; `gentle` (above 1) makes the first of it finer. Tipping a phone is harder on the wrists than turning it, so that takes less.

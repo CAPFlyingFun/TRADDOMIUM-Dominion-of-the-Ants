@@ -105,7 +105,7 @@ describe('the small map', () => {
   });
   it('is a piece of the layout, and stands elsewhere where she has put something in its place', () => {
     expect(layout.items.some((i) => i.id === 'map')).toBe(true);
-    const glass = { wide: WIDE, high: HIGH, left: 59, right: 59, top: 0, bottom: 21 }, kit = { buttons: 'hotbar', slots: 5, wings: false } as const, usual = { from: 'right top', x: 8.6 + 65.2, y: 41.3 + 52.45, size: 1 };
+    const glass = { wide: WIDE, high: HIGH, left: 59, right: 59, top: 0, bottom: 21 }, kit = { wings: false } as const, usual = { from: 'right top', x: 8.24 + 65.2, y: 64.57 + 52.45, size: 1 };
     const at = (both: object): unknown => {
       const old = renewed(readDesign({ dominionHud: 1, name: 'old', both, ground: {}, air: {} })!, glass), { map } = placesFor(old, glass, NOTHING_MISSING, kit).both;
       return map === undefined ? undefined : pointOf(middleOf(map), whole(glass));

@@ -192,7 +192,7 @@ export class Highlight {
     return { at: v3(x, here, z), up: v3(-sx * k, k, -sz * k) };
   }
 
-  /** What the ring and the words are for. A mouthful comes before something to pick up: that is what the big button does then (`controls/interact.ts`). */
+  /** What the ring and the words are for. A mouthful comes before something to pick up: that is what the pill is for then (`controls/interact.ts`). */
   private aboutOf({ camera, length, most = Infinity }: HighlightFrame, tastes: Tastes | null, grabs: Grabs | null, near: Target | null): About | null {
     if (tastes !== null) {
       // Round the whole of a drop. On something bigger, and on an animal, it only shows the spot.

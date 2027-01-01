@@ -131,36 +131,74 @@ describe('how she looks', () => {
 });
 
 describe('how she is, at the bottom', () => {
-  it('stands under what she can do, one over the other, moves down when she is grown, and can be had in the corner', () => {
-    const layout = new LayoutBox(), at = (): number[] => ['hotbar', 'growth', 'needs'].map((id) => layout.point(id)!.y);
-    layout.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
+  it('stands under her portrait, and can be had under her slots, one over the other, and lower when she is grown', () => {
+    const layout = new LayoutBox(), at = (): number[] => ['hotbar', 'growth', 'needs'].map((id) => layout.point(id)!.y), her = { wings: false, screen: 'auto', creature: 'ant' };
+    layout.suit(her);
+    expect([layout.low, at()[2] < 150]).toEqual([false, true]);
+    layout.use(READY.find((d) => d.name === 'Bars at the bottom')!);
     expect(layout.low).toBe(true);
     const [hotbar, growth, needs] = at();
     expect(needs).toBeGreaterThan(growth);
     expect(growth).toBeGreaterThan(hotbar);
-    expect(new Set(['hotbar', 'growth', 'needs'].map((id) => layout.point(id)!.x)).size).toBe(1);
-    // Grown she needs no room for her growth.
-    layout.suit({ buttons: 'hotbar', slots: 5, wings: false, grown: true, screen: 'auto' });
-    expect(at()[0]).toBeCloseTo(hotbar + 20, 1);
-    layout.suit({ buttons: 'each', slots: 5, wings: false, screen: 'auto' });
-    expect(layout.low).toBe(false);
-    layout.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
-    layout.use(READY.hotbar.find((d) => d.name === 'Bars in the corner')!);
-    expect(layout.low).toBe(false);
-    expect(at()[2]).toBeLessThan(150);
+    // Grown she needs no room for her growth, and her slots go down as far as Bite lets them.
+    layout.suit({ ...her, grown: true });
+    expect(at()[0]).toBeGreaterThan(hotbar + 12);
+    expect(at()[0]).toBeLessThanOrEqual(hotbar + 20);
     // Kept, and worn again by the next one who asks.
-    expect(new LayoutBox().look('needs').corner).toBe(true);
+    expect(new LayoutBox().look('needs').low).toBe(true);
     layout.reset();
-    expect([layout.low, at()]).toEqual([true, [hotbar, growth, needs]]);
-  });
-  it('was in the corner for somebody who had moved something, and still is, with every piece where it was', () => {
-    const map = { from: 'left middle', x: 300, y: 0, size: 1.2 };
-    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 2, name: '', both: { map }, ground: {}, air: {} }));
-    const layout = new LayoutBox(), corner = new LayoutBox();
-    corner.use(READY.hotbar.find((d) => d.name === 'Bars in the corner')!);
-    for (const l of [layout, corner]) l.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
     expect(layout.low).toBe(false);
-    for (const id of ['needs', 'growth', 'hotbar', 'paces', 'vitals', 'stick']) expect(layout.point(id), id).toEqual(corner.point(id));
-    expect(layout.get('map')).toEqual(map);
+  });
+  it('stays at the bottom for somebody who had moved something there, and in the corner for somebody who had it there', () => {
+    const map = { from: 'left middle', x: 300, y: 0, size: 1.2 }, worn = (raw: object): LayoutBox => {
+      localStorage.clear();
+      localStorage.setItem('dominion.hud', JSON.stringify({ name: '', both: { map }, ground: {}, air: {}, ...raw }));
+      const layout = new LayoutBox();
+      layout.suit({ wings: false, screen: 'auto', creature: 'ant' });
+      return layout;
+    };
+    const [since, before] = [worn({ dominionHud: 3 }), worn({ dominionHud: 2 })];
+    expect([since.low, before.low]).toEqual([true, false]);
+    for (const l of [since, before]) expect(l.point('map')).toEqual({ x: 300, y: expect.closeTo(window.innerHeight / 2, 1) });
+    // What an older version of the game reads lies where it lay.
+    expect(JSON.parse(localStorage.getItem('dominion.hud')!)).toMatchObject({ dominionHud: 2, both: { map } });
+    expect(new LayoutBox().get('map')).toEqual(before.get('map'));
+  });
+  it('is another layout for each creature, and an animal wears hers until something is moved', () => {
+    localStorage.clear();
+    const layout = new LayoutBox(), her = { wings: false, screen: 'auto', creature: 'ant' }, spider = { ...her, creature: 'wolf-spider' };
+    layout.suit(her);
+    layout.put('map', { x: 300, y: 200 }, 1);
+    layout.keep();
+    layout.suit(spider);
+    expect(layout.point('map')).toEqual({ x: 300, y: 200 });
+    layout.put('map', { x: 400, y: 200 }, 1);
+    layout.keep();
+    layout.suit(her);
+    expect(layout.point('map')!.x).toBe(300);
+    const again = new LayoutBox();
+    again.suit(spider);
+    expect(again.point('map')!.x).toBe(400);
+    // Put back, it wears hers again.
+    again.reset();
+    expect(again.point('map')!.x).toBe(300);
+  });
+  it('waits with what she had made before until the phone is on its side, though the game was loaded with it upright', () => {
+    localStorage.clear();
+    const [w, h] = [window.innerWidth, window.innerHeight], her = { wings: false, screen: 'auto', creature: 'ant' }, turn = (wide: number, high: number): void => {
+      Object.defineProperty(window, 'innerWidth', { value: wide, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: high, configurable: true });
+    };
+    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 3, name: '', free: true, both: { map: { from: 'right top', x: 200, y: 200, size: 1 } }, ground: {}, air: {} }));
+    turn(430, 932);
+    const layout = new LayoutBox();
+    layout.suit(her);
+    expect([localStorage.getItem('dominion.layouts'), layout.brings]).toEqual([null, false]);
+    turn(932, 430);
+    layout.measure();
+    expect([layout.brings, layout.point('map')]).toEqual([true, { x: 732, y: 200 }]);
+    expect(layout.point('hotbar')!.x).toBeLessThan(932);
+    expect(JSON.parse(localStorage.getItem('dominion.layouts')!)).toMatchObject({ ant: { dominionHud: 4, both: { map: { x: 200, y: 200 } } } });
+    turn(w, h);
   });
 });

@@ -1,70 +1,71 @@
 /**
- * WHAT LIES IN THE SLOTS TO BEGIN WITH, and what may lie in them (`contract.ts`). Only what the game can do: an empty slot is an empty slot.
+ * HER BARS AS THEY ARE KEPT, and what may be done with the slots of one (`contract.ts`): one for each creature she has arranged something for, with what its big buttons are set to.
+ * What isn't in it is as `sets.ts` has it, so that this can still get better for everybody who left it alone.
+ *
+ * What is read may be rubbish or from another version. Nothing gets through but names the game knows.
  *
  * Pure.
  */
-import { ABILITIES, isAbilityId, isPressed, type AbilityId } from '../abilities/table';
-import { DEED_IDS, PAGE_IDS, SLOTS, type Bar, type DeedId, type PageId, type SlotUse } from './contract';
+import { ABILITIES, isAbilityId, isPressed } from '../abilities/table';
+import { isLook, type Heap } from '../bag/bag';
+import { DEED_IDS, PAGE_IDS, SLOTS, type DeedId, type ItemUse, type PageId, type Slots, type SlotUse } from './contract';
+import { fromPages, isUntouched, readOldBar } from './old';
+import { ANT, firstSlots, setOf } from './sets';
 
-type Slots = readonly (SlotUse | null)[];
-
-export const isPage = (value: unknown): value is PageId => (PAGE_IDS as readonly unknown[]).includes(value);
 export const isDeed = (value: unknown): value is DeedId => (DEED_IDS as readonly unknown[]).includes(value);
-const isDone = (value: unknown): value is AbilityId => isAbilityId(value) && ABILITIES[value].ready && isPressed(value);
-const isUse = (value: unknown): value is SlotUse => isDeed(value) || isDone(value);
+export const isPage = (value: unknown): value is PageId => (PAGE_IDS as readonly unknown[]).includes(value);
 
-/** A whole page of it. Nothing lies on one page twice: the first place counts. */
-const slots = (from: readonly unknown[]): Slots => Object.freeze(Array.from({ length: SLOTS }, (_, i) => (isUse(from[i]) && from.indexOf(from[i]) === i ? from[i] : null)));
+const ITEM = /^item:(\d{1,2}):([a-z-]{0,40})$/;
+export const itemUse = ({ look, of }: Pick<Heap, 'look' | 'of'>): ItemUse => `item:${look}:${of}`;
+/** What kind of thing it is, or null: it is none. */
+export function itemOf(use: unknown): { readonly look: number; readonly of: string } | null {
+  const [, look, of] = (typeof use === 'string' ? ITEM.exec(use) : null) ?? [];
+  return look !== undefined && isLook(Number(look)) ? { look: Number(look), of } : null;
+}
+export const isItem = (value: unknown): value is ItemUse => itemOf(value) !== null;
+const isUse = (value: unknown): value is SlotUse => isDeed(value) || isPage(value) || isItem(value) || (isAbilityId(value) && ABILITIES[value].ready && isPressed(value));
 
-export const FIRST_BAR: Bar = Object.freeze({
-  page: 'combat',
-  pages: Object.freeze({ combat: slots(['bite', 'grip', 'call', 'sense', 'sting']), survival: slots(['reserve', 'rest', 'travel', 'sense']), colony: slots(['call', 'travel']) }),
-  main: 'bite',
-} satisfies Bar);
+/** Ten of them. Nothing lies there twice: the first place counts. */
+export const slotsOf = (from: readonly unknown[]): Slots => Object.freeze(Array.from({ length: SLOTS }, (_, i) => (isUse(from[i]) && from.indexOf(from[i]) === i ? from[i] : null)));
 
-/** Anything at all turned into a bar that is safe to use. What isn't in it, or isn't known, is as it was to begin with. */
-export function readBar(raw: unknown): Bar {
-  const from = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}, pages = typeof from.pages === 'object' && from.pages !== null ? (from.pages as Record<string, unknown>) : {};
-  const page = (id: PageId): Slots => {
-    const told = Object.hasOwn(pages, id) ? pages[id] : null;
-    return Array.isArray(told) ? slots(told) : FIRST_BAR.pages[id];
-  };
-  const { main } = from;
-  return Object.freeze({
-    page: isPage(from.page) ? from.page : FIRST_BAR.page,
-    pages: Object.freeze({ combat: page('combat'), survival: page('survival'), colony: page('colony') }),
-    main: isDone(main) ? main : FIRST_BAR.main,
-  });
+/** With something in a slot. Where it was before is empty then. */
+export const withUse = (slots: Slots, slot: number, use: SlotUse | null): Slots => slotsOf(slots.map((was, i) => (i === slot ? use : was === use ? null : was)));
+
+export function swapped(slots: Slots, a: number, b: number): Slots {
+  const out = [...slots];
+  [out[a], out[b]] = [slots[b], slots[a]];
+  return slotsOf(out);
 }
 
-/** What there was to begin with up to v3.0.81, before there was Antenna Sense, and what is written with a bar since then (`kept`). */
-const BEFORE: Bar['pages'] = Object.freeze({ combat: slots(['bite', 'grip', 'call']), survival: slots(['reserve', 'rest', 'travel']), colony: slots(['call', 'travel']) }), SINCE = 2;
+export interface Own {
+  readonly slots?: Slots;
+  readonly picks?: Readonly<Record<string, string>>;
+}
+export type Bars = Readonly<Record<string, Own>>;
+/** So many creatures at the most, and names no longer than this. */
+const MOST = 40, NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
+const from = (raw: unknown, key: string): unknown => (typeof raw === 'object' && raw !== null && Object.hasOwn(raw, key) ? (raw as Record<string, unknown>)[key] : undefined);
+
+export function readBars(raw: unknown): Bars {
+  const all = from(raw, 'creatures'), out: Record<string, Own> = {};
+  for (const [creature, own] of Object.entries(typeof all === 'object' && all !== null ? all : {}).slice(0, MOST)) {
+    if (!NAME.test(creature)) continue;
+    const [slots, picks] = ['slots', 'picks'].map((key) => from(own, key)), named = Object.entries(typeof picks === 'object' && picks !== null ? picks : {}).filter((p): p is [string, string] => typeof p[1] === 'string' && NAME.test(p[0]) && NAME.test(p[1])).slice(0, 20);
+    out[creature] = { ...(Array.isArray(slots) ? { slots: slotsOf(slots) } : {}), ...(named.length === 0 ? {} : { picks: Object.fromEntries(named) }) };
+  }
+  return Object.freeze(out);
+}
 /** As it is written down. */
-export const kept = (bar: Bar): Bar & { readonly since: number } => ({ ...bar, since: SINCE });
+export const kept = (creatures: Bars): { readonly since: number; readonly creatures: Bars } => ({ since: 4, creatures });
 
-/**
- * As it was written down. WHAT SHE HAS ARRANGED STAYS AS IT IS. But a bar is on the phone as soon as a page of it was turned, and one from before in which everything still lies where it lay to begin with
- * is nobody's arrangement: it is the one that bars begin with now, open on the same page. Whoever takes the sense out of that one has arranged it, and it stays out.
- */
-export function fromKept(raw: unknown): Bar {
-  const bar = readBar(raw), { since } = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const isAsBefore = bar.main === FIRST_BAR.main && PAGE_IDS.every((id) => bar.pages[id].every((use, i) => use === BEFORE[id][i]));
-  if (typeof since !== 'number' && isAsBefore) return Object.freeze({ ...FIRST_BAR, page: bar.page });
-  // Up to v3.0.99 there was no sting. It goes into the first slot of the fight page that is empty, once, and moves nothing: whoever takes it out again has it out for good.
-  const { combat } = bar.pages, free = combat.indexOf(null);
-  return (typeof since === 'number' && since >= 2) || free < 0 || combat.includes('sting') ? bar : Object.freeze({ ...bar, pages: Object.freeze({ ...bar.pages, combat: withUse(combat, free, 'sting') }) });
+/** What she had arranged up to v3.0.110, as what she has now. Nothing, if she never moved anything: then she has what everybody begins with. */
+export function broughtBars(raw: unknown): Bars {
+  const old = readOldBar(raw);
+  if (old === null || isUntouched(old)) return {};
+  const { may } = setOf({ creature: ANT });
+  return { [ANT]: { slots: slotsOf(fromPages(old, (use) => may.includes(use))) } };
 }
 
-/** One page with something in a slot. It lies on a page only once: where it was before is empty then. */
-export const withUse = (page: Slots, slot: number, use: SlotUse | null): Slots => slots(page.map((was, i) => (i === slot ? use : was === use ? null : was)));
-
-export function swapped(page: Slots, a: number, b: number): Slots {
-  const out = [...page];
-  [out[a], out[b]] = [page[b], page[a]];
-  return slots(out);
-}
-
-/** The page after this one, and after the last the first. */
-export const pageAfter = (page: PageId): PageId => PAGE_IDS[(PAGE_IDS.indexOf(page) + 1) % PAGE_IDS.length];
-
+/** What lies in the slots of this one. */
+export const slotsFor = (bars: Bars, creature: string): Slots => bars[creature]?.slots ?? firstSlots(setOf({ creature }));

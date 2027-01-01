@@ -86,24 +86,23 @@ describe('where she could go from', () => {
 });
 
 describe('the Travel button', () => {
-  const button = (): HTMLElement => q('[data-button="travel"]');
+  const button = (): HTMLElement => q('[data-button="slot-5"]');
 
-  it('is there only while there is a way, on her feet, and opens the page', () => {
-    const mine = new MineBox();
-    mine.change({ buttons: 'each' });
-    const c = new Controls(host, mine);
+  it('is quieter while there is no way, says where there is one, and opens the page', () => {
+    const c = new Controls(host, new MineBox()), tap = (): void => {
+      button().dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 700, clientY: 300 }), { pointerId: 1, pointerType: 'touch' }));
+      window.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true, clientX: 700, clientY: 300 }), { pointerId: 1, pointerType: 'touch' }));
+      c.read();
+    };
     update({});
     c.read();
-    expect(button().hidden).toBe(true);
+    expect([button().dataset.state, button().getAttribute('aria-label')]).toEqual(['far', 'Travel']);
+    tap();
+    expect([cockpit.wantsAway, cockpit.notice]).toEqual([false, expect.stringMatching(/beacon/)]);
     cockpit.travel = true;
     c.read();
-    expect([button().hidden, button().getAttribute('aria-label')]).toEqual([false, 'Travel']);
-    cockpit.flying = true;
-    c.read();
-    expect(button().hidden).toBe(true);
-    cockpit.flying = false;
-    c.read();
-    button().dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 700, clientY: 300 }), { pointerId: 1, pointerType: 'touch' }));
+    expect(button().dataset.state).toBe('ready');
+    tap();
     update({ ways: home() });
     expect([q('.travel').hidden, cockpit.panelOpen]).toEqual([false, true]);
     c.dispose();

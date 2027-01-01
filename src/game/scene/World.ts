@@ -65,7 +65,7 @@ import { Course, STEER_RATE } from '../controls/course';
 import { isEquipped, putAway, whyKept, type Equipped } from '../abilities/loadout';
 import { glassWords } from '../controls/glass';
 import { LayoutBox } from '../controls/layout';
-import { Hotbar } from '../hotbar/Hotbar';
+import { Hotbar, mainBefore } from '../hotbar/Hotbar';
 import { PlayerKeys } from '../keys/keys';
 import { Cruise } from '../controls/cruise';
 import { Pacing } from '../controls/pacing';
@@ -514,7 +514,7 @@ export class World {
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
   private readonly mine: MineBox;
-  private readonly layout = new LayoutBox();
+  private readonly layout: LayoutBox;
   readonly keys = new PlayerKeys();
   readonly hotbar: Hotbar;
   private readonly pacing = new Pacing();
@@ -826,8 +826,9 @@ export class World {
     this.sample();
 
     this.hotbar = new Hotbar({
-      shelf: options.shelf, who: () => this.her, world: () => link.settings.now, fought: () => this.fight?.fought ?? Infinity,
+      shelf: options.shelf, who: () => this.her, world: () => link.settings.now, fought: () => this.fight?.fought ?? Infinity, items: () => [...cockpit.items.keys()],
     });
+    this.layout = new LayoutBox(() => ({ main: mainBefore(options.shelf), each: this.mine.now.buttons === 'each' }));
     this.controls = new Controls(options.host, this.mine, this.layout, this.keys, this.hotbar);
     this.camera = new AntCamera(this.passes.near);
     if (link.stood === null) this.faceHome();
@@ -1229,7 +1230,7 @@ export class World {
     cockpit.grabs = this.loads.offers;
     // What was handed in before and is only being moved is no business of a lesson's.
     cockpit.carries = this.loads.moves ? '' : this.loads.carrying;
-    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, here: input.here, idle: down || isOn || this.loads.taken || cockpit.testing }));
+    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, here: true, idle: down || isOn || this.loads.taken || cockpit.testing }));
     this.battle(down || isOn, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);
@@ -1685,7 +1686,7 @@ export class World {
     if (steers?.bites === true) saddle.strikes(this.preyBefore);
     const { fastest } = animal, paces = steers !== null && this.pacesFor === fastest ? steers.paces : PACES.map((_, i) => shareAtPace(i + 1) * fastest);
     this.pacesFor = fastest;
-    cockpit.steers = { how, name: animal.r.name, leaps: leaps(animal.r.species), near: this.preyBefore !== null, speed: mount.body.speed, paces, bites: false, leaves: false };
+    cockpit.steers = { how, name: animal.r.name, species: animal.r.species, leaps: leaps(animal.r.species), near: this.preyBefore !== null, speed: mount.body.speed, paces, bites: false, leaves: false };
     animal.rider = how === 'ride' ? this.weighs() : 0;
     this.say(saddle.news(), 3000);
   }

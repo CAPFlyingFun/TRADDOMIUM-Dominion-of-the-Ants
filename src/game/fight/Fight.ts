@@ -299,7 +299,7 @@ export class Fight {
     return foe !== null && foe.prey.mood !== 'dead' && foe.prey.unhurt < FIGHT.busy;
   }
 
-  /** She has one before her, or a thread to bite through, holds on to one, or has only just bitten one: the big button is for that, and for nothing else that lies about. */
+  /** She has one before her, or a thread to bite through, holds on to one, or has only just bitten one: Bite is for that, and the pill for nothing else that lies about. */
   get targets(): boolean {
     return this.spot !== null || this.snags || this.hangs || this.fought < CALMS;
   }

@@ -10,12 +10,13 @@ import type { AntKindId } from '../ants/kinds';
 import { keepWorldSettings, loadWorldSettings } from '../app/savedWorld';
 import type { Shelf } from '../app/shelf';
 import { cockpit } from '../controls/cockpit';
-import { Controls, looseBar } from '../controls/Controls';
+import { Controls } from '../controls/Controls';
 import { Hud } from '../controls/Hud';
 import { LayoutBox } from '../controls/layout';
 import { motion } from '../controls/motion';
 import { SettingsScreen, type PageId } from '../controls/SettingsScreen';
 import { world } from '../../engine/world/coords';
+import { Hotbar, mainBefore } from '../hotbar/Hotbar';
 import { PlayerKeys } from '../keys/keys';
 import { Lessons } from '../lessons/Lessons';
 import { grownLife } from '../life/life';
@@ -109,7 +110,9 @@ export class MenuSettings {
   /** The game's buttons and the rest of its screen, to be moved about. What she moves is kept at once. */
   private arrange(): void {
     if (this.stage !== null) return;
-    const { element, mine, keys, settings, options: { version, her } } = this, glass = document.createElement('div'), layout = new LayoutBox(), hotbar = looseBar(), kind = her?.kind ?? 'worker';
+    const { element, mine, keys, settings, options: { version, her } } = this, glass = document.createElement('div'), kind = her?.kind ?? 'worker';
+    // Her own, as she left it, and of a layout from before what was on her big button.
+    const layout = new LayoutBox(() => ({ main: mainBefore(her?.shelf), each: mine.now.buttons === 'each' })), hotbar = new Hotbar({ shelf: her?.shelf, who: () => ({ kind, growth: 1 }), world: () => settings.now, fought: () => Infinity });
     glass.className = 'menu-glass';
     island(glass);
     element.before(glass);

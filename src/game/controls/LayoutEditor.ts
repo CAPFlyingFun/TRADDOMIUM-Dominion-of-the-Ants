@@ -2,6 +2,8 @@
  * EDIT CONTROLS: move and resize everything on the screen, as in Galaxy
  * Defenders: Motherlands. Settings → Edit controls.
  *
+ * WHAT IS CHANGED IS THE DESIGN THAT IS ON THE SCREEN: of whoever the player moves.
+ *
  * TWO TABS. The buttons have one layout for on the ground and another for in the
  * air, and the tab says which is on the screen. The rest has one place for both;
  * while one of those is held, the other layout's buttons show faintly, so that it
@@ -9,7 +11,7 @@
  *
  * Drag a control to move it. Tap one to pick it, then the sliders make it bigger
  * or smaller and more or less to be seen, and, for a button, the three shapes change it. The hotbar
- * can stand upright and do without its words instead. With nothing picked,
+ * can stand upright or in two rows and do without its words instead, and from there one gets to what lies in its slots (`Arranger.ts`). With nothing picked,
  * all of it is for all the buttons of the tab at once. Left-handed puts what the thumbs have on the other side. Designs saves, loads and shares
  * the whole of it (`Shelf.ts`), and Reset puts everything back where the game puts
  * it. Every change is kept on this phone at once (`layout.ts`).
@@ -58,6 +60,8 @@ function readWays(): Ways {
   }
 }
 
+type Turned = 'double' | 'upright' | 'bare';
+
 export class LayoutEditor {
   readonly element = document.createElement('div');
   private readonly bar = document.createElement('div');
@@ -75,14 +79,14 @@ export class LayoutEditor {
   private place = 0;
   private ways = readWays();
 
-  /** `onExamples`: whether there is to be something in every piece. */
-  constructor(private readonly layout: LayoutBox, private readonly onDone: () => void, private readonly onExamples: (on: boolean) => void = () => undefined) {
+  /** `onExamples`: whether there is to be something in every piece. `onSlots`: she wants to change what lies in the hotbar. Left out: that can only be done in the game. */
+  constructor(private readonly layout: LayoutBox, private readonly onDone: () => void, private readonly onExamples: (on: boolean) => void = () => undefined, private readonly onSlots: (() => void) | null = null) {
     const { element, bar } = this;
     element.className = 'arrange';
     bar.className = 'arrange-bar';
     bar.innerHTML = `
       <div role="tablist"><button type="button" role="tab" class="arrange-mode" data-mode="ground">On the ground</button><button type="button" role="tab" class="arrange-mode" data-mode="air">In the air</button><button type="button" class="arrange-way" data-way="grid">Grid</button><button type="button" class="arrange-way" data-way="examples">Examples</button><button type="button" class="arrange-side" aria-label="Move this bar out of the way">⇅</button></div>
-      <div><strong></strong>${SHAPES.map((s) => `<button type="button" class="arrange-shape" data-pick="${s}" aria-label="${SHAPE_NAMES[s]}">${ICONS[s]}</button>`).join('')}<button type="button" class="arrange-look" data-look="upright">Upright</button><button type="button" class="arrange-look" data-look="bare">No words</button></div>
+      <div><strong></strong>${SHAPES.map((s) => `<button type="button" class="arrange-shape" data-pick="${s}" aria-label="${SHAPE_NAMES[s]}">${ICONS[s]}</button>`).join('')}<button type="button" class="arrange-look" data-look="double">Two rows</button><button type="button" class="arrange-look" data-look="upright">Upright</button><button type="button" class="arrange-look" data-look="bare">No words</button><button type="button" class="arrange-slots">Slots</button></div>
       <div class="arrange-slides"><label>Size<input class="arrange-size" type="range" min="${SMALLEST * 100}" max="${LARGEST * 100}" step="5" aria-label="Size"><output></output></label><label>Opacity<input class="arrange-fade" type="range" min="${FAINTEST * 100}" max="100" step="5" aria-label="Opacity"><output></output></label></div>
       <div><button type="button" class="arrange-hand">Left-handed</button><button type="button" class="arrange-reset">Reset</button><button type="button" class="arrange-designs">Designs</button><button type="button" class="arrange-done">Done</button></div>`;
     const find = <E extends HTMLElement>(what: string): E => bar.querySelector(what) as E;
@@ -100,7 +104,8 @@ export class LayoutEditor {
     });
     this.fade.addEventListener('input', () => this.see(Number(this.fade.value) / 100));
     this.fade.addEventListener('change', () => layout.keep());
-    for (const b of bar.querySelectorAll<HTMLElement>('.arrange-look')) b.addEventListener('click', () => this.turnLook(b.dataset.look as 'upright' | 'bare'));
+    for (const b of bar.querySelectorAll<HTMLElement>('.arrange-look')) b.addEventListener('click', () => this.turnLook(b.dataset.look as Turned));
+    find('.arrange-slots').addEventListener('click', () => this.onSlots?.());
     for (const b of bar.querySelectorAll<HTMLElement>('.arrange-way')) b.addEventListener('click', () => this.turnWay(b.dataset.way as keyof Ways));
     find('.arrange-hand').addEventListener('click', () => {
       layout.turnHand();
@@ -234,10 +239,9 @@ export class LayoutEditor {
     return { left: 0, top: 0, right: wide, bottom: high };
   }
 
-  /** The buttons of the other layout. With a hotbar there is none for who can't fly. */
+  /** The buttons of the other layout. There is none for who can't fly. */
   private elsewhere(): ReturnType<LayoutBox['spots']> {
-    const { buttons, wings } = this.layout.fit;
-    return buttons === 'hotbar' && !wings ? [] : this.layout.spots(this.otherMode);
+    return !this.layout.fit.wings ? [] : this.layout.spots(this.otherMode);
   }
 
   private get otherMode(): Mode {
@@ -273,8 +277,9 @@ export class LayoutEditor {
     }
     for (const b of bar.querySelectorAll<HTMLButtonElement>('.arrange-look')) {
       b.hidden = !isBar;
-      b.setAttribute('aria-pressed', String(layout.look('hotbar')[b.dataset.look as 'upright' | 'bare'] === true));
+      b.setAttribute('aria-pressed', String(layout.look('hotbar')[b.dataset.look as Turned] === true));
     }
+    (bar.querySelector('.arrange-slots') as HTMLElement).hidden = !isBar || this.onSlots === null;
     bar.querySelector('.arrange-hand')?.setAttribute('aria-pressed', String(layout.left));
   }
 
@@ -284,9 +289,10 @@ export class LayoutEditor {
     this.faded.textContent = `${Math.round(opacity * 100)}%`;
   }
 
-  private turnLook(what: 'upright' | 'bare'): void {
-    const { layout } = this, { [what]: was, ...rest } = layout.look('hotbar');
-    layout.change('hotbar', was === true ? rest as Look : { ...rest, [what]: true });
+  private turnLook(what: Turned): void {
+    const { layout } = this, { [what]: was, ...others } = layout.look('hotbar'), rest: Look = others;
+    // Two rows or two columns, not both.
+    layout.change('hotbar', was === true ? rest : what === 'bare' ? { ...rest, bare: true } : { ...(rest.bare === true ? { bare: true } : {}), ...(rest.opacity === undefined ? {} : { opacity: rest.opacity }), [what]: true });
     layout.keep();
     this.say();
   }
@@ -393,8 +399,8 @@ export class LayoutEditor {
     this.camera.hidden = hole === null;
     if (hole !== null) Object.assign(style, { left: `${hole.left}px`, top: `${hole.top}px`, width: `${hole.right - hole.left}px`, height: `${hole.bottom - hole.top}px` });
     // Without wings that carry her there is no layout for the air.
-    const { buttons, wings } = this.layout.fit, tab = this.bar.querySelector<HTMLElement>('[data-mode="air"]');
-    if (tab !== null) tab.hidden = buttons === 'hotbar' && !wings;
+    const { wings } = this.layout.fit, tab = this.bar.querySelector<HTMLElement>('[data-mode="air"]');
+    if (tab !== null) tab.hidden = !wings;
     const { wide, high } = measureGlass(), sizes: [HTMLElement, number][] = [];
     // One of the lines goes through the middle of the glass.
     this.element.style.setProperty('--grid', `${GRID}px`);

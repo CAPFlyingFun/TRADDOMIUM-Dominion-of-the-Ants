@@ -17,7 +17,6 @@ import { heardWords } from '../sound/heard';
 import { newFx } from '../sound/Hearing';
 import { SFX, SFX_IDS } from '../sound/sfx';
 import { SETTING_SPECS, SHARPNESS_AUTO, WATCH, type SettingsBox } from '../settings';
-import { BUTTON_SETS, type Buttons } from './design';
 import { STICKS, type StickKind } from './thumbs';
 import { SCREENS, screenWords, type Screen } from './devices';
 import { measureGlass, thisScreen } from './glass';
@@ -97,7 +96,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   sound: ['ambience', 'effects', 'footsteps', 'othersNear'],
   aim: [...CROSS_IDS, ...GLOW_IDS],
-  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign'],
+  controls: ['lock', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign'],
   chat: ['chatButton', 'chatTimes', 'chatNotice', 'chatComings'],
 };
 
@@ -435,12 +434,10 @@ export class SettingsScreen {
     const { mine, onArrange, tutorial, onResume } = this.options;
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
-    const buttons = new Choices<Buttons>('Buttons', BUTTON_SETS, (id) => mine.change({ buttons: id }), 'Hotbar: slots for what she can do, and one button that says what it would do. One for each: Bite, Grip, Grab, Eat, Rest and Travel each have their own. Both keep the places you gave them.');
-    this.shows.push((s) => buttons.show(s.buttons));
     const stick = new Choices<StickKind>('Joystick', STICKS, (id) => mine.change({ stick: id }), 'Fixed: always there, where you put it in Edit controls. Floating: hidden until your thumb lands anywhere on that half of the screen, and then right under it.');
     this.shows.push((s) => stick.show(s.stick));
     const cross = new Press('set-open-aim', SECOND.aim as string, 'Open', () => this.turnTo('aim'), 'Its style, color and size, and what lights up near you.');
-    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout.').element, buttons.element, stick.element, cross.element, this.buildScreen(), lock.element);
+    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout. There is one for your phone held sideways and one for upright. To change what is in the hotbar, hold one of its slots while you play.').element, stick.element, cross.element, this.buildScreen(), lock.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');
       const go = (does: () => void) => (): void => {

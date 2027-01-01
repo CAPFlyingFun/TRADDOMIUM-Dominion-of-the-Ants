@@ -1,5 +1,5 @@
 /**
- * SEEING TO AN ANIMAL, on her own phone: which of them is before her, what she could do for it just now, the meal itself, and how that went. The big button shows it and is what she says it with (`controls/interact.ts`), the host
+ * SEEING TO AN ANIMAL, on her own phone: which of them is before her, what she could do for it just now, the meal itself, and how that went. The pill shows it and is what she says it with (`controls/interact.ts`), the host
  * has the last word on what it comes to (`Tamer.ts`).
  *
  *   BEFORE HER   whoever she could win over and has in reach of her mouth or her feelers: the one the crosshair is on, or else the nearest. It has to be calm, and not have been bitten by her or hers in the last two minutes. An aphid

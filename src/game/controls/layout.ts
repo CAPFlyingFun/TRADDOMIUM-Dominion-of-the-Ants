@@ -5,14 +5,18 @@
  * Whatever nobody has moved stands where `places.ts` puts it on this screen, and goes out of the way of the camera by itself when the phone is
  * turned round (`measure`). What she has put somewhere stays there. The buttons have another place in the air than on the ground (`turn`).
  *
+ * THERE IS A DESIGN FOR EACH CREATURE the player moves (Joshua and ChatGPT, 2026-12-31). Her ant has one, whatever species and caste, on her feet and on her wings. An animal wears hers until
+ * something is moved while the player is that animal. What she had up to v3.0.110 is brought along (`bring.ts`) and stays where it was kept, so that an older version of the game still finds it.
+ *
  * Each control is handed in once by whoever made it (`track`) and is put in its
  * place here. The stick puts itself in its place (`own`), because it has to know
  * where it rests. `LayoutEditor.ts` is the screen that moves them.
  */
-import { SHOWN } from '../hotbar/contract';
-import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, isLow, readDesign, readWorn, renewed, SMALLEST, VERSION, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Places, type Point } from './design';
+import { ANT } from '../hotbar/sets';
+import { brought, type Before } from './bring';
+import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, readDesign, SMALLEST, whole, written, type Design, type Look, type Mode, type Placement, type Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
-import { boxOf, middleOf, placesFor, type Kit, type Usual, type UsualPlaces } from './places';
+import { boxOf, freed, middleOf, placesFor, showsLow, type Kit, type Usual, type UsualPlaces } from './places';
 import type { Shape, Spot } from './room';
 
 export interface Movable {
@@ -32,16 +36,16 @@ export interface Movable {
   /** There only in the air, or only on the ground. */
   readonly airOnly?: boolean;
   readonly groundOnly?: boolean;
-  /** There only with these buttons. Left out: with both. */
-  readonly only?: Buttons;
 }
 
-/** What it has to know to put everything in its place: which buttons there are, how many slots show, whether her wings carry her, and what screen she says this is. */
+/** What it has to know to put everything in its place: whether her wings carry her, what she plays with, whom she moves, and what screen she says this is. */
 export interface Fit extends Kit {
   readonly screen: string;
+  readonly creature: string;
 }
 
-const KEY = 'dominion.hud';
+/** All of the designs. And what there was until v3.0.110, one for everything: only read. */
+const KEY = 'dominion.layouts', BEFORE = 'dominion.hud';
 /** Until v3.0.17: one layout, by shares of the screen. */
 const OLD_KEY = 'dominion.layout';
 const OLD_BUTTONS: Readonly<Record<string, Partial<Record<Mode, string>>>> = { rise: { ground: 'fly', air: 'up' }, jump: { ground: 'hop', air: 'down' }, land: { air: 'land' } };
@@ -51,7 +55,9 @@ const EDGE = 8;
 /** What the chat's button is kept under. */
 const CHAT = 'chat';
 
-const NOTHING_MOVED: Design = { name: '', both: {}, ground: {}, air: {} };
+const nothingMoved = (): Design => ({ name: '', both: {}, ground: {}, air: {} });
+/** So many creatures at the most, by names like these. */
+const MOST = 40, NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
@@ -74,23 +80,39 @@ export function fromShares(raw: unknown): Design | null {
   return any ? readDesign({ dominionHud: 1, ...parts }) : null;
 }
 
-function load(): Design {
-  const kept = (key: string): unknown => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null');
-    } catch {
-      return null;
-    }
-  };
-  return readWorn(kept(KEY)) ?? fromShares(kept(OLD_KEY)) ?? NOTHING_MOVED;
+const stored = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+
+/** All that is kept. Null: nothing yet, by this version. */
+function load(): Record<string, Design> | null {
+  const raw = stored(KEY);
+  if (typeof raw !== 'object' || raw === null) return null;
+  return Object.fromEntries(Object.entries(raw).slice(0, MOST).filter(([name]) => NAME.test(name)).flatMap(([name, own]) => {
+    const design = readDesign(own);
+    return design === null ? [] : [[name, design]];
+  }));
 }
 
 const PINNED = ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'] as const;
 
 export class LayoutBox {
-  private design = load();
+  private readonly designs: Record<string, Design>;
+  /** The one from up to v3.0.110, until the glass is known on which it is brought along. */
+  private old: Design | null;
+  private design: Design;
+  /** Whom that is for. */
+  private wearer: string = ANT;
   private airborne: Mode = 'ground';
-  private fitted: Fit = { buttons: 'hotbar', slots: SHOWN.touch, wings: false, screen: 'auto' };
+  private fitted: Fit = { wings: false, screen: 'auto', creature: ANT };
+  /** Somebody has said what she is. Until then nothing is written down. */
+  private suited = false;
+  /** What she had moved was brought along just now, and there is a new Standard she hasn't seen. */
+  brings = false;
   /** Where everything goes that hasn't been moved, and what that was worked out for. */
   private usual: UsualPlaces = { both: {}, ground: {}, air: {} };
   private settledFor = '';
@@ -98,13 +120,24 @@ export class LayoutBox {
   private readonly tracked = new Map<string, Movable>();
   private readonly listeners = new Set<() => void>();
 
-  constructor() {
+  /** `before`: what she had on the big button up to v3.0.110, and whether she had one for each thing. */
+  constructor(private readonly before: () => Before = () => ({})) {
+    const kept = load();
+    this.designs = kept ?? {};
+    this.old = kept !== null ? null : readDesign(stored(BEFORE)) ?? fromShares(stored(OLD_KEY));
+    this.design = this.own();
     this.settle();
   }
 
-  /** Every control there is with the buttons she has, in the order they were handed in. */
+  /** What whoever the player moves has on: its own, or else her ant's. */
+  private own(): Design {
+    const { designs, wearer } = this;
+    return designs[wearer] ?? designs[ANT] ?? nothingMoved();
+  }
+
+  /** Every control there is, in the order they were handed in. */
   get items(): readonly Movable[] {
-    return [...this.tracked.values()].filter(({ only }) => only === undefined || only === this.fitted.buttons);
+    return [...this.tracked.values()];
   }
 
   /** Which of the two button layouts is on the page. */
@@ -117,20 +150,21 @@ export class LayoutBox {
     return this.design.left === true;
   }
 
-  /** How she is stands at the bottom, in one block with the hotbar (`isLow`). */
+  /** How she is stands at the bottom, in one block with the hotbar (`isLow` in `design.ts`), and there is room for it. */
   get low(): boolean {
-    return isLow(this.design, this.fitted.buttons);
+    return showsLow(this.design, this.glass.wide);
   }
 
   get fit(): Fit {
     return this.fitted;
   }
 
-  /** Other buttons, another screen: everything goes where it belongs then. Once a frame is not too often. */
+  /** Somebody else, or another screen: everything goes where it belongs then. Once a frame is not too often. */
   suit(fit: Fit): void {
-    const { buttons, slots, wings, grown = false, screen } = this.fitted;
-    if (fit.buttons === buttons && fit.slots === slots && fit.wings === wings && (fit.grown ?? false) === grown && fit.screen === screen) return;
+    const { wings, grown = false, keys = false, screen, creature } = this.fitted;
+    if (this.suited && fit.wings === wings && (fit.keys ?? false) === keys && (fit.grown ?? false) === grown && fit.screen === screen && fit.creature === creature) return;
     this.fitted = { ...fit };
+    this.suited = true;
     this.settle();
     this.dress();
   }
@@ -146,13 +180,22 @@ export class LayoutBox {
     if (!anyway && now === this.settledFor) return false;
     this.settledFor = now;
     this.glass = whole(glass);
-    const design = renewed(this.design, glass);
-    // A design from before says where things are by a phone held sideways. Upright is only how it was picked up.
-    if (this.design.measure === 1 && glass.wide > glass.high) {
-      this.design = design;
-      this.write();
+    if (fitted.creature !== this.wearer) {
+      this.wearer = fitted.creature;
+      this.design = this.own();
     }
-    this.usual = placesFor(design, glass, missing, fitted);
+    // A design from before is brought along on the glass it is worn on. Under the cover, before the phone is on its side, that isn't known yet.
+    if (this.old !== null && glass.wide >= glass.high) {
+      const design = brought(this.old, glass, missing, fitted, this.before());
+      if (this.wearer === ANT || this.designs[this.wearer] === undefined) this.design = design;
+      if (this.suited) {
+        this.old = null;
+        this.designs[ANT] = design;
+        this.brings = design.free === true;
+        this.save();
+      }
+    }
+    this.usual = placesFor(this.design, glass, missing, fitted);
     // How far the camera reaches in from the left, for what the style sheet puts in its place.
     document.documentElement.style.setProperty('--cam-l', `${missing.hole !== null && missing.hole.left < glass.wide / 2 ? missing.hole.right : 0}px`);
     return true;
@@ -162,6 +205,8 @@ export class LayoutBox {
   turn(mode: Mode): void {
     if (mode === this.airborne) return;
     this.airborne = mode;
+    // One moved on the ground and not in the air is up there where it is down here.
+    this.settle();
     for (const item of this.items) if (isButton(item)) this.wear(item);
   }
 
@@ -203,10 +248,10 @@ export class LayoutBox {
 
   /** How it looks from now on. Written down only by `keep`: a slider makes many looks. */
   change(id: string, look: Look): void {
-    const turned = (look.upright === true) !== (this.look(id).upright === true), looks = { ...this.design.looks, [id]: cleanLook(look) };
+    const was = this.look(id), turned = (look.upright === true) !== (was.upright === true) || (look.double === true) !== (was.double === true), looks = { ...this.design.looks, [id]: cleanLook(look) };
     this.design = { ...this.design, looks };
     if (turned) {
-      // One over the other they need another place than side by side.
+      // One row needs another place than two.
       const { [id]: _, ...both } = this.design.both;
       this.design = { ...this.design, both };
       this.settle();
@@ -233,16 +278,10 @@ export class LayoutBox {
 
   /** From the first piece on that she moves nothing makes way for anything any more (`Design.free`). Whatever had made way until then stays where it is. */
   private free(): void {
-    const { design, glass, usual: was } = this;
-    if (design.free === true) return;
-    this.design = { ...design, free: true };
+    if (this.design.free === true) return;
+    const glass = measureGlass();
+    this.design = freed(this.design, glass, measureMissing(glass, this.fitted.screen), this.fitted);
     this.settle();
-    const stays = (part: 'both' | Mode): Places => Object.fromEntries((Object.entries(was[part]) as [string, Usual][]).flatMap(([id, p]) => {
-      const { edge: _, ...now } = { ...p, ...middleOf(p) }, to = (this.usual[part] as Readonly<Record<string, Usual>>)[id], a = pointOf(now, glass), b = to === undefined ? null : pointOf(middleOf(to), glass);
-      return b !== null && Math.hypot(a.x - b.x, a.y - b.y) < 0.1 && Math.abs(now.size - to.size) < 1e-3 ? [] : [[id, now]];
-    }));
-    const { both, ground, air } = this.design;
-    this.design = { ...this.design, both: { ...stays('both'), ...both }, ground: { ...stays('ground'), ...ground }, air: { ...stays('air'), ...air } };
   }
 
   /**
@@ -255,10 +294,17 @@ export class LayoutBox {
     this.design = { ...design, both: { ...design.both, [CHAT]: chat } };
   }
 
+  /** What came with her wings has found itself a free place as well (`places.ts`), and stays in it once she moves something with that before her eyes, though it be right on top of it. */
+  private holdsWings(moved: string): void {
+    const { airborne: mode, fitted, usual } = this, id = mode === 'air' ? 'land' : 'fly', at = usual[mode][id];
+    if (fitted.wings && id !== moved && this.design[mode][id] === undefined && at !== undefined) this.design = { ...this.design, [mode]: { ...this.design[mode], [id]: at } };
+  }
+
   /** Put one somewhere, in points of this screen. Written down only by `keep`: a drag makes many places. */
   put(id: string, at: Point, size: number, shape = this.get(id)?.shape): void {
     this.free();
     this.holdsChat(id);
+    this.holdsWings(id);
     const item = this.tracked.get(id), { glass } = this;
     const place: Placement = { ...measured(at, cornerOf(at, glass), glass), size: clamp(size, SMALLEST, LARGEST), ...(item !== undefined && hasShape(item) && shape !== undefined ? { shape } : {}) };
     const [part, key] = item === undefined ? ['both', id] as const : this.keyOf(item, this.airborne);
@@ -279,7 +325,8 @@ export class LayoutBox {
 
   /** Wear another design, and keep it. */
   use(design: Design): void {
-    this.design = design;
+    const glass = measureGlass();
+    this.design = design.old === true ? brought(design, glass, measureMissing(glass, this.fitted.screen), this.fitted, this.before()) : design;
     this.settle();
     this.write();
     this.dress();
@@ -291,24 +338,24 @@ export class LayoutBox {
     this.write();
   }
 
-  /** Everything back where the game puts it. */
+  /** Everything back where the game puts it, or, of an animal, as her ant has it. */
   reset(): void {
-    this.design = NOTHING_MOVED;
-    try {
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(OLD_KEY);
-    } catch {
-      // Nothing was kept.
-    }
+    delete this.designs[this.wearer];
+    this.design = this.own();
+    this.save();
     this.settle();
     this.dress();
   }
 
   private write(): void {
+    this.designs[this.wearer] = this.design;
+    this.save();
+  }
+
+  private save(): void {
     try {
       // Only what was moved: the rest follows the game's own places if those ever change.
-      localStorage.setItem(KEY, JSON.stringify({ dominionHud: this.design.measure ?? VERSION, ...this.design }));
-      localStorage.removeItem(OLD_KEY);
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(this.designs).map(([name, own]) => [name, written(own)]))));
     } catch {
       // It holds until the game is closed.
     }

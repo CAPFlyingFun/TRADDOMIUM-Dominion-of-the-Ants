@@ -1,30 +1,22 @@
 /**
- * THE HOTBAR ON THE SCREEN: her slots in a row, and over them the name of the page they are on, which turns it. What lies in them is `hotbar/Hotbar.ts`; what
+ * THE HOTBAR ON THE SCREEN: her ten slots, in a row, in two, or in two columns (`rowsOf` in `places.ts`). What lies in them is `hotbar/Hotbar.ts`; what
  * each of them says of it is `UseButton.ts`. It is only a picture: `Controls.ts` hears the taps, as it does every button's.
  */
-import { PAGE_IDS, SLOTS, type HotbarBox, type PageId } from '../hotbar/contract';
+import { SLOTS, type HotbarBox } from '../hotbar/contract';
 import type { ActionId, KeysBox } from '../keys/contract';
 import type { Look } from './design';
+import { rowsOf } from './places';
 import { INSIDE_SLOT, UseButton } from './UseButton';
-
-export const PAGE_WORDS: Readonly<Record<PageId, string>> = { combat: 'Combat', survival: 'Survival', colony: 'Colony' };
+import { isHushed } from './uses';
 
 export class HotbarView {
   readonly element = document.createElement('div');
-  private readonly page = document.createElement('button');
   private readonly slots: UseButton[] = [];
-  private slotsShown = 0;
-  private named: PageId | null = null;
+  private wrote: KeysBox['now'] | null | undefined = undefined;
 
   constructor(private readonly bar: HotbarBox, private readonly keys: KeysBox) {
-    const { element, page } = this;
+    const { element } = this;
     element.className = 'hotbar';
-    page.type = 'button';
-    page.className = 'hotbar-page';
-    page.tabIndex = -1;
-    page.dataset.button = 'page';
-    page.innerHTML = `<span></span>${PAGE_IDS.map(() => '<i></i>').join('')}<kbd hidden></kbd>`;
-    element.append(page);
     for (let i = 1; i <= SLOTS; i++) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -37,41 +29,34 @@ export class HotbarView {
     }
   }
 
-  /** Once a frame. `shown`: how many slots there are to see, with their keys when they are pressed with those. */
-  show(shown: number, byKeys: boolean, editing: boolean): void {
-    const { page, pages } = this.bar.now;
-    if (shown !== this.slotsShown) {
-      this.slotsShown = shown;
-      this.slots.forEach(({ element }, i) => { element.hidden = i >= shown; });
-    }
-    if (page !== this.named) {
-      this.named = page;
-      (this.page.querySelector('span') as HTMLElement).textContent = PAGE_WORDS[page];
-      this.page.setAttribute('aria-label', `${PAGE_WORDS[page]}. Turn the page`);
-      this.page.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('is-on', PAGE_IDS[i] === page));
-    }
-    for (let i = 0; i < shown; i++) this.slots[i].show(pages[page][i], editing);
+  /** Once a frame. `byKeys`: with what is written on their keys. `calm`: they are being arranged, and lie there as if all of it could be used. */
+  show(byKeys: boolean, calm: boolean): void {
+    const { slots } = this.bar.now;
+    this.slots.forEach((view, i) => {
+      const use = slots[i];
+      view.show(use === null || (!calm && isHushed(use)) ? null : use, calm);
+    });
     this.label(byKeys);
   }
 
-  /** How she wants it to look (`design.ts`). */
-  dress({ upright, bare }: Look): void {
-    this.element.classList.toggle('is-upright', upright === true);
-    this.element.classList.toggle('is-bare', bare === true);
+  /** How she wants it to look (`design.ts`), and how they lie. */
+  dress(look: Look): void {
+    const { classList } = this.element, { across, down } = rowsOf({ looks: { hotbar: look } });
+    classList.toggle('is-upright', across < down);
+    classList.toggle('is-double', across === 5);
+    classList.toggle('is-bare', look.bare === true);
   }
 
-  /** What is written on their keys. Asked for again only when it can have changed. */
+  /** What is written on their keys, or under a thumb only which one it is. Asked for again only when it can have changed. */
   private label(byKeys: boolean): void {
     const { keys } = this, now = byKeys ? keys.now : null;
     if (this.wrote === now) return;
     this.wrote = now;
-    const say = (b: HTMLElement, action: ActionId): void => {
-      const key = b.querySelector('kbd') as HTMLElement, words = byKeys ? keys.wordsFor(action) : '';
+    this.slots.forEach(({ element }, i) => {
+      const key = element.querySelector('kbd') as HTMLElement, words = byKeys ? keys.wordsFor(`slot-${i + 1}` as ActionId) : String(i + 1);
       key.textContent = words;
       key.hidden = words === '';
-    };
-    say(this.page, 'page');
-    this.slots.forEach(({ element }, i) => say(element, `slot-${i + 1}` as ActionId));
+      key.classList.toggle('is-number', !byKeys);
+    });
   }
-  private wrote: KeysBox['now'] | null = null;
 }

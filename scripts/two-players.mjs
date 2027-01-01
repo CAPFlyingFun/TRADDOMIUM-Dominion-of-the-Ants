@@ -163,10 +163,10 @@ async function face({ page }) {
   let off = await where();
   for (let i = 0; i < 12 && Math.abs(off) > 0.03; i++) {
     const drag = Math.max(-300, Math.min(300, off * gain));
-    await page.mouse.move(560, 120);
+    await page.mouse.move(490, 225);
     await page.mouse.down();
-    await page.mouse.move(560 + drag / 2, 120);
-    await page.mouse.move(560 + drag, 120);
+    await page.mouse.move(490 + drag / 2, 225);
+    await page.mouse.move(490 + drag, 225);
     await page.mouse.up();
     const next = await where();
     // Learn how far a drag turns, in case the controls have been tuned.

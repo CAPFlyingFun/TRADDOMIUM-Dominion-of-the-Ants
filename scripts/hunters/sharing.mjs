@@ -70,9 +70,9 @@ export async function claiming({ hers, other, both, shot, seen, check, name, ask
   check((await seen(hers, name)).act === 'stands' && (await seen(other, name)).act === 'stands', 'it stands there awake, for both');
   // Whoever goes for it does it nothing.
   const left = (await seen(hers, name)).left;
-  await hers.page.keyboard.down('Digit1');
+  await hers.page.keyboard.down('KeyB');
   await both(1500);
-  await hers.page.keyboard.up('Digit1');
+  await hers.page.keyboard.up('KeyB');
   check((await seen(hers, name)).left >= left, 'nobody can hurt it');
   // Both tap in the same moment.
   await Promise.all([taps(hers, act('claim')), taps(other, act('claim'))]);

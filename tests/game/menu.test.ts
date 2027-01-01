@@ -313,8 +313,8 @@ describe('the settings on the start screen', () => {
     go('.set-preset [data-choice="low"]');
     expect(new MineBox().now).toMatchObject(PRESETS.low);
     tab('controls');
-    go('.set-page:not([hidden]) [data-choice="each"]');
-    expect(new MineBox().now.buttons).toBe('each');
+    go('.set-page:not([hidden]) [data-choice="floating"]');
+    expect(new MineBox().now.stick).toBe('floating');
   });
 
   it('are those of the world she was in last, or of another of hers', () => {

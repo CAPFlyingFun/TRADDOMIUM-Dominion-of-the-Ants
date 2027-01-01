@@ -17,6 +17,7 @@ import { Looking } from '../inspect/Looking';
 import type { Hands } from '../keys/contract';
 import type { Ail } from '../life/ails';
 import type { How } from '../control/ride';
+import { PAGE_IDS, type ItemUse, type PageId } from '../hotbar/contract';
 import { Signals } from '../orders/Signals';
 import type { Tend } from '../tame/Tending';
 
@@ -26,7 +27,7 @@ export interface Aims {
   readonly food: boolean;
   readonly things: boolean;
 }
-/** With a button for each there is one for all of it. */
+/** Until anybody has said otherwise. */
 export const ALL_AIMS: Aims = Object.freeze({ foe: true, food: true, things: true });
 
 /** What has hurt her, and what is about to. Which way something is, is told clockwise from straight ahead, radians. Written by the world (`scene/Perils.ts`). */
@@ -50,8 +51,9 @@ export interface WebNow {
 /** The player moves an animal (`control/`). Written by the world, but for the last two, which the buttons write and the world takes back. */
 export interface Steers {
   readonly how: How;
-  /** What it is called, and whether it leaps when it is asked to. */
+  /** What it is called, of what species it is, and whether it leaps when it is asked to. */
   readonly name: string;
+  readonly species?: string;
   readonly leaps: boolean;
   /** Something is before it that it could bite. */
   near: boolean;
@@ -69,6 +71,8 @@ export interface Cockpit {
   flies: boolean;
   /** She has wings, and is too young for them to carry her. */
   tooYoung: boolean;
+  /** Which species of ant she is. */
+  species: string;
   /** She is an adult: nothing of her grows any more. */
   grown: boolean;
   /** Up on her wings. Not while she hops or falls. */
@@ -146,8 +150,17 @@ export interface Cockpit {
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
   travel: boolean;
   wantsAway: boolean;
-  /** Written by a controller's buttons for what is the screen's: its key does that by itself (`Hud.ts`). */
-  asks: 'menu' | 'map' | null;
+  /** Written by a controller's buttons and by the slots for what is the screen's: the menu, or a page of it (`Hud.ts`). */
+  asks: 'menu' | PageId | null;
+  /** Written by the screen: the pages there are a way to, and how many of each kind of thing are in her inventory. The same object until something in it changes. */
+  pages: readonly PageId[];
+  items: ReadonlyMap<ItemUse, number>;
+  /** Written by the slots: one of these is to be taken out of her inventory. */
+  takesOut: ItemUse | null;
+  /** Written by the controls: what each big button that can do several things is set to, by the button's name (`hotbar/sets.ts`). Whoever carries it out may ask: `picks.sting`. */
+  picks: Readonly<Record<string, string>>;
+  /** What lies in her slots is to be arranged, as soon as she is back in the game. */
+  arranges: boolean;
   /** Written by the screen: on her feet, lying down or asleep (`ants/repose.ts`). */
   repose: Repose;
   /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
@@ -155,7 +168,9 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ steers: null, taming: NO_TAMING, flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+export const NO_ITEMS: ReadonlyMap<ItemUse, number> = new Map();
+
+const fresh = (): Cockpit => ({ steers: null, taming: NO_TAMING, flies: false, tooYoung: false, species: '', grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, pages: PAGE_IDS, items: NO_ITEMS, takesOut: null, picks: {}, arranges: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

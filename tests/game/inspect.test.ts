@@ -9,7 +9,7 @@ import { cardSpot, type CardRoom } from '../../src/game/controls/cardSpot';
 import { BUTTON, PAD, pointOf, STICK_WIDE, whole, type Design, type Placement } from '../../src/game/controls/design';
 import { missingOf, SCREENS, type Screen } from '../../src/game/controls/devices';
 import type { Glass } from '../../src/game/controls/glass';
-import { barBox, boxOf, holeSpots, middleOf, PACES, placesFor, type Kit } from '../../src/game/controls/places';
+import { barBox, boxOf, holeSpots, middleOf, PACES, placesFor, rowsOf, type Kit } from '../../src/game/controls/places';
 import { onTop, type Spot } from '../../src/game/controls/room';
 import { LOCK_ROUND, placeStick } from '../../src/game/controls/thumbs';
 import { aboutMm, cardOf, lengthsOf, mmWords, pointsWords, rankOf, rankWords } from '../../src/game/inspect/cards';
@@ -208,21 +208,21 @@ describe('where the card stands', () => {
 
   /** `chat`: she is in a room with others, so the chat's button is there too, under her portrait. */
   function roomOf(design: Design, glass: Glass, missing: ReturnType<typeof missingOf>, kit: Kit, mode: 'ground' | 'air', chat = false): CardRoom {
-    const { both, ...parts } = placesFor(design, glass, missing, kit), boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(kit.slots), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
+    const { both, ...parts } = placesFor(design, glass, missing, kit), boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(rowsOf(design)), paces: PACES, needs: design.looks?.needs?.low === true ? { w: 388, h: 34 } : { w: 132, h: 86 }, growth: design.looks?.needs?.low === true ? { w: 302, h: 18 } : { w: 150, h: 36 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
     const spot = (p: Placement, box?: { w: number; h: number }): Spot => ({ ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
     const pieces = Object.entries(both).filter(([id]) => id !== 'stick' && (chat || id !== 'chat')).map(([id, p]) => ({ id, spot: spot(middleOf(p), p.edge ?? boxes[id]) })), isPressed = (id: string): boolean => ['hotbar', 'paces', 'view', 'menu', 'map', 'chat'].includes(id);
     const { x, y } = pointOf(both.stick, whole(glass)), round = STICK_WIDE * both.stick.size, rest = placeStick(x, y, both.stick.size, glass);
     return {
       wide: glass.wide, high: glass.high, hole: holeSpots(missing.hole), says: pieces.filter(({ id }) => !isPressed(id) && id !== 'side').map((p) => p.spot),
-      presses: [...PAD[kit.buttons][mode].map((id) => spot(parts[mode][id], boxOf(id))), { x: rest.x, y: rest.y, w: round, h: round, shape: 'circle' }, ...pieces.filter(({ id }) => isPressed(id)).map((p) => p.spot)],
+      presses: [...PAD[mode].map((id) => spot(parts[mode][id], boxOf(id))), { x: rest.x, y: rest.y, w: round, h: round, shape: 'circle' }, ...pieces.filter(({ id }) => isPressed(id)).map((p) => p.spot)],
       lock: [{ x: rest.x, y: rest.y - rest.lockAt, w: round * LOCK_ROUND, h: round * LOCK_ROUND }],
     };
   }
 
-  it('is beside the picture, clear of the crosshair, of every button, of the stick and of the camera, on every screen, for either hand and with either set of buttons', () => {
+  it('is beside the picture, clear of the crosshair, of every button, of the stick and of the camera, on every screen, for either hand', () => {
     let whole_ = 0, all = 0;
-    for (const screen of sized) for (const side of ['left', 'right'] as const) for (const buttons of ['hotbar', 'each'] as const) for (const left of [undefined, true] as const) for (const looks of [undefined, { needs: { corner: true } }] as const) for (const mode of ['ground', 'air'] as const) {
-      const glass = glassOf(screen), missing = missingOf(screen, glass, side, screen.inset ?? 0), room = roomOf({ ...NOTHING, left, looks }, glass, missing, { buttons, slots: 5, wings: true }, mode), name = [screen.id, side, buttons, left, looks !== undefined, mode].join(' ');
+    for (const screen of sized) for (const side of ['left', 'right'] as const) for (const left of [undefined, true] as const) for (const looks of [undefined, { needs: { low: true } }] as const) for (const mode of ['ground', 'air'] as const) {
+      const glass = glassOf(screen), missing = missingOf(screen, glass, side, screen.inset ?? 0), room = roomOf({ ...NOTHING, left, looks }, glass, missing, { wings: true }, mode), name = [screen.id, side, left, looks !== undefined, mode].join(' ');
       const at = cardSpot(tall, room), h = tall(at.wide, at.short), card: Spot = { x: at.left + at.wide / 2, y: at.top + h / 2, w: at.wide, h };
       expect([at.left >= 0, at.top >= 0, at.left + at.wide <= glass.wide, at.top + h <= glass.high], name).toEqual([true, true, true, true]);
       expect(Math.abs(card.x - glass.wide / 2) - card.w / 2, `${name}: clear of the middle`).toBeGreaterThanOrEqual(Math.min(84, glass.wide * 0.1));
@@ -234,19 +234,17 @@ describe('where the card stands', () => {
     expect(whole_ / all).toBeGreaterThan(0.6);
   });
 
-  it('is right under her portrait on Joshua’s phone, out from under the camera, and beside that when the phone is turned round', () => {
+  it('is beside how she is on Joshua’s phone, right under her portrait, whichever way round it is held', () => {
     const screen = SCREENS.find((s) => s.id === 'iphone-15-plus')!, glass = glassOf(screen);
-    const at = (side: 'left' | 'right') => cardSpot(tall, roomOf(NOTHING, glass, missingOf(screen, glass, side, screen.inset ?? 0), { buttons: 'hotbar', slots: 5, wings: false }, 'ground'));
+    const at = (side: 'left' | 'right') => cardSpot(tall, roomOf(NOTHING, glass, missingOf(screen, glass, side, screen.inset ?? 0), { wings: false }, 'ground'));
     const [turned, his] = [at('right'), at('left')];
-    expect([turned.left, turned.wide, turned.short, his.wide, his.short]).toEqual([10, 262, false, 262, false]);
+    expect([turned.left, turned.wide, turned.short, his.wide, his.short]).toEqual([146.5, 224, false, 224, false]);
     // A round corner moves her portrait down by a hair.
     for (const { top } of [turned, his]) expect(Math.abs(top - 58.5)).toBeLessThan(2);
-    expect(his.left).toBeGreaterThan(48);
-    expect(his.left).toBeLessThan(66);
-    // In a room the chat's button is under her portrait, and the card stands beside it.
-    const talking = cardSpot(tall, roomOf(NOTHING, glass, missingOf(screen, glass, 'right', screen.inset ?? 0), { buttons: 'hotbar', slots: 5, wings: false }, 'ground', true));
-    expect(talking.left).toBeGreaterThan(50);
-    expect(talking.left).toBeLessThan(80);
+    expect(his.left).toBeCloseTo(146.5, 0);
+    // In a room the chat's button is under how she is, and in nobody's way.
+    const talking = cardSpot(tall, roomOf(NOTHING, glass, missingOf(screen, glass, 'right', screen.inset ?? 0), { wings: false }, 'ground', true));
+    expect(talking.left).toBeCloseTo(turned.left, 0);
     expect(Math.abs(talking.top - turned.top)).toBeLessThan(2);
   });
 

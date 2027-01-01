@@ -204,6 +204,12 @@ export class Thumbs {
     return false;
   }
 
+  /** Is the view being turned, by any finger? */
+  get looks(): boolean {
+    for (const f of this.fingers.values()) if (f.job === 'look' || f.sliding) return true;
+    return false;
+  }
+
   /** The button this finger is on and hasn't slid off, or ''. */
   tapping(id: number): string {
     const f = this.fingers.get(id);

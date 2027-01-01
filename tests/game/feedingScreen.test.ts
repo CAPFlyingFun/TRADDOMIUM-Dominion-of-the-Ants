@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Winning an animal over, on the screen: the big button with its ring and the pill beside it, the layout with a button for each thing, the card when one becomes hers, and that she keeps still for a meal whatever the thumb does. */
+/** Winning an animal over, on the screen: the pill that fills with the meal, the card when one becomes hers, and that she keeps still for a meal whatever the thumb does. */
 import { Drowsy } from '../../src/game/knock/Drowsy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
@@ -65,18 +65,17 @@ afterEach(() => {
   Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true });
 });
 
-describe('the big button', () => {
-  const big = (): string[] => [one('.thumb-main span').textContent!, one('.thumb-main').dataset.state!, one('.thumb-main').dataset.verb ?? ''];
+describe('the pill', () => {
+  const pill = (): string[] => [one('.acts .pill span').textContent!, String(one('.acts .pill').classList.contains('is-resting')), one('.acts .pill').dataset.verb ?? ''], fill = (): string => one('.pill-fill').style.transform;
 
-  it('says what she could do for the animal before her, and one press of it is a meal. Her bite is on the small one', () => {
+  it('says what she could do for the animal before her, and one press of it is a meal. Her bite keeps its button', () => {
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: false, along: 0 };
     cockpit.foe = true;
     controls.read();
-    expect([big(), one('.pill-other').hidden, one('.acts .pill span').textContent]).toEqual([['Feed', 'ready', 'feed'], true, 'Bite']);
-    expect([press('.thumb-main').eat, cockpit.gives, cockpit.abilities.now('bite').down]).toEqual([false, true, false]);
+    expect([pill(), one('.pill-other').hidden, one('.thumb-bite span').textContent]).toEqual([['Feed', 'false', 'feed'], true, 'Bite']);
+    expect([press('.acts .pill').eat, cockpit.gives, cockpit.abilities.now('bite').down]).toEqual([false, true, false]);
     cockpit.gives = false;
-    // The small one bites, and does nothing else.
-    touch(one('.acts .pill'), 'pointerdown');
+    touch(one('.thumb-bite'), 'pointerdown');
     expect([cockpit.gives, cockpit.abilities.now('bite').down]).toEqual([false, true]);
     touch(window, 'pointerup');
     controls.read();
@@ -84,59 +83,48 @@ describe('the big button', () => {
     cockpit.tends = { who: 'i:aphid:1.1.1', verb: 'stroke', dim: false, along: 0 };
     cockpit.foe = false;
     controls.read();
-    expect(big()).toEqual(['Stroke', 'ready', 'stroke']);
+    expect(pill()).toEqual(['Stroke', 'false', 'stroke']);
   });
 
-  it('has a ring that fills with the meal, and again until the animal wants more', () => {
-    const ring = (): string[] => [one('.thumb-main .ability-ring').style.getPropertyValue('--left'), String(one('.thumb-main .ability-ring').classList.contains('is-empty'))];
+  it('fills with the meal, and again until the animal wants more', () => {
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: false, along: 0.5 };
     controls.read();
-    expect([big()[1], ring()]).toEqual(['ready', ['50.0px', 'false']]);
+    expect([pill()[1], fill()]).toEqual(['false', 'scaleX(0.500)']);
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: true, along: 0.25 };
     controls.read();
-    expect([big()[1], ring()]).toEqual(['cooling', ['75.0px', 'false']]);
-    cockpit.tends = { who: BEETLE, verb: 'feed', dim: true, along: 0 };
-    controls.read();
-    expect([big()[1], ring()[1]]).toEqual(['far', 'true']);
-    // And then it is her attack again.
+    expect([pill()[1], fill()]).toEqual(['true', 'scaleX(0.250)']);
     cockpit.tends = null;
     controls.read();
-    expect(big()).toEqual(['Bite', expect.any(String), '']);
+    expect([one('.acts .pill').hidden, fill()]).toEqual([true, 'scaleX(0.000)']);
   });
 
-  it('with a keyboard it stands on the pill with its key, and her attack keeps the key it has', () => {
+  it('is there with a keyboard too, with its key', () => {
     const key = (code: string, type = 'keydown'): void => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: false, along: 0 };
     cockpit.foe = true;
     key('KeyW');
     key('KeyW', 'keyup');
     controls.read();
-    const pills = [...document.querySelectorAll<HTMLElement>('.acts .pill')].filter((p) => !p.hidden).map((p) => p.querySelector('span')!.textContent);
-    expect([cockpit.hands, pills]).toEqual(['keys', ['Feed', 'Bite']]);
-    // F is for what is before her, and G for the second.
+    expect([cockpit.hands, pill()[0], one('.acts .pill kbd').textContent]).toEqual(['keys', 'Feed', 'F']);
     key('KeyF');
     expect([cockpit.gives, cockpit.abilities.now('bite').down]).toEqual([true, false]);
     key('KeyF', 'keyup');
   });
 
-  it('where there is one for each thing, the one to eat with does it, and she doesn’t eat herself meanwhile', () => {
-    mine.change({ buttons: 'each' });
-    const eat = (): (string | boolean)[] => [one('.thumb-eat').hidden, one('.thumb-eat span').textContent!];
-    controls.read();
-    expect(eat()[0]).toBe(true);
+  it('she doesn’t eat herself while she feeds somebody, and what there is to drink is beside it', () => {
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: false, along: 0 };
     cockpit.eat = 'drink';
     controls.read();
-    expect(eat()).toEqual([false, 'Feed']);
-    touch(one('.thumb-eat'), 'pointerdown');
+    expect([pill()[0], one('.pill-other span').textContent]).toEqual(['Feed', 'Drink']);
+    touch(one('.acts .pill'), 'pointerdown');
     expect([cockpit.gives, controls.read().eat, controls.read().eat]).toEqual([true, false, false]);
     touch(window, 'pointerup');
     controls.read();
     // While it only waits, what there is to drink comes first.
     cockpit.tends = { who: BEETLE, verb: 'feed', dim: true, along: 0.3 };
     controls.read();
-    expect(eat()).toEqual([false, 'Drink']);
-    expect(press('.thumb-eat').eat).toBe(true);
+    expect(pill()[0]).toBe('Drink');
+    expect(press('.acts .pill').eat).toBe(true);
   });
 });
 

@@ -63,54 +63,52 @@ function mouse(target: EventTarget, down: boolean, button = 0, x = 600, y = 150)
 }
 
 describe('the keys', () => {
-  it('press what lies in the slots of the page that is up', () => {
-    const { run, hotbar, controls } = rig();
+  it('press what lies in the slots, and one each for what has a button of its own', () => {
+    const { run, controls } = rig();
     run(0.1);
-    tap('Digit1');
+    tap('KeyB');
     expect(run(0.1)).toEqual(['bite does']);
-    key('keydown', 'Digit2');
+    key('keydown', 'KeyH');
     expect(run(1.7)).toEqual(['grip begins', 'grip does']);
-    key('keyup', 'Digit2');
+    key('keyup', 'KeyH');
     tap('KeyH');
     expect(run(0.1)).toEqual(['grip ends']);
-    tap('Digit3');
+    tap('Digit2');
     expect(run(0.1)).toEqual(['call does']);
     // An empty one does nothing.
-    tap('Digit7');
+    tap('Digit0');
     expect(run(0.1)).toEqual([]);
-    tap('Tab');
-    expect(hotbar.now.page).toBe('survival');
-    tap('Digit2');
+    tap('Digit4');
     expect(controls.read()).toMatchObject({ rest: true, reserve: false });
-    key('keydown', 'Digit1');
+    key('keydown', 'Digit3');
     expect([controls.read().reserve, controls.read().reserve, controls.read().eat]).toEqual([true, true, false]);
-    key('keyup', 'Digit1');
+    key('keyup', 'Digit3');
     controls.read();
     expect(controls.read().reserve).toBe(false);
     // One tap is one mouthful, however short.
-    tap('Digit1');
+    tap('Digit3');
     expect([controls.read().reserve, controls.read().reserve]).toEqual([true, false]);
   });
 
-  it('let go of what they pressed, though the page is turned meanwhile', () => {
-    const { run, hotbar } = rig();
-    run(0.1);
-    key('keydown', 'Digit2');
-    run(0.5);
-    hotbar.turn('survival');
-    expect(cockpit.abilities.now('grip')).toMatchObject({ state: 'holding', down: true });
-    key('keyup', 'Digit2');
-    run(0.1);
-    expect(cockpit.abilities.now('grip')).toMatchObject({ state: 'ready', down: false });
+  it('let go of what they pressed, whatever lies in the slot by then', () => {
+    const { hotbar, controls } = rig();
+    key('keydown', 'Digit3');
+    expect(controls.read().reserve).toBe(true);
+    hotbar.put(2, 'map');
+    expect(controls.read().reserve).toBe(true);
+    key('keyup', 'Digit3');
+    controls.read();
+    expect(controls.read().reserve).toBe(false);
   });
 
   it('go on with what another key still holds', () => {
     const { run } = rig();
     run(0.1);
+    run(0);
     key('keydown', 'KeyB');
-    key('keydown', 'Digit1');
+    key('keydown', 'Mouse0');
     run(0.1);
-    key('keyup', 'Digit1');
+    key('keyup', 'Mouse0');
     expect(run(2).length).toBeGreaterThan(2);
     key('keyup', 'KeyB');
     expect(run(1)).toEqual([]);
@@ -118,12 +116,12 @@ describe('the keys', () => {
 
   it('do what the player says they do, from the next press on', () => {
     const { keys, controls } = rig();
-    expect(keys.bind('ahead', 0, 'KeyJ')).toBeNull();
+    expect(keys.bind('ahead', 0, 'KeyP')).toBeNull();
     key('keydown', 'KeyW');
     expect(controls.read().moveY).toBe(0);
-    key('keydown', 'KeyJ');
+    key('keydown', 'KeyP');
     expect(controls.read().moveY).toBe(1);
-    key('keyup', 'KeyJ');
+    key('keyup', 'KeyP');
     keys.bind('view', 0, 'KeyG');
     tap('KeyG');
     expect(controls.read()).toMatchObject({ switchView: true, grab: false });
@@ -134,13 +132,13 @@ describe('the keys', () => {
     cockpit.flies = true;
     tap('Space');
     expect(controls.read()).toMatchObject({ fly: true, jump: false });
-    keys.bind('fly', 0, 'KeyJ');
+    keys.bind('fly', 0, 'KeyP');
     tap('Space');
     expect(controls.read()).toMatchObject({ fly: false, jump: true });
-    tap('KeyJ');
+    tap('KeyP');
     expect(controls.read()).toMatchObject({ fly: true, jump: false });
     cockpit.flies = false;
-    tap('KeyJ');
+    tap('KeyP');
     expect(controls.read().fly).toBe(false);
   });
 
@@ -152,7 +150,7 @@ describe('the keys', () => {
     tap('KeyT');
     expect(cockpit.wantsAway).toBe(true);
     // Something of hers isn't also something of the page's, but Ctrl and a letter is the browser's.
-    expect([key('keydown', 'Tab'), key('keydown', 'KeyV', { ctrlKey: true }), key('keydown', 'KeyP')]).toEqual([false, true, true]);
+    expect([key('keydown', 'Tab'), key('keydown', 'KeyV', { ctrlKey: true }), key('keydown', 'KeyP')]).toEqual([true, true, true]);
     controls.read();
   });
 

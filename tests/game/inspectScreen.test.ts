@@ -24,6 +24,7 @@ function touch(target: EventTarget, type: string, id = 1, x = 466, y = 182): voi
 }
 const one = (what: string): HTMLElement => document.querySelector<HTMLElement>(what)!;
 const button = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-button="${id}"]`);
+let bar: Hotbar;
 let controls: Controls, mine: MineBox, clock: number;
 const looksAt = (at: Target | null): void => {
   Object.assign(cockpit.sees, { isOn: true, on: at, far: 5 });
@@ -50,7 +51,8 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerHeight', { value: 430, configurable: true });
   Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
   mine = new MineBox();
-  controls = new Controls(one('#app'), mine, new LayoutBox(), new PlayerKeys(), new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity }));
+  bar = new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
+  controls = new Controls(one('#app'), mine, new LayoutBox(), new PlayerKeys(), bar);
   cockpit.signals.isOn = cockpit.looks.isOn = true;
   looksAt(WORM);
 });
@@ -155,8 +157,8 @@ describe('the words under the crosshair', () => {
     expect(cockpit.looks.whom).toBeNull();
   });
 
-  it('are the crosshair’s own beside the button for the wheel, where there is one for each thing', () => {
-    mine.change({ buttons: 'each' });
+  it('are the crosshair’s own beside the button for the wheel, where there is no slot for that', () => {
+    bar.put(1, null);
     controls.read();
     expect(one('.crosshair').dataset.button).toBe('signal-open');
     tap(LOOK);
@@ -241,7 +243,7 @@ describe('the card', () => {
     controls.read();
     expect(card().hidden).toBe(false);
     cockpit.signals.near = [{ name: 'c:n:0:1', called: 'Nestmate', kind: 'worker', group: 'colony', told: null, far: 5 }];
-    tap('slot-3');
+    tap('slot-2');
     expect([cockpit.signals.isOpen, card().hidden]).toEqual([true, true]);
     tap('signal-close');
     expect(card().hidden).toBe(false);

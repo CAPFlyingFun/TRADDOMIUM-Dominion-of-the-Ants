@@ -196,7 +196,7 @@ describe('the page', () => {
     const controls = new Controls(document.getElementById('app') as HTMLElement);
     open.push(controls);
     cockpit.abilities.step(0.1, { ...HER, stamina: 1, spent: false }, DEFAULT_SETTINGS, { unequipped: ['bite'] });
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB' }));
     expect(cockpit.notice).toBe(putAway('bite'));
     expect(cockpit.abilities.wish('bite')).toBeNull();
   });
