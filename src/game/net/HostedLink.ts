@@ -53,6 +53,17 @@ const LONG_SLEEP_MS = 15_000;
 /** The first way in: how long to keep trying before telling the player. */
 const GIVE_UP_MS = 15_000;
 const HELLO_AGAIN_MS = 2000;
+/** What she asked for while nobody knew whether the connection still held waits so long for one that does. After that it would only surprise her. */
+const WAITS_MS = 5000;
+/** And no more than so many of them. */
+const MOST_WAITING = 8;
+/**
+ * What she does by hand, and can be a moment late without being wrong. All else a phone says by itself or again, or it is over by then (a bite), or nobody
+ * wants it any more after a moment (a journey).
+ * Joshua, 2026-12-31: "Your reserve stomach is empty" sometimes never came.
+ */
+const BY_HAND: ReadonlySet<Ask['ask']> = new Set<Ask['ask']>(['knock', 'feeds', 'names', 'frees', 'train', 'spend', 'respec', 'equip', 'take', 'rides', 'bag', 'share', 'shares', 'asks', 'answers', 'recalls']);
+const canWait = (ask: Ask): boolean => BY_HAND.has(ask?.ask) && !(ask.ask === 'knock' && ask.does === 'lies');
 /** Where she stopped is said again this often after she stops, in case the last word was lost. */
 const ECHOES = 2;
 const ECHO_MS = 500;
@@ -153,6 +164,8 @@ export class HostedLink implements WorldLink {
   private pingedAt = -Infinity;
   /** When we last asked for a sign of life. */
   private askedAt = -Infinity;
+  /** What she asked for and nobody has been told yet (`ask`), and when that was. */
+  private readonly held: { readonly ask: Ask; readonly at: number }[] = [];
   private readonly hostClock = new ClockLine();
   private roundTrip: number | null = null;
   /** The world's age minus our clock: as used, and as last measured. */
@@ -289,8 +302,30 @@ export class HostedLink implements WorldLink {
     if (this.phase === 'in') this.send(at === undefined ? { kind: 'drop' } : { kind: 'drop', at, ...(goes === undefined ? {} : { goes }) });
   }
 
+  /**
+   * After the page has stood still for a while (a phone in a pocket) nobody knows yet whether the connection is still one. What went down an old one came to
+   * nothing, or the answer to it did. So what she does by hand waits until the host has been heard, or until there is a new one, and then goes once.
+   */
   ask(ask: Ask): void {
-    if (this.phase === 'in') this.send({ kind: 'ask', ask });
+    if (this.options.solo || !canWait(ask)) {
+      if (this.phase === 'in') this.send({ kind: 'ask', ask });
+      return;
+    }
+    const now = this.options.now();
+    if (this.phase === 'in' && now - this.beatAt > PING_MS) this.beat(now);
+    if (this.isSure) this.send({ kind: 'ask', ask });
+    else if (this.entered && this.phase !== 'over' && this.held.length < MOST_WAITING) this.held.push({ ask, at: now });
+  }
+
+  /** There is a connection, and nothing says that it may be a dead one. */
+  private get isSure(): boolean {
+    return this.phase === 'in' && this.askedAt <= this.heardAt;
+  }
+
+  /** What has waited goes now, in the order she did it. */
+  private sendHeld(now: number): void {
+    if (this.held.length === 0 || !this.isSure) return;
+    for (const { ask, at } of this.held.splice(0)) if (now - at <= WAITS_MS) this.send({ kind: 'ask', ask });
   }
 
   rest(on: boolean): void {
@@ -496,10 +531,11 @@ export class HostedLink implements WorldLink {
     this.heardAt = now;
     if (raw instanceof Uint8Array) {
       if (this.phase === 'in' && raw.byteLength > 0) this.onBytes(raw, now);
-      return;
+    } else {
+      const message = readHostMessage(raw);
+      if (message !== null) this.onMessage(message, now);
     }
-    const message = readHostMessage(raw);
-    if (message !== null) this.onMessage(message, now);
+    this.sendHeld(now);
   }
 
   private onMessage(message: HostMessage, now: number): void {

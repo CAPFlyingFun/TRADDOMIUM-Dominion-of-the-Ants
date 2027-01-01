@@ -31,6 +31,7 @@ import type { WorldSettings } from '../settings';
 import type { Place, Step } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { GUARD_NUMBERS } from './contract';
+import { Crumbs, EACH } from './crumbs';
 
 const { places, view, way: AHEAD, file, thinks } = GUARD_NUMBERS, RAD = Math.PI / 180;
 
@@ -70,6 +71,10 @@ const DEEP = 0.5;
 const IN = 0.9;
 /** cm over the ground, and over her: whoever is still so high up comes down the way she went before she goes to a place of her own. */
 const DOWN = 1;
+/** s. After so long she gives up getting to a crumb, and tries the next. */
+const TRIES = 15;
+/** s: caught on something for so long, without getting on by as much as the second, cm, she finds a way of her own for so long as the third, s. */
+const CAUGHT = 3, GOT = 0.6, ALONE = 6;
 /** What speaks against a place that something stands in. */
 const TAKEN = 4;
 
@@ -120,6 +125,11 @@ class Behind implements Way {
 
   get to(): Place {
     return this.leader();
+  }
+
+  /** How far along it she is, cm. */
+  get way(): number {
+    return this.along;
   }
 
   get left(): number {
@@ -214,10 +224,10 @@ class Behind implements Way {
   }
 }
 
-/** As far round from the way ahead, but no farther forward than `least`, degrees. */
-function behindHer(turn: number, least: number = places.least): number {
+/** As far round from the way ahead, but no farther forward than any place is. */
+function behindHer(turn: number): number {
   const t = Math.atan2(Math.sin(turn), Math.cos(turn));
-  return Math.sign(t) * Math.max(least * RAD, Math.abs(t));
+  return Math.sign(t) * Math.max(places.least * RAD, Math.abs(t));
 }
 
 /** What following asks of the world. */
@@ -254,9 +264,14 @@ export class Follower {
   looks = 0;
   /** So many times as far off as is usual: she has been told so (`orders/`). */
   spread = 1;
-  /** Which places round her this one would have, the best first, and no farther forward than how far round, degrees. */
-  turns: readonly number[] = places.turns;
-  least: number = places.least;
+  /** cm: so near and no nearer, and no farther than that, does she keep behind her whom she follows, and has no place beside her: her own ant, while the player goes about as an animal (`control/`). Null: she has one. */
+  trails: readonly [near: number, far: number] | null = null;
+  /** Then: how much of the way she has before her, cm, to which crumb of it she is on her way, or -1, and for how long, s. */
+  left = 0;
+  crumb = -1;
+  tries = 0;
+  /** How far along the very way she went it has got, cm, as it last got on. */
+  got = -Infinity;
   /** Her body, since she first followed. */
   body: AntBody | null = null;
 
@@ -269,6 +284,9 @@ export class Follower {
 
 export class Company {
   readonly track = new Track();
+  /** And the long way, kept only for whoever may be far behind (`Follower.trails`). */
+  readonly crumbs = new Crumbs();
+  drops = false;
   private leader: AntBody | null = null;
   private eye: Body | null = null;
   /** The way she goes or faces, flat, and whether she goes. */
@@ -304,6 +322,7 @@ export class Company {
     this.leader = leader;
     this.eye = eye;
     this.track.note(leader);
+    if (this.drops) this.drop(leader);
     Object.assign(was, { wx: at.wx, wz: at.wz, height });
     if (dt > 0) set(drift, here ? drift.x + (dx / dt - drift.x) * ease : 0, here ? drift.y + (dy / dt - drift.y) * ease : 0, here ? drift.z + (dz / dt - drift.z) * ease : 0);
     const fast = Math.hypot(drift.x, drift.z), goes = fast > 0.8;
@@ -323,6 +342,11 @@ export class Company {
     this.isOpen = !this.isUnder && mode === 'surface' && over < HIGH;
   }
 
+  private drop(leader: AntBody): void {
+    if (leader.mode !== 'air') this.crumbs.note(leader);
+    else if (this.country.isGood(leader.at)) this.crumbs.note({ at: leader.at, height: this.country.heightAt(leader.at) });
+  }
+
   /** One tick for one of them: she keeps near her. `roll`: 0..1, another number each time. */
   follow(w: Walker, f: Follower, roll: () => number): void {
     const { leader } = this;
@@ -333,6 +357,7 @@ export class Company {
     f.kept += w.dt;
     f.round -= w.dt;
     if (f.kept > KEEPS) this.decide(w, f, far);
+    if (f.trails !== null) return this.trails(w, f, f.trails, leader, far);
     if (f.mode === 'beside') this.beside(w, f, leader, roll);
     else if (f.mode === 'behind') {
       const { behind } = f, { first, apart } = this.isUnder ? file : UP, deep = w.body.height - this.country.heightAt(w.body.at) < -DEEP;
@@ -349,6 +374,74 @@ export class Company {
       }
     } else if (far < CLOSE) w.stop();
     else w.chase(leader, this.paceFor(w, leader.speed, far), 6);
+  }
+
+  /** So far behind her: by the very way she went, or from crumb to crumb, or by a way of her own. On her own feet, no faster than they are, and with an eye to her breath. */
+  private trails(w: Walker, f: Follower, [near, most]: readonly [number, number], leader: AntBody, far: number): void {
+    const { behind } = f, { body } = w, middle = (near + most) / 2, on = f.mode === 'behind' && f.round <= 0, flies = leader.mode === 'air';
+    behind.behind = middle;
+    // Up in the air there is no way to her. It is to right under her.
+    const to: Place = flies ? { at: leader.at, height: this.country.heightAt(leader.at) } : leader, off = flies ? w.farFrom(to) : far;
+    f.left = on ? behind.left : Math.max(0, off - middle);
+    if (off < near || (on && f.goes && behind.left < 0.3) || (!f.goes && off < most)) {
+      f.goes = false;
+      f.crumb = -1;
+      if (this.clears(w, f, leader, far)) return;
+      // Whoever waits keeps an eye on her.
+      if (body.mode !== 'surface' || w.faces(v3(leader.at.wx - body.at.wx, 0, leader.at.wz - body.at.wz))) w.stop();
+      return;
+    }
+    f.goes = true;
+    if (on) {
+      f.crumb = -1;
+      // Something there doesn't let her by, though it let the other: by a way of her own round it, for a while.
+      if (behind.way > f.got + GOT || behind.way < f.got - GOT) {
+        f.got = behind.way;
+        f.tries = 0;
+      } else if ((f.tries += w.dt) > CAUGHT) {
+        f.tries = 0;
+        f.round = ALONE;
+        behind.leave();
+        w.forget();
+        return w.stop();
+      }
+      const over = body.height - this.country.heightAt(body.at) >= -DEEP;
+      if (!over || !this.goesIn(w, f, leader, 0)) w.along(behind, this.hastens(w, leader.speed, behind.left));
+      return;
+    }
+    const crumb = this.crumbFor(w, f, to, off);
+    if (crumb !== null) f.left = Math.max(0, w.farFrom(crumb) + (this.crumbs.end - f.crumb) * EACH - middle);
+    w.chase(crumb ?? to, this.hastens(w, leader.speed, f.left), crumb === null ? Math.max(6, off * 0.1) : 1);
+  }
+
+  /** The place on the long way she went that this one is to go to next, or null: straight to her. */
+  private crumbFor(w: Walker, f: Follower, to: Place, off: number): Place | null {
+    const { crumbs } = this, { body } = w, was = f.crumb;
+    f.crumb = was < 0 ? crumbs.nearest(body) : crumbs.next(was, body);
+    f.tries = f.crumb === was && was < crumbs.end ? f.tries + w.dt : 0;
+    // There is no getting to that one: on to the next.
+    if (f.tries > TRIES) {
+      f.tries = 0;
+      f.crumb += 1;
+    }
+    const crumb = crumbs.at(f.crumb);
+    return crumb === null || off <= w.farFrom(crumb) || Math.hypot(to.at.wx - crumb.at.wx, to.at.wz - crumb.at.wz) > off * 2 ? null : crumb;
+  }
+
+  /** Out from under her, however big she is whom this one follows. False: there is room. */
+  private clears(w: Walker, f: Follower, leader: AntBody, far: number): boolean {
+    const { body } = w, room = places.lengths[0] * w.length * f.spread;
+    if (far > room || body.mode !== 'surface' || body.height - this.country.heightAt(body.at) > HIGH) return this.stepsAside(w, leader);
+    const x = body.at.wx - leader.at.wx, z = body.at.wz - leader.at.wz, l = Math.hypot(x, z), to = l < 0.1 ? v3(-this.heading.x, 0, -this.heading.z) : v3(x / l, 0, z / l), at = world(leader.at.wx + to.x * room * 1.2, leader.at.wz + to.z * room * 1.2);
+    w.forget();
+    w.across({ at, height: this.country.heightAt(at) }, URGENT);
+    return true;
+  }
+
+  /** As fast as she who is followed while she is where she should be, and faster the farther behind she is. Short of breath she takes it easy until she has some again: running herself dry she would get no farther. */
+  private hastens(w: Walker, speed: number, late: number): number {
+    const { settings } = this.country, wants = levelAt(w.body, speed + Math.max(0, late) * MAKES_GOOD, settings);
+    return Math.max(DAILY, Math.min(w.hastens(Infinity), wants));
   }
 
   /** She comes this way, or stands right here: off to the side, along whatever this one is on, and in a tunnel that is up its wall. False: she has room. */
@@ -418,7 +511,7 @@ export class Company {
 
   private decide(w: Walker, f: Follower, far: number): void {
     // Harder to leave than to enter.
-    const over = w.body.height - this.country.heightAt(w.body.at), open = this.isOpen && !w.inNest && over > -DEEP && over < HIGH * 1.2 && (f.mode === 'beside' || !this.isUp(w)) && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
+    const over = w.body.height - this.country.heightAt(w.body.at), open = f.trails === null && this.isOpen && !w.inNest && over > -DEEP && over < HIGH * 1.2 && (f.mode === 'beside' || !this.isUp(w)) && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
     const goesIn = this.isUnder && over > -DEEP && this.door !== null && this.door.along <= this.track.long && w.flatTo(this.door) < FAR;
     const mode = open ? 'beside' : goesIn || f.behind.begin(w.body) ? 'behind' : 'after';
     if (mode === f.mode) return;
@@ -450,7 +543,7 @@ export class Company {
       f.shifts = places.shifts[0] + (places.shifts[1] - places.shifts[0]) * roll();
       f.looks = (roll() - 0.5) * 2.4;
       f.turn += (roll() - 0.5) * 0.9;
-      f.turn = behindHer(f.turn, f.least);
+      f.turn = behindHer(f.turn);
       f.far = Math.min(places.lengths[2] * w.length * f.spread, Math.max(places.lengths[0] * w.length * 0.8 * f.spread, f.far * (0.85 + 0.3 * roll())));
       f.goes = true;
     }
@@ -547,7 +640,7 @@ export class Company {
     if (best < Infinity && !this.country.isFree(world(p.x, p.z))) best += TAKEN;
     // Good enough, and she stays with it.
     if (best < 0) return;
-    for (const degrees of f.turns) for (const [m, many] of places.lengths.entries()) {
+    for (const degrees of places.turns) for (const [m, many] of places.lengths.entries()) {
       const turn = degrees * RAD, far = many * l * f.spread, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
       if (cost >= best || !this.country.isGood(world(p.x, p.z)) || !this.country.isFree(world(p.x, p.z))) continue;
       best = cost;
@@ -560,7 +653,7 @@ export class Company {
   /** What speaks against a place: that it is a long way there, that it isn't where this one likes to be, that it is in her way, in the picture's, or somebody else's. */
   private cost(w: Walker, f: Follower, leader: AntBody, turn: number, far: number, p: Vec3, i: number): number {
     this.whereIs(leader, turn, far, p);
-    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(f.turns[0]) * RAD;
+    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(places.turns[0]) * RAD;
     let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.12 + Math.abs(round - likes) * 1.1;
     if (round < AHEAD.turn * RAD && far < AHEAD.ahead) cost += 5;
     cost += this.blocks(p, leader) * 6;

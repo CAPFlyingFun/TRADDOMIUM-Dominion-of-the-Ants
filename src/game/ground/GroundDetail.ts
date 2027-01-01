@@ -508,6 +508,9 @@ export class GroundDetail implements SolidSource {
   }
 
   /** Have what she is about to climb worked out before she reaches it. */
+  /** Somebody of hers goes about somewhere else, and what lies and grows round that place is kept as well: her own ant, while the player is an animal (`control/both.ts`). Null: nobody does. */
+  also: WorldPoint | null = null;
+
   private workAhead(at: WorldPoint, height: number): void {
     if (this.plants.prepare(at) || this.plants.unfolds(at, READY)) return;
     // The spots a quarter of a second on, straight ahead and a little to each side.
@@ -520,8 +523,8 @@ export class GroundDetail implements SolidSource {
       this.solids.ready(at.wx + ux * step - uz * side * 1.8, height, at.wz + uz * step + ux * side * 1.8);
     }
     if (this.frame % 90 === 0) {
-      this.store.forget(at.wx, at.wz);
-      this.plants.forget(at.wx, at.wz);
+      this.store.forget(at.wx, at.wz, this.also);
+      this.plants.forget(at.wx, at.wz, this.also);
     }
   }
 

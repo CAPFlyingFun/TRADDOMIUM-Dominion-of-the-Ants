@@ -184,17 +184,19 @@ describe('as a housefly', () => {
 });
 
 describe('how it ends', () => {
-  it('too far from her ant, and up counts as well as along; she is told before', async () => {
-    const r = await as(), { fly } = r;
+  it('not by being far off: twenty metres up and sixty along it flies as it did, and is a housefly to be seen', async () => {
+    const r = await as(), { fly } = r, { at } = r.p.her;
     r.goes(0.1, idle({ fly: true }));
-    r.goes(30, idle({ lift: 1 }), () => {
-      if (fly.height - GROUND > RIDE.steer.far - 5) r.goes = () => undefined;
-    });
-    const { asked, words } = r;
-    expect(words.some((w) => w.startsWith('Your ant can’t keep up with'))).toBe(true);
-    expect(words.some((w) => w.endsWith('was too far from your ant'))).toBe(true);
-    expect(asked.at(-1)).toEqual({ ask: 'rides', on: null });
-    expect(apart(fly.at, r.p.her.at)).toBeLessThan(60);
+    r.goes(26, idle({ lift: 1 }));
+    expect(fly.height - GROUND).toBeGreaterThan(1_000);
+    r.p.her.at = world(at.wx - 6_000, at.wz);
+    const from = fly.at;
+    r.goes(4, push(0));
+    expect(apart(from, fly.at)).toBeGreaterThan(250);
+    expect([r.asked.length, fly.isAwake, fly.c.tier, r.words.filter((w) => w !== '')]).toEqual([0, true, 'full', []]);
+    r.p.her.at = world(fly.at.wx - RIDE.steer.far - 10, fly.at.wz);
+    r.goes(0.1, idle());
+    expect([r.asked.at(-1), r.words.some((w) => w.endsWith('was too far from your ant'))]).toEqual([{ ask: 'rides', on: null }, true]);
   }, LONG);
 
   it('let go of it is its own fly again: in the air it comes back to her, and sitting it stays sitting', async () => {

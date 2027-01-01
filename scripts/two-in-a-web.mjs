@@ -296,6 +296,8 @@ try {
     await both(spun > 0 ? 120 : 350);
     await looks();
     wound = Math.min(a.me?.wound ?? 0, b.other?.wound ?? 0);
+    // What keeps her so long?
+    if (i % 12 === 11 && spun === 0) console.log('waits', i, JSON.stringify([a.me?.threads?.length ?? null, a.me?.wound ?? null, a.me?.hangs ?? null, a.awake, a.torn, a.spider, b.spider]), JSON.stringify(await Promise.all([anna, ben].map(({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); return mind === null || mind === undefined ? null : [m.isMine(n), mind.after, +mind.hunger.toFixed(2), [...(mind.home?.lodge.held ?? [])].map(({ who }) => [who, mind.meets(who).lot])]; }, web)))));
     const [walks, led] = a.spider?.[1] ? [a, b] : [b, a];
     if (walks.spins !== null) spun += 1;
     if (led.spins !== null) { spunThere += 1; if (spunThere === 2) await shot(a.spider?.[1] ? ben : anna, 'silk-seen-by-the-other'); }

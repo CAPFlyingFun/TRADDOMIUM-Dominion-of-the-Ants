@@ -56,6 +56,7 @@ import { GrownCard } from './GrownCard';
 import { AskedCard, type Answer, type Question } from './AskedCard';
 import { WonCard } from './WonCard';
 import { ClaimCard, type Offer } from './ClaimCard';
+import { HelpCard, type Helping } from './HelpCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { isOnButton, isTyping } from './hands';
 import { ICONS } from './icons';
@@ -79,6 +80,8 @@ import { Vitals } from './Vitals';
 
 export interface HudFrame {
   readonly body: AntBody;
+  /** Whom the player goes about as, somewhere else than her: the compass is that one's. Left out: her. */
+  readonly looks?: AntBody;
   /** How it is with her, as the host has it. */
   readonly life: Life;
   /** What she died of, in words, while she lies there. Else null. */
@@ -172,6 +175,8 @@ export interface HudOptions {
   readonly asked?: { readonly now: () => readonly Question[]; readonly on: (question: Question, answer: Answer) => void };
   /** In a room: a tamed one that is nobody's yet, and that she is asked about first. Null: there is none. Left out: there never is. */
   readonly claims?: { readonly now: () => Offer | null; readonly on: (offer: Offer, claims: boolean) => void };
+  /** When her own ant needs somebody while the player goes about as an animal. Left out: nobody ever does. */
+  readonly helps?: Helping;
   /** What is said in the room she is in. Left out: it is a world of her own, and there is nobody to talk to. */
   readonly chat?: RoomChat;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -285,6 +290,7 @@ export class Hud {
   private readonly won = new WonCard((id, name) => this.options.onNamed?.(id, name), (id, itself) => (itself ? this.options.onSpread?.(id) : this.panel.openAnimal(id)));
   private readonly asks = new AskedCard((question, answer) => this.options.asked?.on(question, answer));
   private readonly claims = new ClaimCard((offer, claims) => this.options.claims?.on(offer, claims));
+  private readonly helps: HelpCard;
   private readonly chat: ChatView;
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
@@ -434,7 +440,9 @@ export class Hud {
     if (this.chat.panel !== null) element.append(this.chat.panel.element);
     element.append(this.chat.button);
     this.off.push(this.layout.track({ id: 'chat', label: 'Chat', element: this.chat.button }));
-    element.append(this.grown.element, this.won.element, this.claims.element, this.asks.element, this.panel.element, this.out.question);
+    this.helps = new HelpCard(this.options.helps ?? { now: () => null, fights: () => false, located: () => false, on: () => {} });
+    this.vitals.element.append(this.helps.button);
+    element.append(this.grown.element, this.won.element, this.claims.element, this.asks.element, this.helps.element, this.panel.element, this.out.question);
     const low = (): void => {
       // The two of them are one piece then, in two parts.
       for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.low);
@@ -716,7 +724,8 @@ export class Hud {
   }
 
   /** What she is at, where that is, and what has just come of it. `moved`: what she was at before has nothing to do with it. */
-  private quests({ journal = null, aims = NOWHERE, wayOf, body, life, end, journey = null }: HudFrame, passed: number, soon: boolean, moved: boolean): void {
+  private quests(f: HudFrame, passed: number, soon: boolean, moved: boolean): void {
+    const { journal = null, aims = NOWHERE, wayOf, body, life, end, journey = null } = f;
     if (journal !== this.journal) {
       if (this.journal !== null && journal !== null && !moved) {
         this.done.tell(newsOf(this.journal, journal));
@@ -732,9 +741,13 @@ export class Hud {
       if (journal !== null) this.greet(life);
       this.pin();
     }
-    this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
+    this.marks.show(f.looks ?? body, cockpit.bearing, aims, soon, f.looks === undefined ? wayOf : undefined);
     // What she reads has to wait while something else is in front of it.
-    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed) || this.won.pass(passed) || this.claims.pass(this.options.claims?.now() ?? null) || this.asks.pass(this.options.asked?.now() ?? NO_QUESTIONS)) return;
+    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed) || this.won.pass(passed) || this.claims.pass(this.options.claims?.now() ?? null) || this.asks.pass(this.options.asked?.now() ?? NO_QUESTIONS)) {
+      this.helps.pass(passed, false);
+      return;
+    }
+    if (this.helps.pass(passed, true)) return;
     // The first time that there is work for her that comes again she is told so, when nothing else is being said.
     if (!this.pins.works && (journal?.boards?.length ?? 0) > 0 && this.queen.silent && this.done.element.hidden) {
       this.pins.set({ works: true });

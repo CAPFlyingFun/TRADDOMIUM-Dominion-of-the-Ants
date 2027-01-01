@@ -23,6 +23,7 @@
  */
 import { world, type WorldPoint } from '../../../engine/world/coords';
 import type { IsLaidOut, SurfaceWorld } from '../../ground/surface';
+import { toNearer } from '../../control/both';
 import { isOwnName } from '../../tame/contract';
 import { v3, type Vec3 } from '../../vec';
 import { habitsFor, KNOWN } from '../../wildlife/habits';
@@ -61,6 +62,8 @@ export interface MindsFrame {
   /** Where she is, round whom they are, and how high, cm. Left out: on the ground. */
   readonly at: WorldPoint;
   readonly height?: number;
+  /** Somewhere else they are to be as well: where her own ant is, while the player goes about as an animal. Left out: nowhere. */
+  readonly also?: { readonly at: WorldPoint; readonly height: number };
   /** Everybody they may notice, she among them, and small animals. All that are alive. Of each other they know. */
   readonly all: readonly Somebody[];
   /** Those who bar their way (`Around.bars`). Left out: nobody does. */
@@ -130,6 +133,9 @@ export class Minds {
   private readonly around: { -readonly [K in keyof Around]: Around[K] };
   private frame = 0;
   private asked: WorldPoint | null = null;
+  private askedToo: WorldPoint | null = null;
+  /** The other place of this frame, or undefined. */
+  private also: MindsFrame['also'];
   private since = Infinity;
   private made = 0;
   /** A piece of the ground has been laid out in this frame, for one of them. */
@@ -148,12 +154,13 @@ export class Minds {
   }
 
   /** Once a frame. */
-  update({ at, height, all, bars, finds, light, temper, dt, left, depth, tired }: MindsFrame): void {
+  update({ at, height, also, all, bars, finds, light, temper, dt, left, depth, tired }: MindsFrame): void {
     const { moved, threats, blows, fallen, taken, folk, around } = this;
     this.frame += 1;
     this.since += dt;
     this.seconds += dt;
-    if (this.asked === null || this.since > ASKS || Math.hypot(this.asked.wx - at.wx, this.asked.wz - at.wz) > GOES) this.asks(at, left);
+    this.also = also;
+    if (this.asked === null || this.since > ASKS || Math.hypot(this.asked.wx - at.wx, this.asked.wz - at.wz) > GOES || (also !== undefined && (this.askedToo === null || toNearer(also.at, this.askedToo) > GOES))) this.asks(at, left);
     this.owns(left);
     this.joins(at, left);
     folk.length = 0;
@@ -180,14 +187,14 @@ export class Minds {
         continue;
       }
       if (one.led !== null) this.takesOver(one, left(name));
-      const { mind, wounds } = one, { at: there } = mind.moved, far = Math.hypot(there.wx - at.wx, there.wz - at.wz);
+      const { mind, wounds } = one, { at: there } = mind.moved, far = this.farOff(there, at);
       if ((far > FORGOTTEN && mind.seat.serves === undefined) || this.hasLostItsWeb(mind)) {
         this.letsGo(name, mind);
         continue;
       }
       if (one.isNew && come === 0) continue;
       // Nobody is near her while she flies over them: nothing is laid out there. And whoever comes near goes by everything as soon as that is ready for it.
-      const floor = one.isNew ? around.ground.groundAt(there) : mind.moved.height, isNear = Math.hypot(far, height === undefined ? 0 : height - floor) < NEAR + (one.isNear ? SLACK : 0);
+      const floor = one.isNew ? around.ground.groundAt(there) : mind.moved.height, isNear = this.isBy(there, floor, at, height, NEAR + (one.isNear ? SLACK : 0));
       one.isNear = isNear && (one.isNear || this.isLaidOut(there, floor));
       if (one.isNew) {
         if (isNear && !one.isNear) continue;
@@ -231,12 +238,12 @@ export class Minds {
 
   /** One that another phone thinks for: it is where that has it. How hurt it is, and that it is dead, the host says to everybody. */
   private isLed(name: string, one: One, led: Led, at: WorldPoint, height: number | undefined, dt: number, left: number): void {
-    const { mind, wounds } = one, far = Math.hypot(led.at.wx - at.wx, led.at.wz - at.wz);
+    const { mind, wounds } = one, far = this.farOff(led.at, at);
     if (far > FORGOTTEN) {
       this.letsGo(name, mind);
       return;
     }
-    const isNear = Math.hypot(far, height === undefined ? 0 : height - led.height) < NEAR + (one.isNear ? SLACK : 0);
+    const isNear = this.isBy(led.at, led.height, at, height, NEAR + (one.isNear ? SLACK : 0));
     one.isNear = isNear && (one.isNear || this.isLaidOut(led.at, led.height));
     one.led = led;
     one.isNew = false;
@@ -263,7 +270,7 @@ export class Minds {
   private joins(at: WorldPoint, left: MindsFrame['left']): void {
     for (const seat of this.options.led?.seats() ?? NOBODY) {
       const has = this.all.has(seat.name) ? 0 : left(seat.name), where = has > 0 ? this.options.led?.of(seat.name)?.at : undefined;
-      if (where === undefined || Math.hypot(where.wx - at.wx, where.wz - at.wz) > LIVES) continue;
+      if (where === undefined || this.farOff(where, at) > LIVES) continue;
       this.wakes(this.lodged(seat) ?? seat, has);
     }
   }
@@ -293,6 +300,17 @@ export class Minds {
     return { ...seat, now: { at: was.at, height: was.height, hunger: Math.min(1, was.hunger + ago / (60 * (habitsFor(seat.species)?.hunger.lasts ?? Infinity))) } };
   }
 
+  /** cm to the nearer of the two places they are thought for. */
+  private farOff(p: WorldPoint, at: WorldPoint): number {
+    return toNearer(p, at, this.also?.at);
+  }
+
+  /** Is either of the two so near to it, with how high they are? */
+  private isBy(p: WorldPoint, floor: number, at: WorldPoint, height: number | undefined, within: number): boolean {
+    const { also } = this;
+    return Math.hypot(p.wx - at.wx, height === undefined ? 0 : height - floor, p.wz - at.wz) < within || (also !== undefined && Math.hypot(p.wx - also.at.wx, also.height - floor, p.wz - also.at.wz) < within);
+  }
+
   /** It lived in a web, and that isn't there any more, or it is another. Once there is one again it is asked anew who lives there. */
   private hasLostItsWeb({ isDead, seat: { name, lodge } }: Mind): boolean {
     if (lodge === undefined || isDead || this.options.lodge?.(name) === lodge) return false;
@@ -316,9 +334,12 @@ export class Minds {
 
   /** Who lives round there now? Whoever is here already stays who it is. One that is dead lies there already. */
   private asks(at: WorldPoint, left: MindsFrame['left']): void {
+    const { also, options: { seats } } = this, here = seats(at, LIVES);
     this.asked = at;
+    this.askedToo = also?.at ?? null;
+    const there = also === undefined ? NOBODY : seats(also.at, LIVES), all = there.length === 0 ? here : [...here, ...there.filter(({ name }) => !here.some((seat) => seat.name === name))];
     this.since = 0;
-    const come = this.options.seats(at, LIVES).filter(({ name }) => !this.all.has(name)).map((seat) => this.lodged(seat)).filter((seat) => seat !== null).map((seat) => ({ seat, has: left(seat.name), far: Math.hypot(seat.at.wx - at.wx, seat.at.wz - at.wz) })).filter(({ has, far }) => has > 0 && far <= LIVES);
+    const come = all.filter(({ name }) => !this.all.has(name)).map((seat) => this.lodged(seat)).filter((seat) => seat !== null).map((seat) => ({ seat, has: left(seat.name), far: this.farOff(seat.at, at) })).filter(({ has, far }) => has > 0 && far <= LIVES);
     for (const { seat, has } of [...this.roomFor(at, come)].sort((a, b) => a.far - b.far)) this.wakes(this.woken(seat), has);
   }
 
@@ -341,7 +362,7 @@ export class Minds {
 
   /** Those of the new ones there is room for: the nearest of them and of those that are here already. Whoever has no room any more is forgotten, unless it is after somebody. */
   private roomFor<T extends { readonly seat: HunterSeat }>(at: WorldPoint, come: readonly T[]): readonly T[] {
-    const { room } = this.options, { all } = this, away = (p: WorldPoint): number => Math.hypot(p.wx - at.wx, p.wz - at.wz);
+    const { room } = this.options, { all } = this, away = (p: WorldPoint): number => this.farOff(p, at);
     if (room === undefined) return come;
     return HUNTER_KEYS.flatMap((species) => {
       const near: { readonly far: number; readonly name: string; readonly one: T | null }[] = [];

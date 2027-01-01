@@ -23,6 +23,7 @@ import { headingOn } from '../../engine/creatures/surface';
 import type { Disturbance } from '../../engine/creatures/world';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { cellAt } from '../../engine/world/objects/cells';
+import { apartFrom, toNearer } from '../control/both';
 import type { AntBody } from '../ants/body';
 import { bodyLength, type Living } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
@@ -223,7 +224,7 @@ export class Beasts implements Fighters {
     // Those that have just become somebody's are gone from their seats, and haven't died.
     for (const seat of link.beasts?.takeTamed() ?? []) this.leave(seat);
     this.meets(f, settings);
-    minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf, tired: this.tiredOf });
+    minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, also: f.about === undefined ? undefined : apartFrom(f.about.at, her), all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf, tired: this.tiredOf });
     this.tires(link.worldMs());
     for (const { on, by, place, points } of link.beasts?.takeBits() ?? []) {
       minds.hears(on, points, place, by);
@@ -265,13 +266,13 @@ export class Beasts implements Fighters {
   }
 
   /** Everybody they could notice, as they see them. Of each other they know by themselves (`Minds`). */
-  private meets({ her, isHere, folk, hangsOn, standsOn, brings, dt }: BeastsFrame, settings: WorldSettings): void {
+  private meets({ her, about, isHere, folk, hangsOn, standsOn, brings, dt }: BeastsFrame, settings: WorldSettings): void {
     const { known, all, faces, options: { link: { me }, insects } } = this;
     all.length = 0;
     for (const k of known.values()) k.seen = false;
     /** Somebody by this key is there. Null: too far off for any of them. */
     const sees = (key: string, name: string, { at, height, faces: { x, y, z } }: Placed): Known | null => {
-      if (Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > ABOUT) return null;
+      if (toNearer(at, her.at, about?.at) > ABOUT) return null;
       let k = known.get(key);
       if (k === undefined) known.set(key, k = { name, what: 'ant', at, height, going: v3(), faces: v3(), length: 1, counts: 0, flies: false, hangsOn: null, standsOn: null, seen: true });
       const { going: g } = k, dx = at.wx - k.at.wx, dy = height - k.height, dz = at.wz - k.at.wz, e = 1 - Math.exp(-dt / LOOKS);

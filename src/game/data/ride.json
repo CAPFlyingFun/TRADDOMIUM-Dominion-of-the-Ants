@@ -6,22 +6,41 @@
   "steer": {
     "says": "Taking one over: her ant goes along by herself and guards it",
     "from": [500, "cm. From so far off she can begin"],
-    "far": [600, "cm, and how high it is counts as well. So far it can get ahead of her ant. Farther, and the player is back in her: nobody walks an animal that is farther from her than this (awake in data/companions.json)"],
-    "warns": [450, "cm. From here on a line says so"],
-    "again": [6, "s from one time that line is said to the next"],
+    "far": [400000, "cm, four kilometres, and how high it is counts as well. Being far off ends nothing any more (Joshua, 2026-12-31). But the land is only known finely for 4.4 km round whom the player moves (TerrainStreamer.ts), and beyond that the ground under her ant would be another one. Here the player is back in her, and is told long before"],
+    "warns": [350000, "cm. From here on a line says so"],
+    "again": [60, "s from one time that line is said to the next"],
+    "low": [0.15, "of her ant's health. With less than this left the alert comes, as an emergency"],
     "dying": [0.08, "of her ant's health. With less than this left the player is back in her, whatever she was at"]
   },
   "guards": {
     "says": "Her own ant while the player goes about as an animal (Joshua, 2026-12-31: the original ant should become a protective AI companion). How she keeps by it is as with her guardians (data/guards.json)",
-    "turns": [[88, -88, 108, -108, 140, -140], "degrees round from the way it goes: her places by it, the best first. Right beside it, where the player sees her"],
-    "least": [76, "degrees. No farther forward than this"],
+    "follows": [[50, 100], "cm behind it, by the way it went. Farther off than the second she comes after it, and nearer than the first she needn't (Joshua, 2026-12-31: approximately 50 to 100 cm behind)"],
     "clear": [1.05, "times its length, and as much as the next number besides: so far from its middle she keeps, out from under its legs"],
     "room": [1.4, "cm"],
     "dares": [2, "of its worst blows she has to have health for, or she keeps away from it. A whole Worker of level 1 goes for a wolf spider, and after its first blow no more"],
-    "leash": [45, "cm from the animal she guards. After nobody does she go farther than that"],
+    "shared": [0.6, "times that, when whoever it is goes for the animal and not for her: most blows are not meant for her"],
+    "helped": [0.25, "For each one who fights it with her, the blows she has to have health for are divided by one and so much more"],
+    "spent": [0.5, "times that at the least, for one that has hardly any health left itself"],
+    "hurt": [[0.3, 0.5], "of her health. With less than the first she keeps out of fights, and with so much as the second she is back in them"],
+    "cornered": [4, "cm. Whoever is after her, this near, and faster than she is: running would be her end, and she bites"],
+    "leash": [45, "cm from the animal she guards, or from her. After nobody does she go farther than that"],
+    "calls": [120, "cm. With the animal nearer than this she gets behind it when she keeps away from somebody. Farther off she runs from that one by herself"],
     "patience": [5, "s she tries to get at somebody without getting any nearer. Then she leaves that one alone"],
     "forgets": [12, "s she leaves that one alone for"],
     "behind": [1.6, "times as far off as otherwise she keeps when she is hurt or doesn't dare, on the far side of the animal"]
+  },
+  "stuck": {
+    "says": "Whether her ant can't get on by herself, far behind the animal (src/game/control/Stuck.ts). How far off she is never says so, only whether she gets anywhere",
+    "watches": [[150, 120], "cm from the animal. Farther off than the first she is watched, and nearer than the second again she has caught up (Joshua: 1.5 m)"],
+    "every": [0.5, "s from one look at her to the next"],
+    "after": [30, "s she has to be that far behind without a break before anything is said, and over so long it is looked at what she has got done"],
+    "share": [0.2, "of the way she could have gone in that time, at her own speed. With less than this to show for it she is not getting on"],
+    "near": [2, "of her own lengths. Within that of where she has been lately it is no new ground"],
+    "keeps": [120, "s it is remembered where she has been"],
+    "stays": [60, "s. With the animal staying where it is she has to have come nearer to it in this time, and new ground alone is no longer enough"],
+    "rests": [20, "cm. The animal stays where it is as long as it hasn't gone farther than this meanwhile"],
+    "frees": [4, "s she has to be getting on again before the alert is taken back"],
+    "again": [60, "s. No second alert sooner than this after the first"]
   },
   "paces": [[0.16, 0.36, 0.62, 0.85, 1], "of the fastest it goes with her (paces in data/companions.json), at each of the five paces, a creep to a rush"],
   "strikes": {
@@ -60,7 +79,8 @@
   },
   "host": {
     "says": "What the host believes of somebody who sits on one",
-    "fastest": [90, "cm/s. No animal takes her along faster than this, whatever it does"],
+    "fastest": [90, "cm/s. No animal takes her along faster than this, whatever it does, and none that goes on its feet is believed to have got anywhere faster"],
+    "flies": [150, "cm/s. And none that flies. A housefly dives at 120"],
     "apart": [40, "cm. So far from where the host has the animal she can be: it hears of the two at different moments"]
   },
   "waits": [2, "s her phone goes on for without the animal being there, before it gives up"]

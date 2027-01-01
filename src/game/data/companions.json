@@ -1,7 +1,7 @@
 {
   "says": "How the animals that are hers go about beside her (src/game/companions/). How one of them fights, what it eats and how soon it is hungry is its kind's own affair (hunters.json, habits.json), and how many come along and fight is the world's (settings)",
 
-  "awake": [600, "cm. One that is farther from her than this nobody walks, and it stays where it is"],
+  "awake": [600, "cm. One that is farther from her than this nobody walks, and it stays where it is. But for the one the player goes about as: that is where the player is (data/ride.json)"],
 
   "beside": {
     "says": "Where one on foot has its place while it comes along",

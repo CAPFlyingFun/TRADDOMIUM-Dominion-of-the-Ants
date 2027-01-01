@@ -203,9 +203,15 @@ export abstract class Companion {
     return goes === 'hers' && prey > FIGHTS.leash ? null : goes;
   }
 
+  /** A player moves it (`control/`). */
+  get isSteered(): boolean {
+    return false;
+  }
+
   /** Is she near enough, or has she gone? */
   minds(her: WorldPoint, worldMs: number): void {
-    const near = this.farFrom(her) < AWAKE * (this.isAwake ? SLACK : 1);
+    // One the player goes about as is where the player is, however far off her ant may be.
+    const near = this.isSteered || this.farFrom(her) < AWAKE * (this.isAwake ? SLACK : 1);
     if (near === this.isAwake) return;
     this.isAwake = near;
     if (!near) {

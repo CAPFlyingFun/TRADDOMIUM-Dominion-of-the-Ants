@@ -497,14 +497,14 @@ export class PlantSolids {
   }
 
   /** Let go of what is far from here. */
-  forget(wx: number, wz: number): void {
+  forget(wx: number, wz: number, also: WorldPoint | null = null): void {
     if (this.tiles.size > 160 || this.plants.size > 3000) {
       this.tiles.clear();
       this.plants.clear();
     }
     for (const [key, c] of this.cells) {
-      const dx = Math.abs((c.id.cx + 0.5) * CELL_SPAN - wx), dz = Math.abs((c.id.cz + 0.5) * CELL_SPAN - wz);
-      if (Math.max(dx, dz) > CELL_SPAN * 2.6) this.cells.delete(key);
+      const x = (c.id.cx + 0.5) * CELL_SPAN, z = (c.id.cz + 0.5) * CELL_SPAN, off = (cx: number, cz: number): number => Math.max(Math.abs(x - cx), Math.abs(z - cz));
+      if (Math.min(off(wx, wz), also === null ? Infinity : off(also.wx, also.wz)) > CELL_SPAN * 2.6) this.cells.delete(key);
     }
   }
 

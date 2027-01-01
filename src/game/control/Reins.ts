@@ -4,15 +4,22 @@
  *
  * Whether she may at all is said when she gets on, and again and again as long as it lasts (`stays`): the right can be taken back, a loan can run out, the animal can be struck down, she can be too far away.
  *
+ * WHERE ONE IS THAT SOMEBODY GOES ABOUT AS (`spot`). Her own ant may be far behind (Joshua, 2026-12-31), and then there are two places a player is at, and the host goes by both. Her phone says where the animal is. But what her phone is told of the
+ * world round it, and what it may do there, goes by this spot: it comes after what is said no faster than one of that kind can go. So nobody looks into, or reaches, a place by saying that the animal is there.
+ *
  * Pure. The server runs this file.
  */
 import type { Asker } from '../own/contract';
+import type { Vec3 } from '../vec';
 import type { How, Rides } from './ride';
 
 export interface Rein extends Rides {
   readonly by: Asker;
   /** It went along with her already before she took it. Else it goes back to whoever it belongs to when she lets go of it. */
   readonly led: boolean;
+  /** cm, as far as the host believes it: x = wx, y = height, z = wz. And when that was, ms of the host. */
+  spot: Vec3;
+  seenAt: number;
 }
 
 export class Reins {
@@ -29,10 +36,23 @@ export class Reins {
     return null;
   }
 
-  begins(by: Asker, on: string, how: How, led: boolean): Rein {
-    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led };
+  begins(by: Asker, on: string, how: How, led: boolean, spot: Vec3, nowMs: number): Rein {
+    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led, spot: { ...spot }, seenAt: nowMs };
     this.all.set(by.id, rein);
     return rein;
+  }
+
+  /** Somebody goes about as one, and her phone has it there now. `fastest`: how fast one of that kind can go, cm/s. */
+  moves(rein: Rein, { x, y, z }: Vec3, fastest: number, nowMs: number): void {
+    const { spot } = rein, far = Math.hypot(x - spot.x, y - spot.y, z - spot.z), most = (fastest * Math.max(0, nowMs - rein.seenAt)) / 1000, k = far > most ? most / far : 1;
+    rein.seenAt = nowMs;
+    rein.spot = { x: spot.x + (x - spot.x) * k, y: spot.y + (y - spot.y) * k, z: spot.z + (z - spot.z) * k };
+  }
+
+  /** Where she is besides where her own ant is, or null: she is nowhere else. */
+  spotOf(id: string): Vec3 | null {
+    const rein = this.of(id);
+    return rein?.how === 'steer' ? rein.spot : null;
   }
 
   ends(id: string): Rein | null {

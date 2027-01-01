@@ -146,6 +146,8 @@ try {
   check(on(anna) === 'steer', 'Anna goes about as it');
   const refused = host.stats.refused;
   await anna.page.keyboard.down('KeyW');
+  // She keeps half a metre to a metre behind it, so it has to get that far ahead first.
+  await both(6000, id);
   const [, seen] = await both(6000, id), late = seen.slice(5), moved = Math.hypot(late.at(-1).at[0] - late[0].at[0], late.at(-1).at[2] - late[0].at[2]), walked = Math.hypot(late.at(-1).other[0] - late[0].other[0], late.at(-1).other[2] - late[0].other[2]);
   await anna.page.keyboard.up('KeyW');
   check(moved > 20, `Ben sees it go ${moved.toFixed(0)} cm in 6 s, over ${late.length} frames`);
@@ -153,13 +155,41 @@ try {
   let jump = 0;
   for (let i = 1; i < late.length; i += 1) jump = Math.max(jump, Math.hypot(...late[i].other.map((v, k) => v - late[i - 1].other[k])));
   check(jump < 3, `without a jump: ${jump.toFixed(2)} cm from one frame to the next at the most`);
-  const [, after] = await both(8000, id);
-  check(apart(after.at(-1)) < 10, `it stands, and she is beside it again: ${apart(after.at(-1)).toFixed(1)} cm`);
+  const [, after] = await both(12_000, id);
+  check(apart(after.at(-1)) > 40 && apart(after.at(-1)) < 105, `it stands, and she stands half a metre to a metre behind it: ${apart(after.at(-1)).toFixed(0)} cm`);
+  // And far ahead of her, 15 m and more, which a wolf spider can be in two minutes: her ant is put back along the way, as if it had taken that long.
+  const puts = async (cm) => {
+    const at = await anna.page.evaluate(({ id, cm }) => {
+      const g = window.dominion.inside, m = g.perils.beasts.minds.moved.find((o) => o.name === id), { body } = g, x = body.at.wx - m.at.wx, z = body.at.wz - m.at.wz, l = Math.hypot(x, z);
+      body.at = { ...body.at, wx: m.at.wx + (x / l) * cm, wz: m.at.wz + (z / l) * cm };
+      body.height = g.detail.heightAt(body.at) + 0.05;
+      Object.assign(body, { mode: 'surface', speed: 0 });
+      Object.assign(body.up, { x: 0, y: 1, z: 0 });
+      return [body.at.wx, body.height, body.at.wz];
+    }, { id, cm });
+    for (const p of [anna.member().pose, anna.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
+  };
+  await puts(1600);
+  await both(3000, id);
+  const [, far] = await both(1000, id), begun = apart(far.at(-1));
+  check(begun > 1400, `her ant is ${(begun / 100).toFixed(1)} m behind, and both see both of them`);
+  check(on(anna) === 'steer' && await anna.page.evaluate(() => window.dominion.inside.saddle.how === 'steer'), 'and nobody has been put back into her');
+  await anna.page.keyboard.down('KeyS');
+  const [, there] = await both(5000, id), its = Math.hypot(there.at(-1).at[0] - there[0].at[0], there.at(-1).at[2] - there[0].at[2]);
+  await anna.page.keyboard.up('KeyS');
+  check(its > 15, `Ben sees it go where she steers it, ${its.toFixed(0)} cm in 5 s`);
+  const [, comes_] = await both(12_000, id), nearer = begun - apart(comes_.at(-1));
+  check(nearer > 40, `and her ant come after it by herself, ${nearer.toFixed(0)} cm nearer`);
   check(host.stats.refused === refused, 'the host has put nobody back');
+  await shot(anna, 'anna-far-behind');
+  // And close by again, for what is left to be looked at.
+  await puts(12);
+  await both(1500, id);
   check(await gap() < 0.5, `it is in the same place for both: ${(await gap()).toFixed(2)} cm`);
   await comes(ben);
   await shot(ben, 'ben-sees-both');
-  const names = await ben.page.evaluate(() => [...document.querySelectorAll('.animal-tags *')].filter((e) => /guards/.test(e.textContent)).map((e) => e.textContent).join('|'));
+  // She stands half a metre or more behind it, and need not be in his picture: what is written over her is read where it is made.
+  const names = await ben.page.evaluate(() => window.dominion.inside.named().map(({ name }) => name).join('|'));
   check(/Anna · guards /.test(names), `over her ant he reads “${names}”`);
   await shot(anna, 'anna-controls');
 

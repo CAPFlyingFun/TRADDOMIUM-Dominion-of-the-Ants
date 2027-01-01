@@ -800,6 +800,13 @@ export class Guards {
     return { n: m.w.n, doing: m.w.doing, stamina: m.w.body.stamina, pose };
   }
 
+  /** How many of hers are at somebody just now. */
+  get fighting(): number {
+    let all = 0;
+    for (const { w } of this.minds) if (w.doing === 'fights') all += 1;
+    return all;
+  }
+
   /** `drawn`: how many of all guardians are in the picture, `others`: how many there are who go with somebody else, and `limbs`: ms their legs and feelers took. */
   cost(drawn: number, others: number, limbs: number): GuardCost {
     const doing: Partial<Record<Activity, number>> = {};

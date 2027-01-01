@@ -6,12 +6,17 @@
  *
  *   held      something has her in its jaws, or a web has her. In a web she pulls and bites as a thumb would
  *   falls     she was thrown, and comes down
- *   backs     somebody is after her or the animal, and she is badly hurt, or a few blows of that one would kill her, or she can't get at that one: she keeps on the far side of the animal
+ *   backs     somebody is after her or the animal, and she is badly hurt, or it would be her end, or she can't get at that one: she keeps on the far side of the animal, or runs if that is too far off
  *   fights    it goes for one of the two, or the animal is at it already: she bites it, by the button's own way (`Abilities`, `Fight`), so a bite of hers is worth, costs and takes what it always does. She stings only what somebody has
  *             begun to put to sleep, for her venom would lay down what the player wants to fight
- *   follows   beside the animal, out from under its legs, or after it the way it went
+ *   follows   half a metre to a metre behind the animal, by the way it went (`guard/follow.ts`, `trails`)
  *
- * WHAT SHE DOESN'T DO: eat or pick up anything, go down a hole or a worm's tunnel after somebody, or farther from the animal than `leash`. Where water lies between the two she goes the way the animal went, and that never goes into any.
+ * SHE MAY BE FAR BEHIND (Joshua, 2026-12-31): a wolf spider or a fly is gone in no time, and she comes after it at her own speed, for as long as it takes. Nothing brings her there any faster. Whether she gets on at all is for `Stuck.ts` to say, and it is asked
+ * twice a second. Alone back there she sees to herself: whoever goes for her she fights if she can, as `threat.ts` weighs it, and else she runs.
+ *
+ * WHAT SHE DOESN'T DO: eat or pick up anything, go down a hole or a worm's tunnel after somebody, or farther from the animal, or from where she is, than `leash` after anybody. Where the animal went she goes, and that never goes into water.
+ *
+ * ONE THING PUTS HER SOMEWHERE ELSE: when she is in the ground or in a stone, where nobody can be, and stays there. Then she is back where she last stood on something. Never for being far behind.
  *
  * Pure, but for the parts of the world it is handed.
  */
@@ -19,6 +24,7 @@ import { world } from '../../engine/world/coords';
 import type { Abilities } from '../abilities/Abilities';
 import { STILL, type AntBody } from '../ants/body';
 import { stepAnt } from '../ants/motion';
+import { allowedSpeed } from '../ants/paces';
 import { ALERT, FASTEST } from '../colony/gaits';
 import { dice } from '../colony/mind';
 import { Walker, type Body, type Grounds } from '../colony/Walker';
@@ -27,16 +33,24 @@ import { heldOff, type Bar } from '../fight/inTheWay';
 import type { Threat } from '../fight/threat';
 import { Company, type Country, type Follower } from '../guard/follow';
 import { GUARD_NUMBERS } from '../guard/contract';
+import { newHit } from '../ground/surface';
 import { joins } from '../orders/rules';
 import { v3, type Vec3 } from '../vec';
 import type { Steered } from './contract';
 import { RIDE } from './ride';
+import { Stuck } from './Stuck';
+import { dares, type Dares } from './threat';
 
-const { hurt: HURT, places: PLACES, thinks: THINKS } = GUARD_NUMBERS, { guards: G } = RIDE;
+const { places: PLACES, thinks: THINKS } = GUARD_NUMBERS, { guards: G } = RIDE, [QUITS, AGAIN] = G.hurt;
 /** cm: deeper than this under the ground somebody is where she doesn't go, and higher over it where she can't. */
 const DEEP = 0.6, HIGH = 5;
-/** s: by the way the animal went for so long, when there is water ahead of her. And so far ahead she looks for some, s of her way and cm. */
-const ROUND = 1.6, AHEAD = 0.5, NEAR = 0.8, FAR = 99;
+/** cm a second look ahead goes when she runs from somebody. */
+const RUNS = 20;
+const hit = newHit();
+/** So deep in something nobody can be, times her length, and after so many looks at her in a row that find her there she is taken out of it. */
+const INSIDE = 0.6, SURE = 4;
+/** s: of one who was too strong for her she speaks again only after nobody has been after either of them for so long. */
+const QUIET = 20;
 
 export type At = 'held' | 'falls' | 'backs' | 'fights' | 'follows';
 
@@ -55,6 +69,10 @@ export interface GuardingOptions {
   readonly threats: () => readonly Threat[];
   /** The most one blow of this one costs, points. And that it is being put to sleep. */
   readonly worst: (name: string) => number;
+  /** What it has left of its health, 0..1, how fast one of its kind goes, cm/s, and how many of hers are at it besides her, the animal among them. */
+  readonly left: (name: string) => number;
+  readonly fastest: (name: string) => number;
+  readonly helpers: (name: string) => number;
   readonly drowses: (name: string) => boolean;
   /** Points of health she has left, and 0..1. */
   readonly health: () => { readonly points: number; readonly share: number };
@@ -85,6 +103,14 @@ export class Guarding {
   private leaves = '';
   private left = 0;
   private bites = false;
+  /** Is she stuck? And who would be the end of her, until somebody has asked; and of whom that has been said already, and s since anybody was after either of them. */
+  readonly stuck = new Stuck();
+  private strong: string | null = null;
+  private readonly told = new Set<string>();
+  private quiet = 0;
+  /** Where she last stood on something, and how often in a row she has been found inside of something since. */
+  private stood: Body | null = null;
+  private inside = 0;
 
   constructor(private readonly o: GuardingOptions) {
     this.walker = new Walker(o.name, 0, o.body.kind, o.colony, o.body);
@@ -97,14 +123,21 @@ export class Guarding {
   begins(of: Steered, span: number): void {
     const { walker: w, follower: f, company, o: { body, colony } } = this;
     this.of = of;
+    this.stuck.begins();
+    this.told.clear();
+    this.strong = this.stood = null;
+    this.quiet = this.inside = 0;
     company.track.breakOff();
+    company.crumbs.clear();
+    company.drops = true;
+    f.trails = G.follows;
+    f.goes = false;
+    f.crumb = -1;
     f.has = false;
     f.kept = Infinity;
     f.round = 0;
     f.behind.leave();
     // Out from under its legs, however big it is.
-    f.turns = G.turns;
-    f.least = G.least;
     f.spread = Math.max(1, (G.clear * span + G.room) / (PLACES.lengths[0] * w.length));
     this.at = 'follows';
     this.foe = this.leaves = '';
@@ -153,6 +186,37 @@ export class Guarding {
       heldOff(body, from, w.length, bars(), colony.surface);
     }
     if (!this.bites) this.presses(false);
+    if (this.stuck.due(dt)) this.looksAfterHer(of);
+  }
+
+  /** Twice a second: does she get on, and is she anywhere where nobody can be? */
+  private looksAfterHer(of: Steered): void {
+    const { stuck, follower: f, company: { track }, walker: w, o: { body, colony: { surface, settings } } } = this, { at, height } = body, on = f.mode === 'behind';
+    stuck.hears({
+      at, height, to: of.body, left: this.at === 'follows' ? f.left : null, along: on ? { piece: track.piece, at: f.behind.way } : null, speed: allowedSpeed(body, FASTEST, body.spent, settings) * w.free, long: w.length,
+      busy: this.at === 'fights' || this.at === 'backs' || (this.at === 'held' && !this.o.isCaught()),
+    }, RIDE.stuck.every);
+    if (this.at === 'held') return;
+    const { distance } = surface.nearest(at, height, hit);
+    if (distance > -INSIDE * w.length && Number.isFinite(height)) {
+      this.inside = 0;
+      if (body.mode === 'surface' && Math.abs(distance) < 0.1) this.stood = { at, height };
+      return;
+    }
+    if ((this.inside += 1) < SURE) return;
+    // It can't be, and it stays so: that is the game's fault, and not hers.
+    this.inside = 0;
+    const back = this.stood ?? { at, height: this.o.colony.heightAt(at) };
+    w.put(back.at, back.height);
+    w.forget();
+    f.kept = Infinity;
+  }
+
+  /** Who would be the end of her, once for each, or null: nobody. */
+  warns(): string | null {
+    const { strong } = this;
+    this.strong = null;
+    return strong;
   }
 
   // ---- What next ---------------------------------------------------------------------------------------------
@@ -173,8 +237,14 @@ export class Guarding {
 
   private think(): void {
     const { o: { health }, walker: w } = this, { share } = health(), was = this.at;
-    this.isHurt = share < (this.isHurt ? HURT.again : HURT.quits);
-    const danger = this.danger(), flees = danger !== null && (!this.dares(danger.name) || (danger.name === this.leaves && this.left > 0));
+    this.isHurt = share < (this.isHurt ? AGAIN : QUITS);
+    const danger = this.danger(), thinks = danger === null ? 'goes' : this.dares(danger.name, danger), flees = danger !== null && (thinks !== 'goes' || (danger.name === this.leaves && this.left > 0));
+    this.quiet = danger === null ? this.quiet + THINKS : 0;
+    if (this.quiet > QUIET) this.told.clear();
+    if (danger !== null && thinks === 'strong' && !this.told.has(danger.name)) {
+      this.told.add(danger.name);
+      this.strong = danger.name;
+    }
     if (danger !== null && !flees && this.o.hunt() === null) this.o.sets(danger.name);
     const hunt = this.goesFor();
     this.at = flees ? 'backs' : hunt !== null ? 'fights' : 'follows';
@@ -184,31 +254,38 @@ export class Guarding {
     this.follower.has = false;
   }
 
-  private dares(name: string): boolean {
-    return !this.isHurt && this.o.health().points > G.dares * this.o.worst(name);
+  private dares(name: string, by: Threat | null): Dares {
+    const { o, isHurt, walker: w } = this;
+    return dares({ points: o.health().points, isHurt, worst: o.worst(name), left: o.left(name), onHer: by === null || by.after === o.name, helpers: o.helpers(name), far: by === null ? Infinity : w.farFrom(by), isFaster: o.fastest(name) > allowedSpeed(o.body, FASTEST, o.body.spent, o.colony.settings) });
   }
 
-  /** The nearest to her of those who are after one of the two. */
+  /** The nearest to her of those who are after one of the two: of her, near her, and of the animal, near that. */
   private danger(): Threat | null {
     const { o: { name, threats }, of, walker: w } = this;
-    let best: Threat | null = null, least: number = G.leash;
+    let best: Threat | null = null, least = Infinity;
     for (const t of threats()) {
-      const far = w.farFrom(t);
-      if ((t.after !== name && t.after !== of?.name) || far >= least) continue;
+      const far = w.farFrom(t), { at, height } = t, onHer = t.after === name;
+      if ((!onHer && t.after !== of?.name) || far >= least || (onHer ? far : of === null ? Infinity : Math.hypot(at.wx - of.body.at.wx, height - of.body.height, at.wz - of.body.at.wz)) >= G.leash) continue;
       least = far;
       best = t;
     }
     return best;
   }
 
+  /** Whom that one is after, if it is after anybody. */
+  private threatOf(name: string): Threat | null {
+    for (const t of this.o.threats()) if (t.name === name) return t;
+    return null;
+  }
+
   /** What there is to bite, if it is for her: as for one who goes along and assists. */
   private goesFor(): Hunt | null {
     const { of, o: { hunt, colony } } = this, now = hunt();
-    if (of === null || now === null || !joins('assist', now.why) || !this.dares(now.prey) || (now.prey === this.leaves && this.left > 0)) return null;
+    if (of === null || now === null || !joins('assist', now.why) || this.dares(now.prey, this.threatOf(now.prey)) !== 'goes' || (now.prey === this.leaves && this.left > 0)) return null;
     const to = now.toward(this.o.body, this.o.name);
     if (to === null) return null;
     const over = to.y - colony.heightAt(world(to.x, to.z)), { at, height } = of.body;
-    if (over < -DEEP || over > HIGH || Math.hypot(to.x - at.wx, to.y - height, to.z - at.wz) > G.leash) return null;
+    if (over < -DEEP || over > HIGH || (Math.hypot(to.x - at.wx, to.y - height, to.z - at.wz) > G.leash && this.walker.farFrom({ at: world(to.x, to.z), height: to.y }) > G.leash)) return null;
     if (now.prey !== this.foe) {
       this.foe = now.prey;
       this.least = Infinity;
@@ -253,38 +330,40 @@ export class Guarding {
     } else w.chase(goal, FASTEST, 5);
   }
 
-  /** On the far side of the animal from whoever it is, and no nearer to that one than she has to be. */
+  /** On the far side of the animal from whoever it is, and no nearer to that one than she has to be. With the animal far off she runs from that one, and rather toward the animal than away from it. */
   private backs(): void {
     const { walker: w, follower: f, of, o: { colony } } = this, t = this.danger();
     if (of === null || t === null) return this.follows();
     const { at } = of.body, x = at.wx - t.at.wx, z = at.wz - t.at.wz, l = Math.hypot(x, z) || 1, off = PLACES.lengths[0] * w.length * f.spread * G.behind, to = world(at.wx + (x / l) * off, at.wz + (z / l) * off);
     w.doing = 'escorts';
+    if (w.farFrom(of.body) > G.calls) return this.runs(t, of);
     if (w.flatTo({ at: to, height: 0 }) < w.length) return w.stop();
     if (!colony.isGood(to)) return this.follows();
     w.forget();
     w.across({ at: to, height: colony.heightAt(to) }, FASTEST);
   }
 
-  private follows(): void {
-    const { walker: w, company, follower: f, of, o: { body } } = this;
-    if (of === null) return;
-    w.doing = 'escorts';
-    // Water ahead: round it by the way the animal went.
-    if (f.mode === 'beside' && f.round <= 0 && body.mode === 'surface' && (this.isWet(of.body.at.wx, of.body.at.wz) || (f.has && this.isWet(f.place.x, f.place.z)) || this.isWet(body.at.wx + body.forward.x * FAR, body.at.wz + body.forward.z * FAR))) {
-      f.round = ROUND;
-      f.kept = Infinity;
+  private runs(from: Threat, of: Steered): void {
+    const { walker: w, o: { body: { at }, colony } } = this, x = at.wx - from.at.wx, z = at.wz - from.at.wz, l = Math.hypot(x, z) || 1, tx = of.body.at.wx - at.wx, tz = of.body.at.wz - at.wz, tl = Math.hypot(tx, tz) || 1;
+    // Half of it toward the animal, unless that one is in between.
+    const k = (x * tx + z * tz) / (l * tl) > -0.3 ? 0.5 : 0, way = Math.atan2(z / l + (tz / tl) * k, x / l + (tx / tl) * k);
+    w.forget();
+    for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+      const to = world(at.wx + Math.cos(way + turn) * RUNS, at.wz + Math.sin(way + turn) * RUNS);
+      if (colony.isGood(to) && colony.isFree(to)) return w.across({ at: to, height: colony.heightAt(to) }, FASTEST);
     }
-    company.follow(w, f, () => dice(7, this.asked += 1, 3));
+    this.follows();
   }
 
-  /** Is there water a little way ahead of her, on the way there? */
-  private isWet(wx: number, wz: number): boolean {
-    const { body, colony: { surface } } = this.o, x = wx - body.at.wx, z = wz - body.at.wz, l = Math.hypot(x, z), far = Math.min(l, body.speed * AHEAD + NEAR);
-    return l > 0.1 && surface.waterAt(world(body.at.wx + (x / l) * far, body.at.wz + (z / l) * far)) !== null;
+  private follows(): void {
+    const { walker: w, company, follower: f, of } = this;
+    if (of === null) return;
+    w.doing = 'escorts';
+    company.follow(w, f, () => dice(7, this.asked += 1, 3));
   }
 
   /** Why, in a few words, for the DEV page and the tests. */
   get line(): string {
-    return `your ant · ${this.at}${this.at === 'fights' ? ` ${this.foe}` : this.at === 'follows' ? ` ${this.follower.mode}` : ''}`;
+    return `your ant · ${this.at}${this.at === 'fights' ? ` ${this.foe}` : this.at === 'follows' ? ` ${this.follower.mode}, ${this.follower.goes ? 'goes' : 'waits'}` : ''} · ${this.stuck.line}`;
   }
 }

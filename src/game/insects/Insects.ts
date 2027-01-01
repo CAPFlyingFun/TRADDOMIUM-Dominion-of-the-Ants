@@ -103,6 +103,8 @@ export interface InsectsOptions {
 export interface InsectsFrame {
   /** Her, and everybody else there is. */
   readonly passers: readonly Passer[];
+  /** Round where they live and are seen to, if that isn't her: whom the player goes about as. Left out: her. */
+  readonly centre?: WorldPoint;
   /** What else they shy at: whoever hunts them (`Beasts.stirs`). Left out: nobody does. */
   readonly stirs?: readonly Disturbance[];
   /** Dead ones in somebody's jaws (`Beasts.carried`). Left out: there are none. */
@@ -368,23 +370,23 @@ export class Insects {
   }
 
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
-  update({ passers, stirs, carried, own, held, led = NO_LED, eye, eyeHeight, dt }: InsectsFrame): void {
-    const her = passers[0];
+  update({ passers, centre, stirs, carried, own, held, led = NO_LED, eye, eyeHeight, dt }: InsectsFrame): void {
+    const her = passers[0], round = centre ?? her.at;
     this.pieces = PIECES;
-    this.her = her.at;
+    this.her = round;
     this.group.visible = true;
     this.folk = passers;
     this.webbed = held;
     this.led = led;
     this.passers = [...passers.map(disturbanceOf), ...(stirs ?? [])];
     this.count();
-    this.larder.nears(her.at);
+    this.larder.nears(round);
     const { awake, options: { who } } = this, changes = who?.changes ?? 0, isNews = changes !== this.heard;
     this.heard = changes;
     this.all.length = 0;
     for (const sim of this.sims) {
       if (isNews) sim.renew();
-      sim.update(her.at, dt);
+      sim.update(round, dt);
       // Whatever a fight leads is there until the fight lets go of it: it may just be dying.
       for (const c of sim.creatures()) if (this.worms.led.has(c.id) || (this.isIn(c.id) && (awake.has(c.id) || who?.wakes?.(this.nameOf(c.id)) !== false))) this.all.push(c);
     }
@@ -431,7 +433,7 @@ export class Insects {
     }
     this.view.update(this.drawn, eye, dt, eyeHeight);
     this.worms.update(this.all, eye, eyeHeight, dt);
-    this.shadeNear(her);
+    this.shadeNear(centre === undefined ? her : { ...her, at: centre, height: eyeHeight });
     this.harden(her);
   }
 

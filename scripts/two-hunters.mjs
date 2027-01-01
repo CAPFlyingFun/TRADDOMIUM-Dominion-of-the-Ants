@@ -200,7 +200,9 @@ const goesFor = ({ name }) => {
       walk.drops = walk.n > 0 && gone < 6 && body.height - world.detail.heightAt(body.at) > 1.5;
       Object.assign(walk, { x: wx, z: wz });
     }
-    const frame = read(dt), m = world.perils.beasts.minds.moved.find((o) => o.name === window.goes);
+    // One that sleeps and is too far off to be drawn lies where the host has written it down.
+    const lies = window.goes === '' ? undefined : window.dominion.link.drowsy.written(window.goes)?.spot;
+    const frame = read(dt), m = world.perils.beasts.minds.moved.find((o) => o.name === window.goes) ?? (lies === undefined ? undefined : { at: { wx: lies.x, wz: lies.z }, height: lies.y });
     if (m === undefined || window.goes === '') return frame;
     if (walk.drops) { walk.drops = false; return Object.assign(frame, { jump: true }); }
     const d = [m.at.wx - body.at.wx, m.height - body.height, m.at.wz - body.at.wz], { up } = body, over = d[0] * up.x + d[1] * up.y + d[2] * up.z;
@@ -302,6 +304,8 @@ try {
     if (share) await together({ hers, other, both, shot, check, name });
 
     // What there is to eat they get from each other’s kill: here it is brought to them by the server’s own rules, a drop at a time out of the reserve, once somebody has filled that. Without any the host says so.
+    // And it does so although her page has just stood still for a while, as on a phone that was in a pocket (`tests/game/answers.test.ts`).
+    await hers.page.evaluate(() => { const until = performance.now() + 16_500; while (performance.now() < until); });
     await hers.page.evaluate((n) => { window.words = []; const { link } = window.dominion; link.onNo((w) => window.words.push(w)); link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: 'drop' }); }, name);
     for (let i = 0; i < 8 && (await hers.page.evaluate(() => window.words.length)) === 0; i++) await both(500);
     // Nothing came back: what state is her connection in? Then she asks once more, as a player taps again.
@@ -341,7 +345,8 @@ try {
       for (const who of bringing) if (await holds(who) === '') await cuts(who, second);
       await both(600);
       for (const who of bringing) { await who.page.evaluate(goesFor, { name }); }
-      for (let k = 0; k < 50 && ((await seen(hers, name)).far > 1.5 || (bringing.length > 1 && k < 20 && (await seen(other, name)).far > 1.5)); k++) await both(400);
+      const off = async (who) => (await seen(who, name)).far ?? Infinity;
+      for (let k = 0; k < 120 && ((await off(hers)) > 1.5 || (bringing.length > 1 && k < 20 && (await off(other)) > 1.5)); k++) await both(400);
       for (const who of bringing) {
         const meat = await holds(who);
         if (meat !== '') { fed += 1; await who.page.evaluate(({ n, m }) => window.dominion.link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: m }), { n: name, m: meat }); }

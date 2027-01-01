@@ -315,18 +315,33 @@ describe('going about as one', () => {
     expect([her.at, her.repose, saddle.mount]).toEqual([lay.at, 'up', null]);
   }, LONG);
 
-  it('is over when it goes too far, with a word before that', async () => {
-    const r = await on('cane-spider', 'steer'), { saddle, animal, p: { her } } = r, said: string[] = [];
-    let far = 0;
-    r.goes(40, push(0), () => {
-      const words = saddle.news();
-      if (words !== '') said.push(words);
-      if (saddle.mount !== null) far = Math.hypot(animal.at.wx - her.at.wx, animal.at.wz - her.at.wz);
-    });
-    expect(said[0]).toMatch(/^Your ant can’t keep up with /);
-    expect(said.at(-1)).toMatch(/was too far from your ant$/);
-    expect(far).toBeGreaterThan(RIDE.steer.far - 3);
-    expect(far).toBeLessThan(RIDE.steer.far + 3);
+  it('goes on however far off her ant is: at 15 m, at 60 m and at a kilometre it is walked as ever, and not a word is said', async () => {
+    const r = await on('cane-spider', 'steer'), { saddle, animal, p: { her } } = r, said: string[] = [], { at } = her;
+    for (const far of [1_500, 6_000, 100_000]) {
+      her.at = world(at.wx - far, at.wz);
+      const from = animal.at;
+      r.goes(4, push(0), () => void said.push(saddle.news()));
+      expect([saddle.how, animal.isAwake]).toEqual(['steer', true]);
+      expect(Math.hypot(animal.at.wx - from.wx, animal.at.wz - from.wz)).toBeGreaterThan(40);
+    }
+    expect(said.filter((words) => words !== '')).toEqual([]);
+    // Nobody set it down behind her, as one is that is left behind. And let go of, far from her, it stays where it is.
+    saddle.ends();
+    r.goes(0.2);
+    expect([saddle.mount, animal.isAwake]).toEqual([null, false]);
+  }, LONG);
+
+  it('ends where the land ends that is known finely, kilometres from her, and is said long before', async () => {
+    const r = await on('cane-spider', 'steer'), { saddle, animal: { at: { wx, wz } }, p: { her } } = r, hears = (far: number): string => {
+      her.at = world(wx - far, wz);
+      r.goes(DT);
+      return saddle.news();
+    };
+    expect(hears(RIDE.steer.warns - 100)).toBe('');
+    expect(hears(RIDE.steer.warns + 100)).toMatch(/can’t go much farther from your ant$/);
+    expect([saddle.how, hears(RIDE.steer.warns + 200)]).toEqual(['steer', '']);
+    expect(hears(RIDE.steer.far + 100)).toMatch(/was too far from your ant$/);
+    expect([saddle.mount, RIDE.steer.far]).toEqual([null, 400_000]);
   }, LONG);
 
   it('goes on when somebody hurts her there. The player hears once that it goes badly with her, and is back in her before she dies', async () => {

@@ -3,10 +3,10 @@
  * for here is only asked for.
  *
  *   RIDING       her body sits where the animal's back is, as it is drawn, and goes with it. She does nothing else meanwhile
- *   FROM AFAR    she goes along by herself and guards it (`Guarding.ts`). Whatever happens to her there she sees to; the player is told when it goes badly with her, and is back in her before she dies
+ *   FROM AFAR    she goes along by herself and guards it (`Guarding.ts`). Whatever happens to her there she sees to; the player is told when it goes badly with her, and is back in her before she dies. How far off she is ends nothing (Joshua, 2026-12-31), until the land itself ends (`steer.far`)
  *   GETTING OFF  puts her on the first free place round it (`off.ts`). If there is none she is on its back, and walks down
  *
- * IT IS OVER, and one line says why, when she says so, when somebody throws her off its back, when the animal has no health left, when it is too far from her, when she has hardly any health left, when she isn't allowed any more, and when the connection is gone.
+ * IT IS OVER, and one line says why, when she says so, when somebody throws her off its back, when the animal has no health left, when it is some kilometres from her, when she has hardly any health left, when she isn't allowed any more, and when the connection is gone.
  *
  * Pure.
  */
@@ -21,7 +21,6 @@ import type { SurfaceWorld } from '../ground/surface';
 import type { WorldLink } from '../net/link';
 import { copy } from '../vec';
 import { world } from '../../engine/world/coords';
-import { GUARD_NUMBERS } from '../guard/contract';
 import type { Guarding } from './Guarding';
 import { Flown } from './Flown';
 import { Mount } from './Mount';
@@ -52,7 +51,8 @@ export interface Vital {
 const SURE = 2;
 /** Below this share of her food or water a line says so, while she is somewhere else in mind. */
 const LOW = 0.15;
-const { hurt: HURT } = GUARD_NUMBERS;
+/** Below the first share of her health the player is told, and not again before she has the second. */
+const [QUITS, AGAIN] = RIDE.guards.hurt;
 /** 0: she has enough. 1: she is hungry or thirsty. 2: that costs her health. */
 const needOf = ({ food, water }: Vital): number => (Math.min(food, water) <= 0 ? 2 : Math.min(food, water) < LOW ? 1 : 0);
 const NEEDS_WORDS = [['', ''], ['Your ant is hungry', 'Your ant is thirsty'], ['Your ant is starving', 'Your ant is dying of thirst']] as const;
@@ -171,7 +171,7 @@ export class Saddle {
       this.leaves();
       this.mount = animal instanceof OnWings ? new Flown(animal) : new Mount(animal, now.how, RIDE.camera.least * bodyLength(body, link.settings.now));
       this.hungry = needOf(life);
-      this.hurt = life.health < HURT.quits;
+      this.hurt = life.health < QUITS;
       this.warned = 0;
       if (now.how === 'steer') this.o.guarding?.begins(this.mount, animal.length);
     }
@@ -185,12 +185,12 @@ export class Saddle {
     if (life.health < dying) return this.ends('Your ant is dying');
     if (need > this.hungry) this.said = NEEDS_WORDS[need][life.food <= life.water ? 0 : 1];
     this.hungry = need;
-    const hurt = life.health < (this.hurt ? HURT.again : HURT.quits);
+    const hurt = life.health < (this.hurt ? AGAIN : QUITS);
     if (hurt && !this.hurt) this.said = 'Your ant is badly hurt';
     this.hurt = hurt;
     if (far < warns || this.warned > 0) return;
     this.warned = again;
-    this.said = `Your ant can’t keep up with ${name}`;
+    this.said = `${name} can’t go much farther from your ant`;
   }
 
   /** Her own body in a frame in which the player moves an animal: she gets her breath back, and is where she is. */

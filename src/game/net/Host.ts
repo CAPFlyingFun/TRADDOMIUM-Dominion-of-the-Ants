@@ -99,6 +99,7 @@ import { NO_TIES, OWNING, type Ties } from '../own/contract';
 import { sharesOf, type Part } from '../knock/claim';
 import { UNCLAIMED } from '../knock/Drowsy';
 import { Lender, type Here } from '../own/Lender';
+import { isFlier } from '../ants/flight';
 import { Reins } from '../control/Reins';
 import { NEEDS, RIDE, whyNotRide, type Rides } from '../control/ride';
 import type { OwnAsk } from '../own/wire';
@@ -636,6 +637,7 @@ export class Host {
       return m === undefined || m.seat < 0 ? null : m;
     },
     send: (id, message) => this.byId(id)?.link?.port.send(message), says: (id, words) => this.byId(id)?.link?.port.send({ kind: 'no', words }), saves: () => { this.mustSave += 1; }, placeOf: ({ id }) => this.herd.placeOf(id),
+    isOut: (id) => this.reins.on(id) !== null,
     needs: (id) => {
       const rein = this.reins.on(id);
       return rein === null ? 'command' : NEEDS[rein.how].right;
@@ -782,7 +784,7 @@ export class Host {
 
   private isShown({ member, shown }: Connection, id: string): boolean {
     const mate = this.homes.mate(id) ?? this.guardOf(id);
-    if (mate !== undefined) return member !== null && !isApart(member, mate) && Math.hypot(mate.pose.x - member.pose.x, mate.pose.z - member.pose.z) < HEARD_WITHIN * STEPS_PER_CM;
+    if (mate !== undefined) return member !== null && !isApart(member, mate) && this.toMember(member, mate.pose.x / STEPS_PER_CM, mate.pose.z / STEPS_PER_CM) < HEARD_WITHIN;
     const her = this.byId(id);
     return her !== undefined && (her === member || (her.seat >= 0 && shown[her.seat] !== 0));
   }
@@ -1259,9 +1261,9 @@ export class Host {
     this.keepOut(now.name, now.by !== undefined || now.at !== undefined || now.off === true ? now : undefined);
     for (const link of this.links) {
       if (link.member === null) continue;
-      const { x, z } = link.member.pose;
+      const { x, z } = this.centreOf(link.member);
       if (link.member === her) link.around.putRight(now);
-      else link.around.changed(now, home, x / STEPS_PER_CM, z / STEPS_PER_CM);
+      else link.around.changed(now, home, x, z);
     }
   }
 
@@ -1496,10 +1498,10 @@ export class Host {
   }
 
   /** Of all that worms have dug here that one nearest to her, as far as anybody hears of one. */
-  private tunnelNear({ pose: { x, z } }: Member): TunnelState | null {
+  private tunnelNear(m: Member): TunnelState | null {
     let best: TunnelState | null = null, least = HEARD_WITHIN;
     for (const tunnel of this.dug.size > 0 ? this.dug.values() : this.tunnel === null ? [] : [this.tunnel]) {
-      const far = Math.hypot(tunnel.line[0] / LINE_STEPS - x / STEPS_PER_CM, tunnel.line[2] / LINE_STEPS - z / STEPS_PER_CM);
+      const far = this.toMember(m, tunnel.line[0] / LINE_STEPS, tunnel.line[2] / LINE_STEPS);
       if (far >= least) continue;
       least = far;
       best = tunnel;
@@ -1570,7 +1572,7 @@ export class Host {
   /** What goes on in a web just now, from a phone near it. All others near hear it. */
   private onSnare(m: Member, raw: unknown, nowMs: number): void {
     const word = this.alone || !m.placed || isIn(m.profile) ? null : readWord(raw);
-    if (word === null || !spins(word.web) || !this.isBySeat(m, word.web) || farFrom(word, m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM) > BEASTS_WITHIN) return;
+    if (word === null || !spins(word.web) || !this.isBySeat(m, word.web) || this.toNet(m, word) > BEASTS_WITHIN) return;
     if (!this.nets.has(word.web)) {
       // Whoever is near has to be there to hear the first word as well.
       this.nets.opens(word, nowMs);
@@ -1584,14 +1586,19 @@ export class Host {
     for (const { member, nets, port } of this.links) if (member !== null && member !== but && nets.has(word.web)) port.send({ kind: 'snare', word: packWord(word) });
   }
 
+  /** cm from a web to her, or to the animal she goes about as. */
+  private toNet({ id, pose }: Member, net: Parameters<typeof farFrom>[0]): number {
+    const far = farFrom(net, pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM), spot = this.reins.spotOf(id);
+    return spot === null ? far : Math.min(far, farFrom(net, spot.x, spot.z));
+  }
+
   /** Whoever has come near one hears all there is to say of it, and from then on whatever is new. */
   private mindNets(nowMs: number): void {
     const near = new Set<Net>();
     for (const { member: m, nets, port } of this.links) {
       if (m === null || !m.placed || isIn(m.profile)) continue;
-      const x = m.pose.x / STEPS_PER_CM, z = m.pose.z / STEPS_PER_CM;
       for (const net of this.nets.values()) {
-        const isNear = farFrom(net, x, z) < BEASTS_WITHIN * (nets.has(net.web) ? 1.1 : 1);
+        const isNear = this.toNet(m, net) < BEASTS_WITHIN * (nets.has(net.web) ? 1.1 : 1);
         if (isNear) near.add(net);
         if (isNear === nets.has(net.web)) continue;
         if (isNear) {
@@ -1720,7 +1727,7 @@ export class Host {
     if (why !== '') return says(why);
     if (was !== null) this.getsOff(m, '');
     const led = this.tamer.walkerOf(r) === m.player;
-    this.reins.begins(m, on, how, led);
+    this.reins.begins(m, on, how, led, at, nowMs);
     if (!led) this.lender.takes(m, r, worldMs);
     this.tellRides(m.id, { on, how });
   }
@@ -1770,6 +1777,31 @@ export class Host {
     m.version = this.poseVersion;
   }
 
+  /** cm over the ground from there to her, or to the animal she goes about as, whichever is nearer. Everything that is told, or asked, of what is near somebody goes by this. */
+  private toMember({ id, pose }: Member, x: number, z: number): number {
+    const far = Math.hypot(pose.x / STEPS_PER_CM - x, pose.z / STEPS_PER_CM - z), spot = this.reins.spotOf(id);
+    return spot === null ? far : Math.min(far, Math.hypot(spot.x - x, spot.z - z));
+  }
+
+  /** Is it that far from her own ant, how high it is counted? */
+  private isBeyond({ pose }: Member, { x, y, z }: Vec3, far: number): boolean {
+    return Math.hypot(x - pose.x / STEPS_PER_CM, y - pose.height / STEPS_PER_CM, z - pose.z / STEPS_PER_CM) > far;
+  }
+
+  /** Round where she is told of what lies about. That is a wide round, and as long as both are well within it the one round her own ant does for the two. Beyond that it is where the player looks. */
+  private centreOf({ id, pose }: Pick<Member, 'id' | 'pose'>): { readonly x: number; readonly z: number } {
+    const x = pose.x / STEPS_PER_CM, z = pose.z / STEPS_PER_CM, spot = this.reins.spotOf(id);
+    return spot !== null && Math.hypot(spot.x - x, spot.z - z) > HEARD_WITHIN / 2 ? spot : { x, z };
+  }
+
+  /** Her phone says where the animal is that she goes about as. */
+  private goesAs(m: Member, all: readonly Walked[], nowMs: number): void {
+    const rein = this.reins.of(m.id), w = rein?.how === 'steer' ? all.find(({ name }) => name === rein.on) : undefined;
+    if (rein === null || w === undefined) return;
+    const species = this.tamer.find(rein.on)?.species ?? '';
+    this.reins.moves(rein, v3(w.x / STEPS_PER_CM, w.height / STEPS_PER_CM, w.z / STEPS_PER_CM), isFlier(species) ? RIDE.host.flies : RIDE.host.fastest, nowMs);
+  }
+
   /** As long as it lasts: is it still so that she can? */
   private mindReins(nowMs: number): void {
     for (const { by, on, how } of this.reins.list()) {
@@ -1783,7 +1815,7 @@ export class Host {
       // What is somebody's goes with her when she leaves.
       else if ((this.members.get(r.owner)?.seat ?? -1) < 0) this.getsOff(m, `${this.members.get(r.owner)?.name ?? 'Its owner'} has left, and ${r.name} with them`);
       else if (this.tamer.allows(m, on, NEEDS[how].right, this.worldMs(nowMs)) === null) this.getsOff(m, this.lender.hasHeard(m.id, on) ? '' : `You may not ${how === 'ride' ? 'ride' : 'control'} ${r.name} any more`);
-      else if (how === 'steer' && at !== undefined && Math.hypot(at.x - m.pose.x / STEPS_PER_CM, at.y - m.pose.height / STEPS_PER_CM, at.z - m.pose.z / STEPS_PER_CM) > RIDE.steer.far + RIDE.host.apart) this.getsOff(m, `${r.name} was too far from your ant`);
+      else if (how === 'steer' && at !== undefined && this.isBeyond(m, at, RIDE.steer.far + RIDE.host.apart)) this.getsOff(m, `${r.name} was too far from your ant`);
       else if (how === 'ride' && at !== undefined && nowMs - m.link.heardAt > IN_TOUCH_MS) this.setsDown(m, at.y);
     }
   }
@@ -1991,7 +2023,7 @@ export class Host {
     for (const link of this.links) {
       const { member: m, nests } = link;
       if (m === null || m === walker) continue;
-      if (isIn(m.profile) !== isSchool(nest) || Math.hypot(m.pose.x / STEPS_PER_CM - wx, m.pose.z / STEPS_PER_CM - wz) > MATES_WITHIN) {
+      if (isIn(m.profile) !== isSchool(nest) || this.toMember(m, wx, wz) > MATES_WITHIN) {
         nests.delete(nest);
         continue;
       }
@@ -2164,7 +2196,7 @@ export class Host {
     let bytes: Uint8Array | null = null, theirs: Uint8Array | null = null;
     for (const { member: other, guards: known, port } of this.links) {
       if (other === null || other === m) continue;
-      const near = Math.hypot(other.pose.x - m.pose.x, other.pose.z - m.pose.z) < MATES_WITHIN * STEPS_PER_CM, there = near && !isApart(other, m) ? guards.filter((g) => g.placed) : [];
+      const near = this.toMember(other, m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM) < MATES_WITHIN, there = near && !isApart(other, m) ? guards.filter((g) => g.placed) : [];
       if (there.length === 0) {
         if (known.delete(id)) port.send(writeGuards(id, stamp - this.startedAt, []));
         continue;
@@ -2254,9 +2286,9 @@ export class Host {
   }
 
   /** Is she in the square its seat is in, or not far from it? */
-  private isBySeat({ pose }: Member, name: string): boolean {
-    const parts = insectParts(name), off = (at: number, c: number): number => Math.max(0, c * CELL_SPAN - at, at - (c + 1) * CELL_SPAN);
-    return parts !== null && Math.hypot(off(pose.x / STEPS_PER_CM, parts.cx), off(pose.z / STEPS_PER_CM, parts.cz)) < STRAYS;
+  private isBySeat({ id, pose }: Member, name: string): boolean {
+    const parts = insectParts(name), off = (at: number, c: number): number => Math.max(0, c * CELL_SPAN - at, at - (c + 1) * CELL_SPAN), spot = this.reins.spotOf(id);
+    return parts !== null && (Math.hypot(off(pose.x / STEPS_PER_CM, parts.cx), off(pose.z / STEPS_PER_CM, parts.cz)) < STRAYS || (spot !== null && Math.hypot(off(spot.x, parts.cx), off(spot.z, parts.cz)) < STRAYS));
   }
 
   /** Something has changed that is to be written down, in a room not before a few seconds are over. */
@@ -2302,7 +2334,8 @@ export class Host {
     if (said === null || m === null) return said !== null;
     if (this.alone || !m.placed || isIn(m.profile)) return true;
     const stamp = Math.min(nowMs, m.clock.known ? m.clock.toOurs(said.ms) : nowMs) - this.startedAt, { wx: x, wz: z } = spotOf(m), worldMs = this.worldMs(nowMs);
-    const { news, not } = this.herd.report({ id: m.id, x, z }, said.all, stamp, nowMs, (w) => this.mayBe(m, w, worldMs));
+    this.goesAs(m, said.all, nowMs);
+    const { news, not } = this.herd.report({ id: m.id, x, z, also: this.reins.spotOf(m.id) }, said.all, stamp, nowMs, (w) => this.mayBe(m, w, worldMs));
     this.showBeasts(news, m);
     if (not.length > 0) this.sendBeasts(link, not);
     return true;
@@ -2331,7 +2364,7 @@ export class Host {
       const m = link.member;
       if (m === null || m === but || isIn(m.profile)) continue;
       const some = all.filter(({ now: { x, z, name } }) => {
-        const near = Math.hypot(x - m.pose.x, z - m.pose.z) < BEASTS_WITHIN * STEPS_PER_CM;
+        const near = this.toMember(m, x / STEPS_PER_CM, z / STEPS_PER_CM) < BEASTS_WITHIN;
         if (!near) link.beasts.delete(name);
         return near;
       });
@@ -2352,29 +2385,29 @@ export class Host {
     this.tellHolds();
     if (nowMs - this.herdAt < LOOK_MS) return;
     this.herdAt = nowMs;
-    const players = this.seats.flatMap((m) => (m === null || m.link === null || !m.placed || isDead(m.life) || isIn(m.profile) ? [] : [{ id: m.id, x: m.pose.x / STEPS_PER_CM, z: m.pose.z / STEPS_PER_CM }]));
+    const players = this.seats.flatMap((m) => (m === null || m.link === null || !m.placed || isDead(m.life) || isIn(m.profile) ? [] : [{ id: m.id, x: m.pose.x / STEPS_PER_CM, z: m.pose.z / STEPS_PER_CM, also: this.reins.spotOf(m.id) }]));
     this.areFree(this.herd.step(nowMs, players), nowMs);
     this.mindNets(nowMs);
     for (const link of this.links) {
       const m = link.member;
       if (m === null || !m.placed || isIn(m.profile)) continue;
-      const { x, z } = m.pose, fresh: One[] = [];
-      for (const one of this.herd.values()) if (one.by !== m.id && one.by !== null && !link.beasts.has(one.now.name) && Math.hypot(one.now.x - x, one.now.z - z) < BEASTS_WITHIN * STEPS_PER_CM) fresh.push(one);
+      const { x, z } = this.centreOf(m), fresh: One[] = [];
+      for (const one of this.herd.values()) if (one.by !== m.id && one.by !== null && !link.beasts.has(one.now.name) && this.toMember(m, one.now.x / STEPS_PER_CM, one.now.z / STEPS_PER_CM) < BEASTS_WITHIN) fresh.push(one);
       if (fresh.length > 0) this.sendBeasts(link, fresh);
-      if (link.news === null || Math.hypot(link.news.x - x / STEPS_PER_CM, link.news.z - z / STEPS_PER_CM) > NEWS_AFTER) this.tellNews(link, m, nowMs);
+      if (link.news === null || Math.hypot(link.news.x - x, link.news.z - z) > NEWS_AFTER) this.tellNews(link, m, nowMs);
     }
     for (const [both, at] of this.strokes) if (nowMs - at > 5_000) this.strokes.delete(both);
   }
 
   /** Is she near enough to where this one lives, or is just now, to hear what happens to it? */
-  private isNearSeat({ pose: { x, z } }: Member, name: string): boolean {
+  private isNearSeat(m: Member, name: string): boolean {
     const parts = insectParts(name), at = this.herd.placeOf(name) ?? (parts === null ? null : { x: (parts.cx + 0.5) * CELL_SPAN, z: (parts.cz + 0.5) * CELL_SPAN });
-    return at !== null && Math.hypot(at.x - x / STEPS_PER_CM, at.z - z / STEPS_PER_CM) < HEARD_WITHIN;
+    return at !== null && this.toMember(m, at.x, at.z) < HEARD_WITHIN;
   }
 
   /** What has happened to the animals round her: when she comes in, and whenever she has gone on for a good way. */
   private tellNews(link: Connection, m: Member, nowMs: number): void {
-    const seats = this.wild.list(this.worldMs(nowMs)).filter(({ name }) => this.isNearSeat(m, name)), of = new Set(seats.map(({ name }) => name)), { x, z } = m.pose;
+    const seats = this.wild.list(this.worldMs(nowMs)).filter(({ name }) => this.isNearSeat(m, name)), of = new Set(seats.map(({ name }) => name)), { x, z } = this.centreOf(m);
     // Those she had heard of and there is nothing to say of any more are as in the beginning.
     const over = [...(link.news?.of ?? [])].filter((name) => !of.has(name)).map((name) => this.wild.now(name, this.worldMs(nowMs)));
     this.tellSeats([...over, ...seats], link);
@@ -2388,7 +2421,7 @@ export class Host {
     const tunnel = link.news === null ? null : this.tunnelNear(m);
     if (tunnel !== null) link.port.send({ kind: 'left', tunnel });
     if (link.news !== null) for (const carcass of this.left().carcasses) if (this.isNearSeat(m, carcass.name)) link.port.send({ kind: 'left', carcass });
-    link.news = { x: x / STEPS_PER_CM, z: z / STEPS_PER_CM, of };
+    link.news = { x, z, of };
   }
 
   private tellHolds(): void {
@@ -2396,7 +2429,7 @@ export class Host {
     for (const [who, { on }] of this.referee.holding()) now.set(who, on);
     const says = (who: string, on: string | null): void => {
       const her = this.whoIs(who);
-      for (const link of this.links) if (link.member !== null && (her === undefined || !isApart(link.member, her)) && (her === undefined || Math.hypot(link.member.pose.x - her.pose.x, link.member.pose.z - her.pose.z) < HEARD_WITHIN * STEPS_PER_CM)) link.port.send({ kind: 'hangs', who, on });
+      for (const link of this.links) if (link.member !== null && (her === undefined || !isApart(link.member, her)) && (her === undefined || this.toMember(link.member, her.pose.x / STEPS_PER_CM, her.pose.z / STEPS_PER_CM) < HEARD_WITHIN)) link.port.send({ kind: 'hangs', who, on });
     };
     for (const [who, on] of now) if (heldNow.get(who) !== on) says(who, on);
     for (const who of heldNow.keys()) if (!now.has(who)) says(who, null);
@@ -2489,7 +2522,7 @@ export class Host {
   /** How a dead one has come to lie: the first who is near it says so. */
   private onLies(m: Member, carcass: CarcassState, nowMs: number): void {
     const { name, line } = carcass, was = this.lay.get(name), x = line[0] / LINE_STEPS, z = line[2] / LINE_STEPS;
-    if (this.carcasses.has(name) || !this.keeper.stock.has(name, this.worldMs(nowMs)) || Math.hypot(m.pose.x / STEPS_PER_CM - x, m.pose.z / STEPS_PER_CM - z) > BEASTS_WITHIN || (was !== undefined && Math.hypot(was.x - x, was.z - z) > 60)) return;
+    if (this.carcasses.has(name) || !this.keeper.stock.has(name, this.worldMs(nowMs)) || this.toMember(m, x, z) > BEASTS_WITHIN || (was !== undefined && Math.hypot(was.x - x, was.z - z) > 60)) return;
     this.lay.delete(name);
     this.carcasses.set(name, carcass);
     for (const { member, port } of this.links) if (member !== null && this.isNearSeat(member, name)) port.send({ kind: 'left', carcass });
@@ -2502,7 +2535,7 @@ export class Host {
     if (tunnel === null && this.digger.id !== m.id && !this.dug.has(m.id)) return;
     const line = tunnel?.line ?? this.dug.get(m.id)?.line ?? this.tunnel?.line;
     if (line === undefined) return;
-    const x = line[0] / LINE_STEPS, z = line[2] / LINE_STEPS, from = ({ pose }: Member): number => Math.hypot(pose.x / STEPS_PER_CM - x, pose.z / STEPS_PER_CM - z);
+    const x = line[0] / LINE_STEPS, z = line[2] / LINE_STEPS, from = (who: Member): number => this.toMember(who, x, z);
     if (tunnel !== null && from(m) > BEASTS_WITHIN) return;
     if (tunnel !== null) this.dug.set(m.id, tunnel);
     else this.dug.delete(m.id);
@@ -2561,7 +2594,7 @@ export class Host {
   private tellNear(her: Doer, happened: Happened): void {
     for (const link of this.links) {
       const m = link.member;
-      if (m !== null && !isApart(m, her) && (m === her || Math.hypot(m.pose.x - her.pose.x, m.pose.z - her.pose.z) < HEARD_WITHIN * STEPS_PER_CM)) link.port.send({ kind: 'happened', happened });
+      if (m !== null && !isApart(m, her) && (m === her || this.toMember(m, her.pose.x / STEPS_PER_CM, her.pose.z / STEPS_PER_CM) < HEARD_WITHIN)) link.port.send({ kind: 'happened', happened });
     }
   }
 
@@ -2575,7 +2608,11 @@ export class Host {
   /** There is less in a source than there was, or more. */
   private wasEaten(source: SourceState): void {
     const at = this.sourceAt(source.name);
-    for (const link of this.links) if (link.member !== null) link.around.eaten(source, at, link.member.pose.x / STEPS_PER_CM, link.member.pose.z / STEPS_PER_CM);
+    for (const link of this.links) {
+      if (link.member === null) continue;
+      const { x, z } = this.centreOf(link.member);
+      link.around.eaten(source, at, x, z);
+    }
   }
 
   /** Whoever is near hears that it happened. Where it was only her quests do. */
@@ -3194,7 +3231,8 @@ export class Host {
       const { member: m, around } = link;
       if (m === null) continue;
       this.show(link, m, nowMs);
-      around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
+      const { x, z } = this.centreOf(m);
+      around.step(x, z, !m.placed);
     }
     if (this.knocks.drowsy.size > 0 && this.knocks.step(this.worldMs(nowMs), this.links.size === 0)) this.soon();
     this.mindReins(nowMs);
@@ -3206,13 +3244,13 @@ export class Host {
 
   /** Send one phone whatever has changed around its ant. */
   private show(link: Connection, me: Member, nowMs: number): void {
-    const { shown, shownAt, repeats } = link;
+    const { shown, shownAt, repeats } = link, spot = this.reins.spotOf(me.id);
     this.writer.begin(nowMs - this.startedAt);
     for (let seat = 0; seat < MOST_SEATS; seat += 1) {
       const her = this.seats[seat];
       if (her === null || her === me) continue;
       // How high she is herself isn't known yet when she has only just been put somewhere.
-      const far = Math.hypot(her.pose.x - me.pose.x, her.pose.z - me.pose.z, me.freeHeight ? 0 : her.pose.height - me.pose.height) / STEPS_PER_CM;
+      const own = Math.hypot(her.pose.x - me.pose.x, her.pose.z - me.pose.z, me.freeHeight ? 0 : her.pose.height - me.pose.height) / STEPS_PER_CM, far = spot === null ? own : Math.min(own, Math.hypot(her.pose.x / STEPS_PER_CM - spot.x, her.pose.height / STEPS_PER_CM - spot.y, her.pose.z / STEPS_PER_CM - spot.z));
       const known = shown[seat] !== 0;
       // Nor is one who was put somewhere else still standing where she was.
       if (!her.placed || isApart(her, me) || far > (known ? SEEN_WITHIN * EDGE : SEEN_WITHIN)) {
@@ -3239,8 +3277,9 @@ export class Host {
   }
 
   /** Somebody with this in her jaws has come into sight or gone out of it. */
-  private seesWith({ around }: Connection, { pose }: Doer, thing: string): void {
-    around.carried(thing, pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
+  private seesWith({ around }: Connection, me: Pick<Member, 'id' | 'pose'>, thing: string): void {
+    const { x, z } = this.centreOf(me);
+    around.carried(thing, x, z);
   }
 
   // ---------------------------------------------------------------------------

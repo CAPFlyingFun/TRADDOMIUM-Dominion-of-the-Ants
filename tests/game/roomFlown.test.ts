@@ -1,4 +1,4 @@
-/** Going about as a housefly in a room, over real wires and through the real host: everybody sees it where she has it, smoothly, and the host ends it when it is too far from her ant, up or along. */
+/** Going about as a housefly in a room, over real wires and through the real host: everybody sees it where she has it, smoothly, and the host has the last word on who may. */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CREATURE_SPECIES } from '../../src/engine/creatures/species';
 import { world } from '../../src/engine/world/coords';
@@ -105,7 +105,7 @@ describe('a housefly in a room', () => {
     expect([inner(w).reins.of(anna.phone.link.me), ben.phone.link.beasts.rideOf(anna.phone.link.me), seen() !== null]).toEqual([null, null, true]);
   }, LONG);
 
-  it('somebody else may only if she is allowed to, and the host itself ends it when it has flown too far off: up counts too', async () => {
+  it('somebody else may only if she is allowed to, and then as high and as far off as he likes. At the end of the land the host itself ends it', async () => {
     const { w, anna, ben, id, seen } = await two();
     ben.saddle!.asks(id, 'steer');
     await w.goes(400);
@@ -119,13 +119,15 @@ describe('a housefly in a room', () => {
     expect(seen()).toBeNull();
     await press(w, ben, STILL, 'fly');
     await w.goes(600);
+    ben.wish = { ...STILL, lift: 1 };
+    await w.goes(15_000);
+    const at = mount.body;
+    expect(at.height - groundHeight(at.at)).toBeGreaterThan(700);
+    expect([ben.saddle!.how, inner(w).reins.of(ben.phone.link.me)?.on]).toEqual(['steer', id]);
     // His phone says nothing of it: the host looks for itself.
     (ben.saddle as unknown as { minds(): void }).minds = () => undefined;
-    ben.wish = { ...STILL, lift: 1 };
-    expect(await w.until(() => ben.saddle!.mount === null, 25_000)).toBe(true);
-    const at = mount.body;
-    expect(at.height - groundHeight(at.at)).toBeGreaterThan(RIDE.steer.far - 20);
-    expect(Math.hypot(at.at.wx - ben.body.at.wx, at.at.wz - ben.body.at.wz)).toBeLessThan(60);
+    w.puts(ben, beside(FIELD, RIDE.steer.far + 200));
+    expect(await w.until(() => ben.saddle!.mount === null, 5_000)).toBe(true);
     expect(ben.words.some((words) => words.endsWith('was too far from your ant'))).toBe(true);
   }, LONG);
 

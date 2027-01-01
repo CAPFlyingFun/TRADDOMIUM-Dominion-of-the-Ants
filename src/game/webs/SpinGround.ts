@@ -58,8 +58,8 @@ export class SpinGround implements Outside {
   readonly isReady = (at: WorldPoint, height: number, within: number): boolean => this.solids.isLaidOut(at, height, within, true);
 
   /** Let go of what isn't asked for any more, now and then. */
-  forgets(at: WorldPoint): void {
-    this.plants.forget(at.wx, at.wz);
+  forgets(at: WorldPoint, also: WorldPoint | null = null): void {
+    this.plants.forget(at.wx, at.wz, also);
   }
 
   /** The ground itself is another one: a finer piece of the survey has come. */

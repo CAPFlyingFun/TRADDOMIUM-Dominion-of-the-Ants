@@ -99,6 +99,9 @@ export class OnWings extends Companion {
   rank = 0;
   /** A player goes about as it: what she wants of it. Null: nobody does. */
   reins: Soars | null = null;
+  override get isSteered(): boolean {
+    return this.reins !== null && !this.isGone;
+  }
 
   constructor(r: Recruited, o: CompanionsOptions, begins: Begins, was: CreatureState | null) {
     super(r, o, begins);

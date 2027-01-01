@@ -644,6 +644,26 @@
 .hud-won .won-keeps button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
 .hud-won .won-custom { border-color: var(--gold); background: rgba(246, 174, 69, 0.3); }
 .hud-won .won-save { flex: 0 0 76px; }
+/* Her own ant needs somebody while the player goes about as an animal (HelpCard.ts): a flat card under the compass, above the crosshair, and the small button under the plate it folds up into. */
+.hud-help {
+  position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 2; box-sizing: border-box; width: min(344px, calc(100vw - 340px)); min-width: 286px; padding: 7px 9px 8px; display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-items: center;
+  pointer-events: auto; touch-action: manipulation; border-radius: 13px; border: 1.4px solid var(--gold); background: rgba(20, 14, 8, 0.93); color: var(--ink); text-shadow: var(--shade); animation: grown-comes 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.hud-help[hidden], .hud-help-again[hidden], .hud-help .card-room[hidden] { display: none; }
+.hud-help > i { display: grid; color: var(--ember); }
+.hud-help > i svg { width: 26px; height: 26px; }
+.hud-help strong { display: block; font-size: 15px; line-height: 18px; font-weight: 750; color: #ffd35c; }
+.hud-help div > span { display: block; font-size: 12.5px; line-height: 16px; }
+.hud-help .help-does { grid-column: 1 / 3; display: flex; gap: 6px; margin-top: 6px; }
+.hud-help .help-does button { flex: 1; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1.3px solid var(--amber); background: rgba(246, 174, 69, 0.14); color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.hud-help .help-does button:active, .hud-help .help-does button[aria-pressed='true'] { background: var(--ember); color: #24150a; }
+.hud-help.is-danger { border-color: #e8543a; background: rgba(44, 11, 7, 0.94); }
+.hud-help.is-danger :is(i, strong) { color: #ff9a80; }
+.hud-help-again { position: absolute; left: calc(100% + 9px); top: 2px; z-index: 2; width: 44px; height: 44px; padding: 9px; box-sizing: border-box; display: grid; place-items: center; pointer-events: auto; touch-action: manipulation; border-radius: 50%; border: 1.6px solid var(--gold); background: rgba(20, 14, 8, 0.9); color: var(--ember); cursor: pointer; }
+.hud-help-again svg { width: 24px; height: 24px; }
+.hud-help-again.is-danger { border-color: #e8543a; color: #ff9a80; animation: help-beats 1s ease-in-out infinite alternate; }
+@keyframes help-beats { to { background: rgba(126, 27, 15, 0.95); } }
+.hud:has(.hud-help:not([hidden])) :is(.hud-place, .hud-alert, .hud-queen, .hud-done) { visibility: hidden; }
 /* Somebody asks for one of her animals (AskedCard.ts), or she can claim one (ClaimCard.ts): the line under it is the time that is left for an answer. */
 .hud-asked .won-keeps button[data-min] { border-color: var(--gold); background: rgba(246, 174, 69, 0.3); }
 .hud-asked .won-keeps { gap: 5px; }
@@ -868,7 +888,7 @@
   position: absolute; left: -7px; bottom: -7px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: var(--gold); color: #24150a; box-shadow: 0 0 0 1.5px rgba(26, 16, 9, 0.85);
   font-size: 11px; line-height: 16px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
-.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-won, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-won, .hud-help, .hud-help-again, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
 
 /* When she has died. Under the menu button, so that still works. */
 .hud-end {
@@ -899,7 +919,7 @@
 /* ---- Edit controls ----------------------------------------------------- */
 
 .hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-growth, .hud.is-arranging .hud-quests, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
-.hud.is-arranging :is(.panel, .hud-done, .hud-queen, .hud-grown, .hud-won) { display: none; }
+.hud.is-arranging :is(.panel, .hud-done, .hud-queen, .hud-grown, .hud-won, .hud-help, .hud-help-again) { display: none; }
 .arrange { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
 .arrange-item, .arrange-ghost {
   --edge: rgba(241, 230, 208, 0.75); --fill: rgba(241, 230, 208, 0.08);
@@ -1380,7 +1400,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-switch i, .panel-switch i::after { transition: none; }
-  .hud-done, .hud-queen, .hud-grown, .hud-won, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
+  .hud-help, .hud-help-again, .hud-done, .hud-queen, .hud-grown, .hud-won, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }

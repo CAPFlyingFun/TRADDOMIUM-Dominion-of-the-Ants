@@ -23,6 +23,8 @@ import { MAPS } from '../settings';
 import type { MapMark } from './contract';
 
 const KEPT_AS = 'waypoints';
+/** None of hers is called that. */
+export const SOUGHT = 'w:0';
 /** Violet: no quest, no food and no water has that colour. */
 export const WAYPOINT_TINT = '#71d5e5';
 
@@ -80,6 +82,9 @@ export class Waypoints {
   moves = 0;
   private unwritten = 0;
   private list: readonly Waypoint[];
+  /** One that is on nobody's shelf: where her own ant is, while the player is somebody else (`locate`). */
+  private sought: Waypoint | null = null;
+  private both: readonly Waypoint[] | null = null;
   private chosen: string | null;
 
   constructor(private readonly shelf: Shelf = looseShelf()) {
@@ -90,12 +95,27 @@ export class Waypoints {
 
   /** In the order they were set. */
   get all(): readonly Waypoint[] {
-    return this.list;
+    return this.sought === null ? this.list : (this.both ??= [...this.list, this.sought]);
+  }
+
+  /** Is there one on somebody she has lost sight of? */
+  get isSeeking(): boolean {
+    return this.sought !== null;
+  }
+
+  /** One more, for as long as somebody wants to know where that one is: it is kept nowhere, and comes before the one she is on the way to. Null: nobody does any more. */
+  locate(who: { readonly name: string; readonly on: string; readonly at: WorldPoint; readonly height: number; readonly picture: Painted | null } | null): void {
+    const was = this.sought;
+    if (who === null ? was === null : was !== null && was.on === who.on && Math.hypot(was.at.wx - who.at.wx, was.height - who.height, was.at.wz - who.at.wz) < STIRS) return;
+    this.sought = who === null ? null : { ...who, id: SOUGHT, at: world(who.at.wx, who.at.wz) };
+    this.both = null;
+    if (was === null || who === null) this.version += 1;
+    else this.moves += 1;
   }
 
   /** Where she has said she is going: the last one she set or chose. */
   get active(): Waypoint | null {
-    return this.list.find((w) => w.id === this.chosen) ?? null;
+    return this.sought ?? this.list.find((w) => w.id === this.chosen) ?? null;
   }
 
   get full(): boolean {
@@ -135,6 +155,7 @@ export class Waypoints {
   }
 
   remove(id: string): void {
+    if (id === SOUGHT) this.locate(null);
     if (this.list.some((w) => w.id === id)) this.change(this.list.filter((w) => w.id !== id), this.chosen === id ? null : this.chosen);
   }
 
@@ -165,6 +186,7 @@ export class Waypoints {
       return { ...rest, at: world(at.wx, at.wz), height, ...(lost ? { lost } : {}) };
     });
     if (moved) {
+      this.both = null;
       this.list = list;
       this.moves += 1;
     }
@@ -185,11 +207,12 @@ export class Waypoints {
   }
 
   get marks(): readonly MapMark[] {
-    return this.list.map(({ id, name, at, height, on, picture, lost }) => ({ id, kind: 'waypoint', at, height, name, tint: WAYPOINT_TINT, picture, within: null, on, ...(lost === true ? { lost } : {}) }));
+    return this.all.map(({ id, name, at, height, on, picture, lost }) => ({ id, kind: 'waypoint', at, height, name, tint: WAYPOINT_TINT, picture, within: null, on, ...(lost === true ? { lost } : {}) }));
   }
 
   private change(list: readonly Waypoint[], active: string | null): void {
     this.list = list;
+    this.both = null;
     this.chosen = active;
     this.version += 1;
     this.write();

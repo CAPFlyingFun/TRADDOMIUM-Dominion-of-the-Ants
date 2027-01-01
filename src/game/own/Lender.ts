@@ -45,6 +45,8 @@ export interface LenderOptions {
   /** Where it was last, cm, or null: nobody knows. */
   readonly placeOf: (r: Recruited) => Vec3 | null;
   readonly saves: () => void;
+  /** She who leads it goes about as it just now, or on it (`control/`): then it is never left behind, however far from her own ant it is. Left out: nobody ever does. */
+  readonly isOut?: (id: string) => boolean;
   /** What she whom it goes along with has to be allowed: to tell it something, or, as long as she is on it, that (`control/`). Left out: always the first. */
   readonly needs?: (id: string) => Right;
 }
@@ -250,7 +252,7 @@ export class Lender {
         }
       }
       const leader = tamer.leaderOf(r.id), her = leader === null ? undefined : all.find(({ id }) => id === leader.id);
-      if (leader !== null && (her === undefined || seated(r.owner) === null || !isUp(r) || tamer.allows(her, r.id, this.options.needs?.(r.id) ?? 'command', worldMs) === null || (r.told?.duty !== 'follow' && far(this.placeOf(r, her.at), her.at) > BEHIND))) this.comesBack(r, worldMs);
+      if (leader !== null && (her === undefined || seated(r.owner) === null || !isUp(r) || tamer.allows(her, r.id, this.options.needs?.(r.id) ?? 'command', worldMs) === null || (r.told?.duty !== 'follow' && this.options.isOut?.(r.id) !== true && far(this.placeOf(r, her.at), her.at) > BEHIND))) this.comesBack(r, worldMs);
       this.tells(r, worldMs, all);
     }
     // And those nobody may do anything with any more.

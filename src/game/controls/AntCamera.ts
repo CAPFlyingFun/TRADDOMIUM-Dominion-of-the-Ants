@@ -60,7 +60,7 @@ const LEANS = 0.6, ON_FLOOR = 2.7;
 /** She is that far under the middle of the picture there, radians. */
 const HER_PLACE = 0.08;
 /** From one whom the player moves to another the picture goes over in so long, s: at the least, more for each cm, and at the most. On the way it is no nearer to the ground than this, cm. */
-const GLIDES = { least: 0.45, each: 1 / 900, most: 1.1, over: 1.2 } as const;
+const GLIDES = { least: 0.45, each: 1 / 900, most: 1.1, over: 1.2, reach: 700 } as const;
 /** Going faster than this, cm/s, the view comes round with the tunnel, so quickly, a second, unless it is turned farther from it than this, radians, or the player is turning it. */
 const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.5;
 /** Pulled into a tunnel by what she holds on to, she has not turned that way herself: for so long, s, the view comes round whichever way it looked. */
@@ -238,7 +238,8 @@ export class AntCamera {
 
   /** From the next picture on it is of somebody else, so far off, cm: it goes over there softly (Joshua, 2026-12-31), instead of being there at once. */
   glides(far: number): void {
-    if (!this.placed) return;
+    // From farther off there is nothing to be seen on the way but a blur, over land that isn't there yet: it is there at once.
+    if (!this.placed || far > GLIDES.reach) return;
     const { left, camera: { position: { x, y, z }, quaternion } } = this, { wx, wz } = toWorld(local(x, z));
     Object.assign(left.at, { wx, wz });
     left.height = y;

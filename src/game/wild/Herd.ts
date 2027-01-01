@@ -32,7 +32,11 @@ export interface Near {
   /** cm */
   readonly x: number;
   readonly z: number;
+  /** Somewhere else she is as well, cm: where the animal is that she goes about as. Left out, or null: nowhere. */
+  readonly also?: { readonly x: number; readonly z: number } | null;
 }
+/** cm from there to her, or to the animal she goes about as, whichever is nearer. */
+const fromHer = ({ x, z, also }: Near, px: number, pz: number): number => Math.min(Math.hypot(px - x, pz - z), also == null ? Infinity : Math.hypot(px - also.x, pz - also.z));
 
 export interface One {
   now: Walked;
@@ -91,7 +95,7 @@ export class Herd {
   report(her: Near, said: readonly Walked[], stamp: number, nowMs: number, mayBe: (w: Walked) => boolean): { readonly news: readonly One[]; readonly not: readonly One[] } {
     const news: One[] = [], not: One[] = [];
     for (const w of said) {
-      const was = this.all.get(w.name), isHers = was?.by === her.id, isAway = Math.hypot(w.x / STEPS_PER_CM - her.x, w.z / STEPS_PER_CM - her.z) > WALKED_WITHIN;
+      const was = this.all.get(w.name), isHers = was?.by === her.id, isAway = fromHer(her, w.x / STEPS_PER_CM, w.z / STEPS_PER_CM) > WALKED_WITHIN;
       if (w.free || isAway) {
         if (was !== undefined && isHers) {
           this.frees(was, isAway ? was.now : w);
@@ -163,7 +167,7 @@ export class Herd {
         continue;
       }
       if (players.length < 2 || nowMs - since < KEEPS || isOwnName(name)) continue;
-      const { x, z } = placeOf(now), from = (p: Near): number => Math.hypot(p.x - x, p.z - z), walker = players.find(({ id }) => id === by), far = walker === undefined ? Infinity : from(walker);
+      const { x, z } = placeOf(now), from = (p: Near): number => fromHer(p, x, z), walker = players.find(({ id }) => id === by), far = walker === undefined ? Infinity : from(walker);
       if (far < FAR) continue;
       let next: Near | null = null, least = far * NEARER;
       for (const p of players) if (p.id !== by && from(p) < least) {

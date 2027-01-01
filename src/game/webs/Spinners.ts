@@ -44,7 +44,7 @@ export const spinnersIn = (cell: ObjectCellId, seed: number, wildlife: Pick<Wild
 });
 
 export interface SpinnersOptions {
-  readonly ground: Outside & { forgets(at: WorldPoint): void; clear(): void };
+  readonly ground: Outside & { forgets(at: WorldPoint, also?: WorldPoint | null): void; clear(): void };
   /** Everybody who spins and lives in that square, in the order of their seats. */
   readonly livesIn: (cell: ObjectCellId) => readonly Spinner[];
   /** What says how many there are: another object once any of that has changed (the world's settings). */
@@ -88,15 +88,18 @@ export class Spinners {
   private readonly squares = new Map<string, Square>();
   private job: Steps<void> | null = null;
   private asked: WorldPoint | null = null;
+  /** Somewhere else there are to be webs as well: round her own ant, while the player goes about as an animal (`control/both.ts`). Null: nowhere. */
+  private also: WorldPoint | null = null;
   private since = 0;
   private by: unknown = undefined;
 
   constructor(private readonly options: SpinnersOptions) {}
 
-  /** Once a frame while she is outside: for so many ms something is done for the webs about her. */
-  update(at: WorldPoint, ms: number, dt: number): void {
+  /** Once a frame while she is outside: for so many ms something is done for the webs about her, and about that other place. */
+  update(at: WorldPoint, ms: number, dt: number, also: WorldPoint | null = null): void {
     const { clock = () => performance.now() } = this.options, end = clock() + ms;
     this.since += dt;
+    this.also = also;
     if (this.asked === null || this.since > ASKS || Math.hypot(at.wx - this.asked.wx, at.wz - this.asked.wz) > GOES) this.asks(at);
     do {
       this.job ??= this.nextJob(at);
@@ -126,13 +129,22 @@ export class Spinners {
 
   // ------------------------------------------------------------------------------------------
 
+  /** cm to the nearer of the two places. */
+  private farOff(at: WorldPoint, p: Pick<Vec3, 'x' | 'z'>): number {
+    return this.also === null ? flat(at, p) : Math.min(flat(at, p), flat(this.also, p));
+  }
+
+  private toCell(at: WorldPoint, cell: ObjectCellId): number {
+    return this.also === null ? distanceToCell(at, cell) : Math.min(distanceToCell(at, cell), distanceToCell(this.also, cell));
+  }
+
   private asks(at: WorldPoint): void {
-    const { squares, options: { livesIn, settings, ground } } = this, now = settings(), isNew = this.by !== now;
+    const { also, squares, options: { livesIn, settings, ground } } = this, now = settings(), isNew = this.by !== now;
     this.asked = { ...at };
     this.since = 0;
     this.by = now;
     for (const [key, square] of squares) {
-      if (distanceToCell(at, square.cell) > FORGETS) {
+      if (this.toCell(at, square.cell) > FORGETS) {
         squares.delete(key);
         continue;
       }
@@ -141,7 +153,7 @@ export class Spinners {
         if (!isSame(lives, square.lives)) squares.set(key, { cell: square.cell, lives, all: null });
       }
     }
-    for (const cell of cellsWithin(at, LOOKS)) if (!squares.has(cellKey(cell))) squares.set(cellKey(cell), { cell, lives: livesIn(cell), all: null });
+    for (const cell of also === null ? cellsWithin(at, LOOKS) : [...cellsWithin(at, LOOKS), ...cellsWithin(also, LOOKS)]) if (!squares.has(cellKey(cell))) squares.set(cellKey(cell), { cell, lives: livesIn(cell), all: null });
     // Has the ground come to be another one under any of them?
     let isOther = false;
     for (const square of squares.values()) if (square.all?.some(({ place, high }) => place !== null && Math.abs(ground.surface.groundAt(world(place.site.at.x, place.site.at.z)) - high) > OTHER) === true) {
@@ -151,22 +163,22 @@ export class Spinners {
     if (isOther) {
       ground.clear();
       this.job = null;
-    } else ground.forgets(at);
+    } else ground.forgets(at, also);
   }
 
   /** What is to be done next, or null: nothing. */
   private nextJob(at: WorldPoint): Steps<void> | null {
     let one: One | null = null, least = BUILDS;
     for (const { all } of this.squares.values()) for (const o of all ?? []) {
-      if (o.built || o.place === null || flat(at, o.place.site.at) >= least) continue;
-      least = flat(at, o.place.site.at);
+      if (o.built || o.place === null || this.farOff(at, o.place.site.at) >= least) continue;
+      least = this.farOff(at, o.place.site.at);
       one = o;
     }
     if (one !== null) return this.builds(one);
     let square: Square | null = null;
     least = LOOKS;
     for (const s of this.squares.values()) {
-      const far = s.all === null ? distanceToCell(at, s.cell) : Infinity;
+      const far = s.all === null ? this.toCell(at, s.cell) : Infinity;
       if (far > least || (square !== null && far === least)) continue;
       least = far;
       square = s;
@@ -176,7 +188,7 @@ export class Spinners {
       square.all = [];
       return this.nextJob(at);
     }
-    return this.options.isFine(at, LOOKS) ? this.looksThrough(square) : null;
+    return this.options.isFine(at, LOOKS) && (this.also === null || this.options.isFine(this.also, LOOKS)) ? this.looksThrough(square) : null;
   }
 
   /** One home after the other: two webs don't hang in the same place. */
@@ -205,7 +217,7 @@ export class Spinners {
     let isOther = false;
     const now: Hung[] = [];
     for (const { all } of this.squares.values()) for (const { hung } of all ?? []) {
-      if (hung === null || flat(at, hung.web.at) > (was.has(hung) ? SLEEPS : WAKES)) continue;
+      if (hung === null || this.farOff(at, hung.web.at) > (was.has(hung) ? SLEEPS : WAKES)) continue;
       now.push(hung);
       isOther ||= !was.has(hung);
     }

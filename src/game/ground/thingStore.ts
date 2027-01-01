@@ -206,11 +206,12 @@ export class ThingStore {
   }
 
   /** Let go of squares that are far from here. */
-  forget(wx: number, wz: number): void {
+  forget(wx: number, wz: number, also: WorldPoint | null = null): void {
     this.held.forEach((map, size) => {
       const c = CLASSES[size];
       const span = c.pitch * c.places, reach = c.far + span * 2.5;
-      for (const [k, h] of map) if (Math.abs(h.square.x - wx) > reach || Math.abs(h.square.z - wz) > reach) map.delete(k);
+      const isOut = ({ x, z }: { readonly x: number; readonly z: number }, cx: number, cz: number): boolean => Math.abs(x - cx) > reach || Math.abs(z - cz) > reach;
+      for (const [k, h] of map) if (isOut(h.square, wx, wz) && (also === null || isOut(h.square, also.wx, also.wz))) map.delete(k);
     });
   }
 

@@ -237,6 +237,12 @@ export class MapScreen {
     (needle.firstElementChild as SVGElement).style.transform = `rotate(${(-this.view.up).toFixed(1)}deg)`;
   }
 
+  /** How many cm a point has to be for whoever she looks for to be on it, `reach` points from the middle: her own ant may be far behind. 0: she looks for nobody. */
+  private toSee(reach: number): number {
+    const { waypoints, her } = this.options.maps, { active } = waypoints;
+    return !waypoints.isSeeking || active === null ? 0 : (Math.hypot(active.at.wx - her.at.wx, active.at.wz - her.at.wz) * 1.3) / reach;
+  }
+
   /** The nest, or the land over it. */
   private turn(below: boolean): void {
     const { maps } = this.options, { within, her } = maps;
@@ -245,7 +251,7 @@ export class MapScreen {
     this.glide = null;
     this.fit();
     const { wide, high } = this.view, { within: nest } = maps, up = this.tracks ? her.looks : 0;
-    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up, wide, high } : lookAt(her.shown, OPENS, wide, high, up);
+    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up, wide, high } : lookAt(her.shown, Math.max(OPENS, this.toSee(Math.min(wide, high) / 2)), wide, high, up);
     this.swap.innerHTML = this.below ? MAP_ICONS.land : MAP_ICONS.nest;
     this.swap.setAttribute('aria-label', this.below ? 'The land outside' : 'The nest');
     this.dirty = true;

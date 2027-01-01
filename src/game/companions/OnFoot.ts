@@ -49,6 +49,9 @@ export class OnFoot extends Companion {
   foe: Somebody | null = null;
   /** A player moves it: what she wants of it. Null: nobody does. Whom she has shown it, by name, and s it tries to get at that one yet. */
   reins: Reins | null = null;
+  override get isSteered(): boolean {
+    return this.reins !== null && !this.isGone;
+  }
   prey: string | null = null;
   private tries = 0;
   /** Where it faces, one long, and how fast it is, cm/s. */

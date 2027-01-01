@@ -33,8 +33,12 @@ export interface Rides {
 interface Numbers {
   readonly fits: number;
   readonly beside: number;
-  readonly steer: { readonly from: number; readonly far: number; readonly warns: number; readonly again: number; readonly dying: number };
-  readonly guards: { readonly turns: readonly number[]; readonly least: number; readonly clear: number; readonly room: number; readonly dares: number; readonly leash: number; readonly patience: number; readonly forgets: number; readonly behind: number };
+  readonly steer: { readonly from: number; readonly far: number; readonly warns: number; readonly again: number; readonly low: number; readonly dying: number };
+  readonly guards: {
+    readonly follows: readonly [near: number, far: number]; readonly clear: number; readonly room: number; readonly dares: number; readonly shared: number; readonly helped: number; readonly spent: number; readonly hurt: readonly [quits: number, again: number]; readonly cornered: number;
+    readonly leash: number; readonly calls: number; readonly patience: number; readonly forgets: number; readonly behind: number;
+  };
+  readonly stuck: { readonly watches: readonly [from: number, until: number]; readonly every: number; readonly after: number; readonly share: number; readonly near: number; readonly keeps: number; readonly stays: number; readonly rests: number; readonly frees: number; readonly again: number };
   readonly paces: readonly number[];
   readonly strikes: { readonly within: number; readonly ahead: number; readonly tries: number };
   readonly flies: { readonly feeds: number; readonly looks: number; readonly eyes: readonly [up: number, ahead: number] };
@@ -42,7 +46,7 @@ interface Numbers {
   readonly seat: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>>;
   readonly camera: { readonly long: number; readonly least: number };
   readonly off: { readonly beside: number; readonly room: number; readonly steps: number };
-  readonly host: { readonly fastest: number; readonly apart: number };
+  readonly host: { readonly fastest: number; readonly flies: number; readonly apart: number };
   readonly waits: number;
 }
 export const RIDE = plain(data) as Numbers;

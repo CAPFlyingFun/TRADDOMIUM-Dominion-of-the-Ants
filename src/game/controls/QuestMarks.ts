@@ -14,7 +14,7 @@ import type { WorldPoint } from '../../engine/world/coords';
 import { nextOf, rangeWords, TINTS, type Aim, type Standing } from '../guide/aims';
 import { lengthWords } from '../quest/words';
 import type { Way } from '../trail/Trails';
-import { WAYPOINT_TINT } from '../map/waypoints';
+import { SOUGHT, WAYPOINT_TINT } from '../map/waypoints';
 import { hexagon, ICONS, PIN } from './icons';
 import { painted, type Painted } from './painted';
 import { MOST_SHOWN } from './pins';
@@ -113,8 +113,8 @@ export class QuestMarks {
       mark.shown = at;
       mark.element.style.transform = `translateX(clamp(-50%, ${at.toFixed(1)}px, 50%))`;
     }
-    // What she is after in a fight comes before all else.
-    if (aims.length > 0 && (facing < 0 || aims[0].quest === 'prey')) facing = 0;
+    // What she is after in a fight comes before all else, and so does whom she has lost sight of.
+    if (aims.length > 0 && (facing < 0 || aims[0].quest === 'prey' || aims[0].quest === SOUGHT)) facing = 0;
     const aim = facing < 0 ? null : aims[facing];
     if (aim === null) this.say('');
     else {

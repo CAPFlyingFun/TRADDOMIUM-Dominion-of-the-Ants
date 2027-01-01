@@ -105,11 +105,11 @@ describe('an owner on her own', () => {
     anna.phone.link.order({ who: 'one', one: id, order: 'stay', far: 'normal' } as never);
     await w.goes(300);
     expect(inner(w).tamer.find(id)!.told?.duty).toBe('follow');
-    // Too far: the host would say so as well, but her phone is first.
+    // Farther than it once could be it goes on as it was (`roomFar.test.ts`).
     anna.wish = push(2);
-    await w.until(() => steered(w, anna) === null, 45_000);
-    expect(steered(w, anna)).toBeNull();
-    expect(anna.words.some((words) => words.endsWith('was too far from your ant'))).toBe(true);
+    await w.until(() => from(animal.at, lay) > 700, 75_000);
+    expect(from(animal.at, lay)).toBeGreaterThan(700);
+    expect([steered(w, anna)?.how, anna.saddle!.how, anna.words]).toEqual(['steer', 'steer', []]);
     expect(anna.body.at).toEqual(lay);
   }, LONG);
 

@@ -122,9 +122,9 @@ PROTOCOL is 28.
 |---|---|---|
 | Her ant | Goes along by herself and guards it (`control/Guarding.ts`) | Sits on its back and goes with it |
 | Before it | Within 5 m of it, on her feet, out in the open, nothing in her jaws, in no web and no jaws, not badly hurt | Beside it (12 cm), and she is no Flyer and no longer than 0.6 of it |
-| How far | It can get 6 m ahead of her. From 4.5 m on a line says that she can't keep up. Farther, and the player is back in her: beyond that nobody walks the animal | As far as it goes |
+| How far | As far as it goes (since v3.0.115). The land is known finely for 4.4 km round whom the player moves, and beyond that the ground under her ant would be another one: at 4 km the player is back in her, and is told from 3.5 km on | As far as it goes |
 | Her hunger and breath | Her own, as ever. She eats nothing by herself. A line says when she is hungry, and when that costs her | Go on as ever |
-| She is hurt | She sees to herself. “Your ant is badly hurt” once, below a quarter. With less than 8 % left, or dead, the player is back in her | Off, if it throws her |
+| She is hurt | She sees to herself. Below 30 % “Your ant is badly hurt”, once, and she begins no fight until she has half of it again. Below 15 % the alert, as an emergency. With less than 8 % left, or dead, the player is back in her | Off, if it throws her |
 | It has no health left, or is put to sleep | Back in her ant | On her feet beside it |
 | In a nest | Not begun there, and it never goes in | Off at the mouth, and it waits **(D12)** |
 | In a web | She struggles and bites herself free, and a line says that she is caught | Off |
@@ -133,7 +133,17 @@ PROTOCOL is 28.
 | The connection drops | Nobody has it any more | Off at once, on the ground beside it |
 | It is somebody else's | Needs the right. When that is taken back or over she is in her own ant | She gets off |
 
-**What her ant does by herself** goes by what is most urgent. *Held:* in jaws or a web. *Falls:* she was thrown. *Backs:* somebody is after one of the two, and she is badly hurt or two of its worst blows would kill her: she keeps on the far side of the animal. *Fights:* whoever goes for one of the two, or whom the animal bites: with her own bite, and with her venom only if somebody has begun to put that one to sleep. *Follows:* right beside it, out from under its legs. She goes no farther than 45 cm from it after anybody, down no hole, and gives up on whom she can't get at.
+**What her ant does by herself** goes by what is most urgent. *Held:* in jaws or a web. *Falls:* she was thrown. *Backs:* somebody is after one of the two, and she is badly hurt or it would be her end: she keeps on the far side of the animal, or, with that more than 1.2 m off, runs from that one by herself. Of one who is too strong for her a line says so, once. *Fights:* whoever goes for one of the two, or whom the animal bites: with her own bite, and with her venom only if somebody has begun to put that one to sleep. *Follows:* half a metre to a metre behind it. She goes no farther than 45 cm from it, or from where she is, after anybody, down no hole, and gives up on whom she can't get at.
+
+**Is a fight worth it?** (`control/threat.ts`) She has to have health for two of that one's worst blows. For fewer when it goes for the animal and not for her (0.6 of that), with each one who bites it as well, and when it has hardly any health left itself. Less than one blow is never enough. With somebody faster than she is right upon her there is no getting away, and then she bites.
+
+**Following** (Joshua, 2026-12-31, for v3.0.115). Half a metre to a metre behind it, along the very way it went, at her own speed, with her own breath, up and down what it goes up and down. A wolf spider and above all a fly leave her far behind, and she comes after it for as long as that takes. Nothing makes her faster and nothing puts her there. Farther behind than five metres she goes from crumb to crumb of a long way (`guard/crumbs.ts`, one every 15 cm, for 600 m). Caught on something that let the animal by she looks for a way of her own for some seconds.
+
+**Is she stuck, or only slow?** (`control/Stuck.ts`) She is watched from 1.5 m on, twice a second, and has caught up at 1.2 m. After thirty seconds without a break it is asked what she has to show for the last thirty: has she got farther along its way than ever before, nearer to it, or over ground where she hasn't been lately, up and down as well? If that comes to less than a fifth of what she could have gone at the speed she has just then, she needs help. Going round and round, to and fro, or pushing against a stone are none of the three. While the animal stays where it is, new ground alone counts for no longer than a minute. How far off she is never says anything.
+
+**“Your ant needs assistance!”** (`controls/HelpCard.ts`) comes once, stays nine seconds and folds up into a small button under the player's plate, where it is for as long as she needs somebody. In a fight only the button comes. *Locate* puts a mark on her: on the maps, first on the compass, and in the world. *Return* is being her again. There is room for a third button, for getting her out of there with an animal. It goes when she has been getting on again for four seconds or has caught up, and doesn't come again within a minute.
+
+**Put somewhere else** she is only when she is inside the ground or a stone, where nobody can be, for two seconds: then back where she last stood.
 
 `Recruited.steered: 'player'` is there already for "somebody goes about as it". Who, and since when, is only in the host's memory (`Reins`: animal, player, riding or steering): after a restart nobody rides, and no save can be stuck with a rider.
 
@@ -183,6 +193,8 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 **v3.0.110 Rooms and speed.** Done: measured with up to 12 players ([ROOM-COSTS.md](ROOM-COSTS.md)), and played through with three (`tests/game/roomTogether.test.ts`): an owner who leaves, whose line breaks, who takes one back in the middle of a leap or a fight or from far away, phones that are locked or closed, the server started again, rooms saved by v3.0.103 and v3.0.105. What was found and mended: whoever rode an animal whose owner left went on for seconds without it, or was stuck in it from afar.
 **v3.0.112 Control, by Joshua's direction.** Done: no riding on the ground, her ant guards, the animal's own bars and eyes.
 **v3.0.114 The fly, and each one's own buttons.** Done: going about as a housefly, alone and in rooms; what each animal does stands on its buttons. *Without:* anybody who rides one.
+
+**v3.0.115 Her ant as a companion.** Done: everything above about following, being stuck, the alert, what she takes on and how far off she may be. *Without:* being carried out of where she is stuck.
 **After that, each by itself:** climbing; the worm; dragonflies and butterflies; colonies and allies.
 
 ### How riding is built, and where that is not as it was planned
