@@ -79,6 +79,8 @@ const RIPPLES = [1.9, 0.95] as const;
 const OVER = 1, UNDER = 2.4, LIFT = 0.12;
 /** How wide the smell of a call for help hangs, and that of a worm at its hole, cm. */
 const CALL = 1.6, HOLE = 0.8;
+/** The trail a marked animal leaves (`knock/stings.ts`): a place of it is kept whenever it has gone so far, cm, so many of them at the most, and for so long, s. */
+const MARKED = { every: 0.5, most: 80, keeps: 45 } as const;
 
 interface Near {
   readonly live: Live;
@@ -127,6 +129,8 @@ export class Sensing {
   /** Something is to be laid anew. */
   private stale = false;
   private turn = 0;
+  /** Where an animal a Marking Sting has left scent on has gone: its places and when it was there, s of the world. It is kept whether her feelers are down or not, for scent is laid when nobody smells it. */
+  private readonly marked = new Map<string, { readonly line: { readonly at: Vec3; readonly up: Vec3; readonly when: number }[] }>();
   /** Calls for help, where and when they were made, by the world's clock, s. */
   private readonly calls: { readonly name: string; readonly at: Vec3; readonly since: number }[] = [];
   private way: { readonly path: TrailPath; age: number } | null = null;
@@ -175,6 +179,7 @@ export class Sensing {
     const why = not !== '' ? not : isFlying(her) ? 'Land first' : her.mode === 'water' ? 'Not in the water' : her.repose !== 'up' ? 'Get up first' : '', says = feelers.step(dt, cockpit.abilities, { not: why, goesOn: why === '' });
     if (feelers.uses !== before) this.begin();
     set(at, her.at.wx + her.up.x * 0.4 * length, her.height + her.up.y * 0.4 * length, her.at.wz + her.up.z * 0.4 * length);
+    this.lays();
     if (feelers.there <= 0) {
       if (view.group.visible) view.update(at, length, 0, 0, none, dt);
       return says;
@@ -184,6 +189,38 @@ export class Sensing {
     this.stale = false;
     view.update(at, length, feelers.there, feelers.age, this.marks(), dt);
     return says;
+  }
+
+  /** Where every marked animal is now: that is where its scent is from this moment on. Nothing is asked of the host but who is marked (`knock/`). */
+  private lays(): void {
+    const { link } = this.options, { marked } = this, drowsy = link.drowsy as WorldLink['drowsy'] | undefined;
+    if (drowsy === undefined || (drowsy.size === 0 && marked.size === 0)) return;
+    const ms = link.worldMs(), now = ms / 1000;
+    for (const { name, at } of this.alive()) {
+      if (drowsy.ailAt(name, 'marked', ms) === null) continue;
+      const was = marked.get(name) ?? { line: [] }, last = was.line[was.line.length - 1];
+      if (last !== undefined && apart(last.at, at) < MARKED.every) continue;
+      marked.set(name, was);
+      was.line.push({ at: { ...at }, up: { x: 0, y: 1, z: 0 }, when: now });
+      while (was.line.length > MARKED.most || (was.line.length > 0 && now - was.line[0].when > MARKED.keeps)) was.line.shift();
+    }
+    for (const [name, { line }] of marked) if (line.length === 0 || drowsy.ailAt(name, 'marked', ms) === null) marked.delete(name);
+  }
+
+  /** The trails of those that are marked, as much of each as is near her. The older the mark, the fainter: at the end of its time it is hardly there. */
+  private markedTrails(): readonly Scent[] {
+    const { link } = this.options, ms = link.worldMs(), drowsy = link.drowsy as WorldLink['drowsy'] | undefined;
+    if (drowsy === undefined) return [];
+    return [...this.marked].flatMap(([name, { line }]): Scent[] => {
+      const ail = drowsy.ailAt(name, 'marked', ms);
+      if (ail === null || line.length < 2) return [];
+      const left = (ail.until - ms) / Math.max(1, ail.until - ail.from), steps: Step[] = [];
+      for (const { at, up } of line) {
+        const was = steps[steps.length - 1];
+        steps.push({ at, up, along: was === undefined ? 0 : was.along + apart(was.at, at) });
+      }
+      return [...this.part(`mark ${name}`, 'mark', { steps }, Math.max(0.05, left))];
+    });
   }
 
   private begin(): void {
@@ -249,7 +286,7 @@ export class Sensing {
     yield;
     const hole = this.options.hole(), leads = hole === null ? [] : this.part('hole', 'hole', hole.into, 0.25 + 0.75 * hole.fresh, false, hole.dug), mouth = hole?.into.steps[0]?.at;
     this.whiffs = [...this.called(), ...(hole === null || mouth === undefined || apart(mouth, this.at) > REACH ? [] : [{ name: 'hole', smells: 'hole' as const, at: mouth, wide: HOLE, open: true, strong: 0.25 + 0.75 * hole.fresh }]), ...whiffs];
-    this.scents = [...this.ways(), ...(this.way === null || within ? [] : this.part('home', 'home', this.way.path, 0.8)), ...leads];
+    this.scents = [...this.markedTrails(), ...this.ways(), ...(this.way === null || within ? [] : this.part('home', 'home', this.way.path, 0.8)), ...leads];
     this.stale = true;
   }
 

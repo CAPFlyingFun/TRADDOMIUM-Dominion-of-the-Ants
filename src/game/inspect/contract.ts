@@ -145,7 +145,7 @@ export interface CardAct {
 /** What a tap on one of those is told by. */
 export type CardDoes = CardAct['id'];
 
-export type RowIcon = 'sleeps' | 'food' | 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';
+export type RowIcon = 'sleeps' | 'food' | 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told' | 'ails';
 export interface Row {
   readonly icon: RowIcon;
   readonly words: string;

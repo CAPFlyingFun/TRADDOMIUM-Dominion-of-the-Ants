@@ -12,7 +12,8 @@
  * Pure.
  */
 import { ABILITY_IDS, isPressed, type AbilityId } from '../abilities/table';
-import type { SpeciesId } from '../ants/species';
+import { SPECIES_IDS, type SpeciesId } from '../ants/species';
+import { isStingId, stingRow, stingsOf as stingsHers, type StingRow } from '../knock/stings';
 import { DEED_IDS, PAGE_IDS, SLOTS, type SlotUse } from './contract';
 
 /** Her own ant, whatever species and caste: she has one bar and one design, on her feet and on her wings. */
@@ -28,6 +29,9 @@ export interface Choice {
   readonly word: string;
   /** For whoever can't see the picture. */
   readonly says: string;
+  /** Its sign (`controls/icons.ts`) and its colour. Left out: the sign of the button it is under. */
+  readonly icon?: string;
+  readonly tint?: string;
 }
 
 export interface ActionSet {
@@ -41,15 +45,17 @@ export interface ActionSet {
   readonly first: readonly SlotUse[];
 }
 
-const VENOM: Choice = { id: 'venom', word: 'Sting', says: 'Her venom puts an animal to sleep' };
-/** The stings of each species, the usual one first. So far they all have the same one. */
-export const STINGS: Readonly<Record<SpeciesId, readonly Choice[]>> = {
-  'solenopsis-invicta': [VENOM],
-  'solenopsis-xyloni': [VENOM],
-  'solenopsis-geminata': [VENOM],
-  'solenopsis-richteri': [VENOM],
-};
-const stingsOf = (species: string | undefined): readonly Choice[] => (STINGS as Readonly<Partial<Record<string, readonly Choice[]>>>)[species ?? ''] ?? [VENOM];
+/** The stings of each species, her signature first, out of the one table there is for them (`knock/stings.ts`). */
+export const STINGS: Readonly<Record<SpeciesId, readonly Choice[]>> = Object.freeze(Object.fromEntries(SPECIES_IDS.map((species) => [species, stingChoices(species)]))) as Readonly<Record<SpeciesId, readonly Choice[]>>;
+
+function stingChoices(species: SpeciesId | undefined): readonly Choice[] {
+  return stingsHers(species).map((id) => {
+    const { name, word, says, icon, tint } = stingRow(species, id) as StingRow;
+    // The button has room for a word; the whole name is what she hears and reads elsewhere.
+    return { id, word, says: `${name}. ${says}`, icon, tint };
+  });
+}
+const stingsOf = (species: string | undefined): readonly Choice[] => STINGS[species as SpeciesId] ?? stingChoices(undefined);
 
 /** Into her jaws, or into her inventory. What she has in her jaws a tap puts down either way. */
 const LOADS: readonly Choice[] = [{ id: 'carry', word: 'Carry', says: 'Pick things up in your jaws' }, { id: 'collect', word: 'Collect', says: 'Put things in your inventory' }];
@@ -84,7 +90,9 @@ export function setOf({ creature, species = '', wings = false, leaps = false }: 
   const key = creature === ANT ? `${ANT} ${species} ${wings}` : `${creature} ${leaps}`, was = known.get(key);
   if (was !== undefined) return was;
   const beast = SETS[creature] ?? BEAST;
-  const set: ActionSet = creature === ANT ? { ...HERS, buttons: wings ? [...HERS.buttons, 'fly', 'land'] : HERS.buttons, menus: { ...HERS.menus, sting: stingsOf(species) } } : leaps ? beast : { ...beast, buttons: beast.buttons.filter((id) => id !== 'hop') };
+  // Of the stings only her own may lie in a slot: another species' venom is nothing she has.
+  const hers: ActionSet = { ...HERS, may: HERS.may.filter((use) => !isStingId(use as AbilityId) || stingsHers(species as SpeciesId).includes(use as AbilityId)) };
+  const set: ActionSet = creature === ANT ? { ...hers, buttons: wings ? [...hers.buttons, 'fly', 'land'] : HERS.buttons, menus: { ...HERS.menus, sting: stingsOf(species) } } : leaps ? beast : { ...beast, buttons: beast.buttons.filter((id) => id !== 'hop') };
   known.set(key, set);
   return set;
 }

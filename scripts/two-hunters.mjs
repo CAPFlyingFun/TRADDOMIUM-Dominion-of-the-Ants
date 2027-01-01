@@ -304,6 +304,12 @@ try {
     // What there is to eat they get from each other’s kill: here it is brought to them by the server’s own rules, a drop at a time out of the reserve, once somebody has filled that. Without any the host says so.
     await hers.page.evaluate((n) => { window.words = []; const { link } = window.dominion; link.onNo((w) => window.words.push(w)); link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: 'drop' }); }, name);
     for (let i = 0; i < 8 && (await hers.page.evaluate(() => window.words.length)) === 0; i++) await both(500);
+    // Nothing came back: what state is her connection in? Then she asks once more, as a player taps again.
+    if (await hers.page.evaluate(() => window.words.length) === 0) {
+      console.log('no answer', await hers.page.evaluate(() => { const { link } = window.dominion; return JSON.stringify([link.phase, link.status, link.me]); }));
+      await hers.page.evaluate((n) => window.dominion.link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: 'drop' }), name);
+      await both(3000);
+    }
     const words = await hers.page.evaluate(() => window.words.join());
     check(words === 'Your reserve stomach is empty', `with nothing in her reserve she can’t feed it: “${words}”`);
     // Another one, for its meat. Stung and bitten dead, cut up, and brought to the first in her jaws.

@@ -171,6 +171,8 @@ export class Beasts implements Fighters {
   /** Whom one of them has in its jaws, by her name: which one, how far from them she was at first, and how long ago that was. */
   private readonly held = new Map<string, { readonly by: string; readonly off: Vec3; since: number }>();
   private readonly guests: HunterSeat[] = [];
+  /** Whose breath a Fatigue Sting has taken already, by name: when that sting was, ms of the world. */
+  private readonly tired = new Map<string, number>();
   /** Those another animal has brought down, and until when they lie there, s. */
   private readonly lying = new Map<string, number>();
   private readonly mouth = v3();
@@ -221,7 +223,8 @@ export class Beasts implements Fighters {
     // Those that have just become somebody's are gone from their seats, and haven't died.
     for (const seat of link.beasts?.takeTamed() ?? []) this.leave(seat);
     this.meets(f, settings);
-    minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf });
+    minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf, tired: this.tiredOf });
+    this.tires(link.worldMs());
     for (const { on, by, place, points } of link.beasts?.takeBits() ?? []) {
       minds.hears(on, points, place, by);
       if (minds.find(on) === null) hears?.(on);
@@ -319,6 +322,21 @@ export class Beasts implements Fighters {
     const mind = this.minds.find(name);
     return mind === null || mind.isDead ? null : { stamina: mind.breath, food: 1 - mind.hunger };
   }
+
+  /** A Southern ant's Fatigue Sting takes an animal's breath, once for each sting, and then it is slow for a while (`knock/stings.ts`). Whoever walks it does it, from what the host has told everybody. */
+  private tires(worldMs: number): void {
+    const { drowsy } = this.options.link;
+    if (drowsy === undefined || drowsy.size === 0) return;
+    for (const { name, ail } of drowsy.tiring(worldMs)) {
+      if (this.tired.get(name) === ail.from) continue;
+      this.tired.set(name, ail.from);
+      // One that has no breath at all in the game loses none (Joshua, 2026-12-31).
+      if (ail.strong > 0 && this.minds.find(name) !== null) this.minds.tires(name, ail.strong);
+    }
+    for (const name of [...this.tired.keys()]) if (drowsy.ailAt(name, 'tired', worldMs) === null) this.tired.delete(name);
+  }
+
+  private readonly tiredOf = (name: string): boolean => this.options.link.drowsy?.isTired(name, this.options.link.worldMs()) === true;
 
   private readonly depthOf = (name: string): 0 | 1 | 2 => this.options.link.drowsy?.depth(name, this.options.link.worldMs(), this.options.link.settings.now) ?? 0;
 

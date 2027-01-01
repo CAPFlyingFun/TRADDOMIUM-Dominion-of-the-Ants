@@ -76,6 +76,8 @@ export interface MindsFrame {
   readonly left: (name: string) => number;
   /** How deep one of them sleeps, by its name (`Drowsy.depth` in `knock/`): 0 wide awake, 1 drowsy, 2 asleep. Left out: all are awake. */
   readonly depth?: (name: string) => 0 | 1 | 2;
+  /** It is tired from a sting (`knock/stings.ts`) and does everything as slowly as a drowsy one. Left out: none is. */
+  readonly tired?: (name: string) => boolean;
 }
 
 /** cm: so far off they are made, as far as any wild animal stirs (`reachM` in `data/insects.json`), and from so far off they are let go of. */
@@ -146,7 +148,7 @@ export class Minds {
   }
 
   /** Once a frame. */
-  update({ at, height, all, bars, finds, light, temper, dt, left, depth }: MindsFrame): void {
+  update({ at, height, all, bars, finds, light, temper, dt, left, depth, tired }: MindsFrame): void {
     const { moved, threats, blows, fallen, taken, folk, around } = this;
     this.frame += 1;
     this.since += dt;
@@ -203,7 +205,7 @@ export class Minds {
       mind.unclaimed = this.options.waits?.(name) === true;
       if (deep === 2 || mind.unclaimed) mind.knocked();
       else mind.rouses();
-      mind.slowed = deep === 1 ? TORPOR.drowsy.slower : 1;
+      mind.slowed = deep === 1 || tired?.(name) === true ? TORPOR.drowsy.slower : 1;
       mind.step(one.waits, wounds.left, around);
       one.waits = 0;
       this.shows(one);
@@ -219,6 +221,12 @@ export class Minds {
       one.wounds.struck(pointsOf(species, attack, bite), by);
       if (one.mind.isDead) fallen.push({ name: on, by });
     }
+  }
+
+  /** A sting has taken so much of its breath, 0..1, once (`knock/stings.ts`). */
+  tires(name: string, share: number): void {
+    const mind = this.all.get(name)?.mind;
+    if (mind !== undefined) mind.breath = Math.max(0, mind.breath - share);
   }
 
   /** One that another phone thinks for: it is where that has it. How hurt it is, and that it is dead, the host says to everybody. */

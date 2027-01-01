@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { SPECIES_IDS } from '../../src/game/ants/species';
-import { strengthsOf } from '../../src/game/ants/strengths';
+import { strengthsOf, stingWords } from '../../src/game/ants/strengths';
 import { Roster } from '../../src/game/app/roster';
 import { mostFor } from '../../src/game/carry/weight';
 import { Hud, type HudFrame } from '../../src/game/controls/Hud';
@@ -54,13 +54,14 @@ const dim = (e: HTMLElement): boolean => e.getAttribute('aria-disabled') === 'tr
 describe('her stats', () => {
   it('say who she is, what her species is good at, how far she has come, and all seven numbers as the game has them', () => {
     const { find, now: { life }, row } = start(), her = { kind: 'worker', growth: 1, speciesId: life.speciesId, points: life.points } as const;
-    expect(['h3', '.stats-is', '.stats-nature', '.stats-her small', '.stats-left'].map((what) => find(what).textContent)).toEqual(['Southern Fire Ant', 'Worker · Adult · Level 6', 'Speed +10%Bite +2.5%Health −5%', expect.stringMatching(/^60 of [\d,]+ XP to level 7$/), '4 points to spend']);
+    expect(['h3', '.stats-is', '.stats-nature', '.stats-her small', '.stats-left'].map((what) => find(what).textContent)).toEqual(['Southern Fire Ant', 'Worker · Adult · Level 6', 'Speed +10%Bite +2.5%Health −5%Venom Sting · Fatigue Sting', expect.stringMatching(/^60 of [\d,]+ XP to level 7$/), '4 points to spend']);
     expect(STAT_IDS.map(row)).toEqual(['523', '100', '500', '500', '40 mg', '12.7', '80 mg']);
     expect([amountOf(life, 'health', DEFAULT_SETTINGS), amountOf(life, 'bite', DEFAULT_SETTINGS), amountOf(life, 'carry', DEFAULT_SETTINGS)]).toEqual([mostOf(life, 'health'), biteOf(her), mostFor(her, DEFAULT_SETTINGS)]);
     expect([find('[data-stat="bite"] i').textContent, find('[data-stat="health"] i').textContent]).toEqual(['1 point', '']);
     expect(find('.stats-all p').textContent).toMatch(/a little less/);
-    // Nobody is promised what isn’t in the game.
-    expect(find('.stats-body').textContent).not.toMatch(/armou?r|venom/i);
+    // Nobody is promised what isn’t in the game. Her venom is in it since v3.0.113, and her two stings stand there by name.
+    expect(find('.stats-body').textContent).not.toMatch(/armou?r/i);
+    expect(find('.stats-nature').textContent).toContain(stingWords('solenopsis-xyloni'));
   });
 
   it('show with + what a point would make of it, take it up again with −, and spend nothing until she says so', () => {
@@ -196,7 +197,7 @@ describe('where an ant is made', () => {
       (menu.element.querySelector(`[data-species="${id}"]`) as HTMLElement).click();
       return [...menu.element.querySelectorAll('.m-nature span')].map((e) => [e.textContent, e.className]);
     });
-    expect(said).toEqual(SPECIES_IDS.map((id) => strengthsOf(id).map(({ name, by, better }) => [`${name} ${by}`, better ? 'is-better' : 'is-worse'])));
-    expect(menu.element.textContent).not.toMatch(/armou?r|venom/i);
+    expect(said).toEqual(SPECIES_IDS.map((id) => [...strengthsOf(id).map(({ name, by, better }) => [`${name} ${by}`, better ? 'is-better' : 'is-worse']), [stingWords(id), 'is-sting']]));
+    expect(menu.element.textContent).not.toMatch(/armou?r/i);
   });
 });

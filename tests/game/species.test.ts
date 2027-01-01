@@ -3,7 +3,8 @@ import { ABILITIES } from '../../src/game/abilities/table';
 import { ANT_KIND_IDS, flightSpeedOf, sprintSpeedOf } from '../../src/game/ants/kinds';
 import { LOOKS } from '../../src/game/ants/looks';
 import { FIRST_SPECIES, GROUP_IDS, GROUPS, MODIFIERS, SPECIES, SPECIES_IDS, speciesIn, speciesOfColour, timesOf, type Modifier, type SpeciesId } from '../../src/game/ants/species';
-import { percentWords, strengthsHtml, strengthsOf } from '../../src/game/ants/strengths';
+import { percentWords, strengthsHtml, strengthsOf, stingWords } from '../../src/game/ants/strengths';
+import { stingsOf } from '../../src/game/knock/stings';
 import { mostFor } from '../../src/game/carry/weight';
 import { biteOf } from '../../src/game/fight/prey';
 import { keptLife, newLife, readLife, type Life } from '../../src/game/life/life';
@@ -46,9 +47,11 @@ describe('the species there are', () => {
       health: [0.95, 0.95, 1.025, 1.1], armor: [1, 0.9, 1, 1.05], bite: [1.05, 1.025, 1, 0.95], speed: [1, 1.1, 0.95, 0.9], stamina: [1, 1, 1, 1.05], carry: [1, 1, 1.2, 1],
     });
     for (const id of SPECIES_IDS) {
-      // Nothing was said of these, and nobody can do anything the others can't.
+      // Nothing was said of these. Venom is no modifier: it follows from her own sting (`knock/stings.ts`).
       expect((['venom', 'foodUse', 'waterUse'] as const).map((m) => timesOf(id, m)), id).toEqual([1, 1, 1]);
-      expect(Object.values(SPECIES[id].abilities).flatMap(({ gives, lacks }) => [...gives, ...lacks]), id).toEqual([]);
+      // Each has her second sting of her own, and takes nothing from anybody.
+      expect(Object.values(SPECIES[id].abilities).flatMap(({ lacks }) => lacks), id).toEqual([]);
+      expect(SPECIES[id].abilities.natural.gives, id).toEqual([stingsOf(id)[1]]);
       const better = strengthsOf(id).map((s) => s.better);
       expect([better[0], better.at(-1)], id).toEqual([true, false]);
     }
@@ -73,14 +76,16 @@ describe('the species there are', () => {
   it('are put into words out of the same numbers, and nothing is promised that isn’t in the game', () => {
     const words = (id: SpeciesId): string => strengthsOf(id).map(({ name, by, better }) => `${better ? '' : 'but '}${name} ${by}`).join(', ');
     expect(SPECIES_IDS.map(words)).toEqual([
-      'Bite +5%, but Health −5%',
+      'Bite +5%, but Health −5%, but Venom −8.3%',
       'Speed +10%, Bite +2.5%, but Health −5%',
-      'Carrying +20%, Health +2.5%, but Speed −5%',
-      'Health +10%, Stamina +5%, but Bite −5%, but Speed −10%',
+      'Carrying +20%, Venom +13.9%, Health +2.5%, but Speed −5%',
+      'Health +10%, Stamina +5%, but Bite −5%, but Venom −5.6%, but Speed −10%',
     ]);
-    // Armor and venom stand in the data, and there is nothing yet they change.
-    for (const id of SPECIES_IDS) expect(`${strengthsHtml(id)} ${SPECIES[id].says}`).not.toMatch(/armou?r|venom/i);
-    expect(strengthsHtml('solenopsis-invicta')).toBe('<span class="is-better">Bite +5%</span><span class="is-worse">Health −5%</span>');
+    // Armor the game still knows nothing of, so nobody is promised it. Venom it does know since v3.0.113, and each one's stings are named.
+    for (const id of SPECIES_IDS) expect(`${strengthsHtml(id)} ${SPECIES[id].says}`).not.toMatch(/armou?r/i);
+    for (const id of SPECIES_IDS) expect(strengthsHtml(id)).toContain(`<span class="is-sting">${stingWords(id)}</span>`);
+    expect(SPECIES_IDS.filter((id) => strengthsHtml(id).includes('Venom +') || strengthsHtml(id).includes('Venom −'))).toEqual(['solenopsis-invicta', 'solenopsis-geminata', 'solenopsis-richteri']);
+    expect(strengthsHtml('solenopsis-invicta')).toBe('<span class="is-better">Bite +5%</span><span class="is-worse">Health −5%</span><span class="is-worse">Venom −8.3%</span><span class="is-sting">Venom Sting · Tranquilizing Sting</span>');
     expect([1, 1.2, 0.975, 0.9].map(percentWords)).toEqual(['+0%', '+20%', '−2.5%', '−10%']);
   });
 

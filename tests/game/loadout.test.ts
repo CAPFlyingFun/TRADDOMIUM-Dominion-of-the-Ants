@@ -164,7 +164,12 @@ describe('the page', () => {
     const page = find('.abilities');
     expect(page.hidden).toBe(false);
     expect([...page.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Mandibles', 'Abdomen', 'Antennae', 'Communication']);
+    // Of the stings she reads of her own two, never of another species'.
     expect([...page.querySelectorAll<HTMLElement>('[data-ability]')].map((row) => row.dataset.ability)).toEqual(['bite', 'grip', 'sting', 'sense', 'call']);
+    now.her = { ...HER, speciesId: 'solenopsis-geminata' };
+    for (let i = 0; i < 6; i += 1) (hud as unknown as { panel: { pass(dt: number, soon: boolean): void } }).panel.pass(0, true);
+    expect([...page.querySelectorAll<HTMLElement>('[data-ability]')].map((row) => row.dataset.ability)).toEqual(['bite', 'grip', 'sting', 'markSting', 'sense', 'call']);
+    now.her = HER;
     for (const id of ['bite', 'grip', 'call', 'sense'] as const) expect(find(`[data-ability="${id}"]`).textContent).toContain(ABILITIES[id].says);
     expect(page.querySelector('.set-note')).toBeNull();
     toggle('grip').click();

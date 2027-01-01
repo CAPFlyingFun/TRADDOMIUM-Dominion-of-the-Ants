@@ -1,0 +1,67 @@
+{
+  "says": "Every sting there is (`word` is what stands on the button, `name` what her Stats page says), by the species it belongs to (src/game/knock/stings.ts). Approved by Joshua on 31 Dec 2026 with the proposal's numbers. WHAT STANDS HERE and nowhere else: how much torpor a sting is worth, over how long, what the prick itself hurts, and what it leaves behind. WHAT STANDS IN data/abilities.json and nowhere else: how it is pressed, how long she waits between two, what it takes of her breath and how far she reaches. A species' first sting is her signature and keeps the name `sting`, so a hotbar from an older game means what it meant",
+
+  "shown": {
+    "says": "The baseline a species' venom is held against on her Stats page: the torpor of the sting every ant had before there were species (data/torpor.json up to v3.0.112). Nothing in a fight goes by it",
+    "was": [180, "torpor, for a grown Worker's jaws"]
+  },
+
+  "stings": {
+    "solenopsis-invicta": {
+      "sting": {
+        "name": "Venom Sting", "word": "Venom", "says": "Her venom burns on after the sting. Her strongest, and not her kindest",
+        "icon": "venom", "tint": "#e2743a",
+        "torpor": [165, "points for a grown Worker's jaws, all of it over `seconds`"],
+        "seconds": [6, "s the torpor comes on"],
+        "hurts": [1.2, "points the prick itself takes"],
+        "lingers": { "points": [0.8, "points a second it goes on taking"], "seconds": [4, "s"] }
+      },
+      "calmSting": {
+        "name": "Tranquilizing Sting", "word": "Calm", "says": "Puts an animal to sleep and leaves no wound. This is the one to tame with",
+        "icon": "sleeps", "tint": "#e8b23a",
+        "torpor": [190, "points"], "seconds": [6, "s"], "hurts": [0.6, "points"]
+      }
+    },
+    "solenopsis-xyloni": {
+      "sting": {
+        "name": "Venom Sting", "word": "Venom", "says": "Her venom puts an animal to sleep",
+        "icon": "venom", "tint": "#e2743a",
+        "torpor": [180, "points. The sting every ant had before there were species, unchanged"],
+        "seconds": [6, "s"], "hurts": [1.2, "points"]
+      },
+      "fatigueSting": {
+        "name": "Fatigue Sting", "word": "Tire", "says": "Tires an animal out and slows it down. It has little venom in it",
+        "icon": "slow", "tint": "#b08b5e",
+        "torpor": [110, "points"], "seconds": [6, "s"], "hurts": [0.6, "points"],
+        "drains": [0.25, "of all the breath it has, at once. One that has none loses none"],
+        "slows": [6, "s it does everything as much more slowly as a drowsy one does (drowsy.slower in data/torpor.json)"]
+      }
+    },
+    "solenopsis-geminata": {
+      "sting": {
+        "name": "Tranquilizing Sting", "word": "Calm", "says": "The surest way to put an animal to sleep, and it hardly hurts",
+        "icon": "sleeps", "tint": "#e8b23a",
+        "torpor": [205, "points"], "seconds": [6, "s"], "hurts": [0.6, "points"]
+      },
+      "markSting": {
+        "name": "Marking Sting", "word": "Mark", "says": "Leaves scent on an animal. Wherever it goes you can smell its way with Antenna Sense",
+        "icon": "pin", "tint": "#a8b44a",
+        "torpor": [60, "points"], "seconds": [6, "s"], "hurts": [0.6, "points"],
+        "marks": [120, "s the scent lasts. It is strongest when it is fresh and faint at the end"]
+      }
+    },
+    "solenopsis-richteri": {
+      "sting": {
+        "name": "Venom Sting", "word": "Venom", "says": "Her sting itself hurts twice what another ant's does",
+        "icon": "venom", "tint": "#e2743a",
+        "torpor": [170, "points"], "seconds": [6, "s"], "hurts": [2.4, "points"]
+      },
+      "festerSting": {
+        "name": "Festering Sting", "word": "Fester", "says": "The wound stays open and takes more of it for a while",
+        "icon": "blood", "tint": "#c4452f",
+        "torpor": [90, "points"], "seconds": [6, "s"], "hurts": [1.2, "points"],
+        "lingers": { "points": [1.6, "points a second"], "seconds": [10, "s"] }
+      }
+    }
+  }
+}

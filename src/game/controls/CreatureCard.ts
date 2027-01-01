@@ -14,7 +14,7 @@ export const LOOK = 'look-closer', CARD = 'look-card', TRACK = 'look-track', PIN
 /** What one of the buttons on it is pressed as, before its own name (`CardDoes`). */
 export const ACT = 'look-do-';
 
-const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal, sleeps: ICONS.sleeps, food: ICONS.food };
+const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal, sleeps: ICONS.sleeps, food: ICONS.food, ails: ICONS.venom };
 const BARS: Readonly<Record<CardBar['id'], readonly [icon: string, name: string]>> = { torpor: [ICONS.sleeps, 'Torpor'], taming: [ICONS.bond, 'Taming'], quality: [ICONS.points, 'Effectiveness'], health: [ICONS.heart, 'Health'], stamina: [ICONS.stamina, 'Stamina'], food: [ICONS.food, 'Food'] };
 /** A place is looked for for a card at least so high, points, and so much less of one without the line about its kind: it grows when she gets to know more, and is to stay where it is then. */
 const TALL = 146, KIND = 36;

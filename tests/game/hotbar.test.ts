@@ -6,7 +6,7 @@ import { SPECIES_IDS } from '../../src/game/ants/species';
 import { broughtBars, itemOf, itemUse, readBars } from '../../src/game/hotbar/bar';
 import { DEED_IDS, PAGE_IDS, SLOTS, type ItemUse } from '../../src/game/hotbar/contract';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
-import { ANT, menuOf, pickOf, setOf, STINGS, type ActionSet } from '../../src/game/hotbar/sets';
+import { ANT, menuOf, pickOf, setOf, STINGS } from '../../src/game/hotbar/sets';
 import { FIGHT } from '../../src/game/settings';
 
 const FIRST = ['sense', 'call', 'reserve', 'rest', 'travel', 'bag', 'map', 'journal', 'stats', null];
@@ -146,11 +146,17 @@ describe('what each creature has buttons for', () => {
   it('opens a submenu only where there are two things to choose from', () => {
     const set = setOf({ creature: ANT, species: 'solenopsis-invicta' });
     expect(menuOf(set, 'grab')?.map((c) => c.word)).toEqual(['Carry', 'Collect']);
-    expect(['bite', 'sting', 'grip', 'hop'].map((id) => menuOf(set, id))).toEqual([null, null, null, null]);
+    expect(['bite', 'grip', 'hop'].map((id) => menuOf(set, id))).toEqual([null, null, null]);
     expect([pickOf(set, {}, 'grab'), pickOf(set, { grab: 'collect' }, 'grab'), pickOf(set, { grab: 'gone' }, 'grab')]).toEqual(['carry', 'collect', 'carry']);
     expect(Object.keys(STINGS).sort()).toEqual([...SPECIES_IDS].sort());
-    // A second sting is one more entry, and the button has its submenu.
-    const two: ActionSet = { ...set, menus: { sting: [...STINGS['solenopsis-invicta'], { id: 'calm', word: 'Calming', says: '' }] } };
-    expect(menuOf(two, 'sting')).toHaveLength(2);
+    // Every fire ant has two stings of her own, her signature first, and the button asks which (v3.0.113).
+    // One word on the button, and the whole name in what she hears read out.
+    expect(menuOf(set, 'sting')?.map((c) => [c.id, c.word])).toEqual([['sting', 'Venom'], ['calmSting', 'Calm']]);
+    expect(menuOf(set, 'sting')?.map((c) => c.says.split('.')[0])).toEqual(['Venom Sting', 'Tranquilizing Sting']);
+    expect(menuOf(setOf({ creature: ANT, species: 'solenopsis-geminata' }), 'sting')?.map((c) => c.word)).toEqual(['Calm', 'Mark']);
+    for (const species of SPECIES_IDS) for (const { word } of STINGS[species]) expect(word.length, word).toBeLessThanOrEqual(6);
+    for (const species of SPECIES_IDS) expect(STINGS[species].every(({ icon, tint, says }) => icon !== undefined && tint !== undefined && says !== ''), species).toBe(true);
+    // What she chose is kept; her signature is what she has until she chooses, and whatever isn't hers.
+    expect([pickOf(set, {}, 'sting'), pickOf(set, { sting: 'calmSting' }, 'sting'), pickOf(set, { sting: 'markSting' }, 'sting')]).toEqual(['sting', 'calmSting', 'sting']);
   });
 });

@@ -1,12 +1,6 @@
 {
-  "says": "Putting an animal to sleep, and winning it over while it sleeps (src/game/knock/, step 9). What each species takes and how fast that fades while it is awake stands in data/creatures.json, how much trust it needs and how often it eats in data/tame.json. The doses are the approved ones (balance/REPORT.md, Knockouts; balance/master/proposed.json). What isn't approved says so",
+  "says": "Putting an animal to sleep, and winning it over while it sleeps (src/game/knock/, step 9). What each species' stings are worth stands in data/stings.json and nowhere here. What each species takes and how fast that fades while it is awake stands in data/creatures.json, how much trust it needs and how often it eats in data/tame.json. The doses are the approved ones (balance/REPORT.md, Knockouts; balance/master/proposed.json). What isn't approved says so",
 
-  "sting": {
-    "says": "The calm sting: her own venom, for holding on and putting to sleep. How often she can do it, what it costs her and how little it hurts stands in data/abilities.json",
-    "atOnce": [0, "torpor the moment it lands"],
-    "slowly": [180, "torpor that comes on after it, as an ant with a grown Worker's jaws gives it. A smaller ant has less venom"],
-    "seconds": [6, "s that takes"]
-  },
   "help": {
     "says": "What each of those does who helps her put one to sleep: a knockout bite, of which counts what counts of any bite of a helper's (help.share in data/fight.json)",
     "hurts": [0.15, "of a bite"],

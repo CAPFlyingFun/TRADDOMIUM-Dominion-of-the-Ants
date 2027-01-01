@@ -14,7 +14,8 @@ import { CREATURES } from '../wild/species';
 import type { Claim } from './claim';
 import { stingsLeft, UNCLAIMED, type Now } from './Drowsy';
 import { foodWord, isFedAsleep, likesBest, OF_CROP, OF_LITTER, takesFood, takesOf, TORPOR, wantsFood } from './numbers';
-import { portionsIn, wakesIn, type Attempt } from './state';
+import { ailsAt, portionsIn, wakesIn, type Attempt } from './state';
+import type { AilId } from './stings';
 
 export interface KnockFacts {
   /** Null: it is wide awake. */
@@ -45,6 +46,14 @@ const shareOf = ({ left, most }: Health): number => (most <= 0 ? 0 : Math.min(1,
 
 type Part = Pick<Card, 'what' | 'rows' | 'health' | 'says'> & { readonly bars: readonly CardBar[]; readonly acts?: readonly CardAct[] };
 
+/** What a sting of hers has left in it, each by a word a player reads (`knock/stings.ts`). */
+const AILS: Readonly<Record<AilId, string>> = { venom: 'Venom', festering: 'Festering wound', tired: 'Tired and slow', marked: 'Marked' };
+
+/** What is still at work in it, with the seconds each has left: `Venom 3s · Marked 1:48`. Empty: nothing is. */
+export function ailWords(now: Pick<Now, 'd'> | null, worldMs: number): string {
+  return (now === null ? [] : ailsAt(now.d, worldMs)).map((a) => `${AILS[a.of]} ${clockWords((a.until - worldMs) / 1000)}`).join(' · ');
+}
+
 /** How she could win it over, in a word or two. */
 const wayWords = ({ species }: Being): string => {
   const { way } = tamingOf(species);
@@ -68,6 +77,8 @@ export function sensed(who: Being, health: Health | null, { now, settings, world
   if (isFedAsleep(who.species)) rows.push({ icon: 'food', words: `Likes best: ${likesBest(who.species)}` });
   if (fresh !== null && CREATURES[who.species].ready) rows.push({ icon: 'sleeps', words: `About ${stingsLeft(fresh, her, settings, worldMs)} of your stings to knock it out` });
   if (isFedAsleep(who.species)) rows.push({ icon: 'later', words: `About ${portionsFor(who, undefined)} portions to tame it` });
+  const ails = ailWords(now, worldMs);
+  if (ails !== '') rows.push({ icon: 'ails', words: ails });
   if (doing !== '') rows.push({ icon: 'doing', words: doing });
   return { what: `Wild · ${wayWords(who)}`, health: null, says: '', bars, rows };
 }
@@ -75,8 +86,9 @@ export function sensed(who: Being, health: Health | null, { now, settings, world
 /** It sleeps before her. */
 export function sleeping(who: Being, health: Health | null, now: Now, { settings, worldMs, food, gives, crop, whose, isShared }: KnockFacts): Part {
   const { d, takes } = now, { attempt } = d, wakes = wakesIn(d, takes, worldMs), bars: CardBar[] = [{ id: 'torpor', share: d.torpor / takes.most, words: of(d.torpor, takes.most) }], rows: Row[] = [], hurt: CardBar[] = health === null ? [] : [{ id: 'health', share: shareOf(health), words: of(Math.ceil(health.left), health.most) }];
-  const wakeWords = Number.isFinite(wakes) ? `Wakes up in ${clockWords(wakes)}` : 'Sleeps until somebody wakes it';
-  if (attempt === undefined) return { what: 'Unconscious', health: null, says: '', bars: [...bars, ...hurt], rows: [{ icon: 'sleeps', words: wakeWords }, { icon: 'later', words: tamingOf(who.species).way === 'never' ? 'Can’t be tamed' : 'Can’t be tamed asleep. Feed it when it’s awake' }] };
+  const wakeWords = Number.isFinite(wakes) ? `Wakes up in ${clockWords(wakes)}` : 'Sleeps until somebody wakes it', ails = ailWords(now, worldMs);
+  const stillOn: Row[] = ails === '' ? [] : [{ icon: 'ails', words: ails }];
+  if (attempt === undefined) return { what: 'Unconscious', health: null, says: '', bars: [...bars, ...hurt], rows: [{ icon: 'sleeps', words: wakeWords }, ...stillOn, { icon: 'later', words: tamingOf(who.species).way === 'never' ? 'Can’t be tamed' : 'Can’t be tamed asleep. Feed it when it’s awake' }] };
   const need = needOf(who.species, who.level), there = portionsIn(attempt.bag), left = portionsFor(who, attempt, gives), bonus = bonusFor(who.level, attempt.well, settings.tameBonus / 100), every = tamingOf(who.species).every / Math.max(0.01, settings.tameSpeed), hungry = Math.max(0, attempt.next - worldMs) / 1000;
   const mine = attempt.by === undefined && attempt.mine !== true && attempt.helps !== true && attempt.ate > 0 ? 'Somebody else is taming it' : '';
   bars.push({ id: 'taming', share: Math.min(1, attempt.trust / need), words: percent(Math.min(1, attempt.trust / need)) }, { id: 'quality', share: attempt.well, words: `${percent(attempt.well)} · +${bonus}` }, ...hurt);
@@ -84,6 +96,7 @@ export function sleeping(who: Being, health: Health | null, now: Now, { settings
   const what = attempt.bag.map(({ of: from, many: n }) => `${n} ${from === OF_CROP ? 'from your reserve' : from === OF_LITTER ? `dead ${n === 1 ? 'leaf' : 'leaves'}` : (CREATURES[from as keyof typeof CREATURES]?.meat?.name ?? 'meat').toLowerCase()}`).join(', ');
   rows.push({ icon: 'food', words: mine !== '' ? mine : there === 0 ? `Needs about ${left} more portions. Likes ${likesBest(who.species).toLowerCase()}` : `Food: ${what}. Needs ${left}` });
   rows.push({ icon: 'sleeps', words: `${wakeWords} · ${there === 0 ? 'waiting for food' : `eats in ${clockWords(hungry)}`}` });
+  rows.push(...stillOn);
   if (there > 0) rows.push({ icon: 'later', words: there >= left ? `Tamed in about ${clockWords(hungry + (left - 1) * every)}, at level ${who.level + bonus}` : `Will be level ${who.level + bonus}. Not enough food yet` });
   // In a room it will be nobody's at first, and everybody beside it reads who is asked before the others.
   if (isShared === true) rows.push({ icon: 'told', words: whose === undefined ? 'Whoever feeds it first can claim it first' : `${whose} fed it first and can claim it first` });

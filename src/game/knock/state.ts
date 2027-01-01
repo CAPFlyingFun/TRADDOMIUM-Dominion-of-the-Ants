@@ -7,6 +7,9 @@
  *   awake     again, as soon as nothing is left. Whatever anybody had begun with it is over
  *   tamed     in a room, and nobody's yet (`claim.ts`). It is awake, and nothing fades or comes on any more
  *
+ * WHAT A STING LEAVES IN IT BESIDES is written here too (`Ail`, `stings.ts`), and is kept apart from the torpor as health always has been: a wound that goes on taking from it, breath that is gone,
+ * being slowed, scent that can be smelled. One of them keeps the animal in this book while it lasts, so that the mark of a Tropical ant outlives the torpor it came with.
+ *
  * Pure. The server runs this file.
  */
 import { insectParts } from '../life/names';
@@ -14,11 +17,47 @@ import { isSomebody } from '../own/contract';
 import type { Vec3 } from '../vec';
 import { readClaim, readParts, withPart, type Claim, type Part } from './claim';
 import { TORPOR, type Takes } from './numbers';
+import { AIL_IDS, type AilId } from './stings';
 
 /** What is still coming on: torpor a second until then, ms of the world. */
 export interface Dose {
   readonly rate: number;
   readonly until: number;
+}
+
+/**
+ * WHAT A STING HAS LEFT IN IT, one for each kind there is (`AIL_IDS`): of `venom` and `festering` points a second that the host takes off its health,
+ * of `tired` how much more slowly it does everything, and of `marked` nothing. From `from` until `until`, ms of the world, so every phone sees the same of it.
+ */
+export interface Ail {
+  readonly of: AilId;
+  readonly strong: number;
+  readonly from: number;
+  readonly until: number;
+  /** Whose sting it was, her own id that never changes. No phone is told. */
+  readonly by?: string;
+}
+
+/** Those of them that are still on. */
+export const ailsAt = (d: Pick<Drowsing, 'ails'>, worldMs: number): readonly Ail[] => (d.ails ?? []).filter((a) => a.until > worldMs);
+/** Is any of them? One that is keeps the animal in the book, however little torpor is left. */
+export const stillAiling = (d: Pick<Drowsing, 'ails'>, worldMs: number): boolean => (d.ails ?? []).some((a) => a.until > worldMs);
+/** That one of them, or null. */
+export const ailOf = (d: Pick<Drowsing, 'ails'>, of: AilId, worldMs: number): Ail | null => ailsAt(d, worldMs).find((a) => a.of === of) ?? null;
+
+/** One more. The same again doesn't add up: it begins anew, and the stronger of the two counts, as a spider's venom does with her (`life/ails.ts`). */
+export function withAil(d: Drowsing, ail: Ail): Drowsing {
+  const was = ailOf(d, ail.of, ail.from), kept = (d.ails ?? []).filter((a) => a.of !== ail.of && a.until > ail.from);
+  return { ...d, ails: [...kept, was === null ? ail : { ...ail, strong: Math.max(ail.strong, was.strong) }] };
+}
+
+/** Those it loses the moment it falls asleep: a wound stops taking from one that lies senseless (Joshua, 2026-12-31), and nothing of it may go on eating what the taming is worth. */
+const WHILE_AWAKE: ReadonlySet<AilId> = new Set<AilId>(['venom', 'festering']);
+export function woundsClosed(d: Drowsing): Drowsing {
+  const ails = (d.ails ?? []).filter((a) => !WHILE_AWAKE.has(a.of));
+  if (ails.length === (d.ails?.length ?? 0)) return d;
+  const { ails: _closed, ...rest } = d;
+  return ails.length === 0 ? rest : { ...rest, ails };
 }
 
 /** What lies before it: meat of which animal, a drop out of somebody's crop or what rots (`OF_CROP`, `OF_LITTER` in `numbers.ts`), and so many portions. */
@@ -65,6 +104,8 @@ export interface Drowsing {
   readonly until?: number;
   readonly told?: true;
   readonly attempt?: Attempt;
+  /** What stings have left in it (`stings.ts`), of each kind at most one. Left out: nothing has. */
+  readonly ails?: readonly Ail[];
   /** In a room: what each player has done to win it over. No phone is told. */
   readonly parts?: readonly Part[];
   /** It is tamed, and nobody's yet. */
@@ -94,7 +135,8 @@ export function atMs(d: Drowsing, { most, awake, asleep }: Takes, worldMs: numbe
     }
     if (rate < 0 && to <= 0) {
       const over = t + (torpor / -rate) * 1000;
-      return slept === undefined ? { now: d.told === true ? { ...d, torpor: 0, at: ms, doses: [] } : null, woke: null } : { now: null, woke: over };
+      // While a sting's mark or wound is still on it, it stays in the book, with nothing left of its torpor.
+      return slept === undefined ? { now: d.told === true || stillAiling(d, ms) ? { ...d, torpor: 0, at: ms, doses: [] } : null, woke: null } : { now: null, woke: over };
     }
     torpor = Math.min(most, to);
     t = next;
@@ -159,14 +201,18 @@ function readAttempt(raw: unknown): Attempt | null {
 
 export function readDrowsing(raw: unknown): Drowsing | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, generation, torpor, at, doses, slept, spot, until, told, attempt, parts: did, claim: claims } = raw as Record<string, unknown>, { x, y, z } = (typeof spot === 'object' && spot !== null ? spot : {}) as Record<string, unknown>, tried = readAttempt(attempt), written = readParts(did), parts = written.length > 0 ? written : partsFrom(attempt), claim = readClaim(claims);
+  const { name, generation, torpor, at, doses, slept, spot, until, told, attempt, ails: hurts, parts: did, claim: claims } = raw as Record<string, unknown>, { x, y, z } = (typeof spot === 'object' && spot !== null ? spot : {}) as Record<string, unknown>, tried = readAttempt(attempt), written = readParts(did), parts = written.length > 0 ? written : partsFrom(attempt), claim = readClaim(claims);
   if (typeof name !== 'string' || insectParts(name) === null || !isCount(generation) || !isPoints(torpor) || !isPoints(at)) return null;
+  const ails = (Array.isArray(hurts) ? hurts : []).slice(0, AIL_IDS.length).flatMap((one): Ail[] => {
+    const { of, strong, from, until: end, by } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
+    return (AIL_IDS as readonly unknown[]).includes(of) && isPoints(strong) && isPoints(from) && isPoints(end) ? [{ of: of as AilId, strong, from, until: end, ...(isPlayerId(by) ? { by } : {}) }] : [];
+  });
   return {
     name, generation, torpor, at,
     doses: (Array.isArray(doses) ? doses : []).slice(0, 8).flatMap((one): Dose[] => {
       const { rate, until: end } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
       return isPoints(rate) && isPoints(end) ? [{ rate, until: end }] : [];
     }),
-    ...(isPoints(slept) ? { slept } : {}), ...(isCm(x) && isCm(y) && isCm(z) ? { spot: { x, y, z } } : {}), ...(isPoints(until) ? { until } : {}), ...(told === true ? { told } : {}), ...(tried === null ? {} : { attempt: tried }), ...(parts.length === 0 ? {} : { parts }), ...(claim === null ? {} : { claim }),
+    ...(isPoints(slept) ? { slept } : {}), ...(isCm(x) && isCm(y) && isCm(z) ? { spot: { x, y, z } } : {}), ...(isPoints(until) ? { until } : {}), ...(told === true ? { told } : {}), ...(tried === null ? {} : { attempt: tried }), ...(ails.length === 0 ? {} : { ails }), ...(parts.length === 0 ? {} : { parts }), ...(claim === null ? {} : { claim }),
   };
 }

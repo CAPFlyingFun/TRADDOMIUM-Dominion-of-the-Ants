@@ -10,6 +10,8 @@
  *   FOOD AND WATER  a haze where it is (`Whiff`). Behind a leaf only about where, for the smell of it is in the air, and one can't see through a leaf by smelling
  *   SCENT           the trails that are in the game anyway (`Scent`): where nestmates have brought food from, where somebody has called for help, her own way home, and what a worm leaves at its hole.
  *                   How fresh they are and which way they lead
+ *   A MARKED ONE    an animal a Marking Sting has left scent on lays a trail of its own wherever it goes, as long as the mark lasts, and it grows fainter as that runs out. It is a trail like any other:
+ *                   it says where it went, never where it is now, and nothing of it is seen through a leaf
  *
  * All of it is worked out on this phone from what it has laid out and been told of anyway, a few times a second. Nothing is asked of the host, and nobody else is told of it.
  *
@@ -74,8 +76,8 @@ export interface Tremor {
   readonly strong: number;
 }
 
-/** What something smells of. */
-export type Smells = 'food' | 'water' | 'home' | 'alarm' | 'hole';
+/** What something smells of. `mark`: the scent a Tropical ant's Marking Sting left on an animal, which it carries about with it (`knock/stings.ts`). */
+export type Smells = 'food' | 'water' | 'home' | 'alarm' | 'hole' | 'mark';
 
 /** The smell of something in the air. */
 export interface Whiff {

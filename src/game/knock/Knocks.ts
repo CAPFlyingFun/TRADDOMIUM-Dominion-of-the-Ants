@@ -26,7 +26,9 @@ import type { Wilds } from '../wild/Wilds';
 import { claimFor, firstOf, forAll, offeredOn, teamOf, waited, withPart, type Claim, type Part } from './claim';
 import { Drowsy, type Now } from './Drowsy';
 import { foodWord, isFedAsleep, OF_LITTER, reachTo, takesFood, takesOf, TORPOR, wantsFood } from './numbers';
-import { dosed, portionsIn, readDrowsing, type Attempt, type Drowsing, type Portion } from './state';
+import { signatureOf, stingRow, woundOf, type StingRow } from './stings';
+import { ailsAt, dosed, portionsIn, readDrowsing, withAil, woundsClosed, type Attempt, type Drowsing, type Portion } from './state';
+import type { AbilityId } from '../abilities/table';
 
 /** A player, as far as it matters here. */
 export interface Knocker {
@@ -47,6 +49,8 @@ export interface KnocksOptions {
   readonly tells: (all: readonly Drowsing[], gone: readonly string[]) => void;
   /** It sleeps: nobody holds on to it any more. */
   readonly sleeps: (name: string, by?: string) => void;
+  /** A wound a sting left open has taken so many points off it, and whose sting it was. Left out: nothing of the kind ever happens (a phone's copy). */
+  readonly hurts?: (name: string, points: number, by?: string) => void;
   /** It is this player's from now on. `team`: who has helped to win it over. False: she isn't to be found. */
   readonly won: (player: string, it: Being, well: number, worldMs: number, team: readonly string[]) => boolean;
   /** In a room: it is tamed. Those who had a part in that get something for it. */
@@ -108,18 +112,31 @@ export class Knocks {
     return parts.length === 0 ? d : { ...d, parts };
   }
 
-  /** She has stung it, or somebody who helps this player has bitten it for that. */
-  dosed(player: string, by: Living, how: 'sting' | 'help', name: string, spot: Vec3 | null, worldMs: number, share = 1): boolean {
+  /** She has stung it, with one of her species' stings (`stings.ts`), or somebody who helps this player has bitten it for that. */
+  dosed(player: string, by: Living, how: 'help' | AbilityId, name: string, spot: Vec3 | null, worldMs: number, share = 1): boolean {
     const now = this.asNow(name, worldMs);
     if (now === null || now.d.claim !== undefined) return false;
-    const { atOnce, slowly, seconds } = TORPOR[how], k = jawsOf(by) * share * this.options.settings().knockPower;
+    const sting = how === 'help' ? null : stingRow(by.speciesId, how) ?? signatureOf(by.speciesId);
+    const { atOnce, slowly, seconds } = sting === null ? TORPOR.help : { atOnce: 0, slowly: sting.torpor, seconds: sting.seconds };
+    const k = jawsOf(by) * share * this.options.settings().knockPower;
     if (!now.asleep) this.leads.set(name, player);
+    const was = this.with(now.d, player, now.asleep ? 'calm' : 'torpor', (atOnce + slowly) * k, worldMs);
     this.write({
-      ...dosed(this.with(now.d, player, now.asleep ? 'calm' : 'torpor', (atOnce + slowly) * k, worldMs), now.takes, { atOnce: atOnce * k, slowly: slowly * k, seconds }, worldMs), ...(spot === null ? {} : { spot }),
+      ...dosed(sting === null || how === 'help' ? was : this.leaves(was, sting, how, by, player, now.asleep, worldMs), now.takes, { atOnce: atOnce * k, slowly: slowly * k, seconds }, worldMs), ...(spot === null ? {} : { spot }),
       // Whoever only helps goes by what she wants.
-      ...(how === 'sting' ? { until: Math.round(worldMs + TORPOR.intent.lasts * 1000) } : {}),
+      ...(sting === null ? {} : { until: Math.round(worldMs + TORPOR.intent.lasts * 1000) }),
     }, worldMs);
     return true;
+  }
+
+  /** What that sting leaves in it besides the torpor (`Ail`). A wound is for one that is awake: one that lies senseless takes nothing more from it. */
+  private leaves(d: Drowsing, sting: StingRow, id: AbilityId, by: Living, player: string, asleep: boolean, worldMs: number): Drowsing {
+    const { lingers, drains, slows, marks } = sting, from = Math.round(worldMs);
+    let now = d;
+    if (lingers !== undefined && !asleep) now = withAil(now, { of: woundOf(id), strong: lingers.points * jawsOf(by), from, until: from + lingers.seconds * 1000, by: player });
+    if (slows !== undefined) now = withAil(now, { of: 'tired', strong: drains ?? 0, from, until: from + slows * 1000, by: player });
+    if (marks !== undefined) now = withAil(now, { of: 'marked', strong: 1, from, until: from + marks * 1000, by: player });
+    return now;
   }
 
   /** Somebody was told to go for it, to kill or to put it to sleep. */
@@ -140,8 +157,8 @@ export class Knocks {
   }
 
   private sleeps(was: Drowsing, worldMs: number): Drowsing {
-    // From now on nobody who helps touches it, for as long as it sleeps, until somebody says so (`told`).
-    const d: Drowsing = { ...was, told: true };
+    // From now on nobody who helps touches it, for as long as it sleeps, until somebody says so (`told`). What a sting left open closes: health is what it was then (Joshua, 2026-12-31).
+    const d: Drowsing = { ...woundsClosed(was), told: true };
     const { wild, settings } = this.options, who = wild.who(d.name, settings()), by = this.leads.get(d.name);
     this.leads.delete(d.name);
     const isPupil = who !== null && isFedAsleep(who.species);
@@ -264,12 +281,32 @@ export class Knocks {
     let news = false;
     const gone = this.lookedAt === null ? 0 : worldMs - this.lookedAt;
     this.lookedAt = worldMs;
+    if (gone > 0) this.wounds(gone / 1000, worldMs);
     if (gone > 0 && (isEmpty || gone > HOLDS)) for (const name of this.drowsy.names()) {
       const d = this.drowsy.written(name);
       if (d?.claim !== undefined) this.isFor(d, waited(d.claim, gone), worldMs);
     }
     for (const name of this.drowsy.names()) news = this.passes(name, worldMs) || news;
     return news;
+  }
+
+  /**
+   * What an open wound takes in those seconds. It counts as a bite of hers whose sting it was (`hurts`), so what she learns from it, what there is to eat of it and
+   * her part in taming it are hers, and the animal trusts her the less. One that lies senseless has no open wound (`woundsClosed`).
+   */
+  private wounds(seconds: number, worldMs: number): void {
+    const { hurts } = this.options;
+    if (hurts === undefined || this.drowsy.size === 0) return;
+    for (const name of this.drowsy.names()) {
+      const d = this.drowsy.written(name);
+      if (d === null || d.slept !== undefined || d.claim !== undefined) continue;
+      for (const ail of ailsAt(d, worldMs - seconds * 1000)) {
+        // Only as far as it still ran in those seconds.
+        if (ail.of !== 'venom' && ail.of !== 'festering') continue;
+        const over = Math.min(seconds, (ail.until - (worldMs - seconds * 1000)) / 1000);
+        if (over > 0) hurts(name, ail.strong * over, ail.by);
+      }
+    }
   }
 
   private passes(name: string, worldMs: number): boolean {

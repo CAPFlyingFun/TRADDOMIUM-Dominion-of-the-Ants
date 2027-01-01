@@ -270,7 +270,8 @@ describe('the host', () => {
 
   it('a hatchling’s venom is a hatchling’s, and the world’s own numbers count', () => {
     expect(stingOf({ kind: 'worker', growth: 0 }, S)).toBeLessThan(stingOf({ kind: 'worker', growth: 1 }, S) / 2);
-    expect(stingOf({ kind: 'worker', growth: 1 }, { knockPower: 3 })).toBeCloseTo(540);
+    // Whoever has no species stings as a Red Imported ant does (`FIRST_SPECIES`): 165 × 3.
+    expect(stingOf({ kind: 'worker', growth: 1 }, { knockPower: 3 })).toBeCloseTo(495);
     expect(takesOf(beingOf(WORLD_SEED, WOLF, 0, S)!, { knockFade: 0, sleepFade: 0 })?.awake).toBe(0);
   });
 

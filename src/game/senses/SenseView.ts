@@ -27,7 +27,7 @@ const STRIDE = 16;
 /** Room for so many. */
 const FIELD = 900, ALIVE = 64;
 /** Which colour everything has that isn't somebody. Food and water have those of the crosshair. */
-const SMELLS: Readonly<Record<Smells, string>> = { food: TONES.use, water: TONES.water, home: TONES.friend, alarm: TONES.foe, hole: TONES.neutral };
+const SMELLS: Readonly<Record<Smells, string>> = { food: TONES.use, water: TONES.water, home: TONES.friend, alarm: TONES.foe, hole: TONES.neutral, mark: TONES.foe };
 const RINGS: Readonly<Record<Stance, number>> = { friend: 0, neutral: 1, foe: 2, use: 0, water: 0, asleep: 1 };
 
 /** All in her lengths, unless it says otherwise. A trail: so many lights and puffs to a cm, how big, and how far beside the line. */

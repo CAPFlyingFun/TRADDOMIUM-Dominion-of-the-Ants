@@ -54,7 +54,8 @@ import { TrailPath } from '../trail/path';
 import { BURROW, FIGHT, GRIP, HARVEST, WET_SAND, WORM } from '../settings';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { stingsLeft } from '../knock/Drowsy';
-import { isFedAsleep, TORPOR } from '../knock/numbers';
+import { isFedAsleep, prickOf, TORPOR } from '../knock/numbers';
+import { isStingId, pickedSting, STING_IDS, stingsOf } from '../knock/stings';
 import { calledOf, statsOf } from '../wild/numbers';
 import type { Led as LedBy, Mine } from '../net/BeastLine';
 import { Burrow } from './Burrow';
@@ -166,8 +167,8 @@ const TELLS = 12;
 /** ms of a frame for finding a worm's way through the soil. */
 const SEEKS = 2.5;
 const stone = newHit(), seat = newSeat();
-/** What a calm sting hurts, against a bite (`data/abilities.json`). Seconds her abdomen is bent under her for one. */
-const STING = (ABILITIES.sting.damage ?? 0) / (ABILITIES.bite.damage ?? 1), CURLS = 0.7;
+/** Seconds her abdomen is bent under her for a sting. What each sting of each species does is `knock/stings.ts`. */
+const CURLS = 0.7;
 /** Why nothing came of it, for the player. */
 const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
 /** What weighs most first. */
@@ -377,7 +378,7 @@ export class Fight {
   private cant(id: AbilityId, words: string): void {
     const { last, options: { link: { me } } } = this;
     if (id === 'grip') this.comesOff(me, words);
-    if ((id !== 'bite' && id !== 'sting') || last === null) return;
+    if ((id !== 'bite' && !isStingId(id)) || last === null) return;
     last.foe.prey.unbite(last.points, last.place);
     this.last = null;
     this.said = words;
@@ -428,7 +429,7 @@ export class Fight {
     const shown = !idle && this.since < LINGERS, near = touch !== null || hold !== undefined;
     abilities.offer('bite', shown || snag !== null, near || snag !== null);
     abilities.offer('grip', shown, near && !this.dazed.has(me));
-    abilities.offer('sting', shown, near);
+    for (const id of stingsOf(body.speciesId)) abilities.offer(id, shown, near);
     // Hanging on it she is at it.
     this.spot = hold !== undefined ? null : touch ?? (before !== null && this.isBefore(body, before) ? before : null);
     if (hold !== undefined) this.fought = 0;
@@ -436,7 +437,7 @@ export class Fight {
       this.letGo(me, body);
       abilities.still('grip');
       abilities.still('bite');
-      abilities.still('sting');
+      for (const id of stingsOf(body.speciesId)) abilities.still(id);
     } else {
       this.grips(body, touch, reach);
       const bite = abilities.wish('bite');
@@ -444,10 +445,11 @@ export class Fight {
       else if (bite === 'does') this.bites(body, holds.at(me) ?? touch);
       else if (bite === 'fails' && abilities.why('bite') === 'tired') this.said = holds.at(me) === undefined ? NO_GRIP.tired : 'Too tired to bite. You can still hold on';
     }
-    if (!idle) {
-      const sting = abilities.wish('sting');
-      if (sting === 'does') this.pricks(body, holds.at(me) ?? touch);
-      else if (sting === 'fails' && abilities.why('sting') === 'tired') this.said = NO_GRIP.tired;
+    // Her signature sting and her second one, each on its own button or slot: whichever she presses is the one that lands.
+    if (!idle) for (const id of stingsOf(body.speciesId)) {
+      const sting = abilities.wish(id);
+      if (sting === 'does') this.pricks(body, holds.at(me) ?? touch, id);
+      else if (sting === 'fails' && abilities.why(id) === 'tired') this.said = NO_GRIP.tired;
     }
     this.step(dt, body);
     if (holds.at(me) === undefined) {
@@ -552,19 +554,19 @@ export class Fight {
   }
 
   /** She bends her abdomen under her and stings it. That hardly hurts, and its venom puts it to sleep: how far that is the host says (`knock/`). */
-  private pricks(body: AntBody, spot: { readonly id: string; readonly place: number } | null): void {
+  private pricks(body: AntBody, spot: { readonly id: string; readonly place: number } | null, id: AbilityId): void {
     const { abilities } = cockpit, { link: { me } } = this.options, foe = spot !== null && (this.foe?.id === spot.id || this.meet(spot.id)) ? this.foe : null;
     if (foe === null || spot === null) {
-      abilities.fails('sting', 'far');
+      abilities.fails(id, 'far');
       return;
     }
-    abilities.did('sting');
+    abilities.did(id);
     this.stung = 0;
     this.whys.add('hers');
     this.quiet = 0;
-    this.tellHost(me, 'sting', 'does', spot.id, spot.place, body.stamina);
-    spend(body, ABILITIES.sting.stamina ?? 0);
-    this.last = { foe, points: biteOf(body) * STING, place: spot.place };
+    this.tellHost(me, id, 'does', spot.id, spot.place, body.stamina);
+    spend(body, ABILITIES[id].stamina ?? 0);
+    this.last = { foe, points: prickOf(body, id), place: spot.place };
     this.wound(foe, this.last.points, spot.place, me);
   }
 
@@ -1036,7 +1038,9 @@ export class Fight {
     const { burrow, options: { insects, link } } = this, settings = link.settings.now, { prey, way } = worm, there = way === null || worm.step >= way.length - 1, long = insects.worms.jointsOf(worm.id)?.length ?? WORM.long;
     if (prey.isShared && this.foe !== null) prey.shares(link.wild.isIn(this.foe.name, link.worldMs()) ? link.wild.leftOf(this.foe.name, link.worldMs()) : 0);
     prey.asleep = this.foe !== null && prey.mood !== 'dead' && this.sleeps(this.foe.name);
-    prey.step(dt, { open: !worm.seeks, there, safe: worm.deep >= long + BURROW.farther, reacts: settings.wormReaction });
+    // A worm that was stung tired answers as slowly as a drowsy one (`knock/stings.ts`). It has no breath in the game, so none is taken.
+    const tired = this.foe !== null && link.drowsy.isTired(this.foe.name, link.worldMs()) ? TORPOR.drowsy.slower : 1;
+    prey.step(dt, { open: !worm.seeks, there, safe: worm.deep >= long + BURROW.farther, reacts: settings.wormReaction / tired });
     if (prey.mood === 'flees' && !prey.asleep && way !== null) this.crawl(worm, way, dt);
     // Now and then on its way, and always where it stops: whoever is in there wants to find it again.
     if (burrow.open && burrow.dug - this.told > (prey.mood === 'flees' ? TELLS : 0)) this.tellDug();
@@ -1118,7 +1122,7 @@ export class Fight {
 
   private drowsyNow(name: string): FoeNow['torpor'] {
     const { her, options: { link } } = this, { drowsy, settings } = link, ms = link.worldMs(), now = her === null || drowsy.size === 0 ? null : drowsy.of(name, ms, settings.now);
-    return now === null || her === null || (now.d.torpor <= 0 && now.d.doses.length === 0) ? undefined : { has: Math.round(now.d.torpor), most: Math.round(now.takes.most), stings: stingsLeft(now, her, settings.now, ms), tames: isFedAsleep(now.who.species) };
+    return now === null || her === null || (now.d.torpor <= 0 && now.d.doses.length === 0) ? undefined : { has: Math.round(now.d.torpor), most: Math.round(now.takes.most), stings: stingsLeft(now, her, settings.now, ms, pickedSting(her.speciesId, cockpit.picks.sting)), tames: isFedAsleep(now.who.species) };
   }
 
   /** Where it has gone, or how to get out again: for the compass, the marks and the trail. The same list until something in it changes. */
@@ -1166,7 +1170,8 @@ export class Fight {
   dispose(): void {
     this.ring.dispose();
     if (this.foe !== null && this.foe.worm !== null) this.options.insects.lead(this.foe.id, null);
-    for (const id of ['bite', 'grip', 'sting'] as const) cockpit.abilities.offer(id, false, false);
+    const over: readonly AbilityId[] = ['bite', 'grip', ...STING_IDS];
+    for (const id of over) cockpit.abilities.offer(id, false, false);
     this.offCant();
     this.burrow.dispose();
   }

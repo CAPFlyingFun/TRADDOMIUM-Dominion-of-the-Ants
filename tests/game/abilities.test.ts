@@ -5,6 +5,7 @@ import { Abilities, type User, type Wish } from '../../src/game/abilities/Abilit
 import { Referee, type Claimant } from '../../src/game/abilities/Referee';
 import type { Target } from '../../src/game/abilities/deeds';
 import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isAllowed, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
+import { isStingId, whoseSting } from '../../src/game/knock/stings';
 import { newBody, type AntBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
 import { strain } from '../../src/game/fight/grip';
@@ -24,14 +25,17 @@ const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
 
 describe('the table', () => {
   it('says all there is to say of each, and nothing it leaves open is ready', () => {
-    expect(ABILITY_IDS).toEqual(['bite', 'grip', 'sting', 'fireball', 'call', 'sense']);
+    expect(ABILITY_IDS).toEqual(['bite', 'grip', 'sting', 'calmSting', 'fatigueSting', 'markSting', 'festerSting', 'fireball', 'call', 'sense']);
     for (const id of ABILITY_IDS) {
       const a = ABILITIES[id];
       expect(CATEGORIES).toContain(a.category);
       expect(PRESSES).toContain(a.press);
       expect(['natural', 'fantasy']).toContain(a.nature);
-      expect(a.kinds.every((k) => ANT_KIND_IDS.includes(k)) && a.kinds.length > 0).toBe(true);
-      if (a.ready) expect([a.stamina, a.needs, a.cooldown, a.damage, a.duration]).not.toContain(null);
+      // A second sting has no castes of its own: the one species it belongs to gives it (`gives` in data/species.json).
+      expect(a.kinds.every((k) => ANT_KIND_IDS.includes(k)) && (a.kinds.length > 0 || whoseSting(id) !== undefined)).toBe(true);
+      // What a sting does and how long its venom takes stands in data/stings.json, and in the table it is open.
+      if (a.ready) expect([a.stamina, a.needs, a.cooldown, ...(isStingId(id) ? [] : [a.damage, a.duration])]).not.toContain(null);
+      if (isStingId(id)) expect([a.damage, a.duration, a.stinger]).toEqual([null, null, true]);
       if (a.press === 'hold') expect(a.hold).toBeGreaterThan(0);
     }
     expect(['bite', 'grip', 'call', 'sense'].every((id) => ABILITIES[id as 'bite'].ready)).toBe(true);

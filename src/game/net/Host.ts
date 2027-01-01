@@ -103,9 +103,10 @@ import { Reins } from '../control/Reins';
 import { NEEDS, RIDE, whyNotRide, type Rides } from '../control/ride';
 import type { OwnAsk } from '../own/wire';
 import { DROP, isOwnName, type OwnSeen, type Trusting } from '../tame/contract';
-import { ABILITIES } from '../abilities/table';
+
 import { forPlayer, Knocks } from '../knock/Knocks';
-import { OF_CROP, OF_LITTER, TORPOR } from '../knock/numbers';
+import { OF_CROP, OF_LITTER, prickOf, TORPOR } from '../knock/numbers';
+import { isStingId } from '../knock/stings';
 import type { Drowsing, Portion } from '../knock/state';
 import { Tamer, type Owner } from '../tame/Tamer';
 import { canBeWon, needOf } from '../tame/trust';
@@ -181,8 +182,6 @@ export const HANG_SLACK_MS = 400;
 const BESIDE_HER = 300;
 /** cm: she and one of hers may have gone so far since the host heard of them. */
 const NEARLY = 5;
-/** What a calm sting hurts, against a bite. */
-const STING = (ABILITIES.sting.damage ?? 0) / (ABILITIES.bite.damage ?? 1);
 /** As a thing lies there, the right way up. */
 const SKYWARD = v3(0, 1, 0), AHEAD = v3(0, 0, 1), spotIn = (x: number, y: number, z: number): WireSpot => thingAt(x, y, z, SKYWARD, AHEAD);
 
@@ -667,6 +666,7 @@ export class Host {
       }
       this.soon();
     },
+    hurts: (name, points, by) => this.bittenOff(name, points, this.steppedAt, by === undefined ? undefined : this.members.get(by)),
     sleeps: (name, by) => {
       this.referee.gone(name);
       const m = by === undefined ? undefined : this.members.get(by);
@@ -2842,8 +2842,8 @@ export class Host {
     }
     else if (does === 'does' && target !== null) {
       m.foughtAt = nowMs;
-      if (id !== 'bite' && id !== 'sting') return;
-      const points = biteOf(her) * (id === 'sting' ? STING : 1);
+      if (id !== 'bite' && !isStingId(id)) return;
+      const points = id === 'bite' ? biteOf(her) : prickOf(her, id);
       if (!this.isAtIt(target.on, target.at)) {
         link.port.send({ kind: 'cant', id, words: 'Nothing in reach' });
         return;
@@ -2852,7 +2852,7 @@ export class Host {
       this.merits.bit(doerOf(m.id), this.which(target.on), points, world(target.at[0], target.at[2]), nowMs);
       this.tellBit(target.on, m.id, target.place, points, m, nowMs);
       this.bittenOff(target.on, feltAt(insectParts(target.on)?.species ?? '', target.place, points), nowMs, m);
-      if (id === 'sting') this.knocks.dosed(m.player, her, 'sting', target.on, { x: target.at[0], y: target.at[1], z: target.at[2] }, this.worldMs(nowMs));
+      if (isStingId(id)) this.knocks.dosed(m.player, her, id, target.on, { x: target.at[0], y: target.at[1], z: target.at[2] }, this.worldMs(nowMs));
     }
   }
 

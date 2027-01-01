@@ -15,10 +15,38 @@
   },
   "sting": {
     "name": "Sting",
-    "says": "A calm sting. It hardly hurts, but its venom puts an animal to sleep. Hold it down and you keep stinging.",
+    "says": "A sting of her own kind. It hardly hurts, and its venom puts an animal to sleep. Hold it down and you keep stinging.",
     "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
-    "stamina": 0.04, "drain": 0, "needs": 0.08, "cooldown": 4, "range": 1.1, "least": 0.55, "damage": 1.2, "duration": 6,
+    "stamina": 0.04, "drain": 0, "needs": 0.08, "cooldown": 4, "range": 1.1, "least": 0.55, "damage": null, "duration": null,
     "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
+  },
+  "calmSting": {
+    "name": "Tranquilizing Sting",
+    "says": "A slow, quiet sting with no wound in it. The surest way to put an animal to sleep. Hold it down and you keep stinging.",
+    "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.05, "drain": 0, "needs": 0.08, "cooldown": 4.5, "range": 1.1, "least": 0.55, "damage": null, "duration": null,
+    "kinds": [], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
+  },
+  "fatigueSting": {
+    "name": "Fatigue Sting",
+    "says": "Takes an animal’s breath and slows it down for a while. There is little venom in it.",
+    "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.055, "drain": 0, "needs": 0.08, "cooldown": 6, "range": 1.1, "least": 0.55, "damage": null, "duration": null,
+    "kinds": [], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
+  },
+  "markSting": {
+    "name": "Marking Sting",
+    "says": "Leaves scent on an animal. Wherever it goes you can smell its way with Antenna Sense.",
+    "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.03, "drain": 0, "needs": 0.08, "cooldown": 8, "range": 1.1, "least": 0.55, "damage": null, "duration": null,
+    "kinds": [], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
+  },
+  "festerSting": {
+    "name": "Festering Sting",
+    "says": "The wound stays open and keeps taking from it. Not for anything you mean to tame.",
+    "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.06, "drain": 0, "needs": 0.08, "cooldown": 7, "range": 1.1, "least": 0.55, "damage": null, "duration": null,
+    "kinds": [], "from": "hatchling", "unlock": false, "stinger": true, "ready": true
   },
   "fireball": {
     "name": "Fire Ball", "says": "", "stop": null, "category": "special", "nature": "fantasy", "press": "tap", "repeats": false, "hold": 0, "gripping": false,

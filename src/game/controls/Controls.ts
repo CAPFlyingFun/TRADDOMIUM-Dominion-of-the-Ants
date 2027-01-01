@@ -63,6 +63,8 @@ import { motion } from './motion';
 import { Throttle } from './throttle';
 import { LOCK_ROUND, placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { SET, Submenu } from './Submenu';
+import { pickedSting } from '../knock/stings';
+import type { SpeciesId } from '../ants/species';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 import { INSIDE_BUTTON, UseButton } from './UseButton';
 import { isThere, nowOf, wordOfUse } from './uses';
@@ -966,7 +968,7 @@ export class Controls {
     const { mine } = this;
     switch (does) {
       case 'main': return this.use(does, 'bite');
-      case 'sting': case 'grip': if (this.set.buttons.includes(does)) this.use(does, does);
+      case 'sting': case 'grip': if (this.set.buttons.includes(does)) this.use(does, this.useOf(does));
         return;
       case 'act': return this.begin(does, this.leading.now.main?.verb ?? null);
       // Lying down there is nothing to be carried, and one more thing to be done.
@@ -1106,7 +1108,7 @@ export class Controls {
     const isBig = id === 'grab' || (FIGHTS as readonly string[]).includes(id);
     if (isBig && this.choicesOf(id) !== null) this.landed = { finger, button: id, at: performance.now(), does: () => this.tapBig(id), opens: 'menu' };
     else if (id === 'grab') this.carry();
-    else if (isBig) this.use(id, id as SlotUse);
+    else if (isBig) this.use(id, this.useOf(id));
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;
@@ -1119,9 +1121,15 @@ export class Controls {
   private tapBig(id: string): void {
     if (id === 'grab') this.carry();
     else {
-      this.use(id, id as SlotUse);
-      if (isAbilityId(id)) cockpit.abilities.letGo(id);
+      const use = this.useOf(id);
+      this.use(id, use);
+      if (isAbilityId(use)) cockpit.abilities.letGo(use);
     }
+  }
+
+  /** What a big button does: the Sting button does the sting she has chosen (`knock/stings.ts`), every other one what it is called. */
+  private useOf(id: string): SlotUse {
+    return id === 'sting' ? pickedSting(cockpit.species as SpeciesId, this.hotbar.now.picks.sting) : (id as SlotUse);
   }
 
   /** What a big button does from now on. */

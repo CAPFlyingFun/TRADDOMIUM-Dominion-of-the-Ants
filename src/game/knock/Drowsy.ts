@@ -9,7 +9,10 @@ import type { Wilds } from '../wild/Wilds';
 import type { Living } from '../ants/kinds';
 import type { Claim } from './claim';
 import { stingOf, takesOf, TORPOR, type KnockSettings, type Takes } from './numbers';
-import { atMs, comingOn, isKnocked, type Drowsing } from './state';
+import { SIGNATURE } from './stings';
+import type { AbilityId } from '../abilities/table';
+import { ailOf, atMs, comingOn, isKnocked, type Ail, type Drowsing } from './state';
+import type { AilId } from './stings';
 
 /** How it is with one of them right now. */
 export interface Now {
@@ -19,8 +22,9 @@ export interface Now {
   readonly asleep: boolean;
 }
 
-/** So many more stings of hers it takes until it sleeps, with what is coming on already. */
-export const stingsLeft = ({ d, takes: { most } }: Pick<Now, 'd' | 'takes'>, her: Living, settings: KnockSettings, worldMs: number): number => Math.max(0, Math.ceil((most - d.torpor - comingOn(d, worldMs)) / Math.max(1e-6, stingOf(her, settings)) - 1e-6));
+/** So many more stings of hers it takes until it sleeps, with what is coming on already. `id`: which of her stings she means (`stings.ts`), or her signature. */
+export const stingsLeft = ({ d, takes: { most } }: Pick<Now, 'd' | 'takes'>, her: Living, settings: KnockSettings, worldMs: number, id: AbilityId = SIGNATURE): number =>
+  Math.max(0, Math.ceil((most - d.torpor - comingOn(d, worldMs)) / Math.max(1e-6, stingOf(her, settings, id)) - 1e-6));
 
 /** So many are remembered in a world. */
 export const MOST_DROWSY = 60;
@@ -73,6 +77,26 @@ export class Drowsy {
   claimOf(name: string): Claim | null {
     const d = this.all.size === 0 ? undefined : this.all.get(name);
     return d?.claim === undefined || d.generation !== this.wild.generationOf(name) ? null : d.claim;
+  }
+
+  /** What a sting has left in it just now (`Ail` in `state.ts`), or null: nothing of that kind. Cheap: a fight asks in every frame. */
+  ailAt(name: string, of: AilId, worldMs: number): Ail | null {
+    const d = this.all.size === 0 ? undefined : this.all.get(name);
+    return d === undefined || d.generation !== this.wild.generationOf(name) ? null : ailOf(d, of, worldMs);
+  }
+
+  /** It does everything as slowly as a drowsy one does: a Southern ant's Fatigue Sting. */
+  isTired(name: string, worldMs: number): boolean {
+    return this.ailAt(name, 'tired', worldMs) !== null;
+  }
+
+  /** All that are tired just now, for whoever has to take their breath once (`hunters/Beasts.ts`). */
+  tiring(worldMs: number): readonly { readonly name: string; readonly ail: Ail }[] {
+    if (this.all.size === 0) return [];
+    return [...this.all.keys()].flatMap((name) => {
+      const ail = this.ailAt(name, 'tired', worldMs);
+      return ail === null ? [] : [{ name, ail }];
+    });
   }
 
   /** Those who help put this one to sleep. And as soon as it sleeps they have nothing more to do with it. */

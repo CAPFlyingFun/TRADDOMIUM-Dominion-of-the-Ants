@@ -10,7 +10,7 @@ import { laidOver } from './popup';
 
 /** What a choice is pressed as, before its own name. */
 export const SET = 'set-';
-const PICTURES: Readonly<Record<string, string>> = { carry: ICONS.box, collect: ICONS.bag, venom: ICONS.sting };
+const PICTURES: Readonly<Record<string, string>> = { carry: ICONS.box, collect: ICONS.bag };
 
 export class Submenu {
   readonly element = document.createElement('div');
@@ -28,7 +28,7 @@ export class Submenu {
     const { element } = this;
     this.at = button;
     element.dataset.of = button;
-    element.replaceChildren(...choices.map(({ id, word, says }) => {
+    element.replaceChildren(...choices.map(({ id, word, says, icon, tint }) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `slot${id === now ? ' is-there' : ''}`;
@@ -37,7 +37,8 @@ export class Submenu {
       b.setAttribute('role', 'menuitemradio');
       b.setAttribute('aria-checked', String(id === now));
       b.setAttribute('aria-label', `${word}. ${says}`);
-      b.innerHTML = `<i class="use-icon">${PICTURES[id] ?? ICONS.hexagon}</i><span>${word}</span>`;
+      // Each sting has a sign and a colour of its own (`data/stings.json`).
+      b.innerHTML = `<i class="use-icon"${tint === undefined ? '' : ` style="color:${tint}"`}>${(icon === undefined ? undefined : ICONS[icon as keyof typeof ICONS]) ?? PICTURES[id] ?? ICONS.hexagon}</i><span>${word}</span>`;
       return b;
     }));
     element.hidden = false;

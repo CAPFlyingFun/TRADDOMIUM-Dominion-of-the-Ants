@@ -18,6 +18,7 @@ const PICTURES = {
   water: ICONS.water,
   home: box('<path d="M1.600 19.800C5.400 10.600 8.800 5.600 12 5.600s6.600 5 10.400 14.200Zm7.600 0h5.600a2.800 2.800 0 0 0-5.600 0Z" fill="currentColor" fill-rule="evenodd"/>'),
   alarm: ICONS.help,
+  mark: ICONS.pin,
   hole: box(`<ellipse cx="12" cy="14.600" rx="6.400" ry="3.700" fill="currentColor"/>${line('M2.400 11.600C4.200 7.600 7.800 5.400 12 5.400s7.800 2.200 9.600 6.200', 2.200)}`),
 } as const;
 export type Sign = keyof typeof PICTURES;

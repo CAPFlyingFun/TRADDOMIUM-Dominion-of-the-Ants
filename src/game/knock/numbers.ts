@@ -11,8 +11,10 @@
  *
  * Pure. The server runs this file.
  */
+import type { AbilityId } from '../abilities/table';
 import type { Living } from '../ants/kinds';
 import raw from '../data/torpor.json';
+import { signatureOf, stingRow, SIGNATURE } from './stings';
 import { jawsOf } from '../fight/prey';
 import { WORM, type WorldSettings } from '../settings';
 import { tamingOf } from '../tame/trust';
@@ -28,7 +30,6 @@ interface DoseRow {
   readonly seconds: number;
 }
 interface Numbers {
-  readonly sting: DoseRow;
   readonly help: DoseRow & { readonly hurts: number; readonly every: number };
   readonly stacks: number;
   readonly fades: { readonly asleep: number };
@@ -57,8 +58,15 @@ export function takesOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>,
   return { most, awake, asleep: plain * TORPOR.fades.asleep * sleepFade };
 }
 
-/** So much torpor one sting of hers is worth, all of it. */
-export const stingOf = (her: Living, { knockPower }: Pick<KnockSettings, 'knockPower'>): number => (TORPOR.sting.atOnce + TORPOR.sting.slowly) * jawsOf(her) * knockPower;
+/**
+ * So much torpor one sting of hers is worth, all of it: what her species' sting is worth (`stings.ts`) times her jaws times what the world allows. `id`: which of
+ * her stings, or left out for her signature.
+ */
+export const stingOf = (her: Living, { knockPower }: Pick<KnockSettings, 'knockPower'>, id: AbilityId = SIGNATURE): number =>
+  (stingRow(her.speciesId, id) ?? signatureOf(her.speciesId)).torpor * jawsOf(her) * knockPower;
+
+/** What the prick itself takes off its health, points. */
+export const prickOf = (her: Living, id: AbilityId = SIGNATURE): number => (stingRow(her.speciesId, id) ?? signatureOf(her.speciesId)).hurts * jawsOf(her);
 
 /** Can one be won over while it sleeps? */
 export const isFedAsleep = (species: CreatureKey): boolean => tamingOf(species).way === 'knockout';
