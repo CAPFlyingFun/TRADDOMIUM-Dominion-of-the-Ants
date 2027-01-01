@@ -38,3 +38,9 @@ export const TRUNKS: Readonly<Record<BodyKey, Trunk>> = forAll((key) => {
   const { eggs } = KINDS[key], s = SCALES[key];
   return { middle: (s * eggs.reduce((sum, { at }) => sum + at[1], 0)) / eggs.length, back: s * Math.max(...eggs.map(({ at, r }) => at[1] + r[1])), round: ROUND * longOf(key) };
 });
+
+/** Where the eyes of the mean one are while it stands, cm over its feet and ahead of its middle: at the front of its head, a little over the middle of that. Nothing of its own is before them. */
+export const EYES: Readonly<Record<BodyKey, { readonly up: number; readonly ahead: number }>> = forAll((key) => {
+  const [{ at: [, y, z], r: [, b, c] }] = KINDS[key].eggs, s = SCALES[key];
+  return { up: s * (y + 0.5 * b), ahead: s * (z + c) };
+});

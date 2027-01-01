@@ -1,10 +1,10 @@
 /**
- * TWO PLAYERS AND ONE ANIMAL TO RIDE, for real: the game as it is in `src/` in two headless pages, real sockets, and the real host behind them, on this machine (`worker/src/Room.ts` does the same around it). Out in the open from the start, and with a tame animal of the first one's beside her,
+ * TWO PLAYERS AND ONE ANIMAL TO GO ABOUT AS, for real: the game as it is in `src/` in two headless pages, real sockets, and the real host behind them, on this machine (`worker/src/Room.ts` does the same around it). Out in the open from the start, and with a tame animal of the first one's beside her,
  * so that nobody has to win one over first. Everything after that goes the way of any other: buttons are tapped, and the stick is a key.
  *
- *   node scripts/two-riders.mjs [out-dir] [species]
+ *   node scripts/two-controls.mjs [out-dir] [species]
  *
- * It ends with an error if anything a player would notice is wrong: she isn't on its back for the other one, it isn't in the same place for both, somebody can get on who may not, or is still on it when that is taken back.
+ * It ends with an error if anything a player would notice is wrong: her own ant doesn't go along or is put back, the animal isn't in the same place for both, somebody can take it over who may not, or still has it when that is taken back.
  */
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -20,7 +20,7 @@ try {
 } catch {
   playwright = require(resolve(execSync('npm root -g').toString().trim(), 'playwright'));
 }
-const { WebSocketServer } = require('ws'), [out = '.scratch/two-riders', species = 'wolf-spider'] = process.argv.slice(2), failures = [];
+const { WebSocketServer } = require('ws'), [out = '.scratch/two-controls', species = 'wolf-spider'] = process.argv.slice(2), failures = [];
 mkdirSync(out, { recursive: true });
 const check = (good, words) => {
   console.log(`${good ? 'ok  ' : 'BAD '} ${words}`);
@@ -58,20 +58,16 @@ async function joins(name, kind) {
   return { name, page, member: () => [...host.members.values()].find((m) => m.player === `p-${name.toLowerCase()}0001`) };
 }
 
-/** Both play for so many ms by a real clock, without drawing. What `sees` says of each frame of a page comes back. */
+/** Both play for so many ms by a real clock, without drawing. What there is to see of the animal and of the other one's ant in each frame of a page comes back. */
 const plays = ({ page }, ms, id) => page.evaluate(async ({ length, id }) => {
-  const d = window.dominion, all = [], end = performance.now() + length, seat = { at: { x: 0, y: 0, z: 0 }, x: { x: 0, y: 0, z: 0 }, y: { x: 0, y: 0, z: 0 }, z: { x: 0, y: 0, z: 0 }, r: 0 };
+  const d = window.dominion, all = [], end = performance.now() + length;
   for (let last = performance.now(); last < end;) {
     await new Promise((r) => setTimeout(r, 15));
     const t = performance.now();
     d.step(Math.min(0.05, (t - last) / 1000), false);
     last = t;
-    const g = d.inside, o = d.link.others()[0], drawn = o === undefined ? undefined : g.others.get(o.id), it = id === undefined ? undefined : g.perils.beasts.minds.moved.find((m) => m.name === id), has = it !== undefined && g.perils.beasts.quarry.saddleOf(id, seat);
-    if (has && drawn !== undefined) {
-      const w = g.body.at, p = drawn.view.group.position, me = g.me.group.position;
-      // Hers and the other one's place, both from where I am drawn: that is the same frame for all.
-      all.push({ at: [it.at.wx, it.height, it.at.wz], off: Math.hypot(p.x - me.x - (seat.at.x - w.wx), p.y - me.y - (seat.at.y - g.body.height), p.z - me.z - (seat.at.z - w.wz)), shown: drawn.view.group.visible, rides: d.link.beasts.rideOf(o.id) !== null });
-    }
+    const g = d.inside, o = d.link.others()[0], it = id === undefined ? undefined : g.perils.beasts.minds.moved.find((m) => m.name === id);
+    if (it !== undefined && o !== undefined) all.push({ at: [it.at.wx, it.height, it.at.wz], other: [o.pose.at.wx, o.pose.height, o.pose.at.wz], how: d.link.beasts.rideOf(o.id)?.how ?? null });
   }
   return all;
 }, { length: ms, id });
@@ -91,19 +87,6 @@ const shot = async ({ page }, name) => {
   await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 });
   console.log(`shot ${out}/${name}.png`);
 };
-/** Where the camera of that page looks from, for one picture: so many cm to the side of the animal, above her seat and behind it. */
-const views = ({ page }, id, side, up, back) => page.evaluate(({ id, side, up, back }) => {
-  const g = window.dominion.inside, v = () => ({ x: 0, y: 0, z: 0 }), seat = { at: v(), x: v(), y: v(), z: v(), r: 0 }, me = g.me.group.position, { near } = g.passes;
-  g.perils.beasts.quarry.saddleOf(id, seat);
-  const l = Math.hypot(seat.z.x, seat.z.z), f = { x: seat.z.x / l, z: seat.z.z / l }, x = me.x + seat.at.x - g.body.at.wx, y = me.y + seat.at.y - g.body.height, z = me.z + seat.at.z - g.body.at.wz;
-  near.position.set(x + f.z * side - f.x * back, y + up, z - f.x * side - f.z * back);
-  near.up.set(0, 1, 0);
-  near.lookAt(x, y, z);
-  near.updateMatrixWorld();
-  for (const e of document.querySelectorAll('#ui, .hud, .thumbs')) e.style.visibility = 'hidden';
-  g.render();
-}, { id, side, up, back });
-
 try {
   const anna = await joins('Anna', 'worker'), ben = await joins('Ben', 'worker'), both = (ms, id) => Promise.all([plays(anna, ms, id), plays(ben, ms, id)]);
   await both(1000);
@@ -142,77 +125,76 @@ try {
     return a === null || b === null ? Infinity : Math.hypot(...a.map((v, i) => v - b[i]));
   };
   check(await gap() < 1, `it stands beside her, and for both in the same place: ${(await gap()).toFixed(2)} cm`);
-  const rides = (who, how = 'ride') => who.page.evaluate(({ id, how }) => window.dominion.inside.getsOn(id, how), { id, how }), on = (who) => { const r = host.reins.of(who.member().id); return r === null ? null : r.how; };
+  const takes = (who) => who.page.evaluate((id) => window.dominion.inside.getsOn(id, 'steer'), id), on = (who) => host.reins.of(who.member().id)?.how ?? null, apart = ({ at, other }) => Math.hypot(...at.map((v, i) => v - other[i]));
+  const comes = async (who) => {
+    // So that he sees them close up.
+    const at = await who.page.evaluate((id) => {
+      const g = window.dominion.inside, m = g.perils.beasts.minds.moved.find((o) => o.name === id), { body } = g;
+      body.at = { ...body.at, wx: m.at.wx - 7, wz: m.at.wz - 3 };
+      body.height = g.detail.heightAt(body.at) + 0.05;
+      Object.assign(body.forward, { x: 0.92, y: 0, z: 0.39 });
+      g.camera.startAfresh();
+      return [body.at.wx, body.height, body.at.wz];
+    }, id);
+    for (const p of [who.member().pose, who.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
+    await both(1500, id);
+  };
+  check(await anna.page.evaluate((id) => { const w = window.dominion.inside.waysOn(id); return w.ride === undefined && w.steer === ''; }, id), 'she can control it, and nothing is said of riding');
 
-  await rides(anna);
-  await both(900, id);
-  check(on(anna) === 'ride', 'Anna is on it');
-  await anna.page.keyboard.down('KeyW');
-  const refused = host.stats.refused, [, seen] = await both(6000, id), late = seen.slice(5);
-  const moved = Math.hypot(late.at(-1).at[0] - late[0].at[0], late.at(-1).at[2] - late[0].at[2]), near = late.filter(({ shown }) => shown), worst = Math.max(...near.map(({ off }) => off));
-  check(moved > 20, `Ben sees it go ${moved.toFixed(0)} cm in 6 s, over ${late.length} frames`);
-  // An ant is too small to be drawn from more than half a meter off, whatever she sits on.
-  check(late.every(({ rides: r }) => r) && near.length > 60 && worst < 0.05, `and Anna on its back in all ${near.length} in which she is near enough to be drawn, never more than ${worst.toFixed(3)} cm from her seat`);
-  let jump = 0;
-  for (let i = 1; i < late.length; i += 1) jump = Math.max(jump, Math.hypot(...late[i].at.map((v, k) => v - late[i - 1].at[k])));
-  console.log(`     the farthest it goes there from one frame to the next: ${jump.toFixed(2)} cm`);
-  check(host.stats.refused === refused, 'the host has put nobody back');
-  await anna.page.keyboard.up('KeyW');
-  await both(1200, id);
-  check(await gap() < 0.5, `when it stands it is in the same place for both: ${(await gap()).toFixed(2)} cm`);
-  // Ben goes after them, so that he sees them close up.
-  await ben.page.evaluate((id) => {
-    const g = window.dominion.inside, m = g.perils.beasts.minds.moved.find((o) => o.name === id), { body } = g;
-    body.at = { ...body.at, wx: m.at.wx + 6, wz: m.at.wz + 2 };
-    body.height = g.detail.heightAt(body.at) + 0.05;
-    Object.assign(window, { put: [body.at.wx, body.height, body.at.wz] });
-  }, id);
-  const at = await ben.page.evaluate(() => window.put);
-  for (const p of [ben.member().pose, ben.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
-  await both(1500, id);
-  await shot(ben, 'ben-0-beside');
-  await views(ben, id, 5, 2.2, -1.5);
-  await ben.page.screenshot({ path: `${out}/ben-1-sees-anna-ride.png`, timeout: 120_000 });
-  await ben.page.evaluate(() => { for (const e of document.querySelectorAll('#ui, .hud, .thumbs')) e.style.visibility = ''; });
-  await shot(anna, 'anna-rides');
-
-  // Who may not gets nowhere, and only one can be on it.
-  await ben.page.evaluate((id) => { window.said = []; const { link } = window.dominion; link.onNo((w) => window.said.push(w)); link.ask({ ask: 'rides', on: id, how: 'ride' }); }, id);
-  await both(700, id);
-  const said = () => ben.page.evaluate(() => window.said.splice(0).join(' | '));
-  check(on(ben) === null, `Ben can’t get on: “${await said()}”`);
-  check(await taps(anna, '[data-button="act"]', 'Dismount'), 'Anna taps Dismount');
-  await both(900, id);
-  check(on(anna) === null, 'and is off');
-  await anna.page.evaluate(({ id, ben: b }) => { const { link } = window.dominion; link.ask({ ask: 'shares', who: id, what: 'ride', whom: [b] }); }, { id, ben: ben.member().id });
-  await both(700, id);
-  await rides(ben);
-  await both(1200, id);
-  check(on(ben) === 'ride', 'she lets him ride it, and he is on');
-  await ben.page.keyboard.down('KeyW');
-  const [hers] = await both(3000, id), his = hers.filter(({ rides: r, shown }) => r && shown), off = Math.max(...his.map((o) => o.off));
-  check(his.length > 40 && off < 0.05, `she sees him on it, never more than ${off.toFixed(3)} cm from the seat`);
-  await shot(ben, 'ben-rides');
-  await ben.page.keyboard.up('KeyW');
-  await anna.page.evaluate((id) => window.dominion.link.ask({ ask: 'shares', who: id, what: 'ride', whom: [] }), id);
-  await both(1200, id);
-  const down = await ben.page.evaluate(() => { const g = window.dominion.inside; return [g.saddle.mount === null, g.body.height - g.detail.heightAt(g.body.at)]; });
-  check(on(ben) === null && down[0] && down[1] < 0.6, `she takes that back: he is off, on the ground (${down[1].toFixed(2)} cm over it): “${await said()}”`);
-
-  // Going about as it: her ant lies there, for the other one too.
-  await both(2500, id);
-  await rides(anna, 'steer');
+  await takes(anna);
   await both(900, id);
   check(on(anna) === 'steer', 'Anna goes about as it');
+  const refused = host.stats.refused;
   await anna.page.keyboard.down('KeyW');
-  await both(1500, id);
+  const [, seen] = await both(6000, id), late = seen.slice(5), moved = Math.hypot(late.at(-1).at[0] - late[0].at[0], late.at(-1).at[2] - late[0].at[2]), walked = Math.hypot(late.at(-1).other[0] - late[0].other[0], late.at(-1).other[2] - late[0].other[2]);
   await anna.page.keyboard.up('KeyW');
-  await both(900, id);
-  check(await ben.page.evaluate(() => window.dominion.link.others()[0].pose.repose !== 'up'), 'and Ben sees her ant lie where she was');
+  check(moved > 20, `Ben sees it go ${moved.toFixed(0)} cm in 6 s, over ${late.length} frames`);
+  check(walked > 15 && late.every(({ how }) => how === 'steer'), `and Anna’s ant go after it by herself, ${walked.toFixed(0)} cm`);
+  let jump = 0;
+  for (let i = 1; i < late.length; i += 1) jump = Math.max(jump, Math.hypot(...late[i].other.map((v, k) => v - late[i - 1].other[k])));
+  check(jump < 3, `without a jump: ${jump.toFixed(2)} cm from one frame to the next at the most`);
+  const [, after] = await both(8000, id);
+  check(apart(after.at(-1)) < 10, `it stands, and she is beside it again: ${apart(after.at(-1)).toFixed(1)} cm`);
+  check(host.stats.refused === refused, 'the host has put nobody back');
+  check(await gap() < 0.5, `it is in the same place for both: ${(await gap()).toFixed(2)} cm`);
+  await comes(ben);
+  await shot(ben, 'ben-sees-both');
+  const names = await ben.page.evaluate(() => [...document.querySelectorAll('.animal-tags *')].filter((e) => /guards/.test(e.textContent)).map((e) => e.textContent).join('|'));
+  check(/Anna · guards /.test(names), `over her ant he reads “${names}”`);
   await shot(anna, 'anna-controls');
-  check(await taps(anna, '[data-button="act"]', 'Back to ant'), 'she taps Back to ant');
+
+  // Hurt a little she stays where she is, in mind.
+  host.hurts(anna.member(), 60, 'i:wolf-spider:1.1.1');
+  await both(900, id);
+  check(on(anna) === 'steer' && await anna.page.evaluate(() => window.dominion.inside.saddle.how === 'steer'), 'something hurts her ant, and she goes on');
+
+  // Who may not gets nowhere, and only one can have it.
+  await ben.page.evaluate((id) => { window.said = []; const { link } = window.dominion; link.onNo((w) => window.said.push(w)); link.ask({ ask: 'rides', on: id, how: 'steer' }); }, id);
   await both(700, id);
-  check(on(anna) === null, 'and is back');
+  const said = () => ben.page.evaluate(() => window.said.splice(0).join(' | '));
+  check(on(ben) === null, `Ben can’t have it: “${await said()}”`);
+  check(await taps(anna, '[data-button="act"]', 'Back to ant'), 'Anna taps Back to ant');
+  await both(900, id);
+  check(on(anna) === null && await anna.page.evaluate(() => { const g = window.dominion.inside; return g.saddle.mount === null && g.body.repose === 'up' && g.body.speed === 0; }), 'and is back in her, on her feet');
+  await ben.page.evaluate((id) => window.dominion.link.ask({ ask: 'rides', on: id, how: 'ride' }), id);
+  await anna.page.evaluate(({ id, ben: b }) => { const { link } = window.dominion; for (const what of ['steer', 'ride']) link.ask({ ask: 'shares', who: id, what, whom: [b] }); }, { id, ben: ben.member().id });
+  await both(700, id);
+  await said();
+  await ben.page.evaluate((id) => window.dominion.link.ask({ ask: 'rides', on: id, how: 'ride' }), id);
+  await both(700, id);
+  check(on(ben) === null, `nobody rides it, whatever is written: “${await said()}”`);
+  await takes(ben);
+  await both(1200, id);
+  check(on(ben) === 'steer', 'she lets him control it, and he has it');
+  await ben.page.keyboard.down('KeyW');
+  await both(2500, id);
+  await ben.page.keyboard.up('KeyW');
+  await both(1500, id);
+  await shot(ben, 'ben-controls');
+  await anna.page.evaluate((id) => window.dominion.link.ask({ ask: 'shares', who: id, what: 'steer', whom: [] }), id);
+  await both(1200, id);
+  const down = await ben.page.evaluate(() => { const g = window.dominion.inside; return [g.saddle.mount === null, g.body.height - g.detail.heightAt(g.body.at)]; });
+  check(on(ben) === null && down[0] && down[1] < 0.8, `she takes that back, and he is in his own ant (${down[1].toFixed(2)} cm over the ground): “${await said()}”`);
   for (const { page, name } of [anna, ben]) check(await page.evaluate(() => window.dominion.link.status.state === 'online' || window.dominion.link.status.state === 'live'), `${name} is still connected`);
 } catch (e) {
   failures.push(String(e.stack ?? e).slice(0, 2000));

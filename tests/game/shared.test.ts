@@ -13,6 +13,9 @@ import { groundHeight, surface } from './netRig';
 import { beside, type Wilderness } from './roomBeastsRig';
 import { FIELD, Keeper, meadow, tamerOf, walkerIn, wins } from './sharedRig';
 
+/** All that can be lent of one that goes on the ground: nobody rides those. */
+const LENDS = BORROWS.filter((what) => what !== 'ride');
+
 let bodies: Hunters;
 beforeAll(async () => {
   bodies = new Hunters({ still: surface, groundAt: groundHeight, dotsAt: (length, distance) => (length * 640) / Math.max(0.1, distance) });
@@ -188,7 +191,7 @@ describe('asking for one', () => {
     ben.asks(id);
     await w.goes(500);
     const [question] = anna.f.phone.link.hers.asked;
-    expect([question.by, question.it, question.what, cat.f.phone.link.hers.asked, ben.words.at(-1)]).toEqual([ben.id, id, BORROWS, [], 'You have asked Anna']);
+    expect([question.by, question.it, question.what, cat.f.phone.link.hers.asked, ben.words.at(-1)]).toEqual([ben.id, id, LENDS, [], 'You have asked Anna']);
     // Only she can answer it.
     cat.says(id, question.no, true);
     ben.says(id, question.no, true);
@@ -232,7 +235,7 @@ describe('asking for one', () => {
     anna.says(id, second.no, true, 30);
     anna.says(id, second.no, false);
     await w.goes(600);
-    expect(tamerOf(w).find(id)?.shares).toEqual({ lent: [{ to: cat.id, what: BORROWS, until: null }] });
+    expect(tamerOf(w).find(id)?.shares).toEqual({ lent: [{ to: cat.id, what: LENDS, until: null }] });
     expect(ben.words.at(-1)).toBe('Anna said no');
     ben.asks(id);
     await w.goes(400);

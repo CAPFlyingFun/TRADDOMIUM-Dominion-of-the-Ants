@@ -148,8 +148,9 @@ export class Walker {
   /** Her breath has been seen to in this tick: by the step she took, or by the animal she hangs on to. */
   private breathed = false;
 
-  constructor(readonly name: string, readonly n: number, readonly kind: AntKindId, private readonly grounds: Grounds) {
-    this.body = newBody(kind, world(0, 0), 0);
+  /** `body`: one that is there already, and goes by herself from here on (`control/Guarding.ts`). Left out: a new one. */
+  constructor(readonly name: string, readonly n: number, readonly kind: AntKindId, private readonly grounds: Grounds, body: AntBody = newBody(kind, world(0, 0), 0)) {
+    this.body = body;
     this.lane = LANE * (0.8 + 0.05 * n);
     this.wide = LANES[0] + (LANES[1] - LANES[0]) * ((n * 0.618034) % 1);
   }

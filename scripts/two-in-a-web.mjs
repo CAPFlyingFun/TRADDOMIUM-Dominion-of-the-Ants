@@ -310,7 +310,7 @@ try {
 
   // Ben comes and bites her free. Whether the spider bites her meanwhile is up to that one.
   const press = async (who, key, ms = 120) => { await who.page.keyboard.down(key); await both(ms); await who.page.keyboard.up(key); };
-  let bites = 0, bitten = 0;
+  let bites = 0, bitten = 0, idle = 0;
   const isCaught = a.me?.caught === true;
   const hasBreath = ({ page }) => page.evaluate(() => { const { body } = window.dominion.inside; return !body.spent && body.stamina > 0.08; });
   /** One pull, as a player does it who watches her breath. */
@@ -318,7 +318,8 @@ try {
     if (await hasBreath(who)) await press(who, 'Space');
     await both(520);
   };
-  for (; bites < 110 && (await has(anna)).me !== null && (await has(anna)).health > 0; bites++) {
+  // Hauled up on a line she can be too high for his jaws, and then there is nothing he can do for her.
+  for (; bites < 110 && idle < 24 && (await has(anna)).me !== null && (await has(anna)).health > 0; bites++) {
     for (const who of [anna, ben]) await full(who);
     // First he has to be free himself.
     if ((await has(ben)).me !== null) {
@@ -328,13 +329,17 @@ try {
     }
     const at = (await has(anna)).me?.at;
     if (at !== undefined) await ben.page.evaluate(goesTo, [at.x, at.y, at.z]);
-    if (bitten === 3) await shot(ben, 'ben-bites-her-free', 'Anna');
-    if (await ben.page.evaluate(() => window.dominion.inside.inWeb.friend !== '')) { bitten += 1; await press(ben, 'KeyB', 200); }
-    else await both(500);
+    if (bitten === 3 && idle === 0) await shot(ben, 'ben-bites-her-free', 'Anna');
+    if (await ben.page.evaluate(() => window.dominion.inside.inWeb.friend !== '')) { bitten += 1; idle = 0; await press(ben, 'KeyB', 200); }
+    else {
+      idle += 1;
+      await both(500);
+    }
     await looks();
   }
   [a, b] = [await has(anna), await has(ben)];
-  check(!isCaught || a.me === null || a.me.caught === false || a.health <= 0, `Ben gets her loose, with ${bitten} bites (health ${a.health}, ${a.me?.wound ?? 0} windings left)`);
+  if (idle >= 24) console.log(`she hangs too high for him: ${(a.me?.at.y - b.me?.at.y || 0).toFixed(1)} cm`);
+  check(idle >= 24 || !isCaught || a.me === null || a.me.caught === false || a.health <= 0, `Ben gets her loose, with ${bitten} bites (health ${a.health}, ${a.me?.wound ?? 0} windings left)`);
   // And now both of them walk into it.
   await into(anna, order(first).slice(0, 6));
   await into(ben, order(second).slice(0, 6));

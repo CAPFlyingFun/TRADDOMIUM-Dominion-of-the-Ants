@@ -1,16 +1,17 @@
 /**
  * SITTING ON AN ANIMAL, AND TAKING ONE OVER (`docs/CREATURES.md`; Joshua, 2026-12-31): the numbers of both, and the one question whether she can. A phone asks it to say why not, and the host asks it again, for what counts is its answer.
  *
- *   ride    she sits on its back and goes where it goes. The stick moves the animal
- *   steer   she lies down where she is, and the player goes about as the animal, not far from her
+ *   ride    she sits on its back and goes where it goes. The stick moves the animal. For what flies, and nothing does yet: nobody rides what goes on the ground (Joshua, 2026-12-31). And a Flyer rides nobody, she has wings of her own
+ *   steer   the player goes about as the animal, and her own ant goes along by herself and guards it (`Guarding.ts`)
  *
- * Only animals that go on foot, so far. A fly, a worm and going up a wall or along a web are for later.
+ * Only animals that go on foot are steered, so far. A fly, a worm and going up a wall or along a web are for later.
  *
  * Pure. The server runs this file.
  */
 import data from '../data/ride.json';
 import { isHunter, RUSHES } from '../hunters/acts';
 import { longOf } from '../hunters/kinds';
+import type { AntKindId } from '../ants/kinds';
 import type { HunterKey } from '../hunters/contract';
 import { BORROWS, type Right } from '../own/contract';
 import { canBe, type Capability } from '../tame/can';
@@ -29,7 +30,8 @@ export interface Rides {
 interface Numbers {
   readonly fits: number;
   readonly beside: number;
-  readonly steer: { readonly far: number; readonly warns: number; readonly again: number };
+  readonly steer: { readonly from: number; readonly far: number; readonly warns: number; readonly again: number; readonly dying: number };
+  readonly guards: { readonly turns: readonly number[]; readonly least: number; readonly clear: number; readonly room: number; readonly dares: number; readonly leash: number; readonly patience: number; readonly forgets: number; readonly behind: number };
   readonly paces: readonly number[];
   readonly strikes: { readonly within: number; readonly ahead: number; readonly tries: number };
   readonly leaps: readonly number[];
@@ -57,6 +59,8 @@ export const lengthOf = (species: HunterKey, size: number): number => longOf(spe
 /** All there is to know of the two of them to say whether she can. */
 export interface Asking {
   readonly how: How;
+  /** What kind of ant she is. */
+  readonly kind: AntKindId;
   readonly species: string;
   readonly size: number;
   /** What it is called, for the words. */
@@ -72,13 +76,17 @@ export interface Asking {
   readonly by: string | null;
 }
 
+/** Whoever has wings of her own rides nobody, whatever it is (Joshua, 2026-12-31). */
+export const rides = (kind: AntKindId): boolean => kind !== 'flyer';
+
 /** Why she can't, in words a player can read, or '': she can. What of herself keeps her from it only her phone knows (`Saddle.ts`). */
-export function whyNotRide({ how, species, size, name, length, far, isDown, may, by }: Asking): string {
+export function whyNotRide({ how, kind, species, size, name, length, far, isDown, may, by }: Asking): string {
+  if (how === 'ride' && !rides(kind)) return 'A Flyer rides nobody. She has wings of her own';
   if (!isRideable(species, how)) return `${name} can’t be ${how === 'ride' ? 'ridden' : 'controlled'}`;
   if (!may) return `You may not ${how === 'ride' ? 'ride' : 'control'} ${name}`;
   if (isDown) return `${name} can’t just now`;
   if (by !== null) return `${by} ${how === 'ride' ? 'rides' : 'has'} ${name} just now`;
   const long = lengthOf(species, size);
   if (how === 'ride' && length > RIDE.fits * long) return `You’re too big to ride ${name}`;
-  return far > (how === 'ride' ? RIDE.beside + long / 2 : RIDE.steer.far) ? `Get closer to ${name}` : '';
+  return far > (how === 'ride' ? RIDE.beside + long / 2 : RIDE.steer.from) ? `Get closer to ${name}` : '';
 }

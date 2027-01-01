@@ -16,8 +16,8 @@
  * lengths, or a true position. The drawing origin can move between two calls.
  */
 import * as THREE from 'three';
-import type { WorldPoint } from '../../engine/world/coords';
-import { toLocal } from '../../engine/world/origin';
+import { local, type WorldPoint } from '../../engine/world/coords';
+import { toLocal, toWorld } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
 import { isFlying } from '../ants/motion';
 import { newHit, type SurfaceWorld } from '../ground/surface';
@@ -49,6 +49,8 @@ export interface Lay {
   /** Something lies in the tunnel beside her that nearly fills it. */
   readonly full?: boolean;
   readonly farther?: number;
+  /** Where the eyes are of whoever it is, cm over the feet and ahead of the middle. Left out: an ant's. */
+  readonly eyes?: { readonly up: number; readonly ahead: number };
 }
 const OPEN: Lay = Object.freeze({});
 /** Seconds it takes to get onto the rail and off it, how near to a tunnel's roof it runs, cm, and no farther behind her than so many times half its width, or a bend would be between them. */
@@ -57,6 +59,8 @@ const BOARDS = 0.18, UNDER_ROOF = 0.24, BEHIND = 6;
 const LEANS = 0.6, ON_FLOOR = 2.7;
 /** She is that far under the middle of the picture there, radians. */
 const HER_PLACE = 0.08;
+/** From one whom the player moves to another the picture goes over in so long, s: at the least, more for each cm, and at the most. On the way it is no nearer to the ground than this, cm. */
+const GLIDES = { least: 0.45, each: 1 / 900, most: 1.1, over: 1.2 } as const;
 /** Going faster than this, cm/s, the view comes round with the tunnel, so quickly, a second, unless it is turned farther from it than this, radians, or the player is turning it. */
 const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.5;
 /** Pulled into a tunnel by what she holds on to, she has not turned that way herself: for so long, s, the view comes round whichever way it looked. */
@@ -117,7 +121,7 @@ const turnedBy = v3();
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
-const basis = new THREE.Matrix4();
+const basis = new THREE.Matrix4(), turned = new THREE.Quaternion();
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const closing = (dt: number, seconds: number): number => 1 - Math.exp(-dt / seconds);
@@ -229,6 +233,28 @@ export class AntCamera {
     this.toward = toward;
   }
 
+  /** Where the picture was taken from when it was somebody else whom the player moved, and how far over from there it is, 0..1. */
+  private readonly left = { at: { wx: 0, wz: 0 }, height: 0, turn: new THREE.Quaternion(), share: 1, lasts: 1 };
+
+  /** From the next picture on it is of somebody else, so far off, cm: it goes over there softly (Joshua, 2026-12-31), instead of being there at once. */
+  glides(far: number): void {
+    if (!this.placed) return;
+    const { left, camera: { position: { x, y, z }, quaternion } } = this, { wx, wz } = toWorld(local(x, z));
+    Object.assign(left.at, { wx, wz });
+    left.height = y;
+    left.turn.copy(quaternion);
+    left.share = 0;
+    left.lasts = Math.min(GLIDES.most, GLIDES.least + far * GLIDES.each);
+  }
+
+  private over(ground: SurfaceWorld): void {
+    const { left, camera } = this, k = left.share * left.share * (3 - 2 * left.share), { lx, lz } = toLocal(left.at as WorldPoint), { position: p } = camera;
+    p.set(lx + (p.x - lx) * k, left.height + (p.y - left.height) * k, lz + (p.z - lz) * k);
+    p.y = Math.max(p.y, ground.groundAt(toWorld(local(p.x, p.z))) + GLIDES.over * Math.sin(Math.PI * k));
+    turned.copy(camera.quaternion);
+    camera.quaternion.copy(left.turn).slerp(turned, k);
+  }
+
   /** She has become smaller: what is before her there stays in the picture. */
   keepIn(toward: Vec3, lengthCm: number): void {
     if (this.placed && !this.firstPerson) this.takeIn(toward, lengthCm);
@@ -257,6 +283,7 @@ export class AntCamera {
 
   /** Place the camera, after the ant has moved. With `dt` 0 it is only put back where it was, for a moved origin. */
   follow(body: AntBody, lengthCm: number, ground: SurfaceWorld, dt: number, lay = OPEN): void {
+    this.left.share = Math.min(1, this.left.share + dt / this.left.lasts);
     if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt, lay);
     const p = toLocal(body.at);
     this.camera.position.set(p.lx + this.offset.x, body.height + this.offset.y, p.lz + this.offset.z);
@@ -267,9 +294,10 @@ export class AntCamera {
     Y.set(top.x, top.y, top.z);
     Z.set(-look.x, -look.y, -look.z);
     this.camera.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+    if (this.left.share < 1) this.over(ground);
   }
 
-  private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number, { rail = null, full = false, farther = 1 }: Lay): void {
+  private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number, { rail = null, full = false, farther = 1, eyes }: Lay): void {
     const { view, offset } = this, begins = !this.placed, upward = rail !== null && !this.firstPerson ? rail.up : body.mode === 'surface' || begins ? body.up : SKYWARD;
     if (begins) view.face(upward, body.forward);
     // Banking and tumbling in the air are hers, not the picture's.
@@ -290,8 +318,8 @@ export class AntCamera {
 
     const { up, ahead } = view;
     if (this.firstPerson) {
-      const h = L * EYES_UP + this.lag;
-      const f = L * EYES_AHEAD;
+      const h = (eyes?.up ?? L * EYES_UP) + this.lag;
+      const f = eyes?.ahead ?? L * EYES_AHEAD;
       set(offset, up.x * h + ahead.x * f, up.y * h + ahead.y * f, up.z * h + ahead.z * f);
       this.keepClear(body, ground, CLEAR_EYES, dt);
       this.keepWindowClear(body, ground);

@@ -6,6 +6,9 @@
  *
  * A bar that is too low for her to mend or grow by looks it.
  *
+ * WHILE THE PLAYER GOES ABOUT AS AN ANIMAL (Joshua, 2026-12-31) the bars are its own: its health, its stamina, and how full it is. Where her water is there is her own ant instead, her health, small, and it blinks when that falls. What she
+ * carries inside her nobody asks for then.
+ *
  * At the bottom of the screen (`isLow` in `design.ts`), where it is unless she wants it in the corner, the same rows are one block: health with its number in it, stamina and what she carries inside under
  * it, and food and water a circle each that empties from the top. All of that is the style sheet’s (`is-wide`); it has the shares from `--full`.
  */
@@ -13,6 +16,7 @@ import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
 import { ENOUGH } from '../life/needs';
 import { mostOf } from '../life/stats';
+import type { ItsVitals } from './cockpit';
 import { ICONS } from './icons';
 
 /** Her stamina is her body's, on this phone, and the others are her life's, as the host has them. */
@@ -35,6 +39,9 @@ export class Needs {
   private readonly rows = new Map<string, Row>();
   private spent = false;
   private most = 0;
+  /** Those of an animal are shown, and how much health her ant had then. */
+  private isIts = false;
+  private hers = 1;
 
   constructor() {
     this.element.className = 'hud-needs';
@@ -54,7 +61,9 @@ export class Needs {
   }
 
   /** Once a frame. Writes to the page only what changed. */
-  show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }): void {
+  show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }, it: ItsVitals | null = null): void {
+    if ((it !== null) !== this.isIts) this.turns(it !== null, life.health);
+    if (it !== null) return this.showsIt(it, life);
     this.write('stamina', [stamina], stamina * mostOf(life, 'stamina'));
     if (spent !== this.spent) this.element.classList.toggle('is-spent', this.spent = spent);
     for (const { id } of BARS) {
@@ -68,6 +77,39 @@ export class Needs {
     const space = cropSpace(life), honey = inCrop(life, 'honeydew') / space, water = inCrop(life, 'water') / space;
     // The one begins where the other ends.
     this.write('crop', [honey, honey + water], inCrop(life));
+  }
+
+  /** From her to an animal, or back. */
+  private turns(isIts: boolean, health: number): void {
+    this.isIts = isIts;
+    this.hers = health;
+    this.element.classList.toggle('is-its', isIts);
+    const { element } = this.rows.get('water') as Row;
+    element.classList.remove('is-hit');
+    element.setAttribute('aria-label', isIts ? 'Your ant’s health' : 'Water');
+    (element.querySelector('i') as HTMLElement).innerHTML = isIts ? ICONS.ant : ICONS.water;
+  }
+
+  private showsIt({ health, most, stamina, breath, food, spent }: ItsVitals, hers: Life): void {
+    this.write('stamina', [breath], breath * stamina);
+    if (spent !== this.spent) this.element.classList.toggle('is-spent', this.spent = spent);
+    this.write('health', [health], health * most);
+    this.outOf(Math.round(most));
+    this.write('food', [food], food * 100);
+    this.write('water', [hers.health], hers.health * mostOf(hers, 'health'));
+    for (const [id, share] of [['health', health], ['food', food], ['water', hers.health]] as const) {
+      const { element } = this.rows.get(id) as Row;
+      element.classList.toggle('is-low', share <= ENOUGH);
+      element.classList.toggle('is-empty', share <= 0);
+    }
+    if (hers.health < this.hers - 1e-3) {
+      // Begun anew with every blow.
+      const { element } = this.rows.get('water') as Row;
+      element.classList.remove('is-hit');
+      void element.offsetWidth;
+      element.classList.add('is-hit');
+    }
+    this.hers = hers.health;
   }
 
   /** The most health there is, for the form that has room for it. */

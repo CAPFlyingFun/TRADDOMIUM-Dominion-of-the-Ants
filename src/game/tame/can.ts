@@ -4,9 +4,9 @@
  *   tamed        it can be won over at all, by whichever way (`way` in `data/tame.json`)
  *   commanded    it does what it is told: comes along, stays, goes there
  *   mounted      somebody can sit on it and go where she likes
- *   controlled   somebody can go about as it from where she lies
+ *   controlled   somebody can go about as it, and her own ant goes along and guards it
  *
- * Of the last two only those are offered that go on foot (`isRideable` in `control/ride.ts`): of a fly and a worm it is written down for later, and nothing on the screen may say so.
+ * NOTHING THAT GOES ON THE GROUND IS RIDDEN (Joshua, 2026-12-31): it is controlled. Mounting is for what flies, later. `isRideable` in `control/ride.ts` says what is offered: of a fly both are written down, and nothing on the screen may say so yet.
  *
  * All of it is data (`can` in `data/tame.json`, a plain line beside each). Whether it can be tamed isn't said there a second time: that is its way.
  *

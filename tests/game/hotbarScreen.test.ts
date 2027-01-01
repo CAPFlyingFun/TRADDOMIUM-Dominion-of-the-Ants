@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import type { AntKindId } from '../../src/game/ants/kinds';
-import { cockpit } from '../../src/game/controls/cockpit';
+import { cockpit, type Steers } from '../../src/game/controls/cockpit';
 import { Controls, type ControlFrame } from '../../src/game/controls/Controls';
 import { Hud, type HudFrame } from '../../src/game/controls/Hud';
 import { carryOf, Leading, leadOf, type Before } from '../../src/game/controls/interact';
@@ -171,14 +171,15 @@ describe('the five big buttons and the hotbar', () => {
     expect(tap('land').fly).toBe(true);
   });
   it('for an animal the player moves has its own: its bite, its leap if it leaps, and the way back', () => {
-    const bites = { how: 'steer' as const, name: 'Hopper', species: 'jumping-spider', leaps: true, near: true, speed: 0, paces: [1, 2, 3, 4, 5], bites: false, leaves: false };
-    cockpit.steers = { ...bites };
+    const bites = { how: 'steer' as const, name: 'Hopper', species: 'jumping-spider', leaps: true, near: true, speed: 0, paces: [1, 2, 3, 4, 5], vitals: { species: 'jumping-spider', level: 3, health: 10, most: 12, stamina: 1, breath: 1, food: 1, spent: false }, bites: false, leaves: false };
+    const steers: Steers = { ...bites };
+    cockpit.steers = steers;
     controls.read();
     expect([big(), words('.pill'), words('.thumb-jump'), bar.now.creature]).toEqual([['bite', 'jump'], ['Back to ant'], ['Leap'], 'jumping-spider']);
     tap('bite');
-    expect(cockpit.steers.bites).toBe(true);
+    expect(steers.bites).toBe(true);
     tap('act');
-    expect(cockpit.steers.leaves).toBe(true);
+    expect(steers.leaves).toBe(true);
     cockpit.steers = { ...bites, species: 'stag-beetle', leaps: false };
     controls.read();
     expect(big()).toEqual(['bite']);

@@ -30,7 +30,8 @@ const THINGS: Readonly<Record<number, Painted>> = {
 /** Of a thing that is made of that. */
 export const pictureOfLook = (look: number): Painted => (look === LOOK.meat ? 'meat' : look === LOOK.bark ? 'twig' : THINGS[look] ?? 'stone');
 
-const animal = (species: string | undefined | null): Painted | null => (species == null ? null : ANIMALS[species] ?? (species.includes('spider') ? 'spider' : null));
+/** Of an animal of this species, or null: nobody has drawn one. */
+export const animal = (species: string | undefined | null): Painted | null => (species == null ? null : ANIMALS[species] ?? (species.includes('spider') ? 'spider' : null));
 
 export function pictureOf(name: string, ask: PictureAsk): Painted | null {
   switch (sortOf(name)) {

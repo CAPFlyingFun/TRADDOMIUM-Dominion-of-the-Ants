@@ -23,6 +23,7 @@ export class GrowthBar {
   private drawn = -1;
   private grown = false;
   private sampled = false;
+  private away = false;
 
   constructor() {
     const { element } = this;
@@ -34,7 +35,9 @@ export class GrowthBar {
   }
 
   /** Once a frame. Writes to the page only what changed. */
-  show(grown: number, life: Pick<Life, 'food' | 'water'>): void {
+  show(grown: number, life: Pick<Life, 'food' | 'water'>, away = false): void {
+    // While the player is an animal nobody asks how her ant grows.
+    if (away !== this.away) this.element.classList.toggle('is-away', this.away = away);
     const at = stretchOf(grown);
     if ((at === null) !== this.grown) {
       this.grown = at === null;

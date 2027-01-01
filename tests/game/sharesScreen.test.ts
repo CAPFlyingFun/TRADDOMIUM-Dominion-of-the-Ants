@@ -38,7 +38,7 @@ describe('the page on which she shares one', () => {
     const p = open({ sharing: sharing() });
     p.tap('stats share');
     expect(p.words()).toContain('Private. Only you can use it');
-    expect([...p.page.element.querySelectorAll('.share-turn')].map((b) => [b.getAttribute('aria-label'), b.textContent])).toEqual([['Command', 'Off'], ['Feed', 'Off'], ['Put things in', 'Off'], ['Take things out', 'Off'], ['Ride', 'Off'], ['Control', 'Off'], ['Points', 'Off'], ['Rename', 'Off']]);
+    expect([...p.page.element.querySelectorAll('.share-turn')].map((b) => [b.getAttribute('aria-label'), b.textContent])).toEqual([['Command', 'Off'], ['Feed', 'Off'], ['Put things in', 'Off'], ['Take things out', 'Off'], ['Control', 'Off'], ['Points', 'Off'], ['Rename', 'Off']]);
     // Nobody can switch on what the game can't do yet.
     expect(p.words()).toMatch(/Healing comes later, and so does sharing with your colony and its allies/);
     p.tap('turn command');
@@ -160,12 +160,12 @@ describe('the card of somebody else’s', () => {
   it('says whose it is and what she may, and has a button to ask for it or to give it back', () => {
     const none = cardOf(facts, true), lent = cardOf({ ...facts, may: ['command', 'feed', 'deposit', 'withdraw', 'ride', 'steer'], left: 480_000, leads: true }, true);
     expect([none.what, none.rows.map(({ words }) => words).at(-1), none.acts?.map(({ words }) => words)]).toEqual(['Anna’s', 'Only Anna can use it', ['Ask Anna to lend it']]);
-    expect([lent.rows.map(({ words }) => words).slice(1), lent.acts?.map(({ words }) => words)]).toEqual([['Goes along with you', 'You can command, feed, put things in, take things out, ride and control', 'Lent to you for 8 min more'], ['Give back']]);
+    expect([lent.rows.map(({ words }) => words).slice(1), lent.acts?.map(({ words }) => words)]).toEqual([['Goes along with you', 'You can command, feed, put things in, take things out and control', 'Lent to you for 8 min more'], ['Give back']]);
     expect(cardOf({ ...facts, may: ['feed'], left: 'back' }, true).rows.at(-1)?.words).toBe('Lent to you until its owner takes it back');
     // What it can’t do at all it doesn’t say she may.
     expect(cardOf({ ...facts, it: { ...facts.it, species: 'aphid' }, may: ['feed', 'ride', 'steer'] }, true).rows.at(-1)?.words).toBe('You can feed');
   });
-  it('has Mount and Control before all else when there is a way, dim while it can’t be, and neither for one that nobody rides', () => {
+  it('has the ways to go about on it or as it before all else, dim while it can’t be, and neither when there is none', () => {
     const acts = (rides?: TheirsFacts['rides']) => cardOf({ ...facts, may: ['ride', 'steer'], rides } as TheirsFacts, true).acts?.map(({ id, words, dim }) => [id, words, dim]);
     expect(acts({ ride: '', steer: 'Get closer to Hopper' })?.slice(0, 2)).toEqual([['ride', 'Mount', false], ['steer', 'Control', true]]);
     expect(acts()?.some(([id]) => id === 'ride' || id === 'steer')).toBe(false);

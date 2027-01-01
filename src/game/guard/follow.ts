@@ -214,10 +214,10 @@ class Behind implements Way {
   }
 }
 
-/** As far round from the way ahead, but no farther forward than `least`. */
-function behindHer(turn: number): number {
+/** As far round from the way ahead, but no farther forward than `least`, degrees. */
+function behindHer(turn: number, least: number = places.least): number {
   const t = Math.atan2(Math.sin(turn), Math.cos(turn));
-  return Math.sign(t) * Math.max(places.least * RAD, Math.abs(t));
+  return Math.sign(t) * Math.max(least * RAD, Math.abs(t));
 }
 
 /** What following asks of the world. */
@@ -254,6 +254,9 @@ export class Follower {
   looks = 0;
   /** So many times as far off as is usual: she has been told so (`orders/`). */
   spread = 1;
+  /** Which places round her this one would have, the best first, and no farther forward than how far round, degrees. */
+  turns: readonly number[] = places.turns;
+  least: number = places.least;
   /** Her body, since she first followed. */
   body: AntBody | null = null;
 
@@ -447,7 +450,7 @@ export class Company {
       f.shifts = places.shifts[0] + (places.shifts[1] - places.shifts[0]) * roll();
       f.looks = (roll() - 0.5) * 2.4;
       f.turn += (roll() - 0.5) * 0.9;
-      f.turn = behindHer(f.turn);
+      f.turn = behindHer(f.turn, f.least);
       f.far = Math.min(places.lengths[2] * w.length * f.spread, Math.max(places.lengths[0] * w.length * 0.8 * f.spread, f.far * (0.85 + 0.3 * roll())));
       f.goes = true;
     }
@@ -544,7 +547,7 @@ export class Company {
     if (best < Infinity && !this.country.isFree(world(p.x, p.z))) best += TAKEN;
     // Good enough, and she stays with it.
     if (best < 0) return;
-    for (const degrees of places.turns) for (const [m, many] of places.lengths.entries()) {
+    for (const degrees of f.turns) for (const [m, many] of places.lengths.entries()) {
       const turn = degrees * RAD, far = many * l * f.spread, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
       if (cost >= best || !this.country.isGood(world(p.x, p.z)) || !this.country.isFree(world(p.x, p.z))) continue;
       best = cost;
@@ -557,7 +560,7 @@ export class Company {
   /** What speaks against a place: that it is a long way there, that it isn't where this one likes to be, that it is in her way, in the picture's, or somebody else's. */
   private cost(w: Walker, f: Follower, leader: AntBody, turn: number, far: number, p: Vec3, i: number): number {
     this.whereIs(leader, turn, far, p);
-    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(places.turns[0]) * RAD;
+    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(f.turns[0]) * RAD;
     let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.12 + Math.abs(round - likes) * 1.1;
     if (round < AHEAD.turn * RAD && far < AHEAD.ahead) cost += 5;
     cost += this.blocks(p, leader) * 6;

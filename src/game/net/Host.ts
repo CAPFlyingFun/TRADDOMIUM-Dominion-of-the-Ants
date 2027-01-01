@@ -1714,7 +1714,7 @@ export class Host {
     const { on, how } = ask, worldMs = this.worldMs(nowMs), r = this.tamer.find(on), was = this.reins.of(m.id), other = this.reins.on(on), at = this.herd.placeOf(on) ?? r?.at, says = (words: string): void => m.link?.port.send({ kind: 'no', words });
     if (r === null || at === undefined || isDead(m.life) || !m.placed || isIn(m.profile) || (was?.on === on && was.how === how)) return;
     const her = placeIn(m), why = this.isHeldAt(m) ? 'Something holds you' : whyNotRide({
-      how, species: r.species, size: r.size, name: r.name, length: bodyLength(antOf(m), this.settings), far: Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z), isDown: !isUp(r),
+      how, kind: antOf(m).kind, species: r.species, size: r.size, name: r.name, length: bodyLength(antOf(m), this.settings), far: Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z), isDown: !isUp(r),
       may: this.tamer.allows(m, on, NEEDS[how].right, worldMs) !== null, by: other === null || other.by.id === m.id ? null : this.byId(other.by.id)?.name ?? 'Somebody',
     });
     if (why !== '') return says(why);
@@ -2551,8 +2551,6 @@ export class Host {
   private hurts(m: Member, points: number, by: string): void {
     m.hurtBy = by;
     m.life.health = Math.max(0, m.life.health - points / mostOf(m.life, 'health'));
-    // Whoever goes about as an animal is back in her own ant at once.
-    if (this.reins.of(m.id)?.how === 'steer') this.getsOff(m, 'Something is at your ant');
   }
 
   // ---------------------------------------------------------------------------

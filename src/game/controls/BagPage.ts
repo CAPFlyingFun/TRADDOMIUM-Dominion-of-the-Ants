@@ -179,7 +179,7 @@ export class BagPage {
     if (other === null) return `${left}<div class="bag-side"><p class="bag-none">Go up to an animal of yours, or to the food store at home, to give something</p></div>`;
     const tabs = others.length < 2 ? '' : `<div class="bag-tabs">${others.map(({ id, title }) => `<button type="button" data-bag="to ${id}" aria-pressed="${id === other.id}">${safe(title)}</button>`).join('')}</div>`, has = mgOf(other.bag);
     const page = this.sharing && other.sharing !== undefined ? 'share' : this.stats && other.own !== undefined && other.theirs?.trains !== false ? 'stats' : 'bag';
-    if (page === 'share' && other.sharing !== undefined) return `${left}<div class="bag-side">${tabs}${headOf(other, page)}${sharesPage(other.sharing, this.whom)}</div>`;
+    if (page === 'share' && other.sharing !== undefined) return `${left}<div class="bag-side">${tabs}${headOf(other, page)}${sharesPage(other.sharing, this.whom, other.own?.species ?? '')}</div>`;
     if (page === 'stats' && other.own !== undefined) return `${left}<div class="bag-side">${tabs}${headOf(other, page)}${statsOf(other.own, now.settings)}</div>`;
     const bar = other.sort === 'sleeper' ? `<p class="bag-says"><span>${safe(other.says ?? '')}</span></p>` : other.sort === 'ant' || other.most === 0 ? '' : other.onlyFood === true ? '' : other.sort === 'store' ? `<p class="bag-says"><b>${other.bag.length} / ${BAG.stored} things</b><span>${has > 0 ? `${weightWords(has)} · ` : ''}${safe(other.says ?? '')}</span></p>`
       : `<div class="bag-bars">${barOf('Inventory', has, other.most)}</div>`;

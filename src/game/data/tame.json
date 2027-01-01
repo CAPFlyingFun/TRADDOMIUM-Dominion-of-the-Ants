@@ -37,19 +37,19 @@
   },
 
   "can": {
-    "says": "What each kind can do once it is somebody's, each thing by itself (src/game/tame/can.ts; Joshua, 2026-12-31). Whether it can be tamed at all is its way above (never: it can't) and isn't said twice. commanded: it goes where it is told and comes along. mounted: somebody who isn't too big for it can sit on it and go where she likes. controlled: she can go about as it from where she lies (src/game/control/). Both only with those that go on foot so far: of a fly and a worm it is only written down",
+    "says": "What each kind can do once it is somebody's, each thing by itself (src/game/tame/can.ts; Joshua, 2026-12-31). Whether it can be tamed at all is its way above (never: it can't) and isn't said twice. commanded: it goes where it is told and comes along. mounted: somebody who isn't too big for it can sit on it and go where she likes. controlled: she can go about as it, and her own ant goes along and guards it (src/game/control/). Both only with those that go on foot so far: of a fly and a worm it is only written down",
     "aphid": { "commanded": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"], "mounted": [false, "Smaller than most who would ride it"], "controlled": [false, "There is nowhere to go with it"] },
-    "housefly": { "commanded": [true, "It flies along beside her"], "mounted": [true, "Twice as long as a Worker, and strong in the air"], "controlled": [true, "Quick, and it sees all round"] },
-    "stag-beetle": { "commanded": [true, "It walks along, slowly"], "mounted": [true, "Broad, flat on top and hard to hurt"], "controlled": [true, "It goes where it is turned"] },
-    "jumping-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Twice as long as a Worker, and steady on her feet"], "controlled": [true, "She sees best of them all"] },
-    "wolf-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Wolf spiders carry their own young on their backs"], "controlled": [true, "She hunts on foot, over any ground"] },
-    "cane-spider": { "commanded": [true, "She walks along"], "mounted": [true, "The biggest of the spiders, and flat"], "controlled": [true, "The fastest on foot"] },
+    "housefly": { "commanded": [true, "It flies along beside her"], "mounted": [true, "It flies, and is twice as long as a Worker. Not offered yet: it has no seat (data/ride.json)"], "controlled": [true, "Quick, and it sees all round"] },
+    "stag-beetle": { "commanded": [true, "It walks along, slowly"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "It goes where it is turned"] },
+    "jumping-spider": { "commanded": [true, "She walks along"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "She sees best of them all"] },
+    "wolf-spider": { "commanded": [true, "She walks along"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "She hunts on foot, over any ground"] },
+    "cane-spider": { "commanded": [true, "She walks along"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "The fastest on foot"] },
     "ant-mimic": { "commanded": [true, "She trots along like an ant"], "mounted": [false, "No bigger than a big ant, with a waist as thin"], "controlled": [true, "She goes about like an ant anyway"] },
-    "black-widow": { "commanded": [true, "She walks along, slowly"], "mounted": [true, "Twice as long as a Worker. Slow on the ground"], "controlled": [true, "She walks and climbs, only not fast"] },
-    "orb-weaver": { "commanded": [true, "She walks along, slowly"], "mounted": [true, "Long and broad. Slow on the ground"], "controlled": [true, "She walks and climbs, only not fast"] },
+    "black-widow": { "commanded": [true, "She walks along, slowly"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "She walks and climbs, only not fast"] },
+    "orb-weaver": { "commanded": [true, "She walks along, slowly"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "She walks and climbs, only not fast"] },
     "cellar-spider": { "commanded": [true, "She walks along, slowly"], "mounted": [false, "A small body on legs like threads: they would give way"], "controlled": [true, "She walks and climbs, only not fast"] },
-    "grass-spider": { "commanded": [true, "She walks along"], "mounted": [true, "Twice as long as a Worker, and quick"], "controlled": [true, "She runs well off her sheet too"] },
-    "earthworm": { "commanded": [true, "It crawls after her, and goes through the soil when she is far ahead"], "mounted": [true, "Long and calm, with room for many. It may carry somebody under the ground one day"], "controlled": [false, "It has no eyes and finds its own way. It is told where to go, and not steered"] }
+    "grass-spider": { "commanded": [true, "She walks along"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31). She goes about as it"], "controlled": [true, "She runs well off her sheet too"] },
+    "earthworm": { "commanded": [true, "It crawls after her, and goes through the soil when she is far ahead"], "mounted": [false, "Nobody rides what goes on the ground (Joshua, 2026-12-31)"], "controlled": [false, "It has no eyes and finds its own way. It is told where to go, and not steered"] }
   },
 
   "natural": {

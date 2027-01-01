@@ -4,10 +4,24 @@
   "fits": [0.6, "times the animal's length. Whoever is longer than that is too big to sit on it"],
   "beside": [12, "cm from its middle, besides half its length: so near she has to be to get on"],
   "steer": {
-    "says": "Taking one over: her ant lies down where she is, and stays there",
-    "far": [500, "cm. So far from her ant it can go, and from so far off she can begin. Farther, and the player is back in her"],
-    "warns": [400, "cm. From here on a line says so"],
-    "again": [6, "s from one time that line is said to the next"]
+    "says": "Taking one over: her ant goes along by herself and guards it",
+    "from": [500, "cm. From so far off she can begin"],
+    "far": [600, "cm. So far it can get ahead of her ant. Farther, and the player is back in her: nobody walks an animal that is farther from her than this (awake in data/companions.json)"],
+    "warns": [450, "cm. From here on a line says so"],
+    "again": [6, "s from one time that line is said to the next"],
+    "dying": [0.08, "of her ant's health. With less than this left the player is back in her, whatever she was at"]
+  },
+  "guards": {
+    "says": "Her own ant while the player goes about as an animal (Joshua, 2026-12-31: the original ant should become a protective AI companion). How she keeps by it is as with her guardians (data/guards.json)",
+    "turns": [[88, -88, 108, -108, 140, -140], "degrees round from the way it goes: her places by it, the best first. Right beside it, where the player sees her"],
+    "least": [76, "degrees. No farther forward than this"],
+    "clear": [1.05, "times its length, and as much as the next number besides: so far from its middle she keeps, out from under its legs"],
+    "room": [1.4, "cm"],
+    "dares": [2, "of its worst blows she has to have health for, or she keeps away from it. A whole Worker of level 1 goes for a wolf spider, and after its first blow no more"],
+    "leash": [45, "cm from the animal she guards. After nobody does she go farther than that"],
+    "patience": [5, "s she tries to get at somebody without getting any nearer. Then she leaves that one alone"],
+    "forgets": [12, "s she leaves that one alone for"],
+    "behind": [1.6, "times as far off as otherwise she keeps when she is hurt or doesn't dare, on the far side of the animal"]
   },
   "paces": [[0.16, 0.36, 0.62, 0.85, 1], "of the fastest it goes with her (paces in data/companions.json), at each of the five paces, a creep to a rush"],
   "strikes": {

@@ -29,6 +29,10 @@ export function hitOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>, a
   return { points: pointsOf(species, attack, bite), bite, effects: attackOf(species, attack).effects };
 }
 
+/** The most that one blow of this one can cost anybody, points: whoever thinks of going for it had better know. 0: it hurts nobody. */
+export const worstOf = (who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>): number =>
+  isHunter(who.species) ? Math.max(0, ...Object.keys(MINDS[who.species].attacks).map((attack) => hitOf(who, attack)?.points ?? 0)) : 0;
+
 /** So much silk it winds round somebody, in threads of a web (`webs/snare.ts`), by the name of whoever it was. That hurts nobody, and it isn't the host's to say. 0: it is no silk. */
 export function silkOf(by: string, attack: AttackId): number {
   const species = insectParts(by)?.species ?? '';

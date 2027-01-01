@@ -3,13 +3,19 @@
  * otherwise, her stamina first, is `Needs.ts`, right under it.
  *
  * And how much she can lift by herself (Joshua, 2026-12-29: “on top at the profile like ‘Carry: 10 mg’”), as a small tab on the rim of her plate.
- * It lies inside the box this piece has always had, so nothing had to make room for it, whichever layout she has made for herself.
+ * While the player goes about as an animal it is that one's plate: its picture, its name, its kind and level (Joshua, 2026-12-31).
+ *
+ * The tab lies inside the box this piece has always had, so nothing had to make room for it, whichever layout she has made for herself.
  */
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS, type AntKindId } from '../ants/kinds';
 import { bearsWords, type Bears } from '../aim/words';
 import { stageOf } from '../life/growth';
+import { animal } from '../map/pictured';
+import { CREATURES } from '../wild/species';
+import type { ItsVitals } from './cockpit';
 import { hexagon } from './icons';
+import { PAINTED } from './painted';
 
 /** Her portrait, taken of the model she is played with. */
 export const faceOf = (kind: AntKindId): string => `${import.meta.env.BASE_URL}ui/${kind}.webp`;
@@ -18,6 +24,9 @@ export const faceOf = (kind: AntKindId): string => `${import.meta.env.BASE_URL}u
 const FACE = Object.freeze({ w: 44.5, h: 47.9 });
 /** So many letters fit on her plate beside it. A longer line, from level 10 on, says Lv. */
 const FITS = 20;
+
+/** What kind it is and of what level, as much of that as fits. */
+export const levelWords = (kind: string, level: number): string => [`${kind} · Level ${level}`, `${kind} · Lv ${level}`].find((words) => kind !== '' && words.length <= FITS) ?? `Level ${level}`;
 
 export class Vitals {
   readonly element = document.createElement('div');
@@ -28,7 +37,8 @@ export class Vitals {
   private readonly carry: HTMLElement;
   private limit = '';
   private grown = '';
-  private kind: AntKindId | null = null;
+  private kind: AntKindId | '' | null = null;
+  private its = '';
   private spent = false;
 
   constructor() {
@@ -46,7 +56,14 @@ export class Vitals {
   }
 
   /** Once a frame. Writes to the page only what changed. `lifts`: how much she can lift by herself, mg, or null: she doesn't want to see it. `bears`: what she has in her jaws and in her bag, mg. */
-  show(body: AntBody, level = 1, lifts: number | null = null, bears?: Bears): void {
+  show(body: AntBody, level = 1, lifts: number | null = null, bears?: Bears, it: { readonly name: string; readonly vitals: ItsVitals } | null = null): void {
+    if (it !== null) return this.showsIt(it.name, it.vitals);
+    if (this.its !== '') {
+      this.its = this.grown = '';
+      this.kind = null;
+      this.element.classList.remove('is-its');
+      this.face.hidden = false;
+    }
     const limit = lifts === null ? '' : bearsWords(lifts, bears);
     if (limit !== this.limit) {
       this.carry.textContent = this.limit = limit;
@@ -64,5 +81,24 @@ export class Vitals {
       this.tired.hidden = !body.spent;
       this.element.classList.toggle('is-spent', body.spent);
     }
+  }
+
+  private showsIt(name: string, { species, level, spent }: ItsVitals): void {
+    const its = `${name}|${species}|${level}`;
+    if (its !== this.its) {
+      this.its = its;
+      this.kind = this.limit = '';
+      this.carry.hidden = true;
+      this.element.classList.add('is-its');
+      this.name.textContent = name;
+      this.stage.textContent = levelWords(CREATURES[species as keyof typeof CREATURES]?.name ?? '', level);
+      const picture = animal(species);
+      this.face.hidden = picture === null;
+      if (picture !== null) this.face.src = PAINTED[picture];
+    }
+    if (spent === this.spent) return;
+    this.spent = spent;
+    this.tired.hidden = !spent;
+    this.element.classList.toggle('is-spent', spent);
   }
 }

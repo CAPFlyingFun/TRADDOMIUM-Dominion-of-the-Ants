@@ -49,7 +49,8 @@ Joshua's final rules for v3.0.108 (2026-12-31) go before everything else here.
 | `feed` | Give it food | on the page |
 | `deposit`, `withdraw` | Put things into its inventory · take them out, and take an aphid's honeydew | on the page |
 | `train`, `name` | Spend its points · call it something else | on the page |
-| `ride`, `steer` | Get on its back · take it over from where she stands | on the page as Ride and Control |
+| `steer` | Go about as it | on the page as Control |
+| `ride` | Get on its back | written down, and on the page as soon as there is something to ride |
 | `heal` | Heal it | written down, and offered to nobody: the game can't do it yet |
 | `free`, `share` | Let it go for good · say who may do any of this, and answer who asks | the owner's, always |
 
@@ -113,20 +114,26 @@ PROTOCOL is 28.
 
 ## Riding, and going about as it
 
-**Her ant is a body in the world, always.** It is never taken away, hidden or drawn as something else. It can be seen, bitten, thrown and fed. There are two ways, and they aren't the same:
+**Her ant is a body in the world, always.** It is never taken away, hidden or drawn as something else. It can be seen, bitten, thrown and fed.
 
-| | **Riding** (`ride`) | **Taking it over** (`steer`) |
+**Joshua, 2026-12-31, after v3.0.109:** ground creatures aren't ridden, they are controlled; mounting is kept for flying mounts; a Flyer never rides anybody; and during direct control her own ant becomes a protective companion instead of lying down. So:
+
+| | **Controlling** (`steer`): every beetle and spider | **Riding** (`ride`): nobody yet, for what flies |
 |---|---|---|
-| Her ant | Sits on its back and goes with it | Lies down where she is (`repose: 'rest'`), so everybody sees that she rests |
-| Before it | Beside it (12 cm), with nothing in her jaws that others hold too, in no web and no jaws, and the animal calm, awake and with health left | The same, and nobody after her; she stands on the ground or in a nest |
-| How far | As far as it goes | 5 m from her ant **(D10)**. At 4 m a line says so. Farther, and she is back in her ant, and it comes to her |
-| Her hunger and breath | Go on as ever. The animal's are its own | The same. Below 15 % a line says so. If hunger hurts her, she is back |
-| She is hurt | She is thrown by whatever throws her today, and off she is. A bite that doesn't throw her costs health and she stays on | Back in her ant at once, with "Something is at your ant" **(D9)** |
-| It has no health left, or is put to sleep | She is on her feet beside it | Back in her ant |
-| It goes underground (a worm, later) | She gets off at the hole, unless its kind takes her along | Back in her ant, unless its kind has a way to look in there (`Burrow.rail` is one) |
-| It comes to a nest | She gets off at the mouth and it waits, as all of hers do **(D12)** | It can't go in |
-| The connection drops | She is off at once, on the ground beside it, and it does what it was told last | The same: nobody has it any more |
-| It is somebody else's | Needs the right. When that is taken back or over: it stops, she gets off | The same: back in her ant |
+| Her ant | Goes along by herself and guards it (`control/Guarding.ts`) | Sits on its back and goes with it |
+| Before it | Within 5 m of it, on her feet, out in the open, nothing in her jaws, in no web and no jaws, not badly hurt | Beside it (12 cm), and she is no Flyer and no longer than 0.6 of it |
+| How far | It can get 6 m ahead of her. From 4.5 m on a line says that she can't keep up. Farther, and the player is back in her: beyond that nobody walks the animal | As far as it goes |
+| Her hunger and breath | Her own, as ever. She eats nothing by herself. A line says when she is hungry, and when that costs her | Go on as ever |
+| She is hurt | She sees to herself. “Your ant is badly hurt” once, below a quarter. With less than 8 % left, or dead, the player is back in her | Off, if it throws her |
+| It has no health left, or is put to sleep | Back in her ant | On her feet beside it |
+| In a nest | Not begun there, and it never goes in | Off at the mouth, and it waits **(D12)** |
+| In a web | She struggles and bites herself free, and a line says that she is caught | Off |
+| Water | It never goes into any, and she follows by the way it went | The same |
+| In the air | A Flyer goes along on her feet | |
+| The connection drops | Nobody has it any more | Off at once, on the ground beside it |
+| It is somebody else's | Needs the right. When that is taken back or over she is in her own ant | She gets off |
+
+**What her ant does by herself** goes by what is most urgent. *Held:* in jaws or a web. *Falls:* she was thrown. *Backs:* somebody is after one of the two, and she is badly hurt or two of its worst blows would kill her: she keeps on the far side of the animal. *Fights:* whoever goes for one of the two, or whom the animal bites: with her own bite, and with her venom only if somebody has begun to put that one to sleep. *Follows:* right beside it, out from under its legs. She goes no farther than 45 cm from it after anybody, down no hole, and gives up on whom she can't get at.
 
 `Recruited.steered: 'player'` is there already for "somebody goes about as it". Who, and since when, is only in the host's memory (`Reins`: animal, player, riding or steering): after a restart nobody rides, and no save can be stuck with a rider.
 
@@ -174,15 +181,17 @@ By `steered` go: the stick and the lock (`course`, `pacing`, `cruise`), the came
 **v3.0.108 Shared animals.** Done: taming together and claiming, the taming team, the page to share, asking, lending, taking back; an animal follows whoever told it to, and her phone walks it. *Without:* healing, riding, colonies.
 **v3.0.109 Riding and control.** Done, alone and in rooms: `Steered`, `Reins`, `Serves.reins`, the seats; getting on and off; those on foot, ridden and steered, their own bite and the jumping spider's leap; what happens to her ant. *Without:* the fly, climbing, a second place far away.
 **v3.0.110 Rooms and speed.** Done: measured with up to 12 players ([ROOM-COSTS.md](ROOM-COSTS.md)), and played through with three (`tests/game/roomTogether.test.ts`): an owner who leaves, whose line breaks, who takes one back in the middle of a leap or a fight or from far away, phones that are locked or closed, the server started again, rooms saved by v3.0.103 and v3.0.105. What was found and mended: whoever rode an animal whose owner left went on for seconds without it, or was stuck in it from afar.
+**v3.0.112 Control, by Joshua's direction.** Done: no riding on the ground, her ant guards, the animal's own bars and eyes.
 **After that, each by itself:** the fly in the air; climbing; the worm; colonies and allies.
 
 ### How riding is built, and where that is not as it was planned
 `control/HerAnt.ts` and `control/Mount.ts` are the two that can be moved. `control/Saddle.ts` is the phone's part: it asks the host, believes only what the host says (`link.beasts.rideOf`), sets her on the seat when the animal has moved, sees when it is over, and says why in one line. `control/Reins.ts` is the host's book of who is on what; `Host.onRides` looks at the right, the kind, the size, how near she is and that nobody else is on it, and `mindReins` looks again at every step. On the wire it is one message (`rides`). A mind that is steered (`Serves.reins`) goes where the stick says by its own feet, speed, breath and load, and decides nothing by itself: it runs from nobody and springs at nobody.
 
-- **Mount and Control are on its card**, not on the wheel. While she is on it Dismount, or Back to ant, is where Grab is.
+- **Control is on its card**, not on the wheel. While she has it Back to ant is where Grab is. Mount will stand there too, for what can be mounted.
 - **Bite** goes for the wild worm, spider or beetle right before it, as the animal would by itself: its own sign, blow and breath. It tries for 3 s, and the stick ends that. Afterwards it stands for a moment, as after any blow. No player, nobody's animal, and no fly or aphid.
 - **Hop** is the jumping spider's leap, a bit ahead of it and not where the crosshair is.
-- **From afar** only from behind it, never out of its eyes, and nothing is signaled, eaten or carried meanwhile.
+- **From behind it or out of its own eyes**, by the View button. Nothing is signaled, eaten or carried meanwhile.
+- **The big bars are its own**, with its name, level and picture; her ant's health is small beside them, and blinks when it falls.
 - **Orders** aren't heard by one that somebody is on.
 - **Somebody else's** goes back to its owner's phone when the ride is over, unless it went along with the rider before.
 
@@ -196,7 +205,7 @@ All of v3.0.108. `own/contract.ts` (the record, and reading it safely), `own/rig
 |---|---|---|
 | D7 | Can a ridden or steered animal hurt other players or their animals? | No, until fights between players are there |
 | D8 | How big may a rider be? | Up to 0.6 of the animal's length |
-| D9 | Can my ant be hurt while I steer an animal from afar? | Yes, and then I am back in her at once |
-| D10 | How far may I steer one from my ant? | 5 m to begin with |
-| D11 | Which can be ridden and steered first? | All on foot that the table of v3.0.107 allows. Ridden: stag beetle, jumping, wolf, cane and grass spider, widow, orb weaver. Steered: those, the ant-mimic and the cellar spider. The fly next, the worm later. Aphids never |
+| D9 | Can my ant be hurt while I steer an animal? | Yes. Decided: she defends herself, and I stay with the animal |
+| D10 | How far may I steer one from my ant? | 6 m, and she comes after it |
+| D11 | Which can be ridden and steered first? | All on foot that the table of v3.0.107 allows. Ridden: decided, none on the ground. Steered: stag beetle, jumping, wolf, cane and grass spider, widow, orb weaver, ant-mimic and cellar spider. The fly next, the worm later. Aphids never |
 | D12 | Do animals come into nests? | No. They wait at the mouth |

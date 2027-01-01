@@ -1,5 +1,5 @@
 /** Sitting on an animal of hers and going about as one, on her own phone (`control/`): she sits on its back, it goes where the stick points with its own feet, it bites what is before it, and she gets off on free ground. */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import { STILL, type AntIntent } from '../../src/game/ants/body';
@@ -12,9 +12,16 @@ import { HUNTER_KEYS } from '../../src/game/hunters/acts';
 import type { HunterKey } from '../../src/game/hunters/contract';
 import { longOf, TRUNKS } from '../../src/game/hunters/kinds';
 import type { Ask } from '../../src/game/life/happenings';
+import type { Capability } from '../../src/game/tame/can';
 import { v3 } from '../../src/game/vec';
 import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { clearInsects, DT, GROUND, makeBodies, ME, pasture, spot, type Pasture } from './companionsRig';
+
+// Nobody rides what goes on the ground (Joshua, 2026-12-31). All that sitting on somebody needs is kept for what flies, and is tried here on those that have a seat.
+vi.mock('../../src/game/tame/can', async (original) => {
+  const real = await original<typeof import('../../src/game/tame/can')>();
+  return { ...real, canBe: (species: string, what: Capability) => (what === 'mounted' ? species.endsWith('spider') || species === 'black-widow' || species === 'orb-weaver' || species === 'stag-beetle' : real.canBe(species, what)) };
+});
 
 beforeAll(makeBodies, 120_000);
 afterEach(clearInsects);
@@ -31,7 +38,7 @@ interface Ride {
   /** So many seconds with the thumb so. */
   goes(seconds: number, wish?: AntIntent, each?: () => void): void;
   now: Rides | null;
-  readonly life: { food: number; water: number };
+  readonly life: { food: number; water: number; health: number };
 }
 
 async function on(species: HunterKey, how: How = 'ride', at = spot(4, 0)): Promise<Ride> {
@@ -45,7 +52,7 @@ async function on(species: HunterKey, how: How = 'ride', at = spot(4, 0)): Promi
   if (!(animal instanceof OnFoot)) throw new Error('it has no feet');
   const saddle = new Saddle({ link: { me: ME, settings: { now: p.settings } as never, ask: (a: Ask) => void asked.push(a), beasts: { rideOf: () => r.now } }, body: p.her, companions: p.companions, seatOf: (name, out) => p.beasts.quarry.saddleOf(name, out), still });
   const r: Ride = {
-    p, saddle, animal, asked, now: { on: animal.name, how }, life: { food: 1, water: 1 },
+    p, saddle, animal, asked, now: { on: animal.name, how }, life: { food: 1, water: 1, health: 1 },
     goes(seconds, wish = STILL, each) {
       p.pass(seconds, () => {
         saddle.follows();
@@ -69,7 +76,7 @@ describe('which of them', () => {
   });
 
   it('carries whom: nobody longer than 0.6 of it, and she has to be beside it and to be allowed', () => {
-    const ask = { how: 'ride' as const, species: 'jumping-spider', size: 1, name: 'Hopper', length: 0.45, far: 3, isDown: false, may: true, by: null };
+    const ask = { how: 'ride' as const, kind: 'worker' as AntKindId, species: 'jumping-spider', size: 1, name: 'Hopper', length: 0.45, far: 3, isDown: false, may: true, by: null };
     expect(whyNotRide(ask)).toBe('');
     expect(whyNotRide({ ...ask, length: 0.8 })).toBe('You’re too big to ride Hopper');
     expect(whyNotRide({ ...ask, species: 'stag-beetle', length: 0.8 })).toBe('');
@@ -78,6 +85,9 @@ describe('which of them', () => {
     expect(whyNotRide({ ...ask, by: 'Ben' })).toBe('Ben rides Hopper just now');
     expect(whyNotRide({ ...ask, may: false })).toBe('You may not ride Hopper');
     expect(whyNotRide({ ...ask, isDown: true })).toBe('Hopper can’t just now');
+    // Whoever has wings of her own rides nobody, whatever it is and however small she is. Going about as one she may.
+    for (const species of [...CREATURE_KEYS, 'dragonfly']) for (const length of [0.2, 0.8]) expect(whyNotRide({ ...ask, kind: 'flyer', species, size: 3, length })).toBe('A Flyer rides nobody. She has wings of her own');
+    expect(whyNotRide({ ...ask, kind: 'flyer', how: 'steer' })).toBe('');
   });
 });
 
@@ -237,10 +247,10 @@ describe('getting off', () => {
 });
 
 describe('going about as one', () => {
-  it.each(STEERED)('%s: she lies where she is, and the player moves it', async (species) => {
+  it.each(STEERED)('%s: the player moves it, and she is on her feet where she was: nobody takes her along', async (species) => {
     const r = await on(species, 'steer'), { p: { her }, animal, saddle } = r, lay = { at: her.at, height: her.height }, from = animal.at;
     r.goes(3, push(0.4));
-    expect([her.at, her.height, her.repose]).toEqual([lay.at, lay.height, 'rest']);
+    expect([her.at, her.height, her.repose]).toEqual([lay.at, lay.height, 'up']);
     expect(Math.hypot(animal.at.wx - from.wx, animal.at.wz - from.wz)).toBeGreaterThan(4);
     expect(saddle.mount?.body.at).toEqual(animal.at);
     saddle.ends();
@@ -255,23 +265,42 @@ describe('going about as one', () => {
       if (words !== '') said.push(words);
       if (saddle.mount !== null) far = Math.hypot(animal.at.wx - her.at.wx, animal.at.wz - her.at.wz);
     });
-    expect(said[0]).toBe('Any farther and you’re back in your ant');
+    expect(said[0]).toMatch(/^Your ant can’t keep up with /);
     expect(said.at(-1)).toMatch(/was too far from your ant$/);
     expect(far).toBeGreaterThan(RIDE.steer.far - 3);
     expect(far).toBeLessThan(RIDE.steer.far + 3);
   }, LONG);
 
-  it('is over when somebody hurts her there, however little, and when she starves', async () => {
-    const r = await on('wolf-spider', 'steer');
-    r.saddle.struck(false);
-    expect([r.saddle.mount, r.saddle.news(), r.p.her.repose]).toEqual([null, 'Something is at your ant', 'up']);
-    const hungry = await on('wolf-spider', 'steer');
-    hungry.life.food = 0.1;
-    hungry.goes(DT);
-    expect(hungry.saddle.news()).toBe('Your ant is hungry');
-    hungry.life.food = 0;
-    hungry.goes(DT);
-    expect([hungry.saddle.mount, hungry.saddle.news()]).toEqual([null, 'Your ant is starving']);
+  it('goes on when somebody hurts her there. The player hears once that it goes badly with her, and is back in her before she dies', async () => {
+    const r = await on('wolf-spider', 'steer'), { saddle, life } = r, heard: string[] = [], goes = (health: number): void => {
+      life.health = health;
+      r.goes(0.2, STILL, () => { const words = saddle.news(); if (words !== '') heard.push(words); });
+    };
+    saddle.struck(false);
+    saddle.struck(true);
+    for (const health of [0.8, 0.5, 0.24, 0.2, 0.15]) goes(health);
+    expect([saddle.how, heard]).toEqual(['steer', ['Your ant is badly hurt']]);
+    // Mended, and hurt anew: then she hears of it again.
+    for (const health of [0.4, 0.2, 0.55, 0.2]) goes(health);
+    expect(heard).toEqual(['Your ant is badly hurt', 'Your ant is badly hurt']);
+    goes(0.05);
+    expect([saddle.mount, saddle.news() || heard.at(-1)]).toEqual([null, 'Your ant is dying']);
+    const dead = await on('wolf-spider', 'steer');
+    dead.life.health = 0;
+    dead.saddle.update(DT, true, dead.life);
+    expect([dead.saddle.mount, dead.saddle.news()]).toEqual([null, 'Your ant has died']);
+  }, LONG);
+
+  it('says when she is hungry, and when that begins to cost her', async () => {
+    const { saddle, life, goes } = await on('wolf-spider', 'steer');
+    life.food = 0.1;
+    goes(DT);
+    expect(saddle.news()).toBe('Your ant is hungry');
+    life.water = 0;
+    goes(DT);
+    expect([saddle.how, saddle.news()]).toEqual(['steer', 'Your ant is dying of thirst']);
+    goes(1);
+    expect(saddle.news()).toBe('');
   }, LONG);
 
   it('camera: far enough off to see all of it, and never inside it', async () => {

@@ -286,7 +286,7 @@ export class Colony implements Around, Grounds {
     // Water holds nobody up, and whoever walks into a drop stops there.
     for (const o of this.drops) if (o.name !== of.meal) by(o.body, o.length);
     // Round the player they make a wider way: she is not to be run into. And round everybody else who is in the room, but for whoever stands in somebody's way.
-    if (is(f.her)) neighbours.push({ body: f.her, length: f.length, wide: ROOMY });
+    if (f.her !== of.body && is(f.her)) neighbours.push({ body: f.her, length: f.length, wide: ROOMY });
     if (of.braced > 0) return neighbours;
     for (const { pose, kind, growth } of this.people) if (is(pose)) neighbours.push({ body: pose, length: bodyLength({ kind, growth }, settings), wide: ROOMY });
     for (const { pose, kind, growth } of this.folks) if (is(pose)) neighbours.push({ body: pose, length: bodyLength({ kind, growth }, settings) });

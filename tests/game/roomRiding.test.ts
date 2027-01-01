@@ -1,5 +1,5 @@
 /** Riding and going about as an animal in a room, over real wires and through the real host: one rider to an animal, everybody sees her on it, the host has the last word, and nobody is ever left on one she may not have. */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { STILL, type AntIntent } from '../../src/game/ants/body';
 import type { How } from '../../src/game/control/ride';
@@ -8,12 +8,19 @@ import type { HunterKey } from '../../src/game/hunters/contract';
 import type { Recruited } from '../../src/game/life/recruited';
 import type { Insects } from '../../src/game/insects/Insects';
 import type { Right } from '../../src/game/own/contract';
+import type { Capability } from '../../src/game/tame/can';
 import { START } from '../../src/game/world/start';
 import { v3 } from '../../src/game/vec';
 import { clearInsects, live } from './insectRig';
 import { groundHeight } from './netRig';
 import { beside, makeBodies, seatAt, Wilderness, type Field } from './roomBeastsRig';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+
+// Nobody rides what goes on the ground (Joshua, 2026-12-31). All that sitting on somebody needs is kept for what flies, and is tried here on those that have a seat.
+vi.mock('../../src/game/tame/can', async (original) => {
+  const real = await original<typeof import('../../src/game/tame/can')>();
+  return { ...real, canBe: (species: string, what: Capability) => (what === 'mounted' ? species.endsWith('spider') || species === 'black-widow' || species === 'orb-weaver' || species === 'stag-beetle' : real.canBe(species, what)) };
+});
 
 const FIELD = world(START.wx + 700, START.wz + 700), LONG = 240_000;
 beforeAll(makeBodies, 120_000);
@@ -81,7 +88,7 @@ describe('an owner on her own', () => {
     expect(from(anna.body.at, animal.at)).toBeLessThan(6);
   }, LONG);
 
-  it('goes about as it, and her ant lies there for everybody. Whatever is told to it meanwhile it doesn’t hear', async () => {
+  it('goes about as it, and her ant is where she is for everybody. Whatever is told to it meanwhile it doesn’t hear', async () => {
     const { w, all: [anna, ben], id } = await some();
     asks(anna, id, 'steer');
     await w.goes(500);
@@ -91,7 +98,7 @@ describe('an owner on her own', () => {
     expect(from(start, animal.at)).toBeGreaterThan(30);
     expect(anna.body.at).toEqual(lay);
     const seen = ben.phone.link.others().find((o) => o.id === anna.phone.link.me)!;
-    expect([seen.pose.repose, from(seen.pose.at, lay) < 0.1]).toEqual(['rest', true]);
+    expect([seen.pose.repose, from(seen.pose.at, lay) < 0.1]).toEqual(['up', true]);
     expect(inner(w).tamer.find(id)!.told?.duty).toBe('follow');
     anna.phone.link.order({ who: 'one', one: id, order: 'stay', far: 'normal' } as never);
     await w.goes(300);
@@ -104,14 +111,17 @@ describe('an owner on her own', () => {
     expect(anna.body.at).toEqual(lay);
   }, LONG);
 
-  it('is back in her ant when something hurts that', async () => {
-    const { w, all: [anna], id } = await some(1);
+  it('goes on when something hurts her ant, and is back in it when that has died', async () => {
+    const { w, all: [anna, ben], id } = await some(2), hurts = (points: number): void => (w.host as unknown as { hurts(m: unknown, points: number, by: string): void }).hurts(w.member(anna), points, 'i:wolf-spider:1.1.1');
     asks(anna, id, 'steer');
     await w.goes(400);
-    (w.host as unknown as { hurts(m: unknown, points: number, by: string): void }).hurts(w.member(anna), 5, 'i:wolf-spider:1.1.1');
-    await w.goes(300);
+    hurts(5);
+    await w.goes(600);
+    expect([steered(w, anna)?.how, anna.saddle!.how, ben.phone.link.beasts.rideOf(anna.phone.link.me)?.how]).toEqual(['steer', 'steer', 'steer']);
+    hurts(1e6);
+    await w.goes(1500);
     expect([steered(w, anna), anna.saddle!.mount]).toEqual([null, null]);
-    expect(anna.words).toContain('Something is at your ant');
+    expect(anna.words.some((words) => /^Your ant (has died|is dying)$/.test(words))).toBe(true);
   }, LONG);
 });
 

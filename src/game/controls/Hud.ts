@@ -593,11 +593,12 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null, f.bears);
-    this.needs.show(f.life, body);
+    const it = cockpit.steers?.how === 'steer' ? cockpit.steers : null;
+    this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null, f.bears, it);
+    this.needs.show(f.life, body, it?.vitals);
     this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
     this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element, cockpit.web);
-    this.growth.show(body.growth, f.life);
+    this.growth.show(body.growth, f.life, it !== null);
     cockpit.grown = body.growth >= 1;
     this.end.show(f.end);
     // With the jolt of every single pebble taken out, but no later than she is.

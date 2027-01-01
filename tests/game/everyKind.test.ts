@@ -17,6 +17,7 @@ import { readRecruited, spareOf, type Recruited } from '../../src/game/life/recr
 import { FIRST_HOME } from '../../src/game/nest/catalog';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { bonusFor, spendable } from '../../src/game/tame/bonus';
+import { asksFor, isRideable } from '../../src/game/control/ride';
 import { canBe, CAPABILITIES } from '../../src/game/tame/can';
 import { DROP, STROKE, type Gift } from '../../src/game/tame/contract';
 import { canFollow, eatsOwn, fillsOf, statsOfOwn, whyNotIt } from '../../src/game/tame/own';
@@ -122,7 +123,10 @@ describe('what each of them can be to an ant', () => {
   it('is four things, each by itself, and each said once', () => {
     // Not two of them go together everywhere.
     for (const a of CAPABILITIES) for (const b of CAPABILITIES) if (a !== b && a !== 'tamed' && b !== 'tamed') expect(CREATURE_KEYS.some((key) => canBe(key, a) !== canBe(key, b)), `${a} and ${b}`).toBe(true);
-    expect(table).toMatchObject({ aphid: [true, false, false, false], earthworm: [true, true, true, false], 'ant-mimic': [true, true, false, true], 'stag-beetle': [true, true, true, true] });
+    expect(table).toMatchObject({ aphid: [true, false, false, false], earthworm: [true, true, false, false], 'ant-mimic': [true, true, false, true], 'stag-beetle': [true, true, false, true], housefly: [true, true, true, true] });
+    // Nobody rides what goes on the ground (Joshua, 2026-12-31), and what flies isn't offered yet.
+    expect(CREATURE_KEYS.filter((key) => canBe(key, 'mounted'))).toEqual(['housefly']);
+    for (const key of CREATURE_KEYS) expect([isRideable(key, 'ride'), asksFor(key).includes('ride')], key).toEqual([false, false]);
     expect(Object.values(raw.kinds).some((row) => typeof row === 'object' && ('follows' in row || 'tamed' in row))).toBe(false);
     expect([canBe('nobody', 'tamed'), canBe('nobody', 'commanded')]).toEqual([false, false]);
   });

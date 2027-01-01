@@ -3,7 +3,8 @@
  * real minds of the animals. What each of these does by itself is in `roomRiding`, `roomClaims` and `shared`.
  */
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Capability } from '../../src/game/tame/can';
 import { world } from '../../src/engine/world/coords';
 import { STILL, type AntIntent } from '../../src/game/ants/body';
 import type { How } from '../../src/game/control/ride';
@@ -19,6 +20,12 @@ import { START } from '../../src/game/world/start';
 import { clearInsects, live } from './insectRig';
 import { groundHeight } from './netRig';
 import { beside, makeBodies, seatAt, Wilderness, type Field } from './roomBeastsRig';
+
+// Nobody rides what goes on the ground (Joshua, 2026-12-31). What sitting on somebody needs in a room is kept for what flies, and tried here on those that have a seat.
+vi.mock('../../src/game/tame/can', async (original) => {
+  const real = await original<typeof import('../../src/game/tame/can')>();
+  return { ...real, canBe: (species: string, what: Capability) => (what === 'mounted' ? species.endsWith('spider') || species === 'black-widow' || species === 'orb-weaver' || species === 'stag-beetle' : real.canBe(species, what)) };
+});
 
 const FIELD = world(START.wx + 700, START.wz + 700), LONG = 240_000, NAMES = ['Anna', 'Ben', 'Cat'];
 beforeAll(makeBodies, 120_000);

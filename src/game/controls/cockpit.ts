@@ -48,6 +48,18 @@ export interface WebNow {
   readonly along: number;
 }
 
+/** How it is with the animal the player moves: shares, 0..1, and how many points the whole of its health and its stamina are. */
+export interface ItsVitals {
+  readonly species: string;
+  readonly level: number;
+  readonly health: number;
+  readonly most: number;
+  readonly stamina: number;
+  readonly breath: number;
+  readonly food: number;
+  readonly spent: boolean;
+}
+
 /** The player moves an animal (`control/`). Written by the world, but for the last two, which the buttons write and the world takes back. */
 export interface Steers {
   readonly how: How;
@@ -60,6 +72,8 @@ export interface Steers {
   /** How fast it is, and what each pace comes to for it, cm/s. */
   speed: number;
   paces: readonly number[];
+  /** What the big bars show meanwhile. Her own ant's health is small beside them. */
+  readonly vitals: ItsVitals;
   /** Bite was pressed. And that she wants to be on her own feet again. */
   bites: boolean;
   leaves: boolean;
