@@ -59,6 +59,8 @@ export class Field {
   /** Those that are hers, once `keeps` has been called, and whichever of them she sits on or goes about as. */
   companions: Companions | null = null;
   saddle: Saddle | null = null;
+  /** The animal she has had her feet on for a while. */
+  standsOn: string | null = null;
   /** What her thumbs want of that one. */
   wish: AntIntent = STILL;
   readonly left: string[] = [];
@@ -92,7 +94,8 @@ export class Field {
     const { phone: { link }, beasts } = this, isFree = (): boolean => true;
     this.companions = new Companions({ link, beasts, insects, still: surface, country: { settings: link.settings.now, heightAt: groundHeight, isGood: isFree, isFree }, hunt: () => null, sets: () => undefined, bleeds: () => false, sees: isFree });
     this.saddle = new Saddle({ link, body: this.body, companions: this.companions, seatOf: (name, out) => beasts.quarry.saddleOf(name, out), still: surface, jawsOf: (name, long, out) => beasts.quarry.jawsOf(name, long, out),
-      weighs: () => antWeighs(this.body, 0, 0, link.settings.now), kept: () => '' });
+      weighs: () => antWeighs(this.body, 0, 0, link.settings.now), kept: () => '',
+      standsOn: () => this.standsOn, jointsOf: (name) => beasts.quarry.jointsOf(name), others: () => link.others().map((ant) => ({ id: ant.id, at: ant.pose.at, height: ant.pose.height, weighs: () => antWeighs(ant, 0, 0, link.settings.now) })) });
   }
 
   get body(): AntBody {

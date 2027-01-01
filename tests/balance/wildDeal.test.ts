@@ -77,14 +77,16 @@ describe('the levels', () => {
 
 describe('the animals that are to fight back', () => {
   it('are the report’s, in the game’s own points, and the worm weighs what it says', () => {
+    // The report's torpor, and twice that since v3.0.117 (Joshua, 2027-01-01: about five times as many stings on average, the rest of it by the level; `docs/STINGS.md`).
+    const TWICE = 2;
     const { worker } = proposed.castes.table, grown = worker.adult.health, jaws = ABILITIES.bite.damage!;
     for (const key of KEYS) {
       const row = proposed.animals.table[FIGHTERS[key]], c = CREATURES[key];
       expect(c.stats.health!.base / grown).toBeCloseTo(row.health, 1);
       expect(c.stats.bite!.base / jaws).toBeCloseTo(row.bite, 1);
-      expect([c.weight, c.armor, c.speed, c.torpor.capacity]).toEqual([row.weight, row.armorShare, row.speedCmPerSecond, row.torpor]);
+      expect([c.weight, c.armor, c.speed, c.torpor.capacity]).toEqual([row.weight, row.armorShare, row.speedCmPerSecond, row.torpor * TWICE]);
     }
-    expect([CREATURES.earthworm.weight, CREATURES.earthworm.torpor.capacity]).toEqual([proposed.animals.table['worm.earth'].weight, proposed.animals.table['worm.earth'].torpor]);
+    expect([CREATURES.earthworm.weight, CREATURES.earthworm.torpor.capacity]).toEqual([proposed.animals.table['worm.earth'].weight, proposed.animals.table['worm.earth'].torpor * TWICE]);
   });
 });
 

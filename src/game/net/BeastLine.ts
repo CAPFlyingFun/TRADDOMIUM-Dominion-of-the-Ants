@@ -263,13 +263,27 @@ export class BeastLine {
   // ---- Those that are somebody else's own ----------------------------------------------------------------
 
   private readonly own = new Map<string, OwnSeen>();
+  private readonly waits = new Map<string, OwnSeen>();
   private tamed: string[] = [];
 
   owned(all: readonly OwnSeen[]): void {
     for (const one of all) {
       if (!this.own.has(one.id) && one.seat !== undefined) this.tamed.push(one.seat);
       this.own.set(one.id, one);
+      if (one.waits === undefined) this.waits.delete(one.id);
+      else this.waits.set(one.id, one);
     }
+  }
+
+  /** Those of others that wait somewhere, far from their players (`own/Waiting.ts`). */
+  *waiting(): Generator<OwnSeen> {
+    for (const one of this.waits.values()) if (!this.walks(one.id)) yield one;
+  }
+
+  /** Where somebody else's is, whoever walks it, or null: nobody has said. */
+  placeOf(id: string): { readonly at: WorldPoint; readonly height: number } | null {
+    const led = this.of(id), at = led === null ? this.waits.get(id)?.waits : undefined;
+    return led ?? (at === undefined ? null : { at: world(at[0], at[2]), height: at[1] });
   }
 
   /** What there is to know of one that another phone walks, or null: nobody has said, or this phone walks it, whoever it belongs to. */
@@ -312,6 +326,7 @@ export class BeastLine {
     this.riders.clear();
     this.claimed.clear();
     this.own.clear();
+    this.waits.clear();
     this.flungs = [];
     this.bits = [];
     this.toldAt = -Infinity;

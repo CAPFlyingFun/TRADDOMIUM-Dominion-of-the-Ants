@@ -30,7 +30,7 @@ import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { DROP, STROKE } from '../../src/game/tame/contract';
 import { Hers } from '../../src/game/tame/Hers';
 import { Tamer, type Owner } from '../../src/game/tame/Tamer';
-import { v3 } from '../../src/game/vec';
+import { v3, type Vec3 } from '../../src/game/vec';
 import { Wilds } from '../../src/game/wild/Wilds';
 import { BESIDE, clearInsects, GROUND, live, spot } from './insectRig';
 
@@ -69,6 +69,8 @@ export class Pasture {
   readonly helped: { readonly name: string; readonly points: number; readonly by: string }[] = [];
   fellows: Fellow[] = [];
   standsOn: string | null = null;
+  /** Which way her thumb pushes her, whether she gets on or not. */
+  pushes: Vec3 | null = null;
   bleeds = false;
 
   constructor(readonly insects: Insects, readonly wild: Wilds) {
@@ -180,7 +182,7 @@ export class Pasture {
       her.mode = her.height > GROUND + 0.01 ? 'air' : 'surface';
       this.tamer.pass(this.owner, DT, this.t * 1000);
       const eye = world(her.at.wx - her.forward.x * 3, her.at.wz - her.forward.z * 3), eyeHeight = her.height + 1.2;
-      companions.update({ her, length: 0.45, isHere: this.isHere, mouth: () => v3(her.at.wx + her.forward.x * 0.25, her.height + 0.12, her.at.wz + her.forward.z * 0.25), eye: { at: eye, height: eyeHeight }, fellows: () => this.fellows, standsOn: this.standsOn, dt: DT });
+      companions.update({ her, length: 0.45, isHere: this.isHere, mouth: () => v3(her.at.wx + her.forward.x * 0.25, her.height + 0.12, her.at.wz + her.forward.z * 0.25), eye: { at: eye, height: eyeHeight }, fellows: () => this.fellows, standsOn: this.standsOn, pushes: this.pushes, dt: DT });
       beasts.update({ her, isHere: this.isHere, folk: [], hangsOn: () => null, standsOn: () => this.standsOn, light: 1, eye, eyeHeight, dt: DT });
       insects.update({ passers: [{ at: her.at, height: her.height, length: 0.45, speed: her.speed }], stirs: beasts.stirs, carried: [...beasts.carried, ...companions.lying], own: companions.small, eye, eyeHeight, dt: DT });
       companions.after();

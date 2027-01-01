@@ -33,6 +33,8 @@ export class Obeying {
   told: Told | null = null;
   /** She has just heard something new. */
   fresh = false;
+  /** How many things she has been told. */
+  news = 0;
   /** How often she has gone for something to bring home. */
   trips = 0;
   private word = '';
@@ -52,6 +54,7 @@ export class Obeying {
     if (word === this.word) return false;
     this.word = word;
     this.fresh = true;
+    this.news += 1;
     this.named = false;
     this.busy = this.lacks = this.trips = 0;
     return true;

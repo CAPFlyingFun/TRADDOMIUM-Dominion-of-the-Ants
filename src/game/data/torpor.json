@@ -9,11 +9,12 @@
     "slowly": [100, "torpor that comes on after it"],
     "seconds": [5, "s that takes"]
   },
-  "stacks": [2, "No more than so many doses come on in one animal at the same time. Another takes the place of the one that is nearly through. What comes at once always counts"],
+  "stacks": [2, "So many doses come on in one animal at the same time. What another one brings is added to the one that is nearly through, and comes on with it: nothing of any sting is lost, however many sting it (Joshua, 2027-01-01: closer to ARK, where the torpor of every hit adds up). What comes at once always counts"],
 
   "fades": {
     "says": "Nothing fades while more is coming on",
-    "asleep": [0.22, "times as fast as while it is awake. That is 0.2 % a second for a spider, as approved: about 8 minutes. A stag beetle comes round more slowly, a fly sooner"]
+    "awake": [0.22, "times `recovers` in data/creatures.json, while it is awake: as fast as asleep, like in ARK. That is 0.2 % of all it takes in a second for a spider. Up to v3.0.116 it was all of it, when a few stings were enough; with five times as many, whoever is thrown off once would begin anew (Joshua, 2027-01-01)"],
+    "asleep": [0.22, "times `recovers` while it sleeps. That is 0.2 % a second for a spider, as approved: about 8 minutes. A stag beetle comes round more slowly, a fly sooner"]
   },
   "drowsy": {
     "from": [0.3, "of what it takes until it sleeps. From here on it is drowsy"],

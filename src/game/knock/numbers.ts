@@ -32,7 +32,7 @@ interface DoseRow {
 interface Numbers {
   readonly help: DoseRow & { readonly hurts: number; readonly every: number };
   readonly stacks: number;
-  readonly fades: { readonly asleep: number };
+  readonly fades: { readonly awake: number; readonly asleep: number };
   readonly drowsy: { readonly from: number; readonly slower: number };
   readonly intent: { readonly lasts: number };
   readonly calm: { readonly worth: number; readonly every: number };
@@ -54,8 +54,8 @@ export function takesOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>,
   const { torpor: { capacity, recovers } } = CREATURES[who.species], most = statsOf(who).torpor;
   if (most === null || capacity === null || most <= 0) return null;
   // A strong one takes more, and comes round in the same time.
-  const plain = ((recovers ?? 0) / capacity) * most, awake = plain * knockFade;
-  return { most, awake, asleep: plain * TORPOR.fades.asleep * sleepFade };
+  const plain = ((recovers ?? 0) / capacity) * most;
+  return { most, awake: plain * TORPOR.fades.awake * knockFade, asleep: plain * TORPOR.fades.asleep * sleepFade };
 }
 
 /**

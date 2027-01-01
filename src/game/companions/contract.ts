@@ -7,6 +7,7 @@
  *
  * Pure, but for the parts of the world it is handed.
  */
+import type { Vec3 } from '../vec';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
 import type { Body } from '../colony/Walker';
@@ -15,6 +16,7 @@ import type { Hunt } from '../fight/contract';
 import type { IsLaidOut, SurfaceWorld } from '../ground/surface';
 import type { Country } from '../guard/follow';
 import type { Beasts } from '../hunters/Beasts';
+import type { Moves } from '../hunters/moves';
 import type { Insects } from '../insects/Insects';
 import type { WorldLink } from '../net/link';
 import { plain } from '../told';
@@ -41,9 +43,9 @@ export const COMPANIONS = plain(data) as CompanionNumbers;
 
 export interface CompanionsOptions {
   /** `beasts`: where those are that other phones walk. Left out: there are none. */
-  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of'> } & Partial<Pick<WorldLink, 'drowsy'>>;
+  readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of' | 'placeOf' | 'claims'> } & Partial<Pick<WorldLink, 'drowsy'>>;
   /** Where a spider and a beetle have their minds, and where those are who hunt. */
-  readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean } };
+  readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean; jointsOf(name: string): Moves | null } };
   /** Where a fly and an aphid are seated and fed. */
   readonly insects: Pick<Insects, 'about' | 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'>;
   /** The ground they stand on, and where it is good to stand. */
@@ -82,5 +84,7 @@ export interface CompanionsFrame {
   readonly fellows: () => readonly Fellow[];
   /** The animal she stands on, by name, or null. */
   readonly standsOn: string | null;
+  /** Which way she is pushed on her feet, one long, or null: nowhere. Not how she gets on: against a leg she doesn't. Left out: nowhere. */
+  readonly pushes?: Vec3 | null;
   readonly dt: number;
 }

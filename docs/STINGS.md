@@ -13,6 +13,38 @@ Approved by Joshua on 31 December 2026, with four changes to the proposal: the B
 
 The Red Imported ant's Venom Sting also leaves 0.8 points a second for 4 s. Torpor is for a grown Worker's jaws; everything scales with her jaws, so a hatchling's sting is a hatchling's.
 
+## How many stings it takes since v3.0.117
+
+Joshua, 1 January 2027: a few stings were too few; about five times as many on average, and closer to ARK. No sting was made weaker: what each of them is worth stands in the table above, as approved. What the animals take was changed (`torpor` in `data/creatures.json`, `data/torpor.json`), so bites that are to knock out count the same way.
+
+| | Up to v3.0.116 | Now | ARK |
+|---|---|---|---|
+| What an animal of level 1 takes | 420 to 720 for a spider, 2160 for the stag beetle | twice that | 250 for a trike and 500 for a stegosaurus, against 90 for an arrow from a bow |
+| For each level more | 1 % of that | **6 %** | 6 % |
+| Several at the same time | two stings came on at once, and of a third nothing was left | **every sting counts in full** | every hit counts in full |
+| Fades while awake | 0.9 % a second for a spider | **0.2 %, as asleep** | begins about 6 s after a hit; fast for a few animals, slow for most |
+| Fades while a sting is still coming on | never | never | never |
+
+Stings of a grown Southern Worker of level 1, alone and every one of them in, before and now (`npx vite-node balance/studies/knockouts.ts`). On average: as the levels lie in a middling region, where most are under 50.
+
+| Animal | Level 1 | 25 | 50 | 100 | 150 | On average |
+|---|---|---|---|---|---|---|
+| Ant mimic | 3 → **6** | 4 → **13** | 4 → **20** | 6 → **35** | 7 → **49** | 4.6 → **21.0** |
+| Cellar spider | 3 → **5** | 4 → **12** | 4 → **19** | 5 → **32** | 7 → **46** | 4.5 → **19.4** |
+| Jumping spider | 4 → **6** | 4 → **14** | 5 → **23** | 6 → **39** | 8 → **56** | 4.9 → **23.1** |
+| Orb weaver | 4 → **6** | 4 → **14** | 5 → **23** | 6 → **39** | 8 → **56** | 4.9 → **23.1** |
+| Black widow | 4 → **7** | 4 → **15** | 5 → **24** | 7 → **41** | 8 → **59** | 5.1 → **24.6** |
+| Grass spider | 4 → **7** | 5 → **17** | 6 → **26** | 7 → **46** | 9 → **65** | 5.8 → **27.6** |
+| Cane spider | 5 → **8** | 5 → **19** | 6 → **30** | 8 → **53** | 10 → **75** | 6.2 → **31.3** |
+| Wolf spider | 5 → **9** | 6 → **20** | 7 → **32** | 9 → **55** | 11 → **78** | 6.8 → **32.8** |
+| Housefly | 4 → **8** | 5 → **18** | 6 → **29** | 8 → **50** | 10 → **71** | 6.1 → **29.6** |
+| Earthworm | 5 → **10** | 6 → **22** | 7 → **35** | 9 → **61** | 12 → **87** | 7.2 → **36.1** |
+| Stag beetle | 13 → **24** | 15 → **58** | 18 → **93** | 24 → **163** | 30 → **234** | 18.4 → **96.4** |
+
+Together it goes faster now. A wolf spider of level 50 takes one Worker 32 stings and about two minutes, three Workers 12 stings each and 45 s, six of them 7 each and 26 s. A Soldier's stings count for more: 20 of them. What the table below says of seconds and of a few stings is how it was up to v3.0.116.
+
+**A venom that wounds costs more now.** With so many stings the Red Imported ant's Venom Sting takes about a tenth of a wolf spider's health at level 50, and the taming begins that much lower. Her Tranquilizing Sting is the one to tame with, as it says.
+
 ## Knockouts, through the game's own code
 
 `npx vite-node balance/studies/stings.ts` plays every sting through the host's own book of torpor (`src/game/knock/`), the game's own jaws and the animals' own torpor, health and mending. Animals of level 1, of the size in the species table; her points spread evenly over all seven stats. "Was" is the one sting every ant had up to v3.0.112 (180 torpor over 6 s, one every 4 s). Full tables: `balance/results/stings-*.csv`.

@@ -135,7 +135,8 @@ describe('what the four of them do to an animal', () => {
   it('puts it to sleep at its own pace: the Tropical ant soonest, the Black Imported one last', () => {
     // This very wolf spider is of the level its seat deals it, so it takes more than one of level 1 (`docs/STINGS.md`).
     const out = SPECIES_IDS.map((id) => new Yard().knocksOut(id));
-    expect(out.map((o) => o.stings)).toEqual([6, 6, 6, 7]);
+    // Up to v3.0.116 it was 6, 6, 6 and 7 (Joshua, 2027-01-01: about five times as many on average, over all levels).
+    expect(out.map((o) => o.stings)).toEqual([27, 25, 23, 28]);
     // Her venom, her torpor: one sting of each, held against the other three.
     const worth = SPECIES_IDS.map((id) => stingOf(worker(id), S));
     expect(worth[2]).toBeGreaterThan(worth[1]);
@@ -181,8 +182,10 @@ describe('what the four of them do to an animal', () => {
     // Nothing more is taken while it sleeps, so what the taming is worth stays where it was.
     expect(y.took.get(MIMIC)).toBeCloseTo(took, 6);
     expect(y.now(MIMIC)?.d.attempt?.well).toBe(well);
-    // A mimic is big enough that even her wound leaves it over `quality.clean`: the tame begins whole.
-    expect([well, health > TORPOR.quality.clean]).toEqual([1, true]);
+    // With so many festering wounds as it takes now the tame begins below whole: this sting isn't for anybody she means to win over, as it says itself.
+    expect(health).toBeLessThan(TORPOR.quality.clean);
+    expect(well).toBeGreaterThan(0.6);
+    expect(well).toBeLessThan(0.95);
   });
 
   it('takes its breath once and slows it for six seconds, and a worm has no breath to lose', () => {
@@ -245,7 +248,7 @@ describe('what the four of them do to an animal', () => {
 });
 
 describe('what it is worth against what it costs', () => {
-  it('holds every species within a tenth of the sting they all had, outside her own specialty', () => {
+  it('holds every species within a fifth of the sting they all had, outside her own specialty', () => {
     const was = (name: string): number => {
       const y = new Yard(), takes = takesOf(y.wild.who(name, S)!, S)!;
       // The one sting of v3.0.112: 180 torpor over 6 s, one every 4 s.
@@ -261,7 +264,7 @@ describe('what it is worth against what it costs', () => {
       const before = was(name);
       for (const species of SPECIES_IDS) {
         const after = new Yard().knocksOut(species).stings === Infinity ? Infinity : new Yard().knocksOut(species, SIGNATURE, name).stings;
-        expect(Math.abs(after - before), `${species} on ${name}`).toBeLessThanOrEqual(1);
+        expect(Math.abs(after - before) / before, `${species} on ${name}: ${after} for ${before}`).toBeLessThanOrEqual(0.2);
       }
     }
   });

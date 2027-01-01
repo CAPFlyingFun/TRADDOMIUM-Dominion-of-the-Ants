@@ -60,6 +60,8 @@ export interface Recruited {
   told?: Told;
   /** Where it was last, x = wx, y = height, z = wz. Left out: at home. */
   at?: Vec3;
+  /** Which way it faced there, radians, of one that waits far from its player (`own/Waiting.ts`). */
+  faces?: number;
   /** It has no health left and lies there. When the world is so old, ms, it is back in its nest. */
   until?: number;
   /** When it gave her something last, ms of the world: an aphid its honeydew. */
@@ -77,7 +79,7 @@ const MOST_ABILITIES = 32;
 const MOST_WILD = 149, MOST_BESIDE = 4000;
 /** Levels at the most, whatever a world lets (`tameBonus`, `tameLevels`): on top of twice its wild level, and gained with her. */
 const MOST_GIVEN = 300, MOST_GAINED = 150;
-const KNOWN: ReadonlySet<string> = new Set<keyof Recruited>(['id', 'owner', 'shares', 'team', 'led', 'species', 'name', 'home', 'steered', 'since', 'born', 'size', 'points', 'told', 'at', 'until', 'gave', 'bag', 'given', 'life', 'abilities']);
+const KNOWN: ReadonlySet<string> = new Set<keyof Recruited>(['id', 'owner', 'shares', 'team', 'led', 'species', 'name', 'home', 'steered', 'since', 'born', 'size', 'points', 'told', 'at', 'faces', 'until', 'gave', 'bag', 'given', 'life', 'abilities']);
 
 const share = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 const count = (v: unknown, least: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(least, v) : least);
@@ -108,7 +110,7 @@ function readBeside(raw: Record<string, unknown>): Record<string, unknown> {
 /** Out of a save or off the wire, or null: that is no animal. */
 export function readRecruited(raw: unknown): Recruited | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const all = raw as Record<string, unknown>, { id, owner, shares: others, team: crew, led, species, name, home, steered, since, born, size, points: three, told: said, at, until, gave, bag: carries, given: extra, life, abilities } = all, bag = readBag(carries), shares = readShares(others), team = readTeam(crew), given = Math.min(MOST_GIVEN, Math.floor(count(extra, 0)));
+  const all = raw as Record<string, unknown>, { id, owner, shares: others, team: crew, led, species, name, home, steered, since, born, size, points: three, told: said, at, faces, until, gave, bag: carries, given: extra, life, abilities } = all, bag = readBag(carries), shares = readShares(others), team = readTeam(crew), given = Math.min(MOST_GIVEN, Math.floor(count(extra, 0)));
   if (!isOwnName(id) || !isOwnerId(owner) || typeof species !== 'string' || !WORD.test(species)) return null;
   const l = rowOf(life), { seat, generation } = rowOf(born), { x, y, z } = rowOf(at), told = said === undefined ? null : readTold(said), points = readPools(three, l.points, given), least = levelBy(points), most = 1 + countOf(points.wild) + countOf(points.bonus) + given + MOST_GAINED;
   return {
@@ -118,7 +120,7 @@ export function readRecruited(raw: unknown): Recruited | null {
     steered: steered === 'player' || !STEERED.includes(steered as Steered) ? 'itself' : (steered as Steered), since: count(since, 0),
     ...(typeof seat === 'string' && insectParts(seat) !== null && Number.isSafeInteger(generation) && (generation as number) >= 0 ? { born: { seat, generation: generation as number } } : {}),
     size: typeof size === 'number' && size > 0.1 && size < 10 ? size : 1, points,
-    ...(told === null ? {} : { told }), ...([x, y, z].every((v) => typeof v === 'number' && Number.isFinite(v)) ? { at: { x: x as number, y: y as number, z: z as number } } : {}),
+    ...(told === null ? {} : { told }), ...([x, y, z].every((v) => typeof v === 'number' && Number.isFinite(v)) ? { at: { x: x as number, y: y as number, z: z as number } } : {}), ...(typeof faces === 'number' && Number.isFinite(faces) ? { faces } : {}),
     ...(isTime(until) ? { until } : {}), ...(isTime(gave) ? { gave } : {}), ...(bag.length > 0 ? { bag } : {}), ...(given > 0 ? { given } : {}),
     life: { growth: share(l.growth), level: Math.floor(Math.min(most, count(l.level, least))), xp: count(l.xp, 0), health: share(l.health), stamina: share(l.stamina), food: share(l.food), water: share(l.water), lived: count(l.lived, 0) },
     abilities: (Array.isArray(abilities) ? abilities : []).filter((a): a is string => typeof a === 'string' && WORD.test(a)).slice(0, MOST_ABILITIES),

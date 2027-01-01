@@ -81,6 +81,8 @@ export interface Steers {
   beset: boolean;
   /** How it stands between its jaws and her own ant (`control/hold.ts`). Left out: one of these carries nobody. */
   takes?: Hold;
+  /** Her own ant is on it and goes along (`control/Passenger.ts`). Left out: she isn't. */
+  rides?: boolean;
   /** Its main button was pressed, the one that is Bite for an ant. That it shall shake itself. That it shall take her own ant up, or put her down. And that she wants to be on her own feet again. */
   bites: boolean;
   shakes: boolean;

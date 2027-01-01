@@ -11,6 +11,7 @@
  */
 import type { Asker } from '../own/contract';
 import type { Vec3 } from '../vec';
+import type { Sits } from './Passenger';
 import type { How, Rides } from './ride';
 
 export interface Rein extends Pick<Rides, 'on' | 'how'> {
@@ -22,9 +23,11 @@ export interface Rein extends Pick<Rides, 'on' | 'how'> {
   seenAt: number;
   /** Whom it has in its jaws and carries, by her id, or null (`hold.ts`). */
   jaws: string | null;
+  /** Her own ant holds on to it by herself (`Passenger.ts`), or null. Never both of the two. */
+  sits: Sits | null;
 }
 /** As everybody hears of it. */
-export const toldOf = ({ on, how, jaws }: Rein): Rides => ({ on, how, ...(jaws === null ? {} : { jaws }) });
+export const toldOf = ({ on, how, jaws, sits }: Rein): Rides => ({ on, how, ...(jaws === null ? {} : { jaws }), ...(sits === null ? {} : { sits }) });
 
 export class Reins {
   private readonly all = new Map<string, Rein>();
@@ -40,8 +43,8 @@ export class Reins {
     return null;
   }
 
-  begins(by: Asker, on: string, how: How, led: boolean, spot: Vec3, nowMs: number): Rein {
-    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led, spot: { ...spot }, seenAt: nowMs, jaws: null };
+  begins(by: Asker, on: string, how: How, led: boolean, spot: Vec3, nowMs: number, sits: Sits | null = null): Rein {
+    const rein: Rein = { by: { id: by.id, player: by.player }, on, how, led, spot: { ...spot }, seenAt: nowMs, jaws: null, sits };
     this.all.set(by.id, rein);
     return rein;
   }
@@ -53,10 +56,10 @@ export class Reins {
     rein.spot = { x: spot.x + (x - spot.x) * k, y: spot.y + (y - spot.y) * k, z: spot.z + (z - spot.z) * k };
   }
 
-  /** What takes her own ant along just now, so that she goes as fast as that goes: one she sits on, or one that has her in its jaws. Null: she goes by herself. */
+  /** What takes her own ant along just now, so that she goes as fast as that goes: one she sits on or holds on to, or one that has her in its jaws. Null: she goes by herself. */
   underOf(id: string): string | null {
     const rein = this.of(id);
-    return rein !== null && (rein.how === 'ride' || rein.jaws === id) ? rein.on : null;
+    return rein !== null && (rein.how === 'ride' || rein.jaws === id || rein.sits !== null) ? rein.on : null;
   }
 
   /** Where she is besides where her own ant is, or null: she is nowhere else. */

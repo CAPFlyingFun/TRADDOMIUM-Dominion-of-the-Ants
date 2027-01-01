@@ -2,7 +2,7 @@
  * WHAT SOMEBODY HAS, and what there is to learn from it. Each in one line:
  *
  *   a stat    = what its species has at level 1 × its size, where the row says so × (1 + each × the points in it)
- *   torpor    = what its species takes at level 1 × (1 + 0.01 × (level − 1)). On a scale of its own, and nothing uses it yet
+ *   torpor    = what its species takes at level 1 × (1 + 0.06 × (level − 1)), as in ARK. On a scale of its own (`src/game/knock/`)
  *   the XP    = what its species teaches at level 1 × its size, three times at the most × (1 + 0.01 × (level − 1))
  *
  * EACH ONCE. The points are the level already, so no stat knows the level itself.

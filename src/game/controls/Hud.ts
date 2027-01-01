@@ -605,7 +605,7 @@ export class Hud {
     }
     const it = cockpit.steers?.how === 'steer' ? cockpit.steers : null;
     this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null, f.bears, it);
-    this.needs.show(f.life, body, it?.vitals);
+    this.needs.show(f.life, body, it?.vitals, it?.rides);
     this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
     this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element, cockpit.web);
     this.growth.show(body.growth, f.life, it !== null);

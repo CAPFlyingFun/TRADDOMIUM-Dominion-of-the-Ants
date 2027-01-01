@@ -42,6 +42,8 @@ export class Needs {
   /** Those of an animal are shown, and how much health her ant had then. */
   private isIts = false;
   private hers = 1;
+  /** And she rides on it: that stands at her health. */
+  private rides = false;
 
   constructor() {
     this.element.className = 'hud-needs';
@@ -61,7 +63,8 @@ export class Needs {
   }
 
   /** Once a frame. Writes to the page only what changed. */
-  show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }, it: ItsVitals | null = null): void {
+  show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }, it: ItsVitals | null = null, rides = false): void {
+    if (rides !== this.rides) this.element.classList.toggle('is-aboard', this.rides = rides);
     if ((it !== null) !== this.isIts) this.turns(it !== null, life.health);
     if (it !== null) return this.showsIt(it, life);
     this.write('stamina', [stamina], stamina * mostOf(life, 'stamina'));

@@ -170,7 +170,7 @@ describe('Ben is on an animal of Anna’s', () => {
     expect([inner(w).herd.walkerOf(id), anna.thinksFor(id)]).toEqual([anna.phone.link.me, true]);
   }, LONG);
 
-  it('and she takes it back from far away: he is off where he is, and it comes to her', async () => {
+  it('and she takes it back from far away: he is off where he is, and it waits right there, never jumps, and comes as soon as she is near enough', async () => {
     const t = await three('wolf-spider'), { w, all: [anna, ben], id } = t;
     await lent(t, 'ride', 'back');
     w.puts(anna, beside(FIELD, 5000));
@@ -179,8 +179,27 @@ describe('Ben is on an animal of Anna’s', () => {
     recalls(t);
     await w.goes(1000);
     isOff(t, ben);
-    // It is set down behind her, and walks the rest of the way.
-    expect(await w.until(() => { const m = anna.of(id); return m !== null && from(m.at, anna.body.at) < 60; }, 30_000)).toBe(true);
+    // 50 m from her nobody walks it: it is where Ben had it, she can be told where, and the host has it there as well.
+    const mine = (): { readonly at: { wx: number; wz: number }; readonly name: string } | undefined => anna.companions!.left.find(({ name }) => name === id), there = mine()!.at, far = from(there, anna.body.at);
+    expect(far).toBeGreaterThan(4000);
+    expect(from(there, ben.body.at)).toBeLessThan(15);
+    expect([anna.companions!.takeReturned(), anna.companions!.takeReturned()]).toEqual([id, null]);
+    await w.goes(15_000);
+    expect(mine()!.at).toEqual(there);
+    const { at } = inner(w).tamer.find(id)!;
+    expect(Math.hypot(at!.x - there.wx, at!.z - there.wz)).toBeLessThan(0.1);
+    // 4 m from it her phone walks it again. It begins right there, and comes on its own feet.
+    w.puts(anna, beside(world(there.wx, there.wz), 400));
+    let was: { wx: number; wz: number } = there, most = 0;
+    const comes = await w.until(() => {
+      const now = anna.companions!.find(id)?.at ?? was;
+      most = Math.max(most, from(now, was));
+      was = now;
+      return from(now, anna.body.at) < 20;
+    }, 60_000);
+    expect(comes).toBe(true);
+    // In fifty thousandths of a second.
+    expect(most).toBeLessThan(8);
   }, LONG);
 
   it('and it is struck down, or she lets it go for good: he is off, and told which of the two', async () => {

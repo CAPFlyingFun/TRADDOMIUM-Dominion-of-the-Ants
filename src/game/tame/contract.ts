@@ -107,14 +107,16 @@ export interface OwnSeen {
   /** Points of health, of breath and of its bite, and how much of its health is left, 0..1. 0: it lies there. */
   readonly stats: readonly [number, number, number];
   readonly left: number;
+  /** It waits there far from its player, and whoever is near may walk it (`own/Waiting.ts`): x = wx, height, z = wz, cm, which way it faces, radians, and 1 if it keeps out of every fight. Left out: it doesn't. */
+  readonly waits?: readonly [x: number, y: number, z: number, faces: number, meek: number];
 }
 
 /** Off the wire, or null. */
 export function readOwnSeen(raw: unknown): OwnSeen | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { id, species, size, name, level, by, seat, stats, left } = raw as Record<string, unknown>, isMuch = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const { id, species, size, name, level, by, seat, stats, left, waits } = raw as Record<string, unknown>, isMuch = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!isOwnName(id) || typeof species !== 'string' || !isMuch(size) || typeof name !== 'string' || !isMuch(level) || typeof by !== 'string' || !Array.isArray(stats) || stats.length !== 3 || !stats.every(isMuch) || !isMuch(left)) return null;
-  return { id, species, size, name: name.slice(0, 40), level, by, ...(typeof seat === 'string' ? { seat } : {}), stats: stats as unknown as OwnSeen['stats'], left: Math.min(1, left) };
+  return { id, species, size, name: name.slice(0, 40), level, by, ...(typeof seat === 'string' ? { seat } : {}), stats: stats as unknown as OwnSeen['stats'], left: Math.min(1, left), ...(Array.isArray(waits) && waits.length === 5 && waits.every((v) => typeof v === 'number' && Number.isFinite(v)) ? { waits: waits as unknown as OwnSeen['waits'] } : {}) };
 }
 
 const NAME = /^o:[1-9]\d{0,11}$/;

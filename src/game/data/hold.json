@@ -28,5 +28,11 @@
   "waits": [2.2, "s she has to get there. She may be stuck, and that is why she is wanted: then the jaws reach for her"],
   "draws": [0.3, "s until she hangs there, and until she stands when she is put down"],
   "hangs": [[0.1, 0.25], "of her own length her middle is below its jaws, and before them, or she would be in its own head"],
-  "nears": [15, "cm. The host hears of her and of the animal at different moments, and takes them to be so much nearer to each other than it has them"]
+  "nears": [15, "cm. The host hears of her and of the animal at different moments, and takes them to be so much nearer to each other than it has them"],
+  "riders": {
+    "says": "Passengers, who hold on by their own feet. PROPOSALS of Joshua (2027-01-01), to be tried and not approved: they only count in a world where weight does (transportWeights, off). There may be as many as there is room in the world for",
+    "each": [10, "mg that all of them together weigh more than the animal itself"],
+    "slows": [0.05, "of its top speed each of those takes"],
+    "most": [0.95, "of its top speed they can take at the most"]
+  }
 }

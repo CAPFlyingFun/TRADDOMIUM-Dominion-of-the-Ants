@@ -119,6 +119,7 @@ export class Companions {
     const list = this.heard ?? [], comes = new Set(along(list).slice(0, settings.companions).map(({ id }) => id)), worldMs = link.worldMs();
     let flies = 0;
     for (const c of all.values()) {
+      if (!c.isAwake && (c.isLeft || !c.follows)) this.finds(c);
       if (c.isLeft && !c.isSteered && (jumps || apart(c.at, her.at) < BEHIND.from)) c.isLeft = false;
       c.minds(her.at, worldMs);
       c.heeds(round, comes.has(c.name));
@@ -129,7 +130,12 @@ export class Companions {
       // Whoever a player moves goes for whom she shows it, and for nobody else.
       if (c instanceof OnFoot) c.foe = c.reins !== null ? (c.prey === null ? null : this.foeFor(c, c.prey)) : hunt !== null && fight.has(c) ? this.foeFor(c, hunt.prey) : null;
       // Whoever comes along is set down near her, however far off it is. But not one that was let go of over there: that waits until she is near enough for it to be walked.
-      if ((c.isAwake || (c.follows && !c.isLeft)) && !c.isDown) c.step(round);
+      if ((c.isAwake || (c.follows && !c.isLeft)) && !c.isDown) {
+        const { at } = c;
+        c.step(round);
+        // Whoever has walked it over there has nothing to do with it any more.
+        if (apart(at, c.at) > JUMPS) link.beasts?.claims(c.name);
+      }
       if (c instanceof OnFoot) {
         if (c.isAwake && c.seat !== null) seats.push(c.seat);
       } else if (c instanceof Crawler) {
@@ -147,6 +153,15 @@ export class Companions {
       if (left > dt && (isSeen || left > GOES.lasts - 1)) gone.set(c, left - dt);
       else gone.delete(c);
     }
+  }
+
+  /** One that nobody walks here is where somebody else's phone has it just now, or where the host has heard that it is (`own/Waiting.ts`). */
+  private finds(c: Companion): void {
+    const led = this.o.link.beasts?.of(c.name) ?? null, { at, faces } = c.r;
+    if (led !== null) Object.assign(c, { at: world(led.at.wx, led.at.wz), height: led.height, heading: Math.atan2(led.forward.x, led.forward.z) });
+    // The host says where it is only when somebody else has had it go on a good way.
+    else if (at !== undefined && faces !== undefined && c.heardOf !== at) Object.assign(c, { at: world(at.x, at.z), height: at.y, heading: faces });
+    c.heardOf = at;
   }
 
   /** And when everybody has: where they are now, and what of it the host is to hear. */
@@ -181,6 +196,7 @@ export class Companions {
     const { all, gone, o: { link: { hers } } } = this, now = hers.walks;
     // The host hasn't spoken yet, or is about to say all of it anew.
     if (now === null || now === this.heard) return;
+    const begins = this.heard === null;
     this.heard = now;
     for (const [id, c] of all) {
       if (now.some((r) => r.id === id && r.steered !== 'away')) continue;
@@ -197,8 +213,14 @@ export class Companions {
     for (const r of now) {
       if (r.steered === 'away') continue;
       const c = all.get(r.id), wasDown = c?.r.until !== undefined;
-      if (c === undefined) this.adds(r);
-      else if (wasDown && r.until === undefined) {
+      if (c === undefined) {
+        this.adds(r);
+        // Somebody else has had it, and gives it back where it is, or she has taken it back. What was there when the game was opened may be anywhere.
+        if (!begins && r.at !== undefined) {
+          all.get(r.id)?.isLetGo();
+          this.returned = r.id;
+        }
+      } else if (wasDown && r.until === undefined) {
         // It is back: not where it lay, but at home.
         all.delete(r.id);
         this.adds(r);
@@ -211,7 +233,7 @@ export class Companions {
   }
 
   private adds(r: Recruited): void {
-    const { all, o } = this, { species } = r, was = r.at === undefined ? this.wildOne(r) : this.led(r), begins: Begins = was?.begins ?? (r.at === undefined ? this.atHome(r) : { at: world(r.at.x, r.at.z), height: r.at.y, heading: Number(r.id.slice(2)) * GOLDEN });
+    const { all, o } = this, { species } = r, was = r.at === undefined ? this.wildOne(r) : this.led(r), begins: Begins = was?.begins ?? (r.at === undefined ? this.atHome(r) : { at: world(r.at.x, r.at.z), height: r.at.y, heading: r.faces ?? Number(r.id.slice(2)) * GOLDEN });
     const c = isHunter(species) ? new OnFoot(r, o, begins) : species === 'housefly' ? new OnWings(r, o, begins, was?.c ?? null) : species === 'aphid' ? new Sitter(r, o, begins, was?.c ?? null) : species === 'earthworm' ? new Crawler(r, o, begins, was?.c ?? null) : null;
     // Something only a newer version of the game knows.
     if (c === null) return;
@@ -406,6 +428,14 @@ export class Companions {
     return c === undefined || c.isDown ? 0 : Math.max(0.001, c.r.life.health);
   };
 
+  /** One that somebody else has had and that is hers again, by name, until it is asked for. */
+  private returned: string | null = null;
+  takeReturned(): string | null {
+    const { returned } = this;
+    this.returned = null;
+    return returned;
+  }
+
   /** Those a player has let go of somewhere, until they are with her again. */
   get left(): readonly Companion[] {
     return [...this.all.values()].filter((c) => c.isLeft && !c.isSteered && !c.isDown);
@@ -416,7 +446,7 @@ export class Companions {
     const list = this.heard ?? [], { hers, beasts, settings: { now: { companions } } } = this.o.link, comes = along(list).length;
     // Those of others that would hear her: they are where their phones have them.
     const theirs = hers.lent.flatMap(({ it, may, leads }): Near[] => {
-      const at = leads === true || !may.includes('command') || !isUp(it) ? null : beasts?.of(it.id) ?? null;
+      const at = leads === true || !may.includes('command') || !isUp(it) ? null : beasts?.placeOf(it.id) ?? null;
       return at === null ? [] : [{ name: it.id, called: it.name, kind: null, group: 'creatures', told: it.told ?? null, far: Math.hypot(at.at.wx - her.at.wx, at.height - her.height, at.at.wz - her.at.wz), cant: ({ order }: Pick<Command, 'order'>) => whyNotIt({ ...it, told: undefined }, order, comes, companions) }];
     });
     return [...theirs, ...[...this.all.values()].filter((c) => c.isAwake && isUp(c.r) && !c.isDown && !this.handed.has(c)).map((c): Near => ({

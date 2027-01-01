@@ -23,6 +23,7 @@ import type { Points } from './points';
 import { readSpending } from './spending';
 import { DROP, isSpread, readReport, STROKE, type Gift, type OwnReport, type Spread } from '../tame/contract';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
+import { readBoards, type Boards } from '../control/Passenger';
 import { isHow, type How } from '../control/ride';
 import { isRoundName } from '../quest/rounds';
 import { TOLD, type Told } from '../quest/quests';
@@ -82,9 +83,11 @@ export type Ask =
   | { readonly ask: 'feeds'; readonly who: string; readonly generation: number; readonly gives: Gift; readonly well: boolean }
   | { readonly ask: 'names'; readonly who: string; readonly name: string }
   | { readonly ask: 'frees'; readonly who: string }
-  /** She wants to sit on this animal, or to go about as it from where she is (`control/`). Null: neither any more. */
-  | { readonly ask: 'rides'; readonly on: string; readonly how: How }
+  /** She wants to sit on this animal, or to go about as it from where she is (`control/`). `sits`: and her own ant holds on to it already, there. Null: neither any more. */
+  | { readonly ask: 'rides'; readonly on: string; readonly how: How; readonly sits?: Boards }
   | { readonly ask: 'rides'; readonly on: null }
+  /** Her own ant is off the animal she goes about as again, which she held on to. */
+  | { readonly ask: 'slips'; readonly on: string }
   /** The animal she goes about as takes up this ant, or (null) puts down whom it has. */
   | { readonly ask: 'holds'; readonly on: string; readonly who: string | null }
   /** She puts points of one of hers into its stats (`Tamer.trains`). */
@@ -239,8 +242,12 @@ export function readAsk(raw: unknown): Ask | null {
     }
     case 'frees':
       return sortOf(who) === 'own' ? { ask, who: who as string } : null;
-    case 'rides':
-      return on === null ? { ask, on } : sortOf(on) === 'own' && isHow(how) ? { ask, on: on as string, how } : null;
+    case 'rides': {
+      const boards = readBoards((raw as { readonly sits?: unknown }).sits);
+      return on === null ? { ask, on } : sortOf(on) === 'own' && isHow(how) ? { ask, on: on as string, how, ...(boards === null ? {} : { sits: boards }) } : null;
+    }
+    case 'slips':
+      return sortOf(on) === 'own' ? { ask, on: on as string } : null;
     case 'holds':
       return sortOf(on) === 'own' && (who === null || sortOf(who) === 'player') ? { ask, on: on as string, who: who as string | null } : null;
     case 'walked':

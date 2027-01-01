@@ -243,7 +243,7 @@ try {
   let hers = anna, other = ben, own = [];
   if (!hasOne) {
     await both(1500);
-    await anna.page.evaluate(() => window.dominion.link.requestSettings({ allowSkipping: 1, wildHighest: 1, wildLowest: 1, knockPower: 0.5, sleepFade: 0.1, tameSpeed: 20, wildAggression: 0 }));
+    await anna.page.evaluate(() => window.dominion.link.requestSettings({ allowSkipping: 1, wildHighest: 1, wildLowest: 1, knockPower: 1, sleepFade: 0.1, tameSpeed: 20, wildAggression: 0, claimFirst: 120 }));
     await both(700);
     for (const { page } of [anna, ben]) await page.evaluate(() => window.dominion.link.ask({ ask: 'school', way: 'skip' }));
     const down = ({ page }) => page.evaluate(() => window.dominion.inside.life.down);
@@ -277,8 +277,19 @@ try {
           window.stung = 0;
           link.ask = (what) => { if (what.ask === 'ability' && what.id === 'sting' && what.does === 'does') window.stung += 1; ask(what); };
         });
-        await page.keyboard.down('KeyJ');
       }
+      // First both are at it, and only then does either sting: a few stings of one are enough, and how long the way is differs (v3.0.117: that was what failed now and then).
+      const way = [[], []], isThere = (far) => far !== null && far < 1.6;
+      let fars = [null, null], i = 0;
+      for (; i < 260; i++) {
+        fars = await Promise.all([anna, ben].map(async (who) => (await seen(who, which)).far));
+        fars.forEach((far, k) => { if (i % 10 === 0) way[k].push(far === null ? '-' : Math.round(far)); });
+        if (fars.every(isThere)) break;
+        await both(400);
+      }
+      console.log(`on the way ${(i * 0.4).toFixed(0)} s. cm to go, every 4 s: Anna ${way[0].join(' ')} | Ben ${way[1].join(' ')}`);
+      check(fars.every(isThere), `both get to it: ${fars.map((far) => far?.toFixed(1))} cm`);
+      for (const { page } of [anna, ben]) await page.keyboard.down('KeyJ');
       for (let i = 0; i < 150 && !(await seen(anna, which)).asleep; i++) await both(400);
       for (const { page } of [anna, ben]) await page.keyboard.up('KeyJ');
       return Promise.all([anna, ben].map(({ page }) => page.evaluate(() => window.stung)));
@@ -318,9 +329,14 @@ try {
     check(words === 'Your reserve stomach is empty', `with nothing in her reserve she can’t feed it: “${words}”`);
     // Another one, for its meat. Stung and bitten dead, cut up, and brought to the first in her jaws.
     await hers.page.evaluate(() => { window.goes = ''; const w = window.dominion.inside; w.perils.beasts.brings('ant-mimic', w.body, 1); w.perils.beasts.guests.at(-1).eager = false; });
-    await both(2500);
-    const second = (await about(hers)).find((n) => n.startsWith('i:ant-mimic') && /\.9\d$/.test(n) && n !== name) ?? '';
-    check(second !== '' && (await about(other)).includes(second), `another one comes, and both see it: ${second}`);
+    // The server's clock goes on while a slow machine draws, so what is waited for is looked for, and nothing is counted on after a number of pictures.
+    let second = '', bothSee = false;
+    for (let i = 0; i < 40 && !bothSee; i++) {
+      await both(500);
+      second = (await about(hers)).find((n) => n.startsWith('i:ant-mimic') && /\.9\d$/.test(n) && n !== name) ?? '';
+      bothSee = second !== '' && (await about(other)).includes(second);
+    }
+    check(bothSee, `another one comes, and both see it: ${second}`);
     await knocksOut(second);
     for (let i = 0; i < 160 && (await seen(anna, second)).isIn; i++) { for (const { page } of [anna, ben]) await page.keyboard.down('KeyB'); await both(1500); for (const { page } of [anna, ben]) await page.keyboard.up('KeyB'); await both(100); }
     [a, b] = [await seen(anna, second), await seen(ben, second)];
@@ -351,7 +367,7 @@ try {
         const meat = await holds(who);
         if (meat !== '') { fed += 1; await who.page.evaluate(({ n, m }) => window.dominion.link.ask({ ask: 'knock', who: n, generation: 0, does: 'food', gives: m }), { n: name, m: meat }); }
       }
-      await both(3000);
+      for (let k = 0; k < 10 && (await seen(hers, name)).claim === null; k++) await both(300);
     }
     console.log('words', JSON.stringify(await hers.page.evaluate(() => [...new Set(window.words)])), 'far', (await seen(hers, name)).far);
     console.log('pieces given', fed, 'claim', JSON.stringify((await seen(hers, name)).claim), 'left of the other', await remains(hers, second));

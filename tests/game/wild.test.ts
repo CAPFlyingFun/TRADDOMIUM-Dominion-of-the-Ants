@@ -261,7 +261,7 @@ describe('what it comes to', () => {
   const { health, stamina, bite } = CREATURES['stag-beetle'].stats as Readonly<Record<StatId, { base: number; each: number }>>;
 
   it('is what its species has, its size where that counts, and its points, each once', () => {
-    expect(statsOf(beetle(1, {}))).toEqual({ health: health.base, stamina: stamina.base, bite: bite.base, torpor: 2160 });
+    expect(statsOf(beetle(1, {}))).toEqual({ health: health.base, stamina: stamina.base, bite: bite.base, torpor: 4320 });
     const has = statsOf(beetle(61, { health: 30, stamina: 10, bite: 20 }, 1.2));
     expect(has.health).toBeCloseTo(health.base * 1.2 * (1 + 30 * health.each), 9);
     expect(has.stamina).toBeCloseTo(stamina.base * (1 + 10 * stamina.each), 9);
@@ -273,7 +273,7 @@ describe('what it comes to', () => {
       const { torpor: a, ...plain } = statsOf({ species, level: 1, size: 1, wild: {} }), { torpor: b, ...high } = statsOf({ species, level: 150, size: 1, wild: {} });
       expect(high).toEqual(plain);
       // Torpor is the one thing that goes by it, on a scale of its own, and nothing uses it yet.
-      expect((b as number) / (a as number)).toBeCloseTo(2.49, 9);
+      expect((b as number) / (a as number)).toBeCloseTo(9.94, 9);
     }
     expect(statsOf(beetle(50, { health: 49 }, 1.3)).torpor).toBe(statsOf(beetle(50, { bite: 49 }, 0.9)).torpor);
   });
@@ -284,7 +284,7 @@ describe('what it comes to', () => {
       expect(statsOf({ species: 'earthworm', level: 1, size, wild: {} }).health).toBeCloseTo(150 * size, 9);
       expect(xpOf({ species: 'earthworm', level: 1, size })).toBeCloseTo(80 * size, 9);
     }
-    for (const b of some('earthworm', 300)) expect(statsOf(b)).toEqual({ health: expect.closeTo(150 * b.size * (1 + 0.01 * (b.level - 1)), 6), torpor: expect.closeTo(800 * (1 + 0.01 * (b.level - 1)), 6) });
+    for (const b of some('earthworm', 300)) expect(statsOf(b)).toEqual({ health: expect.closeTo(150 * b.size * (1 + 0.01 * (b.level - 1)), 6), torpor: expect.closeTo(1600 * (1 + 0.06 * (b.level - 1)), 6) });
   });
 
   it('teaches just as much more as there is more to bite through, so no level is worth looking for', () => {

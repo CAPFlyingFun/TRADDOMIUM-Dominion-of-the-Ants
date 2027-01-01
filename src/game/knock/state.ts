@@ -149,9 +149,13 @@ export function atMs(d: Drowsing, { most, awake, asleep }: Takes, worldMs: numbe
 export function dosed(d: Drowsing, { most }: Pick<Takes, 'most'>, { atOnce, slowly, seconds }: { readonly atOnce: number; readonly slowly: number; readonly seconds: number }, worldMs: number): Drowsing {
   const torpor = Math.min(most, d.torpor + atOnce), doses = [...d.doses];
   if (slowly > 0 && seconds > 0) {
-    // Only so many come on at once: another takes the place of the one that is nearly through.
-    while (doses.length >= TORPOR.stacks) doses.splice(doses.reduce((least, { until }, i) => (until < doses[least].until ? i : least), 0), 1);
-    doses.push({ rate: slowly / seconds, until: Math.round(worldMs + seconds * 1000) });
+    // Only so many come on at once. What is left of the one that is nearly through comes on with the new one: nothing of it is lost.
+    let more = slowly;
+    while (doses.length >= TORPOR.stacks) {
+      const [{ rate, until }] = doses.splice(doses.reduce((least, { until }, i) => (until < doses[least].until ? i : least), 0), 1);
+      more += (rate * Math.max(0, until - worldMs)) / 1000;
+    }
+    doses.push({ rate: more / seconds, until: Math.round(worldMs + seconds * 1000) });
   }
   return { ...d, torpor, doses, ...(d.slept === undefined && torpor >= most ? { slept: Math.round(worldMs) } : {}) };
 }

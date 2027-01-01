@@ -25,7 +25,10 @@ import type { Steered } from '../control/contract';
 import { HerAnt } from '../control/HerAnt';
 import { Flown } from '../control/Flown';
 import { farWords, helpOf, type Help } from '../control/help';
+import type { SolidList } from '../ground/solidBox';
+import { Afoot } from '../control/Afoot';
 import { Guarding } from '../control/Guarding';
+import { newAboard, Passenger, type Aboard } from '../control/Passenger';
 import { antWeighs, ridesAs } from '../control/hold';
 import { HOWS, isRideable, leaps, NEEDS, RIDE, rides as ridesAny, whyNotRide, type How } from '../control/ride';
 import { Saddle, sits } from '../control/Saddle';
@@ -314,6 +317,10 @@ const look_ = new THREE.Vector3(), NO_WEBS: readonly Hung[] = [], NO_LINES: read
 const CARDS_WAIT = 4;
 /** cm: an animal the player has let go of farther from her ant than this is shown on the map and the compass until it is there. */
 const SHOWS_FROM = 250;
+/** cm: so far round somebody's feet there has to be something to stand on. */
+const FOOTING = 0.5;
+/** She holds on to an animal and lies low there. */
+const LYING = Object.freeze({ repose: 'rest' as const });
 /** Nothing under her feet, and not on her wings either. */
 const HANGING = Object.freeze({ mode: 'air' as const, falling: true });
 /** So long after a call, s, whoever helps does so because she was called; and so near, cm, a nestmate in a web is one she can call them to. */
@@ -369,6 +376,9 @@ export class World {
   /** Her own ant as whom the player moves (`control/`), and an animal she sits on or goes about as, if there is one. */
   private readonly herAnt: HerAnt;
   private readonly saddle: Saddle;
+  /** The animal she has had her feet on for a while, and everybody else who goes along on one, by her id (`control/Passenger.ts`). */
+  private readonly afoot = new Afoot();
+  private readonly passengers = new Map<string, { readonly rider: Passenger; readonly is: Aboard }>();
   /** Her own ant while the player goes about as an animal. */
   private readonly guarding: Guarding;
   private readonly seat = newSeat();
@@ -558,6 +568,8 @@ export class World {
   /** How she really moved over the last few frames, cm/s, world axes. And which way the thumb wants her to go. */
   private readonly going = v3();
   private readonly wants = v3();
+  /** Which way her feet are to go, over the ground and one long, or null: nowhere. */
+  private pushes: Vec3 | null = null;
   /** What the thumbs asked of her in the last frame, for the recorder. */
   private readonly asked = { right: 0, ahead: 0, locked: false, steer: 0 };
   /** Take-off was pressed in this frame. */
@@ -737,7 +749,7 @@ export class World {
       litterAt: (at) => grounds.at(at).litter,
     });
     this.insects = this.insectsHere({
-      bump: (solids) => this.detail.setMoving(solids), others: (at, height, near, into) => this.perils?.beasts.harden(at, height, near, into) ?? 0,
+      bump: (solids) => this.detail.setMoving(solids), others: (at, height, near, into) => this.hardens(at, height, near, into),
       who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()), wakes, told }, settings: () => link.settings.now, wildlife, budget, claims: (name) => link.beasts.claims(name),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
@@ -834,7 +846,8 @@ export class World {
       carries: (dt) => this.perils?.carries(this.body, dt) === true || this.fight?.carry(this.body, dt) === true || this.inWeb?.carries(this.body, dt) === true, bars: () => barsOf(link.guards.wards(link.worldMs(), link), link.settings.now),
       isCaught: () => this.inWeb?.isCaught === true, pulls: (dt) => this.inWeb?.wishes(this.body, { pull: false, pulls: true, flies: false, lies: false, dt }), pace: () => this.loads.speed(link.settings.now) * (this.perils?.pace ?? 1) * (this.inWeb?.pace ?? 1),
     });
-    this.saddle = new Saddle({ guarding: this.guarding, link, body: this.body, companions: this.companions, seatOf: (name, out) => this.perils?.beasts.quarry.saddleOf(name, out) === true, still: this.still, jawsOf: (name, long, out) => this.perils?.beasts.quarry.jawsOf(name, long, out) === true, weighs: () => antWeighs(this.body, this.body.bag ?? 0, this.loads.heavy, link.settings.now), kept: () => this.keptBy() });
+    this.saddle = new Saddle({ guarding: this.guarding, link, body: this.body, companions: this.companions, seatOf: (name, out) => this.perils?.beasts.quarry.saddleOf(name, out) === true, still: this.still, jawsOf: (name, long, out) => this.perils?.beasts.quarry.jawsOf(name, long, out) === true, weighs: () => antWeighs(this.body, this.body.bag ?? 0, this.loads.heavy, link.settings.now), kept: () => this.keptBy(),
+      standsOn: () => this.afoot.on, jointsOf: (name) => this.perils?.beasts.quarry.jointsOf(name) ?? null, others: () => [...link.others(), ...this.guards.ants(), ...link.guardsAbout()].map((ant) => ({ id: ant.id, at: ant.pose.at, height: ant.pose.height, weighs: () => antWeighs(ant, 0, 0, link.settings.now) })) });
     this.highlight = new Highlight(this.detail, this.scene);
     this.outline = new Outline(options.gl);
     this.scene.add(this.outline.group);
@@ -1147,7 +1160,9 @@ export class World {
     const { look, right } = locked ? this.course.update(steered.body, turn, dt) : seen;
     const { wx, wz } = body.at, { height } = body;
     // On her feet the stick's rings make her pace, and which way it points is only a direction. On her wings how far it is pushed is how fast.
-    const push = Math.hypot(input.moveX, input.moveY);
+    const push = Math.hypot(input.moveX, input.moveY), onX = look.x * input.moveY + right.x * input.moveX, onZ = look.z * input.moveY + right.z * input.moveX, on = Math.hypot(onX, onZ);
+    // Whoever of hers she is about to climb holds still for that.
+    this.pushes = isOn || push < 0.02 || on < 1e-3 ? null : { x: onX / on, y: 0, z: onZ / on };
     let share: number;
     if (isFlying(steered.body)) {
       this.cruise.off();
@@ -1189,7 +1204,8 @@ export class World {
     }
     // The player is somebody else: she goes along by herself, and is as real as ever.
     const alone = mount?.how === 'steer';
-    if (alone && !this.saddle.holds) {
+    if (alone && this.saddle.isAboard) this.saddle.rests(dt);
+    else if (alone && !this.saddle.holds) {
       const { x, y, z } = this.passes.near.position;
       this.guarding.step(this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y }, dt);
     }
@@ -1285,6 +1301,7 @@ export class World {
     cockpit.carries = this.loads.moves ? '' : this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, here: true, idle: down || isOn || this.loads.taken || cockpit.testing }));
     this.battle(down || this.isTaken, length, settings, dt);
+    this.afoot.sees(mount === null && body.mode === 'surface' ? this.fight?.standsOn(link.me) ?? null : null, dt);
     this.harvest(dt);
     this.stir(others, dt);
     if (mount !== null) this.followsIt(mount, shot, long, inTheWay, lay, dt, settings);
@@ -1610,7 +1627,7 @@ export class World {
     const others: BagOther[] = [], farTo = (at: WorldPoint, height: number): number => Math.hypot(at.wx - body.at.wx, height - body.height, at.wz - body.at.wz);
     // Hers and those of others that she may use, wherever each of them is walked.
     const near = [...(link.hers.now ?? []), ...link.hers.lent.map(({ it }) => it)].flatMap((r) => {
-      const at = this.companions?.find(r.id) ?? link.beasts.of(r.id);
+      const at = this.companions?.find(r.id) ?? link.beasts.placeOf(r.id);
       return at === null || at === undefined || !(['deposit', 'withdraw', 'train'] as const).some((what) => link.hers.may(r.id, what)) ? [] : [{ r, far: farTo(at.at, at.height) }];
     }).filter(({ far }) => far <= BAG.reach).sort((a, b) => a.far - b.far);
     for (const { r } of near) others.push({ ...this.sharingOf(r), id: r.id, title: r.name, sort: 'creature', bag: r.bag ?? [], most: bearsOf(r, sumOf(r.points.wild, r.points.bonus, r.points.earned), settings), why: !link.hers.may(r.id, 'deposit') && !link.hers.may(r.id, 'withdraw') ? 'You may not use its inventory' : isUp(r) ? '' : 'It can’t take anything just now', own: r });
@@ -1726,6 +1743,7 @@ export class World {
     const inJaws = this.perils?.beasts.hasIn(link.me) === true, was = saddle.mount;
     if (was !== null && inJaws) saddle.struck(true);
     if (inJaws) saddle.torn();
+    if (this.inWeb?.isCaught === true) saddle.slips();
     if (was?.how === 'steer' && inJaws && !this.wasInJaws) this.say('Something has hold of your ant', 3000);
     this.wasInJaws = inJaws;
     if (steers?.leaves === true) saddle.ends();
@@ -1736,6 +1754,9 @@ export class World {
     if (mount === null) {
       this.help = null;
       if (was?.how === 'steer') this.leavesIt(was.name);
+      // Or somebody else has had it, and it is where that one left it.
+      const back = this.companions?.takeReturned() ?? null;
+      if (back !== null) this.leavesIt(back);
       this.locatesIt();
       cockpit.steers = null;
       this.say(saddle.news(), 3000);
@@ -1759,7 +1780,7 @@ export class World {
     if (steers?.shakes === true) saddle.shakes();
     const fastest = mount instanceof Flown ? mount.animal.fastest : mount.animal.most, settings = link.settings.now, paces = steers !== null && this.pacesFor === fastest ? steers.paces : PACES.map((_, i) => (mount instanceof Flown ? speedAt(mount.body, i + 1, settings) : shareAtPace(i + 1) * fastest));
     this.pacesFor = fastest;
-    cockpit.steers = { how, name: animal.r.name, species: animal.r.species, leaps: leaps(animal.r.species), near: this.preyBefore !== null || this.feedsHere, speed: mount.body.speed, wings: mount instanceof Flown ? { flying: isFlying(mount.body), spent: mount.body.spent, feeds: mount.reins.feeds } : null, paces, vitals: this.vitalsOf(animal), beset: this.isBeset, takes: saddle.hold, bites: false, shakes: false, lifts: false, leaves: false };
+    cockpit.steers = { how, name: animal.r.name, species: animal.r.species, leaps: leaps(animal.r.species), near: this.preyBefore !== null || this.feedsHere, speed: mount.body.speed, wings: mount instanceof Flown ? { flying: isFlying(mount.body), spent: mount.body.spent, feeds: mount.reins.feeds } : null, paces, vitals: this.vitalsOf(animal), beset: this.isBeset, takes: saddle.hold, rides: saddle.isAboard, bites: false, shakes: false, lifts: false, leaves: false };
     animal.rider = how === 'ride' ? ridesAs(this.weighs(), link.settings.now) : 0;
     this.say(saddle.news(), 3000);
     if (how === 'steer') this.seesToHer();
@@ -1776,7 +1797,7 @@ export class World {
 
   private seesToHer(): void {
     const { body, steered: { body: it }, guarding, options: { link } } = this, was = this.help;
-    this.help = helpOf({ health: link.life.health, isStuck: guarding.stuck.isOn && !this.saddle.holds, far: Math.hypot(it.at.wx - body.at.wx, it.height - body.height, it.at.wz - body.at.wz) }, was);
+    this.help = helpOf({ health: link.life.health, isStuck: guarding.stuck.isOn && !this.isTaken, far: Math.hypot(it.at.wx - body.at.wx, it.height - body.height, it.at.wz - body.at.wz) }, was);
     // In a fight the card waits. That she is about to die does not.
     if (this.help?.need === 'danger' && was?.need !== 'danger' && this.fightsNow) this.say(this.help.title, 3000);
     const strong = guarding.warns(), who = strong === null ? null : link.wild.who(strong, link.settings.now);
@@ -1804,8 +1825,6 @@ export class World {
   private left: string | null = null;
   private leavesIt(name: string): void {
     const { companions, body } = this, c = companions?.left.find((one) => one.name === name);
-    this.maps.waypoints.locate(null);
-    this.left = null;
     if (c === undefined) return;
     const far = Math.hypot(c.at.wx - body.at.wx, c.at.wz - body.at.wz);
     if (far < SHOWS_FROM) return;
@@ -1872,7 +1891,7 @@ export class World {
   /** The animals have moved, and she with the one she is on. The picture goes along with it. */
   private followsIt(mount: NonNullable<Saddle['mount']>, shot: AntBody, long: number, inTheWay: CombinedSurface, lay: Parameters<AntCamera['follow']>[4], dt: number, settings: WorldSettings): void {
     this.saddle.follows(dt);
-    if (this.isTaken) this.me.update(this.saddle.holds ? { ...poseOf(this.body), ...HANGING } : poseOf(this.body), this.body.travelled, settings, dt, undefined, this.surface);
+    if (this.isTaken) this.me.update(this.saddle.holds ? { ...poseOf(this.body), ...HANGING } : this.saddle.isSettled ? { ...poseOf(this.body), ...LYING } : poseOf(this.body), this.body.travelled, settings, dt, undefined, this.surface);
     this.camera.follow(shot, long, inTheWay, 0, lay);
     this.passes.sync();
     // Out of its own eyes nothing of it is before them.
@@ -1880,24 +1899,51 @@ export class World {
     if (mesh !== null) mesh.visible = false;
   }
 
-  /** Does an animal take her own ant along, on its back or in its jaws? */
+  /** Does an animal take her own ant along, on it or in its jaws? */
   private get isTaken(): boolean {
-    return this.saddle.how === 'ride' || this.saddle.holds;
+    return this.saddle.how === 'ride' || this.saddle.holds || this.saddle.isAboard;
   }
 
-  /** Does somebody else sit on an animal that can be seen here, or hang in its jaws? Then `seat` is where. */
+  /** She holds on to an animal that isn't here any more: the phone that walks it has fallen silent. Nobody hangs in the air for that. */
+  private isLeftBehind({ id, pose }: RemoteAnt): boolean {
+    const now = this.options.link.beasts.rideOf(id);
+    return now?.sits !== undefined && this.isOut && pose.mode === 'surface' && this.perils?.beasts.quarry.jointsOf(now.on) === null;
+  }
+
+  /** Does somebody else sit on an animal that can be seen here, or hang in its jaws? Then `seat` is where. Or does she hold on to it by her own feet? */
   private isRiding({ id, kind, growth, speciesId }: RemoteAnt): boolean {
     const { options: { link }, perils, seat } = this, rides = link.beasts.rideOf(id);
     if (rides === null || !this.isOut || perils === null) return false;
+    if (rides.sits !== undefined) return perils.beasts.quarry.jointsOf(rides.on) !== null;
     return rides.how === 'ride' ? perils.beasts.quarry.saddleOf(rides.on, seat) : rides.jaws === id && perils.beasts.quarry.jawsOf(rides.on, bodyLength({ kind, growth, speciesId }, link.settings.now), seat);
+  }
+
+  /** What of them is solid near her, and under whoever else goes along on one: or her feet would hold on to nothing there. */
+  private hardens(at: WorldPoint, height: number, near: number, into: SolidList): number {
+    const { passengers, perils } = this;
+    let laid = perils?.beasts.harden(at, height, near, into) ?? 0;
+    for (const { is: { at: { x, y, z } } } of passengers.values()) if (Math.hypot(x - at.wx, y - height, z - at.wz) > near / 2) laid += perils?.beasts.harden(worldPoint(x, z), y, FOOTING, into) ?? 0;
+    return laid;
   }
 
   /** Whoever else sits on an animal is drawn on that, where it is drawn, and never beside it. */
   private drawRiders(all: readonly RemoteAnt[], settings: WorldSettings, dt: number): void {
-    const { seat, others } = this;
+    const { seat, others, passengers, options: { link } } = this;
+    for (const id of passengers.keys()) if (link.beasts.rideOf(id)?.sits === undefined) passengers.delete(id);
     for (const ant of all) {
       const other = others.get(ant.id);
       if (other === undefined || !other.view.group.visible || !this.isRiding(ant)) continue;
+      const { on, sits: way } = link.beasts.rideOf(ant.id) ?? {}, moves = way === undefined || on === undefined ? null : this.perils?.beasts.quarry.jointsOf(on) ?? null;
+      if (way !== undefined && moves !== null) {
+        // Her own phone says where she is as well, and a little later. Here she is where that animal is here.
+        let it = passengers.get(ant.id);
+        if (it?.rider.sits.since !== way.since) passengers.set(ant.id, it = { rider: new Passenger(way), is: newAboard() });
+        const { rider, is } = it as NonNullable<typeof it>;
+        rider.step(moves, bodyLength(ant, settings), link.worldMs(), dt, is);
+        other.travelled += is.speed * dt;
+        other.view.update({ at: worldPoint(is.at.x, is.at.z), height: is.at.y, up: is.up, forward: is.forward, mode: 'surface', speed: is.speed, ...(is.isThere && way.to !== null ? LYING : {}) }, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
+        continue;
+      }
       const pose = { at: ant.pose.at, height: 0, up: v3(), forward: v3(), mode: 'surface' as const, speed: 0 };
       sits(pose, seat);
       other.view.update(this.options.link.beasts.rideOf(ant.id)?.how === 'steer' ? { ...pose, ...HANGING } : pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
@@ -1912,7 +1958,7 @@ export class World {
   };
 
   private whyNotOn(name: string, how: How): string {
-    const { body, loads, options: { link } } = this, r = link.hers.known(name), at = this.companions?.find(name) ?? link.beasts.of(name), by = link.beasts.riderOf(name);
+    const { body, loads, options: { link } } = this, r = link.hers.known(name), at = this.companions?.find(name) ?? link.beasts.placeOf(name), by = link.beasts.riderOf(name);
     if (r === null || at === null) return 'It is too far away';
     if (loads.bound || loads.taken) return 'Let go of it first';
     if (body.mode !== 'surface' || this.fight?.hangs === true) return 'Stand on the ground first';
@@ -2371,7 +2417,7 @@ export class World {
     this.clockwork.nears(this.steered.body.at, link.worldMs());
     companions?.update({
       her: body, length: bodyLength(body, settings), isHere: !this.life.down && this.life.journey === null && !cockpit.testing, mouth: this.mouthAt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y },
-      fellows: () => others.filter(({ pose: { at } }) => Math.hypot(at.wx - body.at.wx, at.wz - body.at.wz) < FELLOWS).map((ant) => ({ at: ant.pose.at, length: bodyLength(ant, settings) })), standsOn: this.fight?.standsOn(link.me) ?? null, dt,
+      fellows: () => others.filter(({ pose: { at } }) => Math.hypot(at.wx - body.at.wx, at.wz - body.at.wz) < FELLOWS).map((ant) => ({ at: ant.pose.at, length: bodyLength(ant, settings) })), standsOn: this.fight?.standsOn(link.me) ?? null, pushes: this.pushes, dt,
     });
     this.sharedSmall?.update(dt);
     // What strays into a web pulls at it before its spider listens.
@@ -3006,7 +3052,7 @@ export class World {
   private named(): readonly RemoteAnt[] {
     const { link } = this.options, others = link.others(), guards = (id: string): string | null => {
       const rides = link.beasts.rideOf(id);
-      return rides?.how === 'steer' ? `${rides.jaws === id ? 'carried by' : 'guards'} ${link.hers.known(rides.on)?.name ?? link.beasts.ownOf(rides.on)?.name ?? ''}`.trim() : null;
+      return rides?.how === 'steer' ? `${rides.jaws === id ? 'carried by' : rides.sits !== undefined && rides.sits.to !== null ? 'rides' : 'guards'} ${link.hers.known(rides.on)?.name ?? link.beasts.ownOf(rides.on)?.name ?? ''}`.trim() : null;
     };
     return others.some(({ id }) => guards(id) !== null) ? others.map((o) => (guards(o.id) === null ? o : { ...o, name: `${o.name} · ${guards(o.id)}` })) : others;
   }
@@ -3042,7 +3088,7 @@ export class World {
       view.work = this.loads.workOf(ant.id, settings, view) ?? (mate ? this.sipOf(ant) : null);
       const began = performance.now();
       // Whoever sits on an animal is drawn when that has moved (`drawRiders`).
-      if (!this.isRiding(ant)) view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
+      if (!this.isRiding(ant)) view.update(this.isLeftBehind(ant) ? { ...pose, height: this.detail.heightAt(pose.at), up: SKYWARD } : pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
       view.before = this.me.group.visible && isBefore(this.passes.near.position, this.me.group.position, view.group.position, bodyLength(ant, settings), mine, view.before);
       if (!mate && !guard) continue;
       const those = mate ? this.matesDrawn : this.guardsDrawn;

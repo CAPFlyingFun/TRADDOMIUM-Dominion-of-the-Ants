@@ -10,7 +10,8 @@ import { CREATURE_SPECIES as KINDS } from '../../engine/creatures/species';
 import { newCreature, type CreatureState } from '../../engine/creatures/state';
 import type { Insects } from '../insects/Insects';
 import { insectIdOf } from '../life/names';
-import type { Mine } from '../net/BeastLine';
+import { world } from '../../engine/world/coords';
+import type { Led, Mine } from '../net/BeastLine';
 import type { WorldLink } from '../net/link';
 import { isOwnName } from '../tame/contract';
 import { v3 } from '../vec';
@@ -24,17 +25,20 @@ export class Theirs {
   /** The same list every time. */
   readonly small: CreatureState[] = [];
   private readonly all = new Map<string, CreatureState>();
+  /** Of one that waits far from its player nobody has to say anything more: it sits there. */
+  private readonly sits = new Map<string, Pick<Led, 'at' | 'height' | 'up' | 'forward' | 'act'>>();
 
   /** `insects`: who draws them. Of a worm it has to hear that it lies there without any health, and whose it was until now. */
-  constructor(private readonly link: Pick<WorldLink, 'beasts'>, private readonly insects: Pick<Insects, 'lead' | 'worms'> | null = null) {}
+  constructor(private readonly link: Pick<WorldLink, 'beasts'>, private readonly insects: Pick<Insects, 'lead' | 'worms' | 'sitsOn'> | null = null) {}
 
   /** Once a frame. */
   update(): void {
     const { small, all, insects, link: { beasts } } = this;
     small.length = 0;
     if (!beasts.isShared) return;
-    for (const name of beasts.names()) {
-      const it = isOwnName(name) ? beasts.ownOf(name) : null, now = it === null || !isSmall(it.species) ? null : beasts.of(name);
+    const waits = this.waits();
+    for (const name of waits.size === 0 ? beasts.names() : new Set([...beasts.names(), ...waits.keys()])) {
+      const it = isOwnName(name) ? beasts.ownOf(name) : null, now = it === null || !isSmall(it.species) ? null : beasts.of(name) ?? waits.get(name) ?? null;
       if (it === null || now === null || !isSmall(it.species)) continue;
       let c = all.get(name);
       if (c === undefined) {
@@ -50,10 +54,25 @@ export class Theirs {
       c.tier = 'full';
       small.push(c);
     }
-    for (const name of all.keys()) if (beasts.of(name) === null) {
+    for (const name of all.keys()) if (beasts.of(name) === null && !waits.has(name)) {
       all.delete(name);
       if (beasts.ownOf(name)?.species === 'earthworm') insects?.lead(name, null);
     }
+  }
+
+  private waits(): Theirs['sits'] {
+    const { sits, insects, link: { beasts } } = this, here = new Set<string>();
+    for (const { id, species, left, waits } of beasts.waiting()) {
+      if (waits === undefined || !isSmall(species)) continue;
+      here.add(id);
+      const [x, y, z, faces] = waits, was = sits.get(id);
+      if (was !== undefined && was.at.wx === x && was.at.wz === z && (was.act === 'lies') === (left <= 0)) continue;
+      const at = world(x, z);
+      // One that was up in the air has come down.
+      sits.set(id, { at, height: species === 'earthworm' ? y : insects?.sitsOn(at) ?? y, up: v3(0, left <= 0 && species !== 'earthworm' ? -1 : 1, 0), forward: v3(Math.sin(faces), 0, Math.cos(faces)), act: left <= 0 ? 'lies' : 'stands' });
+    }
+    for (const id of sits.keys()) if (!here.has(id)) sits.delete(id);
+    return sits;
   }
 }
 

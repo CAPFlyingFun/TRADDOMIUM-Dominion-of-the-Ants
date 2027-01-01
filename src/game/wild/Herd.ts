@@ -8,7 +8,7 @@
  *   WHOEVER IS NEAR  that phone knows the ground only near its own ant. So when another player is much nearer to an animal than the one who walks it, it is handed on to her, but not while it is after somebody else
  *   IS IT BELIEVED   it has to be alive and to live there, and nobody walks one farther off than she can see. One that was suddenly somewhere else strikes nobody for a moment (`mayStrike`)
  *
- * One that is somebody's own is walked by her phone and by no other.
+ * One that is somebody's own is walked by her phone and by no other, as long as she is near it. What she has left behind waits there, and is for whoever is near to walk (`own/Waiting.ts`).
  *
  * Pure. The server runs this file.
  */
@@ -90,9 +90,10 @@ export class Herd {
 
   /**
    * What a phone says of those it walks. `mayBe`: can this one be there at all? Asked once, when somebody begins with it.
+   * `owns`: it is hers, or she leads it, and then hers is the word that counts, whoever has walked it while she was away.
    * `news`: what the others have to hear. `not`: those that aren't hers to walk, as they really are.
    */
-  report(her: Near, said: readonly Walked[], stamp: number, nowMs: number, mayBe: (w: Walked) => boolean): { readonly news: readonly One[]; readonly not: readonly One[] } {
+  report(her: Near, said: readonly Walked[], stamp: number, nowMs: number, mayBe: (w: Walked) => boolean, owns: (name: string) => boolean = () => false): { readonly news: readonly One[]; readonly not: readonly One[] } {
     const news: One[] = [], not: One[] = [];
     for (const w of said) {
       const was = this.all.get(w.name), isHers = was?.by === her.id, isAway = fromHer(her, w.x / STEPS_PER_CM, w.z / STEPS_PER_CM) > WALKED_WITHIN;
@@ -103,7 +104,7 @@ export class Herd {
         }
         continue;
       }
-      if (was !== undefined && !isHers && !(w.wants && !was.now.wants) && (was.by !== null || (was.offered !== null && was.offered.to !== her.id && nowMs < was.offered.until))) {
+      if (was !== undefined && !isHers && !(w.wants && !was.now.wants) && !(was.by !== null && owns(w.name)) && (was.by !== null || (was.offered !== null && was.offered.to !== her.id && nowMs < was.offered.until))) {
         not.push(was);
         continue;
       }
@@ -142,6 +143,13 @@ export class Herd {
     return one;
   }
 
+  /** One that nobody walks is there, and lies or stands so. */
+  lies(now: Walked): One {
+    const one: One = { now, by: null, heardAt: 0, stamp: 0, version: (this.versions += 1), offered: null, since: 0, stunned: 0 };
+    this.all.set(now.name, one);
+    return one;
+  }
+
   /** She is gone, and thinks for nobody any more. Those that are free now. */
   leaves(id: string): readonly One[] {
     const free = [...this.all.values()].filter(({ by }) => by === id);
@@ -154,12 +162,12 @@ export class Herd {
     this.all.delete(name);
   }
 
-  /** Now and then: those nobody has said anything of for too long are free, and those another player is much nearer to are handed on. All of them, for whoever is near to hear. */
-  step(nowMs: number, players: readonly Near[]): readonly One[] {
+  /** Now and then: those nobody has said anything of for too long are free, and those another player is much nearer to are handed on. All of them, for whoever is near to hear. `waits`: this one is there though nobody has said anything of it for long. */
+  step(nowMs: number, players: readonly Near[], waits: (name: string) => boolean = () => false): readonly One[] {
     const free: One[] = [];
     for (const [name, one] of this.all) {
       const { by, heardAt, since, now } = one, silent = nowMs - heardAt;
-      if (silent > FORGOTTEN) this.all.delete(name);
+      if (silent > FORGOTTEN && !waits(name)) this.all.delete(name);
       if (by === null) continue;
       if (silent > SILENT) {
         this.frees(one, now);

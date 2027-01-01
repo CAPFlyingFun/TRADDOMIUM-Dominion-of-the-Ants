@@ -107,7 +107,7 @@ const JAWS: Readonly<Record<BodyKey, { readonly on: number; readonly at: readonl
   'grass-spider': { on: 2, at: [0.045, 0.08, 0.79], reach: 0.22 },
 };
 /** Its legs as something to walk round and to climb: how thick each piece is at its two ends, cm. */
-const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = {
+export const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = {
   'jumping-spider': [[0.04, 0.036], [0.034, 0.026], [0.02, 0.014]],
   'stag-beetle': [[0.04, 0.04], [0.026, 0.045], [0.014, 0.011]],
   'wolf-spider': [[0.095, 0.082], [0.074, 0.052], [0.043, 0.026]],
@@ -156,6 +156,16 @@ export const isPlace = (key: BodyKey, place: number): boolean => Number.isIntege
 
 /** Which part of it that place is on. What is no place counts as the one next to it. */
 export const zoneOf = (key: BodyKey, place: number): Zone => ALL[key][Math.min(ALL[key].length, Math.max(1, Math.round(place) || 1)) - 1].zone;
+
+/** The place nearest to a spot in the world of those that go with the same joint, by where they all are (`layPlaces`), or 0: there is none on that. */
+export function placeBy(key: BodyKey, laid: Float64Array, joint: number, { x, y, z }: Vec3): number {
+  let best = 0, least = Infinity;
+  ALL[key].forEach(({ on }, i) => {
+    const far = on === joint ? Math.hypot(laid[i * 4] - x, laid[i * 4 + 1] - y, laid[i * 4 + 2] - z) : Infinity;
+    if (far < least) [best, least] = [i + 1, far];
+  });
+  return best;
+}
 
 const spot = new Float64Array(3), a = v3(), b = v3();
 

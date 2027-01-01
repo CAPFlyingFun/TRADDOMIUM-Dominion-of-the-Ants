@@ -66,6 +66,33 @@
     "jumping-spider": [0, 0.2],
     "black-widow": [1, -0.12]
   },
+  "boards": {
+    "says": "She climbs onto one of hers on foot that comes along (src/game/companions/OnFoot.ts; Joshua, 2027-01-01). It holds still for her, and goes along again when she is through with it. Not in a fight, not running from somebody, not for anybody else's ant, and an order of hers goes before",
+    "near": [1.3, "of her own lengths. With a part of it as near as that before her, and she pushed toward it, she is about to climb it"],
+    "toward": [0.35, "as a cosine: so much at the least she is pushed toward it, and not along it"],
+    "lasts": [2, "s it goes on holding still after she has let go of it"],
+    "anew": [0.5, "s she has to have let go of it, when she has told it something else meanwhile, until it holds still for her once more"],
+    "comes": [4, "cm, besides its length, from its middle. From so near on it waits for her when she comes straight up to it, as long as she does: a wolf spider would be gone before she is at a leg"],
+    "straight": [0.85, "as a cosine: so straight she has to come"]
+  },
+  "rides": {
+    "says": "Her own ant holds on to the animal by her own feet and goes along on it (src/game/control/Passenger.ts; Joshua, 2026-12-31 and 2027-01-01). Nobody is refused for weight, length or number",
+    "stands": [0.6, "s she has to have had her feet on it without a break when the player takes it over. Less is only having touched it"],
+    "slips": [0.2, "s without it under her feet don't count, from one part of it to the next"],
+    "reach": [0.25, "cm from its skin her feet can be and she is on it"],
+    "crawls": [2.2, "of her own lengths a second. So fast she crawls over it to her seat: a grown Worker 1 cm"],
+    "turns": [0.45, "of her length before her seat she begins to turn the way the animal faces"],
+    "faces": [5, "rad/s she turns no faster than"],
+    "room": [0.45, "of her length: where somebody else stands nearer than that to a seat, the next one is taken"],
+    "looks": [0.5, "s from one look at who else is on it to the next"],
+    "behind": [12, "cm, besides twice its length. Nobody farther off is taken to be on it. The others are seen a little later than the animal the player moves"],
+    "seats": {
+      "says": "And where that is on those that nobody can be mounted on: the same as seat below. A housefly has none yet: it is moved as the small ones are, and has no parts to hold on to (v3.0.119)",
+      "ant-mimic": [2, -0.07],
+      "cellar-spider": [1, -0.02]
+    },
+    "stops": [[0.4, 3], "cm/s. Back to ant waits until the animal goes no faster than that, and for so many s at the most"]
+  },
   "camera": {
     "says": "How far off the picture is taken goes by whoever the player moves. An animal's legs reach far beyond its body",
     "long": [0.72, "of its length counts for that while she sits on it, and while it is steered"],

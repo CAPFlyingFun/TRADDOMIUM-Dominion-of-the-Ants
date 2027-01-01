@@ -75,6 +75,8 @@ export abstract class Companion {
    * beside her, and nothing hurries it. Only when she is on a journey, or wakes up at home, it is as with all the others.
    */
   isLeft = false;
+  /** Where the host had it when that was looked at last. */
+  heardOf: Recruited['at'] = undefined;
   /** The host is to hear at once where that is. */
   isNews = false;
   /** It has no health left. The host may not have said so yet. */

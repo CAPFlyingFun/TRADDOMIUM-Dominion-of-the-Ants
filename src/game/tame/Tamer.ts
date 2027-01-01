@@ -125,6 +125,11 @@ export class Tamer {
     return this.all.find((r) => r.id === id) ?? null;
   }
 
+  /** All that are out in the world somewhere. */
+  out(): readonly Recruited[] {
+    return this.all.filter(({ at }) => at !== undefined);
+  }
+
   /** The one of that name, if she may do that with it. */
   allows(who: Pick<Owner, 'id' | 'player'>, id: string, what: Right, worldMs: number): Recruited | null {
     const r = this.find(id);
@@ -436,11 +441,11 @@ export class Tamer {
     return this.leads.delete(r.id);
   }
 
-  /** And it comes back to her: along with her if there is room, else it waits where it is, when that is near her, or at home. `by`: her id, and `near`: she is near it. */
-  comesBack(r: Recruited, by: string, near: boolean): void {
+  /** And it comes back to her: along with her if there is room, else it waits where it is (Joshua, 2027-01-01: “Preserve location”). `by`: her id, and `here`: she is in the room. Else it is at home. */
+  comesBack(r: Recruited, by: string, here: boolean): void {
     const { companions } = this.options.settings(), { told, at } = r, others = along(this.of(r.owner)).filter((o) => o !== r && !this.leads.has(o.id)).length;
     if (!isUp(r)) return;
-    const comes = canFollow(r.species) && others < companions, stays = !comes && near && at !== undefined;
+    const comes = canFollow(r.species) && others < companions, stays = !comes && here && at !== undefined;
     r.told = { no: told?.no ?? 0, by, mode: told?.mode ?? FIRST_MODE, duty: comes ? 'follow' : stays ? 'stay' : 'free', ...(stays ? { at } : {}), far: 'normal' };
     if (!comes && !stays) delete r.at;
   }

@@ -2,7 +2,7 @@
  * TAKING UP SOMEBODY ALIVE AND CARRYING HER (`docs/CREATURES.md`; Joshua, 2026-12-31). So far that is the player's own ant, in the jaws of the animal the player goes about as: how she is got out of where she is stuck. A phone asks here to say why not, and the
  * host asks the same again, for what counts is its answer.
  *
- * CARRY, DRAG AND RIDE ARE THREE THINGS, and only the first is here. Whoever rides sits somewhere else and never takes up the jaws. But what she weighs is a load like any other, and goes into the same sum (`Load.back`).
+ * CARRY, DRAG AND RIDE ARE THREE THINGS, and only the first is here. Whoever rides sits somewhere else and never takes up the jaws. What she weighs is no part of what the jaws carry either: that has a rule of its own, for all of them together (`riddenLight`, `Riders.ts`).
  *
  * THE LOAD. All it has on it, in mg, against what it can carry: that share of its speed is gone (`loadedMaxSpeed = normalMaxSpeed × (1 − loadRatio)`). It is the most it can go, and no speed of its own: whoever goes slower than that anyway goes as
  * she did. It counts only with somebody in its jaws. What an inventory alone does to an animal is `bag/laden.ts`, as before there was any of this.
@@ -41,6 +41,7 @@ interface Numbers {
   readonly draws: number;
   readonly hangs: readonly [number, number];
   readonly nears: number;
+  readonly riders: { readonly each: number; readonly slows: number; readonly most: number };
 }
 export const HOLD = plain(data) as unknown as Numbers;
 
@@ -54,11 +55,10 @@ export function isTaken(species: string, does: Does): boolean {
   return holds !== '' && needs === holds;
 }
 
-/** All there is on it, mg: in its jaws, in its inventory, and on its back. */
+/** What it carries, mg: in its jaws and in its inventory. Whoever holds on to it by herself is no part of that (`riddenLight`). */
 export interface Load {
   readonly jaws: number;
   readonly bag: number;
-  readonly back?: number;
 }
 type Beast = Pick<Recruited, 'species' | 'size' | 'points'>;
 
@@ -67,8 +67,8 @@ export const capacityOf = (it: Beast, { carryTimes }: Pick<WorldSettings, 'carry
   (HOLD.jaws[it.species]?.bears ?? 0) * massOf(it.species, it.size) * carryTimes * trained({ points: sumOf(it.points.wild, it.points.bonus, it.points.earned) }, 'carry');
 
 /** What of that it has on it, 0 nothing .. 1 all it can carry, and more. */
-export function loadRatio(it: Beast, { jaws, bag, back = 0 }: Load, settings: Pick<WorldSettings, 'carryTimes'>): number {
-  const mg = jaws + bag + back, can = capacityOf(it, settings);
+export function loadRatio(it: Beast, { jaws, bag }: Load, settings: Pick<WorldSettings, 'carryTimes'>): number {
+  const mg = jaws + bag, can = capacityOf(it, settings);
   return mg <= 0 ? 0 : can > 0 ? mg / can : Infinity;
 }
 /** The share of its top speed, and of how far it leaps, that this leaves it. Should it have come to more than may be meanwhile, it creeps. */
@@ -78,6 +78,10 @@ export const leftBy = (ratio: number): number => 1 - Math.min(HOLD.most, Math.ma
 export const weightCounts = ({ transportWeights }: Pick<WorldSettings, 'transportWeights'>): boolean => transportWeights > 0;
 /** What its load leaves an animal with somebody in its jaws of its top speed and its leap, 0..1, as this world has it. */
 export const lightOf = (it: Beast, load: Load, settings: WorldSettings): number => (weightCounts(settings) ? leftBy(loadRatio(it, load, settings)) : 1);
+/** What all who hold on to one of these by their own feet, `mg` together, leave it of its top speed and its leap, as Joshua has proposed it (2027-01-01) and not yet approved: as long as they weigh no more than the animal itself it costs nothing, and from there on a twentieth for each 10 mg, and the share of that for less than 10. */
+export const riddenBy = ({ species, size }: Pick<Recruited, 'species' | 'size'>, mg: number): number => 1 - Math.min(HOLD.riders.most, Math.max(0, mg - massOf(species, size)) * (HOLD.riders.slows / HOLD.riders.each));
+/** And as this world has it. */
+export const riddenLight = (it: Pick<Recruited, 'species' | 'size'>, mg: number, settings: Pick<WorldSettings, 'transportWeights'>): number => (weightCounts(settings) ? riddenBy(it, mg) : 1);
 /** So much of somebody on its back slows it, mg. */
 export const ridesAs = (mg: number, settings: WorldSettings): number => (weightCounts(settings) ? mg : 0);
 

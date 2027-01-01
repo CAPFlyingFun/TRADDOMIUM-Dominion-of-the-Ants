@@ -554,6 +554,8 @@
 .hud-needs.is-wide.is-its > .vital-water svg { width: 23px; height: 23px; color: #fff; }
 .hud-needs > .vital-water.is-hit { animation: ant-hit 0.3s ease-in-out 4 alternate; }
 @keyframes ant-hit { to { filter: brightness(2.1); box-shadow: 0 0 0 3px #ff7a5c; } }
+.hud-needs.is-aboard > .vital-water { position: relative; }
+.hud-needs.is-aboard > .vital-water::after { content: 'Riding'; position: absolute; left: 18px; top: 100%; font-size: 10.5px; line-height: 12px; font-weight: 600; color: var(--dim); text-shadow: 0 1px 2px #000; }
 .hud-vitals.is-its .vitals-face img { object-fit: contain; padding: 7px 5px; box-sizing: border-box; }
 .vital-words { flex: none; min-width: 23px; text-align: right; font-size: 10.5px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hud-needs.is-spent .vital-stamina .vital-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(207, 187, 152, 0.45) 5px 10px); }

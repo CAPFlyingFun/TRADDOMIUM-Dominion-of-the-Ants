@@ -55,7 +55,7 @@ describe('a worm that is put to sleep in a room', () => {
   const asleep = (s: Side, name: string): boolean => s.phone.link.drowsy.depth(name, s.phone.link.worldMs(), s.phone.link.settings.now) === 2;
   /** One of them stings it until it sleeps. */
   const put = async () => {
-    const all = await begin({ knockPower: 5, tameSpeed: 10, wildHighest: 1 }), { a, id, name, run } = all, sting = (): void => a.phone.link.ask({ ask: 'ability', id: 'sting', does: 'does', target: { on: name, place: 32, at: spotOn(a, id, 32) }, stamina: 1 });
+    const all = await begin({ knockPower: 10, tameSpeed: 10, wildHighest: 1 }), { a, id, name, run } = all, sting = (): void => a.phone.link.ask({ ask: 'ability', id: 'sting', does: 'does', target: { on: name, place: 32, at: spotOn(a, id, 32) }, stamina: 1 });
     if (a.inner.foe !== null || a.inner.meet(id)) a.inner.bites(a.phone.body, { id, place: 32 });
     await run(0.5);
     for (let i = 0; i < 5 && !asleep(a, name); i += 1) {

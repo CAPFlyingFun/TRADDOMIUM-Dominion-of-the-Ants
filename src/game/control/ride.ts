@@ -2,7 +2,7 @@
  * SITTING ON AN ANIMAL, AND TAKING ONE OVER (`docs/CREATURES.md`; Joshua, 2026-12-31): the numbers of both, and the one question whether she can. A phone asks it to say why not, and the host asks it again, for what counts is its answer.
  *
  *   ride    she sits on its back and goes where it goes. The stick moves the animal. For what flies, and nothing does yet: nobody rides what goes on the ground (Joshua, 2026-12-31). And a Flyer rides nobody, she has wings of her own
- *   steer   the player goes about as the animal, and her own ant goes along by herself and guards it (`Guarding.ts`)
+ *   steer   the player goes about as the animal, and her own ant goes along by herself and guards it (`Guarding.ts`). If she was on it already she holds on and goes along on it (`Passenger.ts`)
  *
  * Steered are those that go on foot (`Mount.ts`) and the housefly, which flies as a Flyer ant does, by its own numbers (`Flown.ts`, `ants/flight.ts`). A worm, and going up a wall or along a web, are for later.
  *
@@ -21,6 +21,7 @@ import { plain } from '../told';
 import type { WorldSettings } from '../settings';
 import { weightCounts } from './hold';
 import { WILD } from '../insects/wild';
+import type { Sits } from './Passenger';
 
 export const HOWS = ['ride', 'steer'] as const;
 export type How = (typeof HOWS)[number];
@@ -32,6 +33,8 @@ export interface Rides {
   readonly how: How;
   /** Whom it has in its jaws just now and carries, alive and a friend, by her id (`hold.ts`). Never an enemy's prey: that is what its own mind says of it (`holds` on the wire of the animals). Left out: nobody. */
   readonly jaws?: string;
+  /** Her own ant holds on to it by her own feet: from where, to which seat, and since when (`Passenger.ts`). That takes up none of its jaws. Left out: she goes on the ground. */
+  readonly sits?: Sits;
 }
 
 interface Numbers {
@@ -48,6 +51,8 @@ interface Numbers {
   readonly flies: { readonly feeds: number; readonly looks: number; readonly eyes: readonly [up: number, ahead: number] };
   readonly leaps: readonly number[];
   readonly seat: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>>;
+  readonly boards: { readonly near: number; readonly toward: number; readonly lasts: number; readonly anew: number; readonly comes: number; readonly straight: number };
+  readonly rides: { readonly stands: number; readonly slips: number; readonly reach: number; readonly crawls: number; readonly turns: number; readonly faces: number; readonly room: number; readonly looks: number; readonly behind: number; readonly stops: readonly [speed: number, seconds: number]; readonly seats: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>> };
   readonly camera: { readonly long: number; readonly least: number };
   readonly off: { readonly beside: number; readonly room: number; readonly steps: number };
   readonly host: { readonly fastest: number; readonly flies: number; readonly apart: number };

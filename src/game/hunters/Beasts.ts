@@ -51,6 +51,7 @@ import { isHunter, ramp } from './acts';
 import { silkOf } from './blows';
 import type { Act, HunterKey, Moved } from './contract';
 import type { Hunters } from './Hunters';
+import { Kept } from './Kept';
 import { TRUNKS } from './kinds';
 import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
@@ -120,6 +121,7 @@ export interface BeastsFrame {
 
 /** cm: whoever is farther from her than this they needn't know of. Beyond that none of them is about. */
 const ABOUT = 750;
+const NO_SEATS: readonly HunterSeat[] = Object.freeze([]);
 /** s: over so long it is looked at how somebody gets on. cm: who is farther than that from where she was a frame ago was put there. */
 const LOOKS = 0.07, PUT = 6;
 /** s: so long it takes until she is right between its jaws, and of her length so much lower than they are her feet hang. */
@@ -187,10 +189,21 @@ export class Beasts implements Fighters {
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
       led: link.beasts === undefined ? undefined : { isOn: () => link.beasts?.isShared === true, of: link.beasts.of, seats: () => this.strangers() },
-      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), waits: (name) => link.drowsy?.isUnclaimed(name) === true, own: options.own?.seats,
+      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), waits: (name) => link.drowsy?.isUnclaimed(name) === true, own: () => this.served(),
       seats: (at, within) => [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))].map((seat) => this.lies(seat)),
     });
   }
+
+  /** Hers, and those of others that wait near her and that nobody walks. */
+  private served(): readonly HunterSeat[] {
+    const { options: { own, link: { beasts } }, here: { at, about } } = this, hers = own?.seats() ?? NO_SEATS;
+    if (beasts?.isShared !== true) return hers;
+    const kept = this.kept.now((p) => Math.min(Math.hypot(p.wx - at.wx, p.wz - at.wz), about === null ? Infinity : Math.hypot(p.wx - about.wx, p.wz - about.wz)));
+    // One that somebody has just given up is hers to walk until the next has begun.
+    return kept.length === 0 ? hers : [...hers, ...kept.filter(({ name }) => !hers.some((seat) => seat.name === name))];
+  }
+  private here: { at: WorldPoint; about: WorldPoint | null } = { at: world(0, 0), about: null };
+  private readonly kept = new Kept({ waiting: () => this.options.link.beasts?.waiting() ?? [], of: (name) => this.options.link.beasts?.of(name) ?? null, moved: (name) => this.minds.find(name)?.moved ?? null });
 
   get group(): THREE.Object3D {
     return this.options.bodies.group;
@@ -224,6 +237,8 @@ export class Beasts implements Fighters {
     // Those that have just become somebody's are gone from their seats, and haven't died.
     for (const seat of link.beasts?.takeTamed() ?? []) this.leave(seat);
     this.meets(f, settings);
+    this.here.at = her.at;
+    this.here.about = f.about?.at ?? null;
     minds.update({ at: f.about?.at ?? her.at, height: f.about?.height ?? her.height, also: f.about === undefined ? undefined : apartFrom(f.about.at, her), all: this.all, bars: f.bars, finds: pantry?.finds, light, temper: settings.wildAggression, dt, left: this.leftOf, depth: this.depthOf, tired: this.tiredOf });
     this.tires(link.worldMs());
     for (const { on, by, place, points } of link.beasts?.takeBits() ?? []) {

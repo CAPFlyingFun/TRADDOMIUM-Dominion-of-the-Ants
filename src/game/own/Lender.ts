@@ -189,8 +189,8 @@ export class Lender {
   private comesBack(r: Recruited, worldMs: number, owns?: string): void {
     const { tamer, seated, here, handsOver, saves } = this.options, owner = seated(r.owner);
     if (!tamer.isBack(r)) return;
-    const { at } = r, there = owner === null ? undefined : here().find(({ id }) => id === owner.id)?.at;
-    tamer.comesBack(r, owner?.id ?? owns ?? r.told?.by ?? 'a0', at !== undefined && there !== undefined && far(at, there) < NEAR);
+    // Only whose it is to lead has changed. It is where it was, however far that is from its owner.
+    tamer.comesBack(r, owner?.id ?? owns ?? r.told?.by ?? 'a0', owner !== null && here().some(({ id }) => id === owner.id));
     tamer.tellHow(r, worldMs);
     this.tells(r, worldMs);
     handsOver(r.id);

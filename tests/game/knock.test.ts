@@ -11,7 +11,7 @@ import { clockWords, sensed, sleeping, type KnockFacts } from '../../src/game/kn
 import { Drowsy, stingsLeft } from '../../src/game/knock/Drowsy';
 import { forPlayer, Knocks } from '../../src/game/knock/Knocks';
 import { isFedAsleep, OF_CROP, OF_LITTER, stingOf, takesOf, TORPOR, wantsFood, type Takes } from '../../src/game/knock/numbers';
-import { atMs, dosed, readDrowsing, wakesIn, type Drowsing, type Portion } from '../../src/game/knock/state';
+import { atMs, comingOn, dosed, readDrowsing, wakesIn, type Drowsing, type Portion } from '../../src/game/knock/state';
 import { Minds } from '../../src/game/hunters/mind/Minds';
 import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { doneWith, toldNow, whyNot, whyNotShe } from '../../src/game/orders/rules';
@@ -104,7 +104,7 @@ class Yard {
   }
   /** Stung until it sleeps, one sting after another. How many that took. */
   knocksOut(name = WOLF, { player } = this.anna, kind: AntKindId = 'worker'): number {
-    for (let n = 1; n < 100; n += 1) {
+    for (let n = 1; n < 300; n += 1) {
       this.knocks.dosed(player, { kind, growth: 1 }, 'sting', name, { x: 1, y: 0, z: 0 }, this.ms);
       this.goes(4);
       if (this.now(name)?.asleep === true) return n;
@@ -208,7 +208,7 @@ describe('the host', () => {
 
   it('a beetle falls asleep too, and nobody wins it over that way', () => {
     const y = new Yard();
-    expect(y.knocksOut(BEETLE)).toBeLessThan(100);
+    expect(y.knocksOut(BEETLE)).toBeLessThan(250);
     expect(y.now(BEETLE)?.d.attempt).toBeUndefined();
     expect(CREATURE_KEYS.filter(isFedAsleep)).toEqual(['earthworm', 'wolf-spider', 'cane-spider', 'ant-mimic', 'black-widow', 'orb-weaver', 'cellar-spider', 'grass-spider']);
   });
@@ -218,7 +218,7 @@ describe('the host', () => {
       if (held !== null) y.jaws.set('p-anna01', [name, held]);
       return y.knocks.feeds(y.anna, WORM, 0, name, y.ms);
     };
-    expect(y.knocksOut(WORM)).toBeLessThan(20);
+    expect(y.knocksOut(WORM)).toBeLessThan(40);
     expect(gives('m:1', { of: 'stag-beetle', holds: 20 })).toBe(false);
     expect(gives(DROP, null)).toBe(false);
     expect(y.said).toEqual(['It doesn’t eat that. Bring it dead leaves', 'It doesn’t eat that. Bring it dead leaves']);
@@ -464,9 +464,42 @@ describe('its body and its mind', () => {
 
 it('a phone’s copy drops whoever sits there no more', () => {
   const wild = new Wilds(), d = new Drowsy(wild);
-  d.put({ ...fresh, torpor: 400 });
+  d.put({ ...fresh, torpor: takesOf(wild.who(WOLF, S)!, S)!.most });
   expect(d.depth(WOLF, 0, S)).toBe(1);
   wild.put({ name: WOLF, generation: 1 });
   expect(d.depth(WOLF, 0, S)).toBe(0);
   expect(world(0, 0)).toBeDefined();
+});
+
+describe('how many stings it takes (Joshua, 2027-01-01)', () => {
+  const grown = { kind: 'worker' as const, growth: 1 };
+  /** Stings each of so many Workers has given until it sleeps, one every 4 s, every one of them in. */
+  const each = (many: number): number => {
+    const y = new Yard();
+    for (let n = 1; n <= 200; n += 1) {
+      for (let k = 0; k < many; k += 1) {
+        y.knocks.dosed(y.anna.player, grown, 'sting', WOLF, null, y.ms);
+        y.goes(4 / many);
+      }
+      if (y.now(WOLF)?.asleep === true) return n;
+    }
+    return Infinity;
+  };
+
+  it('loses nothing of any sting, however many come on at once: six do in a sixth of the time what one does', () => {
+    const alone = each(1), six = each(6);
+    expect(alone).toBeGreaterThan(15);
+    expect(six).toBeLessThanOrEqual(Math.ceil(alone / 6) + 2);
+    let d: Drowsing = { ...fresh, torpor: 0, doses: [] };
+    for (let i = 0; i < 10; i += 1) d = dosed(d, { most: 1e9 }, { atOnce: 0, slowly: 60, seconds: 6 }, 0);
+    expect(d.doses).toHaveLength(TORPOR.stacks);
+    expect(comingOn(d, 0)).toBeCloseTo(600, 6);
+  });
+
+  it('takes longer the higher its level is, as in ARK, and fades awake no faster than asleep', () => {
+    const at = (level: number) => takesOf({ species: 'wolf-spider', level, size: 1, wild: {} } as unknown as Being, S)!;
+    expect(at(150).most / at(1).most).toBeCloseTo(9.94, 6);
+    expect(at(50).awake).toBeCloseTo(at(50).asleep, 9);
+    expect(at(50).awake / at(50).most).toBeCloseTo(0.00198, 5);
+  });
 });

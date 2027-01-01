@@ -1,12 +1,13 @@
 /** What an animal can carry in its jaws and what that leaves of its speed (`control/hold.ts`), with the weights there are in the game. */
 import { describe, expect, it } from 'vitest';
 import type { AntKindId } from '../../src/game/ants/kinds';
-import { apartFrom, antWeighs, canHold, capacityOf, holdsWith, isNearEnough, isTaken, leftBy, lightOf, loadRatio, ridesAs, roomBeside, weightCounts, whyNotHold } from '../../src/game/control/hold';
+import { apartFrom, antWeighs, canHold, capacityOf, holdsWith, isNearEnough, HOLD, isTaken, leftBy, lightOf, loadRatio, riddenBy, riddenLight, ridesAs, roomBeside, weightCounts, whyNotHold } from '../../src/game/control/hold';
 import { placeDown } from '../../src/game/control/off';
 import { CombinedSurface } from '../../src/game/ground/surface';
 import { isRideable } from '../../src/game/control/ride';
 import { world } from '../../src/engine/world/coords';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { massOf } from '../../src/game/webs/bodies';
 import { CREATURE_KEYS } from '../../src/game/wild/species';
 
 /** As it is for now: no weight counts. And with the switch on, for which all the sums are. */
@@ -57,8 +58,8 @@ describe('what it can carry', () => {
 describe('the load', () => {
   const it1 = beast('wolf-spider'), all = capacityOf(it1, ON);
   it('is one sum, whatever part of the animal has it, and takes just that share of its top speed', () => {
-    const ratio = (jaws: number, bag: number, back?: number): number => loadRatio(it1, { jaws, bag, back }, ON);
-    expect([ratio(all / 2, 0), ratio(0, all / 2), ratio(all / 4, all / 4), ratio(all / 4, all / 8, all / 8)]).toEqual([0.5, 0.5, 0.5, 0.5]);
+    const ratio = (jaws: number, bag: number): number => loadRatio(it1, { jaws, bag }, ON);
+    expect([ratio(all / 2, 0), ratio(0, all / 2), ratio(all / 4, all / 4)]).toEqual([0.5, 0.5, 0.5]);
     expect([leftBy(0), leftBy(0.25), leftBy(0.5), leftBy(0.9)].map((n) => Number(n.toFixed(6)))).toEqual([1, 0.75, 0.5, 0.1]);
     // Should it come to more meanwhile it creeps, and never goes backwards.
     expect(leftBy(3)).toBeCloseTo(0.1, 6);
@@ -89,13 +90,27 @@ describe('the load', () => {
   });
 });
 
+describe('whoever holds on to it by her own feet', () => {
+  const beetle = beast('stag-beetle'), own = massOf('stag-beetle', 1), left = (mg: number): number => Number(riddenLight(beetle, mg, ON).toFixed(6));
+  it('costs it nothing until all of them together weigh more than it does, then a twentieth for each 10 mg, and never more than 95 %', () => {
+    expect([left(0), left(own / 2), left(own), left(own + 5), left(own + 10), left(own + 20), left(own + 100), left(own + 190), left(own + 1000)]).toEqual([1, 1, 1, 0.975, 0.95, 0.9, 0.5, 0.05, 0.05]);
+    // Twice as long it is far heavier, and bears so many more.
+    expect(riddenLight(beast('stag-beetle', { size: 2 }), own + 100, ON)).toBe(1);
+  });
+  it('is no part of what its jaws and its inventory come to, and with the switch off she costs it nothing at all', () => {
+    expect(riddenLight(beetle, 10_000, OFF)).toBe(1);
+    expect(riddenBy(beetle, 10_000)).toBeCloseTo(0.05, 6);
+    expect(Object.keys(HOLD.riders)).toEqual(['each', 'slows', 'most']);
+  });
+});
+
 describe('with the switch off, as it is for now', () => {
   const full = (species: string): Beast => beast(species, { bag: [{ what: 'sand', mg: 5000 }] as never }), ask = (it: Beast, mg: number, more: { kept?: string; isFull?: boolean } = {}): string => whyNotHold({ it, mg, settings: OFF, kept: '', isFull: false, ...more });
   it('nobody is too heavy for anybody, with whatever is in the two inventories, and nothing is slower for it', () => {
     expect([weightCounts(OFF), weightCounts(ON)]).toEqual([false, true]);
     for (const species of CREATURE_KEYS.filter(canHold)) for (const kind of ['worker', 'soldier', 'flyer'] as const) {
       const mg = grown(kind, 500, 500), it1 = full(species);
-      expect([ask(it1, mg), lightOf(it1, { jaws: mg, bag: 5000, back: 900 }, OFF), roomBeside(it1, mg, OFF)], `${species} ${kind}`).toEqual(['', 1, Infinity]);
+      expect([ask(it1, mg), lightOf(it1, { jaws: mg, bag: 5000 }, OFF), roomBeside(it1, mg, OFF)], `${species} ${kind}`).toEqual(['', 1, Infinity]);
       // And switched on it is another story.
       expect([why(it1, mg) === '', lightOf(it1, { jaws: mg, bag: 5000 }, ON) < 1], `${species} ${kind}`).toEqual([false, true]);
     }

@@ -32,7 +32,8 @@ import { Drawn } from './Drawn';
 import { Floor } from './feet';
 import { KINDS, SCALES } from './kinds';
 import { Moves, numberOf } from './moves';
-import { hardenBody, isPlace, layPlaces, jawsAt, mouthAt, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
+import { intoFrame, jointOf, perchOn, skinGap } from './perches';
+import { hardenBody, isPlace, layPlaces, jawsAt, mouthAt, placeBy, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
 import { lieOf, lineOf, pointOf, Remains, type Spot } from './remains';
 import type { OwnSkin, Rest } from './skin';
 import { saddleAt } from './saddles';
@@ -417,6 +418,15 @@ export class Hunters implements HunterBodies {
       const { frame: { at: p, size }, reach } = b.moves;
       if (Math.hypot(p.x - at.wx, p.y - height, p.z - at.wz) > reach * size + least) continue;
       const laid = this.placesNow(b);
+      // Between two of its places there is skin as well, and whoever has her feet on that stands on it: on one of hers she can go anywhere.
+      if (hers && isOwnName(id)) {
+        const { moves } = b, { kind: { key } } = moves, p3 = v3(at.wx, height, at.wz), perch = perchOn(moves, p3, least);
+        if (perch !== null) {
+          least = Math.max(0, skinGap(moves, intoFrame(moves, p3, v3()), v3()) * size);
+          best = { id, place: placeBy(key, laid, jointOf(key, perch.part), p3) || 1, gap: least };
+        }
+        continue;
+      }
       for (let o = 0; o < laid.length; o += 4) {
         const dx = laid[o] - at.wx, dy = laid[o + 1] - height, dz = laid[o + 2] - at.wz, gap = Math.sqrt(dx * dx + dy * dy + dz * dz) - laid[o + 3];
         if (gap >= least) continue;
@@ -444,6 +454,11 @@ export class Hunters implements HunterBodies {
   saddleOf(id: string, out: Seat): boolean {
     const b = this.living.get(id), where = b === undefined ? undefined : RIDE.seat[b.moves.kind.key];
     return b !== undefined && where !== undefined && saddleAt(b.moves, where, out);
+  }
+
+  /** Its joints, as it is drawn now: for somebody who holds on to it (`control/Passenger.ts`). Null: it isn't here. */
+  jointsOf(id: string): Moves | null {
+    return this.living.get(id)?.moves ?? null;
   }
 
   /** Where somebody so long, cm, hangs in its jaws, as it is drawn now. False: it isn't here. */
