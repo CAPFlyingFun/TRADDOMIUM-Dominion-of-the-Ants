@@ -100,8 +100,8 @@ describe.each(['worker', 'major', 'queen-winged', 'housefly', 'aphid'])('%s', (n
     const { levels } = detailOf(mesh.geometry)!, counts = levels.map((g) => trianglesIn(g).seen);
     for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1]);
     const all = [2, 3, 4].map((l) => meshesOf(root).reduce((n, m) => n + trianglesIn(shapeAt(m.geometry, l)).seen, 0));
-    // The housefly is in many loose pieces herself.
-    expect(all[0]).toBeLessThan(name === 'housefly' ? 11_000 : 9_100);
+    // The housefly is in many loose pieces herself, and in a few more since her wings are cut free of her back (v3.0.120).
+    expect(all[0]).toBeLessThan(name === 'housefly' ? 11_500 : 9_100);
     expect(all[1]).toBeLessThan(name === 'housefly' ? 5_500 : 3_200 * 1.5);
     expect(all[2]).toBeLessThanOrEqual(name === 'housefly' ? all[1] : 2_100);
     expect(counts[4]).toBeLessThan(counts[0] * 0.21);

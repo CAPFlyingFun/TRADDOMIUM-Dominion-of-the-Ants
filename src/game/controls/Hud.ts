@@ -825,7 +825,7 @@ export class Hud {
     const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && this.claims.element.hidden && this.asks.element.hidden && end === null && journey === null && (this.school !== null || this.pinned[0]?.first !== undefined || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
-      const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');
+      const { abilities } = cockpit, bite = abilities.now('bite');
       this.lessons.pass({
         quest: at?.id ?? null, count: at?.done ?? 0, finished: this.behind,
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
@@ -834,7 +834,7 @@ export class Hud {
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', saved: cockpit.reserve !== null, grabs: cockpit.grabs, carries: cockpit.carries, collects: cockpit.collects, bagged: (life.bag ?? []).filter(({ look }) => isFood(look)).length,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,
+        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canClimb: bite.shown && bite.near && cockpit.web === null, climbs: cockpit.climbs, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null,
         senses: abilities.now('sense').state === 'active', wheel: cockpit.signals.isOpen, lacks: cockpit.signals.lacks !== null, points: this.points, had: at?.had ?? NOTHING_HAD, taming: cockpit.taming, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }

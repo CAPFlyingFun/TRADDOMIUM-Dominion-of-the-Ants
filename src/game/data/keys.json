@@ -7,7 +7,6 @@
   "down": ["KeyQ"],
   "main": ["Mouse0", "KeyB"],
   "sting": ["KeyJ"],
-  "grip": ["KeyH"],
   "act": ["KeyF"],
   "other": ["KeyG"],
   "hop": ["Space"],

@@ -1,0 +1,58 @@
+{
+  "says": "What an ant's feet and her jaws find on an animal (src/game/fight/skins.ts and attach.ts; Joshua, 2027-01-01: “Surface type, jaw strength and host movement should matter”). None of these numbers is approved yet. Every number has a plain line beside it",
+
+  "skins": {
+    "smooth": { "says": "the hard shell of a beetle, polished", "feet": [0.6, "times as well as on plain chitin her feet hold there"], "jaws": [0.35, "and so well her jaws: there is nothing to close them on"] },
+    "joint": { "says": "the soft skin between two plates of a shell, and its underside", "feet": [0.9, "there is an edge to hook her claws in"], "jaws": [1.25, "and something to bite into"] },
+    "moist": { "says": "soft and wet: a worm", "feet": [0.5, "it is slippery"], "jaws": [1.1, "her jaws go in"] },
+    "dry": { "says": "soft and dry: an aphid", "feet": [0.9, "almost as on anything"], "jaws": [1.2, "her jaws go in"] },
+    "hairy": { "says": "a spider's hair and bristles", "feet": [1.3, "the best there is: a claw round every hair"], "jaws": [0.9, "a mouthful of hair"] },
+    "leg": { "says": "a thin leg", "feet": [0.9, "she gets her feet all round it"], "jaws": [1.15, "her jaws go all round it too"] },
+    "wing": { "says": "the thin skin of a wing", "feet": [0.7, "there is not much on it but its veins"], "jaws": [1, "its edge is thin enough"] },
+    "plain": { "says": "chitin with a little grain, as an ant has", "feet": [1, "what all the others are measured by"], "jaws": [0.7, "hard, but not polished"] }
+  },
+
+  "kinds": {
+    "says": "Which of them is where. Of those that are bitten by places the parts are those of a bite (Zone), of the others those she stands on (BodyPart). `all`: everywhere else",
+    "stag-beetle": { "all": "smooth", "weak": "joint", "legs": "leg" },
+    "ant-mimic": { "all": "plain", "weak": "joint", "legs": "leg" },
+    "jumping-spider": { "all": "hairy", "legs": "hairy" },
+    "wolf-spider": { "all": "hairy", "legs": "hairy" },
+    "cane-spider": { "all": "hairy", "legs": "hairy" },
+    "grass-spider": { "all": "hairy", "legs": "hairy" },
+    "orb-weaver": { "all": "hairy", "weak": "dry", "legs": "leg" },
+    "black-widow": { "all": "plain", "weak": "dry", "legs": "leg" },
+    "cellar-spider": { "all": "plain", "weak": "dry", "legs": "leg" },
+    "housefly": { "all": "hairy", "legs": "leg", "wings": "wing" },
+    "earthworm": { "all": "moist" },
+    "aphid": { "all": "dry", "legs": "leg" }
+  },
+
+  "feet": {
+    "says": "How long her six feet keep their hold on an animal that throws itself about",
+    "lasts": [2, "s a grown Worker's feet hold on plain chitin, on an animal as big as in the species table, at its wildest"],
+    "castes": { "worker": [1, "the measure"], "soldier": [1.2, "she is heavier, and her legs are stronger"], "flyer": [0.9, "her legs are long and thin"] },
+    "young": [0.55, "times that for one just hatched. It grows as she does"],
+    "jolt": [1.2, "of the hold of a grown Worker on plain chitin: so much one throw of an animal that shakes itself takes at once. In a spider's hair she just keeps some of it"],
+    "back": [8, "s on a calm animal until all of it is back, when nothing was left. An animal shakes itself again sooner than that, so nobody sits there for good"],
+    "again": [0.7, "of her hold she has when she has climbed back on. The rest comes back while it is calm"],
+    "slides": [0.15, "s from the moment they have lost it to the moment her jaws close, or miss"]
+  },
+  "jaws": {
+    "says": "How likely her jaws catch hold when her feet are gone",
+    "least": [0.05, "it is never quite hopeless"],
+    "most": [0.92, "and never quite certain"],
+    "base": [0.3, "of it she has whatever her jaws are like, for they only have to close"],
+    "strong": [0.6, "and so much more with the jaws of a grown Worker. Stronger ones count for more, up to half as much again"],
+    "wild": [0.45, "of it is gone at an animal's wildest"],
+    "shut": [0.5, "of what is missing to certainty she has as well when her jaws were on it already, as while she stings"]
+  },
+  "dangles": {
+    "says": "Hanging there by her jaws, and back onto her feet",
+    "climbs": [0.5, "s of the stick toward the animal bring her feet back on while it is calm"],
+    "wild": [0.75, "of that speed is gone at its wildest"],
+    "toward": [0.3, "as a cosine: so much at the least the stick has to point at it"],
+    "under": [0.35, "as a share: hanging nearly straight under it or over it than this to the side, any way the stick points will do"],
+    "drops": [0.8, "of hanging straight down, the rest is out from its skin"]
+  }
+}

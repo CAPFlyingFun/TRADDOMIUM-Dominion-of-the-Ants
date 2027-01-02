@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brought, type Before } from '../../src/game/controls/bring';
-import { anchored, BUTTON, designText, isPlain, mirrored, PAD, parseDesign, pointOf, READY, readDesign, renewed, WAS, whole, written, type Design, type Placement, type Places, isLow } from '../../src/game/controls/design';
+import { anchored, BUTTON, designText, FREE, isPlain, mirrored, PAD, parseDesign, pointOf, READY, readDesign, renewed, WAS, whole, written, type Design, type Placement, type Places, isLow } from '../../src/game/controls/design';
 import { missingOf, screenOf } from '../../src/game/controls/devices';
 import type { Glass } from '../../src/game/controls/glass';
 import { barBox, laidSpots, LEAST, placesFor, rowsOf } from '../../src/game/controls/places';
@@ -89,7 +89,7 @@ describe('what she had made of her screen up to v3.0.110, brought along', () => 
   const bring = (raw: object, before: Before = {}, wings = false, on: Glass = PLUS): Design => brought(readDesign({ name: '', ...NONE, ...raw })!, on, missingOf(on === PLUS ? screen : null, on, 'left', 59), { wings }, before);
   /** Everything a thumb presses: nothing lies on anything else, nor on what tells her something, and all of it is on the glass. */
   const isClear = (design: Design, says: string, wings = false, on: Glass = PLUS): void => {
-    const missing = missingOf(on === PLUS ? screen : null, on, 'left', 59), all = laidSpots(design, placesFor(design, on, missing, { wings }), on, missing).filter(({ id }) => wings || !['fly', 'up', 'land'].includes(id));
+    const missing = missingOf(on === PLUS ? screen : null, on, 'left', 59), all = laidSpots(design, placesFor(design, on, missing, { wings }), on, missing).filter(({ id }) => id !== FREE && (wings || !['fly', 'up', 'land'].includes(id)));
     const pressed = new Set([...PAD.ground, ...PAD.air, 'hotbar', 'stick']);
     // In the air everything stands where it stands on the ground, unless she has moved it there.
     for (const [i, a] of all.entries()) {
@@ -102,7 +102,8 @@ describe('what she had made of her screen up to v3.0.110, brought along', () => 
         expect(onTop(a, b, 0), `${says}: ${a.id} is clear of ${b.id}`).toBe(false);
       }
     }
-    for (const id of ['bite', 'sting', 'grip', 'grab', 'hop']) expect((design.ground[id] ?? { size: 1 }).size * BUTTON.circle.w, `${says}: ${id} is big enough`).toBeGreaterThanOrEqual(43.9);
+    expect(JSON.stringify(design), says).not.toContain('grip');
+    for (const id of ['bite', 'sting', 'grab', 'hop']) expect((design.ground[id] ?? { size: 1 }).size * BUTTON.circle.w, `${says}: ${id} is big enough`).toBeGreaterThanOrEqual(43.9);
     const bar = design.both.hotbar;
     if (bar !== undefined) expect(bar.size).toBeGreaterThanOrEqual(LEAST - 0.004);
   };
@@ -120,8 +121,8 @@ describe('what she had made of her screen up to v3.0.110, brought along', () => 
     expect([now.ground.bite, now.ground.hop, now.ground.act].map(at)).toEqual([HIS.ground.main, HIS.ground.hop, HIS.ground.act].map(at));
     expect(isLow(now)).toBe(true);
     // They look like his: the same comb.
-    expect(['sting', 'grip', 'grab'].map((id) => now.ground[id].shape)).toEqual(['hexagon-flat', 'hexagon-flat', 'hexagon-flat']);
-    for (const id of ['sting', 'grip', 'grab']) expect(Math.hypot(at(now.ground[id])[0] - at(now.ground.bite)[0], at(now.ground[id])[1] - at(now.ground.bite)[1]), id).toBeLessThan(230);
+    expect(['sting', 'grab'].map((id) => now.ground[id].shape)).toEqual(['hexagon-flat', 'hexagon-flat']);
+    for (const id of ['sting', 'grab']) expect(Math.hypot(at(now.ground[id])[0] - at(now.ground.bite)[0], at(now.ground[id])[1] - at(now.ground.bite)[1]), id).toBeLessThan(230);
     isClear(now, 'Joshua’s');
     isClear(bring(HIS, {}, true), 'Joshua’s with wings', true);
   });
@@ -129,7 +130,7 @@ describe('what she had made of her screen up to v3.0.110, brought along', () => 
   it('a left-hander’s: all of it on her side', () => {
     const main = PLACE('left bottom', 150, 60, 1.2), hop = PLACE('left bottom', 60, 110), now = bring({ dominionHud: 3, name: 'Lefty', left: true, free: true, both: { stick: PLACE('right bottom', 100, 100, 0.7) }, ground: { main, hop } });
     expect([now.left, at(now.ground.bite), at(now.ground.hop), at(now.both.stick)]).toEqual([true, at(main), at(hop), [832, 330]]);
-    for (const id of ['sting', 'grip', 'grab']) expect(at(now.ground[id])[0], id).toBeLessThan(466);
+    for (const id of ['sting', 'grab']) expect(at(now.ground[id])[0], id).toBeLessThan(466);
     isClear(now, 'left-hander’s');
   });
 
@@ -137,7 +138,7 @@ describe('what she had made of her screen up to v3.0.110, brought along', () => 
     const bite = PLACE('right bottom', 300, 60, 1.3), eat = PLACE('right bottom', 120, 200), now = bring({ dominionHud: 1, name: 'Mine', ground: { bite, eat } }, { each: true }), then = (p: Placement): number[] => Object.values(pointOf(p, PLUS)).map(Math.round);
     expect([at(now.ground.bite), at(now.ground.act)]).toEqual([then(bite), then(eat)]);
     // Those she hadn't moved stay where she knows them.
-    for (const id of ['grip', 'grab', 'hop']) expect(at(now.ground[id]), id).toEqual(then(WAS.ground[id]));
+    for (const id of ['grab', 'hop']) expect(at(now.ground[id]), id).toEqual(then(WAS.ground[id]));
     expect(Object.keys(now.ground)).not.toContain('rest');
     expect(now.ground.sting).toBeDefined();
   });

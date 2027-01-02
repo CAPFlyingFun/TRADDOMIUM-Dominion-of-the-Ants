@@ -6,7 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { clearCockpit, cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
-import { designText, parseDesign } from '../../src/game/controls/design';
+import { designText, parseDesign, type Placement } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { motion } from '../../src/game/controls/motion';
 import { shareOfPush } from '../../src/game/controls/thumbs';
@@ -1013,7 +1013,7 @@ describe('the menu panel', () => {
     // And whether weight counts when animals carry somebody is on no page at all.
     expect(ui.textContent).not.toMatch(/weight counts/i);
     // How a worm fights, what XP that gives, what running costs and who goes with her are tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(23);
+    expect(tried).toHaveLength(22);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length + NIGHT_DIALS.length);
     h.dispose();
@@ -1540,7 +1540,7 @@ describe('Edit controls', () => {
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'bite', 'sting', 'grip', 'act', 'more', 'hotbar', 'view', 'vitals', 'needs', 'quests', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'bite', 'sting', 'act', 'more', 'hotbar', 'view', 'vitals', 'needs', 'quests', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
     // Land is for in the air, and that is the other tab.
     expect([button('rise'), button('jump'), button('land')].map((b) => b.hidden)).toEqual([false, false, true]);
     expect(outline('land').hidden).toBe(true);
@@ -1621,11 +1621,11 @@ describe('Edit controls', () => {
     expect(title()).toBe('All buttons, or tap one');
     shape('hexagon-flat');
     const shapes = (mode: 'ground' | 'air'): unknown[] => layout.spots(mode).filter((s) => s.shape !== undefined).map((s) => s.shape);
-    expect(shapes('air')).toEqual(Array(7).fill('hexagon-flat'));
+    expect(shapes('air')).toEqual(Array(6).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(shapes('ground')).toEqual(Array(6).fill('circle'));
+    expect(shapes('ground')).toEqual(Array(5).fill('circle'));
     // All as big as each other, the others out of the way, and Down where there is room round it.
-    for (const [id, x, y] of [['bite', 330, 330], ['sting', 430, 330], ['grip', 330, 240], ['grab', 430, 240], ['act', 520, 330], ['more', 520, 240], ['hop', 760, 330], ['fly', 760, 160], ['land', 660, 160]] as const) layout.put(id, { x, y }, 1, 'hexagon-flat');
+    for (const [id, x, y] of [['bite', 330, 330], ['sting', 430, 330], ['grab', 430, 240], ['act', 520, 330], ['more', 520, 240], ['hop', 760, 330], ['fly', 760, 160], ['land', 660, 160]] as const) layout.put(id, { x, y }, 1, 'hexagon-flat');
     // Up let go somewhere near over Down, and Land near the notch between them.
     const of = (label: string): { x: number; y: number } => layout.spots('air').find((s) => s.label === label)!;
     const near = (id: string, label: string, dx: number, dy: number): void => drag(id, of('Down').x + dx - of(label).x, of('Down').y + dy - of(label).y);
@@ -1636,7 +1636,7 @@ describe('Edit controls', () => {
     expect([land.x - down.x, down.y - land.y]).toEqual([expect.closeTo(-61.96, 1), expect.closeTo(35.75, 1)]);
     touch(part('arrange'), 'pointerdown', 1, 10, 10);
     slide(150);
-    expect(layout.spots('air').filter((s) => s.shape !== undefined).map((s) => s.w)).toEqual(Array(7).fill(117));
+    expect(layout.spots('air').filter((s) => s.shape !== undefined).map((s) => s.w)).toEqual(Array(6).fill(117));
     expect(of('Down').y - of('Up').y).toBeCloseTo(105.25, 0);
     expect(of('Land').x - of('Down').x).toBeCloseTo(-91.2, 0);
   });
@@ -1681,7 +1681,7 @@ describe('Edit controls', () => {
     spread();
     touch(outline('view'), 'pointerdown', 1, 400, 200);
     touch(outline('view'), 'pointerup', 1, 400, 200);
-    expect(ui.querySelectorAll('.arrange-ghost').length).toBe(9);
+    expect(ui.querySelectorAll('.arrange-ghost').length).toBe(8);
     drag('hop', 0, -1);
     expect(ui.querySelector('.arrange-ghost')).toBeNull();
   });
@@ -1773,15 +1773,36 @@ describe('Edit controls', () => {
     // What an older version of the game reads stays where it lay, and what this one keeps is beside it.
     expect(localStorage.getItem('dominion.layout')).not.toBeNull();
     expect(new LayoutBox().now().ground.hop).toEqual(c.now().ground.hop);
-    localStorage.removeItem('dominion.layouts');
+    localStorage.removeItem('dominion.layouts.2');
     localStorage.removeItem('dominion.layout');
     for (const bad of ['{oops', '"no"', '{"dominionHud":1,"ground":[],"both":{"menu":{"from":"left bottom top","x":1,"y":1}}}']) {
       localStorage.setItem('dominion.hud', bad);
       expect(new LayoutBox().now().both.menu).toBeUndefined();
-      localStorage.setItem('dominion.layouts', bad);
+      localStorage.setItem('dominion.layouts.2', bad);
       expect(new LayoutBox().now().both.menu).toBeUndefined();
-      localStorage.removeItem('dominion.layouts');
+      localStorage.removeItem('dominion.layouts.2');
     }
+  });
+
+  it('leaves out the button for Grip of whatever v3.0.119 kept, and everything else is where it was', () => {
+    const at = (x: number, y: number, size = 1): Placement => ({ from: 'right bottom', x, y, size, shape: 'circle' });
+    const ant = { dominionHud: 4, name: 'Mine', free: true, looks: { grip: { opacity: 0.5 }, bite: { opacity: 0.7 } }, both: { map: { from: 'right top', x: 200, y: 200, size: 1 } }, ground: { bite: at(300, 60, 1.3), grip: at(200, 170), sting: at(400, 90) }, air: { grip: at(90, 300), land: at(500, 200) } };
+    const beetle = { dominionHud: 4, name: '', free: true, both: {}, ground: { grip: at(10, 10), bite: at(250, 250) }, air: {} }, kept = JSON.stringify({ ant, 'stag-beetle': beetle });
+    localStorage.setItem('dominion.layouts', kept);
+    const layout = new LayoutBox(), c = thumbs(undefined, layout);
+    c.read();
+    layout.suit({ wings: true, screen: 'auto', creature: 'ant' });
+    const now = JSON.parse(localStorage.getItem('dominion.layouts.2')!) as Record<string, typeof ant>;
+    expect(JSON.stringify(now)).not.toContain('grip');
+    expect(now.ant).toMatchObject({ name: 'Mine', looks: { bite: { opacity: 0.7 } }, both: ant.both, ground: { bite: ant.ground.bite, sting: ant.ground.sting }, air: { land: ant.air.land } });
+    expect(now['stag-beetle'].ground).toEqual({ bite: beetle.ground.bite });
+    expect([layout.point('bite'), layout.point('sting'), layout.point('map')]).toEqual([{ x: 632, y: 370 }, { x: 532, y: 340 }, { x: 732, y: 200 }]);
+    // An older version of the game still finds its own.
+    expect(localStorage.getItem('dominion.layouts')).toBe(kept);
+    // Nor does it come back with a design somebody sends her.
+    layout.use(parseDesign(JSON.stringify(ant))!);
+    expect(JSON.stringify(layout.now())).not.toContain('grip');
+    expect(layout.now().ground.sting).toEqual(ant.ground.sting);
   });
 
   describe('designs', () => {
@@ -2001,76 +2022,36 @@ describe('what she can do in a fight, on its buttons', () => {
     c.read();
     const { abilities } = cockpit;
     abilities.step(seconds, who, DEFAULT_SETTINGS);
-    for (const id of ['grip', 'bite'] as const) abilities.offer(id, true, near);
-    return (['grip', 'bite'] as const).map((id) => {
+    for (const id of ['sting', 'bite'] as const) abilities.offer(id, true, near);
+    return (['sting', 'bite'] as const).map((id) => {
       const wish = abilities.wish(id);
-      if (wish === 'does') abilities.did(id, { landed: near, goesOn: id === 'grip' });
+      if (wish === 'does') abilities.did(id, { landed: near });
       if (wish === 'ends') abilities.ends(id);
       return wish;
     });
   };
   const run = (c: Controls, seconds: number): string[] => Array.from({ length: Math.round(seconds * 30) }, () => frame(c)).flat().filter((w) => w !== null);
-  const word = (id: string): string => button(id).querySelector('span')!.textContent!;
   const ring = (id: string): number => 100 - parseFloat((button(id).querySelector('.ability-ring') as HTMLElement).style.getPropertyValue('--left'));
 
   it('are there all the time, quieter while there is nothing to do it to, and as if there were while the controls are arranged', () => {
-    const c = thumbs(), at = (): unknown[] => ['grip', 'bite', 'sting'].map((id) => [button(id).hidden, button(id).dataset.state]);
+    const c = thumbs(), at = (): unknown[] => ['bite', 'sting'].map((id) => [button(id).hidden, button(id).dataset.state]);
     cockpit.abilities.step(0.1, HER, DEFAULT_SETTINGS);
     c.read();
-    expect(at()).toEqual([[false, 'far'], [false, 'far'], [false, 'far']]);
+    expect(at()).toEqual([[false, 'far'], [false, 'far']]);
     frame(c);
     c.read();
-    expect(at()).toEqual([[false, 'ready'], [false, 'ready'], [false, 'far']]);
+    expect(at()).toEqual([[false, 'ready'], [false, 'ready']]);
     cockpit.panelOpen = cockpit.editing = cockpit.examples = true;
     c.read();
-    expect(at()).toEqual([[false, 'ready'], [false, 'ready'], [false, 'ready']]);
+    expect(at()).toEqual([[false, 'ready'], [false, 'ready']]);
   });
 
-  it('Grip fills its ring, becomes Release with no finger on it, and a tap lets go', () => {
+  it('there is none for holding on: that she does by herself', () => {
     const c = thumbs();
     frame(c);
-    touch(button('grip'), 'pointerdown', 1, 650, 268);
-    expect(run(c, 0.8)).toEqual(['begins']);
     c.read();
-    expect([button('grip').dataset.state, word('grip')]).toEqual(['holding', 'Grip']);
-    expect(ring('grip')).toBeGreaterThan(45);
-    expect(ring('grip')).toBeLessThan(60);
-    // Her thumb slides: it turns the view as well, and holds on all the same.
-    touch(window, 'pointermove', 1, 690, 268);
-    expect(run(c, 0.8)).toEqual(['does']);
-    touch(window, 'pointerup', 1, 690, 268);
-    expect(run(c, 1)).toEqual([]);
-    cockpit.stamina = 0.5;
-    c.read();
-    expect([button('grip').dataset.state, word('grip'), button('grip').getAttribute('aria-label')]).toEqual(['active', 'Release', 'Release']);
-    // Now it is her stamina, and under the word how well she still holds.
-    expect(ring('grip')).toBeCloseTo(50, 0);
-    expect((button('grip').querySelector('.ability-lasts') as HTMLElement).hidden).toBe(true);
-    cockpit.abilities.lasts('grip', 0.3);
-    c.read();
-    expect((button('grip').querySelector('.ability-lasts') as HTMLElement).hidden).toBe(false);
-    touch(button('grip'), 'pointerdown', 2, 650, 268);
-    touch(window, 'pointerup', 2, 650, 268);
-    expect(run(c, 0.2)).toEqual(['ends']);
-    c.read();
-    expect(word('grip')).toBe('Grip');
-  });
-
-  it.each([
-    ['is lifted', () => touch(window, 'pointerup', 1, 650, 268)],
-    ['is taken by the phone', () => touch(window, 'pointercancel', 1, 650, 268)],
-    ['is forgotten as the app goes away', () => window.dispatchEvent(new Event('pagehide'))],
-    ['is under the menu', () => {
-      cockpit.panelOpen = true;
-    }],
-  ])('a thumb that %s before the ring is full holds on to nothing', (_, end) => {
-    const c = thumbs();
-    frame(c);
-    touch(button('grip'), 'pointerdown', 1, 650, 268);
-    run(c, 1.4);
-    end();
-    expect(run(c, 2)).toEqual([]);
-    expect(cockpit.abilities.now('grip')).toMatchObject({ state: 'ready', landed: 0 });
+    expect(document.querySelector('.thumb-grip, [data-button="grip"]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Grip|Release/);
   });
 
   it('Bite is one for a tap and goes on while it is held, shows the wait, and jumps when it lands', () => {
@@ -2092,9 +2073,9 @@ describe('what she can do in a fight, on its buttons', () => {
   it('has a key for each as well', () => {
     const c = thumbs();
     frame(c);
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }));
-    expect(run(c, 1.6)).toEqual(['begins', 'does']);
-    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyH' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ' }));
+    expect(run(c, 0.2)).toEqual(['does']);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB' }));
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyB' }));
     expect(run(c, 1)).toEqual(['does']);

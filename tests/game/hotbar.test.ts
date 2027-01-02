@@ -133,15 +133,21 @@ describe('a bar from up to v3.0.110, with its three pages and one big button', (
     expect(from(old({ main: 'call' })).now.slots).toEqual(row('call', 'sense', 'reserve', 'rest', 'travel'));
     expect(from(old({ main: 'sting' })).now.slots).toEqual(row('call', 'sense', 'reserve', 'rest', 'travel'));
   });
+  it('without Grip in it is somebody’s own, and one with Grip has lost nothing but that', () => {
+    expect(from(old({ pages: { combat: row('bite', 'call', 'sense', 'sting'), survival: row('reserve', 'rest', 'travel', 'sense'), colony: row('call', 'travel') } })).now.slots).toEqual(row('call', 'sense', 'reserve', 'rest', 'travel'));
+    expect(from(old({ main: 'grip', pages: { combat: row('travel', 'grip', 'bag'), survival: row('rest'), colony: row() } })).now.slots).toEqual(row('travel', 'bag', 'rest'));
+    // And one of today's with such a thing in a slot has an empty one there, and the others stay.
+    expect(readBars({ creatures: { ant: { slots: ['sense', 'grip', 'map'] } } }).ant.slots!.slice(0, 3)).toEqual(['sense', null, 'map']);
+  });
   it.each([3, 'bar', [], {}, { pages: 4 }, { main: 'fireball', pages: { combat: 'bite' } }])('makes the first bar of %j', (raw) => {
     expect(broughtBars(raw)).toEqual({});
   });
 });
 
 describe('what each creature has buttons for', () => {
-  it('is her five for an ant, and with wings Fly and Land', () => {
-    expect(setOf({ creature: ANT }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop']);
-    expect(setOf({ creature: ANT, wings: true }).buttons).toEqual(['bite', 'sting', 'grip', 'grab', 'hop', 'fly', 'land']);
+  it('is two for a fight, Carry and Hop for an ant, and with wings Fly and Land', () => {
+    expect(setOf({ creature: ANT }).buttons).toEqual(['bite', 'sting', 'grab', 'hop']);
+    expect(setOf({ creature: ANT, wings: true }).buttons).toEqual(['bite', 'sting', 'grab', 'hop', 'fly', 'land']);
   });
   it('has the name and the picture of what each animal really does, and not the same for all', () => {
     const main = Object.fromEntries(CREATURE_KEYS.filter((key) => isRideable(key, 'steer')).map((key) => [key, setOf({ creature: key }).deeds?.bite]));
@@ -168,7 +174,7 @@ describe('what each creature has buttons for', () => {
   it('opens a submenu only where there are two things to choose from', () => {
     const set = setOf({ creature: ANT, species: 'solenopsis-invicta' });
     expect(menuOf(set, 'grab')?.map((c) => c.word)).toEqual(['Carry', 'Collect']);
-    expect(['bite', 'grip', 'hop'].map((id) => menuOf(set, id))).toEqual([null, null, null]);
+    expect(['bite', 'hop'].map((id) => menuOf(set, id))).toEqual([null, null]);
     expect([pickOf(set, {}, 'grab'), pickOf(set, { grab: 'collect' }, 'grab'), pickOf(set, { grab: 'gone' }, 'grab')]).toEqual(['carry', 'collect', 'carry']);
     expect(Object.keys(STINGS).sort()).toEqual([...SPECIES_IDS].sort());
     // Every fire ant has two stings of her own, her signature first, and the button asks which (v3.0.113).

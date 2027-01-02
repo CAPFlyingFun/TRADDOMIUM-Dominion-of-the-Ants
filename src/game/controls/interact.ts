@@ -1,5 +1,5 @@
 /**
- * WHAT IS BEFORE HER, and which of it is on what. Her five big buttons never do anything else (Joshua and ChatGPT, 2026-12-31). Whatever has none of them, and can be done just now, comes up on THE PILL over her slots and goes again, and there is a second one
+ * WHAT IS BEFORE HER, and which of it is on what. Her big buttons never do anything else (Joshua and ChatGPT, 2026-12-31). Whatever has none of them, and can be done just now, comes up on THE PILL over her slots and goes again, and there is a second one
  * beside it where two things are really possible at once. So nothing that is there needs more than one tap.
  *
  *   ON AN ANIMAL, or going about as one (`control/`), the pill gets her off, or back into her own ant. With that ant right before one that can carry her it takes her up, and with her in its jaws it puts her down. The way back is beside it then.

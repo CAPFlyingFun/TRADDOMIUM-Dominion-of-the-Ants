@@ -4,7 +4,7 @@
  */
 
 /** The thumb's buttons that may be in the way. */
-export const BUTTONS = ['fly', 'hop', 'land', 'grab', 'bite', 'grip', 'sting', 'pill', 'other', 'more', 'hotbar'] as const;
+export const BUTTONS = ['fly', 'hop', 'land', 'grab', 'bite', 'sting', 'pill', 'other', 'more', 'hotbar'] as const;
 /** It may reach so far over a button's box, points, which are hexagons mostly, and stands so far beside it otherwise. */
 const OVER = 8, BESIDE = 6;
 

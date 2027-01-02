@@ -16,7 +16,6 @@
  * Pure: no three, no DOM. The server runs this file too.
  */
 
-import abilities from './data/abilities.json';
 import creatures from './data/creatures.json';
 import merit from './data/merit.json';
 
@@ -79,10 +78,9 @@ export interface WorldSettings {
   readonly wormWrithing: number;
   readonly wormEscape: number;
   readonly wormDigging: number;
-  /** Holding on to an animal (`fight/grip.ts`): how long jaws hold, against `GRIP`, what that takes of her stamina, against the table (`data/abilities.json`), and how long the button has to be held for it, s. */
+  /** Holding on to an animal (`fight/grip.ts`): how long jaws and feet hold, against `GRIP` and `data/surfaces.json`, and what that takes of her stamina, against the table (`data/abilities.json`). */
   readonly gripStrength: number;
   readonly gripStamina: number;
-  readonly gripTime: number;
   /** 1 or 0: whether what no real ant can do is allowed in this world (`abilities/`). For private servers one day (Joshua, 2026-12-26). There is nothing of the kind in the game yet. */
   readonly fantasyAbilities: number;
   /** Who goes with a young one (`guard/`): so many workers and soldiers, until this stage (its number, a hatchling's being 0), and minutes she plays until one who was lost is replaced, 0 being never. */
@@ -229,7 +227,6 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fight', 'wormDigging', 'Worm: digging speed', '×', 0.4, 0.1, 2, 0.05, true),
   spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
   spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
-  spec('fight', 'gripTime', 'Holding on: time to take hold', 's', abilities.grip.hold, 0.2, 4, 0.1, true),
   // Joshua, 2026-12-26: XP for taking part, and not for the last blow.
   spec('merit', 'xpOwn', 'Brought it down herself', '%', merit.percent.own, 0, 200, 5, true),
   spec('merit', 'xpBeside', 'Fought beside others', '%', merit.percent.beside, 0, 200, 5, true),
@@ -488,7 +485,7 @@ export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther
 /**
  * HOLDING ON (`fight/grip.ts`). A grown worker's jaws hold `lasts` seconds on an animal as big as in its table that throws itself about as wildly
  * as it can; others by how hard they bite, and with no breath left `tired` of it. It slips from so wild on (`calm`), and comes back within `back` s when it is calmer.
- * Thrown off, she can't take hold again for `dazed` s. What it takes of her stamina and how long the button is held for it stands with her other abilities, in `data/abilities.json`.
+ * Thrown off, she can't take hold again for `dazed` s. What it takes of her stamina stands with her other abilities, in `data/abilities.json`.
  */
 export const GRIP = Object.freeze({ lasts: 9, tired: 0.5, calm: 0.25, back: 3, dazed: 0.8 });
 

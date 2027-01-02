@@ -9,7 +9,7 @@ describe('which key does what', () => {
   it('begins with every key that did something before there was a choice, and one key never does two things', () => {
     const box = new PlayerKeys(), does = (key: string) => box.actionOf(key);
     expect(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].map(does)).toEqual(['ahead', 'ahead', 'back', 'back', 'left', 'left', 'right', 'right']);
-    expect(['KeyE', 'KeyQ', 'KeyF', 'KeyG', 'KeyB', 'KeyH', 'KeyR', 'KeyC', 'KeyV', 'KeyL', 'Space', 'Escape'].map(does)).toEqual(['up', 'down', 'act', 'other', 'main', 'grip', 'rest', 'faster', 'view', 'cruise', 'hop', 'menu']);
+    expect(['KeyE', 'KeyQ', 'KeyF', 'KeyG', 'KeyB', 'KeyJ', 'KeyH', 'KeyR', 'KeyC', 'KeyV', 'KeyL', 'Space', 'Escape'].map(does)).toEqual(['up', 'down', 'act', 'other', 'main', 'sting', null, 'rest', 'faster', 'view', 'cruise', 'hop', 'menu']);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => does(`Digit${n}`))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `slot-${n}`));
     expect([does('Mouse0'), does('KeyP'), does('')]).toEqual(['main', null, null]);
     const all = Object.values(FIRST_KEYS).flat();
@@ -32,6 +32,19 @@ describe('which key does what', () => {
     again.reset();
     expect(again.now).toEqual(FIRST_KEYS);
     expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps every key she had chosen up to v3.0.119 but the one for Grip, and leaves what an older version reads where it lay', () => {
+    const hers = JSON.stringify({ grip: ['KeyP', 'Mouse2'], rest: ['KeyH'], sting: ['KeyK', 'KeyJ'] });
+    localStorage.setItem('dominion.keys', hers);
+    const box = new PlayerKeys();
+    expect([box.now.rest, box.now.sting, box.actionOf('KeyP'), box.actionOf('Mouse2'), Object.keys(box.now).includes('grip')]).toEqual([['KeyH'], ['KeyK', 'KeyJ'], null, null, false]);
+    expect(JSON.parse(localStorage.getItem('dominion.keys.2')!)).toEqual({ rest: ['KeyH'], sting: ['KeyK', 'KeyJ'] });
+    expect(localStorage.getItem('dominion.keys')).toBe(hers);
+    // Once brought along it is hers: what is changed or reset now stays so.
+    box.reset();
+    expect(new PlayerKeys().now).toEqual(FIRST_KEYS);
+    expect(localStorage.getItem('dominion.keys')).toBe(hers);
   });
 
   it('changes its two keys round when it is given its own other one', () => {
@@ -67,6 +80,8 @@ describe('which key does what', () => {
   it('knows a controller’s buttons, unless one was given something else', () => {
     const box = new PlayerKeys();
     expect([box.actionOf('Pad0'), box.actionOf('Pad7'), box.actionOf('Pad99')]).toEqual(['hop', 'main', null]);
+    // That was Grip's. Nothing else has come onto it.
+    expect(box.actionOf('Pad6')).toBeNull();
     box.bind('rest', 1, 'Pad0');
     expect(box.actionOf('Pad0')).toBe('rest');
   });

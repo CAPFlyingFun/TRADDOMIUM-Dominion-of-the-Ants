@@ -1,7 +1,7 @@
 /**
  * A CONTROL FOR SOMETHING SHE CAN DO, whichever that is: a big button, a slot of the hotbar, or a line of the little menu or of the tray her slots are filled from. It shows what `uses.ts` says of it and keeps nothing of that itself, so two of them for the same thing always agree. The ring along its edge fills while it
  * is being held, empties while she has to wait, and is what is left of her stamina while it goes on and takes of that. A bar under its name is how much longer it
- * lasts by itself: of Grip, how well her jaws still hold.
+ * lasts by itself.
  *
  * Pressing it is the thumbs' business (`Controls.ts`). The page is touched only when something looks different.
  */
@@ -45,7 +45,7 @@ export function writeWord(slot: HTMLElement, at: HTMLElement, word: string): voi
 }
 export const INSIDE_SLOT = `<i class="use-icon"></i><span></span>${SQUARE}${REST}<b class="use-count" hidden></b><kbd hidden></kbd>`;
 
-/** The ring is drawn in so many steps, and the bar too. Below this share of it her hold is running out. */
+/** The ring is drawn in so many steps, and the bar too. Below this share of it that is running out. */
 const STEPS = 60, SLIPPING = 0.4;
 /** What stands in a corner of it when she can't. */
 const WHY: Partial<Record<string, string>> = { locked: ICONS.lock, unequipped: ICONS.empty, tired: ICONS.bolt };

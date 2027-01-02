@@ -149,6 +149,8 @@ export interface Cockpit {
   foe: boolean;
   /** Written by the controls: she hangs on to something by her jaws. */
   holds: boolean;
+  /** Written by the world: how often in this game she has climbed onto an animal, and stayed there for a moment. */
+  climbs: number;
   /** Written by the world: a spider's web holds her fast, so that she can turn and pull but not go. And how it is with her in one, or null: nothing holds her (`scene/InWeb.ts`). */
   caught: boolean;
   web: WebNow | null;
@@ -195,7 +197,7 @@ export interface Cockpit {
 
 export const NO_ITEMS: ReadonlyMap<ItemUse, number> = new Map();
 
-const fresh = (): Cockpit => ({ steers: null, taming: NO_TAMING, flies: false, tooYoung: false, species: '', grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, pages: PAGE_IDS, items: NO_ITEMS, takesOut: null, picks: {}, arranges: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ steers: null, taming: NO_TAMING, flies: false, tooYoung: false, species: '', grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], collects: false, hasBag: true, collect: false, wantsBag: false, firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, climbs: 0, caught: false, web: null, tends: null, gives: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, pages: PAGE_IDS, items: NO_ITEMS, takesOut: null, picks: {}, arranges: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

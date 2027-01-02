@@ -48,6 +48,27 @@ describe('the parts of a housefly', () => {
     expect(names.slice(3, -2)).toEqual([0, 1, 2, 3, 4, 5].flatMap((i) => [`leg:${i}`, `leg:${i}`, `leg:${i}`]));
     expect([wingOf('housefly', 20), wingOf('housefly', 21), wingOf('housefly', 22)]).toEqual([null, 0, 1]);
   });
+  it('move by themselves: its wings beat, and nothing of its back goes with them (Joshua, 2027-01-01: “flat as a pancake”)', () => {
+    let back = 0;
+    model.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const { bones } = mesh.skeleton, other = new Set(bones.flatMap((b, i) => (/^Bone_0(2[1-4]|3[7-9]|4[0-8])$/.test(b.name) ? [i] : [])));
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes, p = new THREE.Vector3();
+      mesh.updateWorldMatrix(true, false);
+      for (let i = 0; i < position.count; i += 1) {
+        p.fromBufferAttribute(position as THREE.BufferAttribute, i);
+        mesh.applyBoneTransform(i, p);
+        p.applyMatrix4(mesh.matrixWorld);
+        // Its abdomen, in units of its model: behind the waist, under the wings, and no farther out than it is wide.
+        const { x, y, z } = model.worldToLocal(p);
+        if (z > -0.75 || Math.abs(x) > 0.5 || y > 1.15 || y < 0.25) continue;
+        back += 1;
+        for (let k = 0; k < 4; k += 1) if (other.has(skinIndex.getComponent(i, k))) expect(skinWeight.getComponent(i, k)).toBeLessThan(0.02);
+      }
+    });
+    expect(back).toBeGreaterThan(1500);
+  });
   it('are where its skin is drawn, sitting, walking and flying on its side', () => {
     const fly = new Buzzer(model, 1.1);
     for (const [opts, turn] of [[{}, 0], [{ walked: 0.05 }, 0.3], [{ air: 1 }, 0.7]] as const) {

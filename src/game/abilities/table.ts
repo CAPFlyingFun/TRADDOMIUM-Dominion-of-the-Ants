@@ -34,11 +34,11 @@ export interface Ability {
   readonly category: Category;
   /** Something a real ant can do, or something out of a story. */
   readonly nature: 'natural' | 'fantasy';
-  /** Null: nobody presses it. A passive trait counts for as long as it is equipped, and lies in no slot. There is none yet. */
+  /** Null: nobody presses it, and it lies in no slot and on no page. So it is with Grip since v3.0.120: her jaws see to it themselves (`fight/attach.ts`), and nestmates hold on by it. */
   readonly press: Press | null;
   /** A tap that is held does it again and again, as often as it can be done. */
   readonly repeats: boolean;
-  /** Seconds it has to be held. For Grip the world has the last word (`gripTime` in `settings.ts`, which begins with this). */
+  /** Seconds it has to be held. */
   readonly hold: number;
   /** Does it work while she holds on to something? */
   readonly gripping: boolean;

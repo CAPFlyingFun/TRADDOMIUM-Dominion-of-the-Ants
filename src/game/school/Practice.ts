@@ -41,7 +41,6 @@ export class Practice {
     this.snap += dt;
     this.work = null;
     this.beside = false;
-    abilities.offer('grip', false, false);
     if (things === null || idle || body.mode !== 'surface' || !view.mouth(this.head)) {
       this.since = Infinity;
       abilities.offer('bite', false, false);

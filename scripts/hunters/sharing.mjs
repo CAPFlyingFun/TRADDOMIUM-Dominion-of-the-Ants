@@ -91,8 +91,14 @@ export async function lends({ hers, other, both, shot, seen, check, name, goesFo
   /** The card of it, by the key, once the crosshair is on it. */
   const looksAt = async (who) => {
     // It may be higher or lower in the picture than the crosshair: she looks up a little more each time, and then down.
-    for (const by of [0, 35, 35, 35, -140, -35, -35, -35]) {
-      if (by !== 0) {
+    // And a piece of meat may lie before it: then she goes a little to the side and tries again.
+    const tries = [0, 35, 35, 35, -140, -35, -35, -35];
+    for (const by of [...tries, 'aside', 105, 35, 35, -140, -35, -35]) {
+      if (by === 'aside') {
+        await who.page.keyboard.down('KeyD');
+        await both(700);
+        await who.page.keyboard.up('KeyD');
+      } else if (by !== 0) {
         await who.page.mouse.move(610, 262);
         await who.page.mouse.down();
         await who.page.mouse.move(610, 262 + by / 2);

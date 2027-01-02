@@ -1,5 +1,5 @@
 {
-  "buttons": ["hop", "other", "act", "more", "down", "up", "grip", "main", "map", "menu", "cruise", "view", "sting", "rest", "slot-1", "slot-2"],
+  "buttons": ["hop", "other", "act", "more", "down", "up", "", "main", "map", "menu", "cruise", "view", "sting", "rest", "slot-1", "slot-2"],
   "names": ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "Left stick", "Right stick", "D-pad up", "D-pad down", "D-pad left", "D-pad right"],
   "dead": 0.18,
   "turn": 2.6,

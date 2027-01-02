@@ -111,10 +111,10 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'bite' | 'sting' | 'grip' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'bite' | 'sting' | 'view' | 'lock';
 
 /** What she can do in a fight, each on a big button that goes by the same name. */
-const FIGHTS = ['bite', 'sting', 'grip'] as const;
+const FIGHTS = ['bite', 'sting'] as const;
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -1008,7 +1008,7 @@ export class Controls {
     const { mine } = this;
     switch (does) {
       case 'main': return this.use(does, 'bite');
-      case 'sting': case 'grip': if (this.set.buttons.includes(does) && !this.acts(does)) this.use(does, this.useOf(does));
+      case 'sting': if (this.set.buttons.includes(does) && !this.acts(does)) this.use(does, this.useOf(does));
         return;
       case 'act': return this.begin(does, this.leading.now.main?.verb ?? null);
       // Lying down there is nothing to be carried, and one more thing to be done.

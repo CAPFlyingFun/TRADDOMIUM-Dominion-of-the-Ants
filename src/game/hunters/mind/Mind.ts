@@ -24,11 +24,12 @@
  * Pure. The server runs this file.
  */
 import { mulberry32, stableHash } from '../../../engine/world/random';
+import { seedOf } from '../../life/names';
 import { world, type WorldPoint } from '../../../engine/world/coords';
 import { canBeWon, FORGETS } from '../../tame/trust';
 import { set, v3, type Vec3 } from '../../vec';
 import { fillBy, GIFTS, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits } from '../../wildlife/habits';
-import { clamp } from '../acts';
+import { clamp, wildAt } from '../acts';
 import type { Act, HunterKey, Moved, Zone } from '../contract';
 import { chanceOf, daresAll, daresOf } from './chance';
 import type { Around, Blow, Doing, HunterSeat, Lodge, Reins, Somebody, Threat, Led } from './contract';
@@ -135,17 +136,8 @@ const SLIPS = [0.6, -0.6, 1.15, -1.15] as const;
 const AHEAD = 1.5;
 /** It does this with its whole body, and no breath comes back meanwhile. */
 const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'throws', 'grabs', 'tosses', 'shakes', 'bites', 'clamps', 'rocks', 'whirls']);
-/** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
-const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1, rocks: 0.45, whirls: 0.45 };
 /** While it is at this a bite makes it flinch. */
 const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps', 'hangs']);
-
-/** A number for a name, for whatever it does by chance. */
-function seedOf(name: string): number {
-  let h = 0x811c_9dc5;
-  for (let i = 0; i < name.length; i += 1) h = Math.imul(h ^ name.charCodeAt(i), 0x0100_0193);
-  return h | 0;
-}
 
 /** So wide somebody is to be hit, cm. */
 export const wideOf = ({ length }: Somebody): number => WIDE * length;
@@ -345,7 +337,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
 
   /** How wildly it throws itself about, 0..1: so hard it is to hold on to. */
   get wild(): number {
-    return WILD[this.act] ?? 0;
+    return wildAt(this.act);
   }
 
   /** Questions it put to the ground in this frame. */

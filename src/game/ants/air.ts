@@ -98,6 +98,13 @@ export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, str
   notes.steering.held = false;
 }
 
+/** She has just hopped, or let go, off something that goes so fast, cm/s: that is hers as well. */
+export function goesOn(body: AntBody, notes: Notes, as: Vec3): void {
+  const v = body.velocity;
+  set(v, v.x + as.x, v.y + as.y, v.z + as.z);
+  if (notes.hop.on) copy(notes.hop.taken, as);
+}
+
 function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   const n = notes.normal;
   copy(n, probe.hit.normal);
@@ -208,8 +215,8 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     const { hop: h } = notes;
     const was = hopRise(h, h.t);
     h.t += dt;
-    const keep = Math.exp((-h.slow * dt) / 2);
-    set(v, v.x * keep, (hopRise(h, h.t) - was) / dt, v.z * keep);
+    const keep = Math.exp((-h.slow * dt) / 2), { x, y, z } = h.taken;
+    set(v, x + (v.x - x) * keep, y + (hopRise(h, h.t) - was) / dt, z + (v.z - z) * keep);
   } else {
     fall(body, notes, settings, dt);
   }
@@ -260,12 +267,12 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   }
   if (hopping) {
     const { hop: h } = notes;
-    const keep = Math.exp((-h.slow * dt) / 2);
-    set(v, v.x * keep, v.y, v.z * keep);
+    const keep = Math.exp((-h.slow * dt) / 2), { x, y, z } = h.taken;
+    set(v, x + (v.x - x) * keep, v.y, z + (v.z - z) * keep);
     if (h.t >= h.up + h.down) {
       // Back where she left and nothing there: from here on she falls, no faster to begin with than she was coming down.
       h.on = false;
-      v.y = (-2 * h.height) / h.down;
+      v.y = y + (-2 * h.height) / h.down;
     }
   }
 

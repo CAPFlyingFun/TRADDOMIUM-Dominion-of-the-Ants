@@ -90,7 +90,7 @@ export interface BeastsOptions {
   /** One of those has struck this animal near her. `points`: what it feels of that, if it is one without a mind here. Left out: nobody has to know. */
   readonly helps?: (name: string, points: number, by: string) => void;
   /** It has struck somebody: she comes off whatever she holds on to, and off she goes, so fast (cm/s), or (null) she stays where she is. */
-  readonly strikes: (who: string, body: AntBody, flung: Vec3 | null) => void;
+  readonly strikes: (who: string, body: AntBody, flung: Vec3 | null, by: string) => void;
   /** The web one of them lives in, by its name, as long as that is awake. Null: it isn't, and then it isn't there either. Left out: none of them lives in one. */
   readonly lodge?: MindsOptions['lodge'];
   /** It has thrown silk round somebody, as much as so many threads of its web (`web`: its own name). Left out: none of them lives in one. */
@@ -442,10 +442,10 @@ export class Beasts implements Fighters {
   /** An animal on somebody else's phone has struck her, or one of those this phone walks, and the host has found that right. */
   private throws(her: AntBody): void {
     const { link, strikes, bodyOf } = this.options;
-    for (const { who, way } of link.beasts?.takeFlungs() ?? []) {
+    for (const { who, by, way } of link.beasts?.takeFlungs() ?? []) {
       const body = who === link.me ? her : bodyOf(who), stays = way.x === 0 && way.y === 0 && way.z === 0;
       if (!stays) this.held.delete(who);
-      if (body !== null) strikes(who, body, stays ? null : way);
+      if (body !== null) strikes(who, body, stays ? null : way, by);
     }
   }
 
@@ -523,7 +523,7 @@ export class Beasts implements Fighters {
     }
     if (flung !== null) this.held.delete(on);
     const body = on === link.me ? her : bodyOf(on);
-    if (body !== null) strikes(on, body, flung);
+    if (body !== null) strikes(on, body, flung, by);
   }
 
   /** It has somebody in its jaws, and she goes along with them. */
@@ -639,6 +639,11 @@ export class Beasts implements Fighters {
   towards(web: string): Nears | 'there' | null {
     const mind = this.isOut ? this.minds.find(web) : null;
     return mind === null || mind.after !== this.options.link.me ? null : mind.nears ?? 'there';
+  }
+
+  /** Where its middle is, as it is drawn. */
+  middleOf(name: string): Vec3 | null {
+    return this.options.bodies.jointsOf(name)?.frame.at ?? null;
   }
 
   /** What of them is near this can be stood on and walked round. */

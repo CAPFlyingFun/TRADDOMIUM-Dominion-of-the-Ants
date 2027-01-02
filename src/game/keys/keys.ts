@@ -67,7 +67,8 @@ export function keyWords(key: KeyCode): string {
   return key.replace(/^Numpad/, 'Num ').replace(/([a-z])(?=[A-Z])/g, '$1 ');
 }
 
-const KEY = 'dominion.keys';
+/** And what they were kept under until v3.0.119, with one for Grip. That is only read, so that an older version of the game still finds its own. */
+const KEY = 'dominion.keys.2', BEFORE = 'dominion.keys';
 
 export class PlayerKeys implements KeysBox {
   private value: Keys;
@@ -76,13 +77,15 @@ export class PlayerKeys implements KeysBox {
   private readonly listeners = new Set<() => void>();
 
   constructor() {
-    let kept: unknown = null;
+    let kept: unknown = null, before: unknown = null;
     try {
       kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown;
+      if (kept === null) before = JSON.parse(localStorage.getItem(BEFORE) ?? 'null') as unknown;
     } catch {
       // Storage can be off or holding rubbish.
     }
-    this.value = this.know(readKeys(kept));
+    this.value = this.know(readKeys(kept ?? before));
+    if (before !== null) this.write();
   }
 
   get now(): Keys {
@@ -125,14 +128,19 @@ export class PlayerKeys implements KeysBox {
   /** Only what differs is written down: what these begin with can still get better for everybody who left it alone. */
   private keep(next: Keys): void {
     this.value = this.know(readKeys(next));
+    this.write();
+    for (const cb of [...this.listeners]) cb();
+  }
+
+  private write(): void {
     const own = ACTION_IDS.filter((id) => this.value[id].join() !== FIRST_KEYS[id].join());
     try {
-      if (own.length === 0) localStorage.removeItem(KEY);
+      // With nothing of her own there is nothing to write down, but that there is nothing, or what was kept before would be read again.
+      if (own.length === 0 && localStorage.getItem(BEFORE) === null) localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(own.map((id) => [id, this.value[id]]))));
     } catch {
       // It holds until the game is closed.
     }
-    for (const cb of [...this.listeners]) cb();
   }
 
   private know(keys: Keys): Keys {

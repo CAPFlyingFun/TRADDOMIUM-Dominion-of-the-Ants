@@ -193,12 +193,12 @@ describe('how she is, at the bottom', () => {
     turn(430, 932);
     const layout = new LayoutBox();
     layout.suit(her);
-    expect([localStorage.getItem('dominion.layouts'), layout.brings]).toEqual([null, false]);
+    expect([localStorage.getItem('dominion.layouts.2'), layout.brings]).toEqual([null, false]);
     turn(932, 430);
     layout.measure();
     expect([layout.brings, layout.point('map')]).toEqual([true, { x: 732, y: 200 }]);
     expect(layout.point('hotbar')!.x).toBeLessThan(932);
-    expect(JSON.parse(localStorage.getItem('dominion.layouts')!)).toMatchObject({ ant: { dominionHud: 4, both: { map: { x: 200, y: 200 } } } });
+    expect(JSON.parse(localStorage.getItem('dominion.layouts.2')!)).toMatchObject({ ant: { dominionHud: 4, both: { map: { x: 200, y: 200 } } } });
     turn(w, h);
   });
 });

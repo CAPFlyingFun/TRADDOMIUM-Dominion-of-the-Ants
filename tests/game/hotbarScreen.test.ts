@@ -150,10 +150,10 @@ const laidOut = (): void => {
 };
 const FIRST = ['Sense', 'Help', 'Reserve', 'Rest', 'Travel', 'Items', 'Map', 'Journal', 'Stats', ''];
 
-describe('the five big buttons and the hotbar', () => {
-  const big = (): string[] => ['bite', 'sting', 'grip', 'grab', 'jump', 'rise', 'land'].filter((id) => !one(`.thumb-${id}`).hidden);
-  it('are there all the time: five of them, and ten slots with no page to turn', () => {
-    expect([big(), words('.hotbar .slot')]).toEqual([['bite', 'sting', 'grip', 'grab', 'jump'], FIRST]);
+describe('the big buttons and the hotbar', () => {
+  const big = (): string[] => ['bite', 'sting', 'grab', 'jump', 'rise', 'land'].filter((id) => !one(`.thumb-${id}`).hidden);
+  it('are there all the time: two for a fight, Carry and Hop, and ten slots with no page to turn', () => {
+    expect([big(), words('.hotbar .slot')]).toEqual([['bite', 'sting', 'grab', 'jump'], FIRST]);
     expect(document.querySelectorAll('.hotbar .slot:not([hidden])')).toHaveLength(10);
     expect(document.querySelector('[data-button="page"], [data-button="main"]')).toBeNull();
     cockpit.eat = 'eat';
@@ -161,13 +161,13 @@ describe('the five big buttons and the hotbar', () => {
     controls.read();
     expect([words('.thumb-bite'), words('.thumb-grab'), words('.pill')]).toEqual([['Bite'], ['Carry'], ['Eat']]);
   });
-  it('with wings has Fly, and in the air Up, Down and Land, with the four others where they were', () => {
+  it('with wings has Fly, and in the air Up, Down and Land, with the others where they were', () => {
     hud.update(frame('flyer', { body: { ...newBody('flyer', world(0, 0), 0), growth: 1 } }));
     controls.read();
-    expect(big()).toEqual(['bite', 'sting', 'grip', 'grab', 'jump', 'rise']);
+    expect(big()).toEqual(['bite', 'sting', 'grab', 'jump', 'rise']);
     cockpit.flying = true;
     controls.read();
-    expect([big(), words('.thumb-jump'), words('.thumb-rise')]).toEqual([['bite', 'sting', 'grip', 'grab', 'jump', 'rise', 'land'], ['Down'], ['Up']]);
+    expect([big(), words('.thumb-jump'), words('.thumb-rise')]).toEqual([['bite', 'sting', 'grab', 'jump', 'rise', 'land'], ['Down'], ['Up']]);
     expect(tap('land').fly).toBe(true);
   });
   it('for an animal the player moves has its own: its bite, its leap if it leaps, and the way back', () => {
@@ -213,14 +213,14 @@ describe('the five big buttons and the hotbar', () => {
     expect([beetle.shakes, beetle.bites, press.mock.calls.length]).toEqual([true, false, 0]);
     cockpit.steers = null;
     controls.read();
-    expect([big().length, bar.now.creature, words('.thumb-bite'), button('sting').dataset.deed]).toEqual([5, 'ant', ['Bite'], undefined]);
+    expect([big().length, bar.now.creature, words('.thumb-bite'), button('sting').dataset.deed]).toEqual([4, 'ant', ['Bite'], undefined]);
   });
   it('for one that flies are those of all who fly: its deed in the middle, Take off and Land, Ascend and Descend, each in its own place', () => {
     // She has put Bite and Hop somewhere else for her ant.
     layout.put('bite', { x: 500, y: 200 }, 1);
     layout.put('jump', { x: 560, y: 240 }, 1);
     layout.keep();
-    const hers = localStorage.getItem('dominion.layouts');
+    const hers = localStorage.getItem('dominion.layouts.2');
     const wings = { flying: false, spent: false, feeds: false }, fly: Steers = { how: 'steer', name: 'Zip', species: 'housefly', leaps: false, near: false, beset: false, wings, speed: 0, paces: [1, 2, 3, 4, 5], vitals: { species: 'housefly', level: 1, health: 1, most: 4, stamina: 1, breath: 1, food: 1, spent: false }, bites: false, shakes: false, leaves: false };
     cockpit.steers = fly;
     hud.update(frame());
@@ -252,12 +252,12 @@ describe('the five big buttons and the hotbar', () => {
     // What is moved now is the fly's, in the air, and her ant keeps hers.
     layout.put('land', { x: 640, y: 210 }, 1.1);
     layout.keep();
-    const kept = JSON.parse(localStorage.getItem('dominion.layouts') ?? '{}') as Record<string, { air: Record<string, unknown>; ground: Record<string, unknown> }>;
+    const kept = JSON.parse(localStorage.getItem('dominion.layouts.2') ?? '{}') as Record<string, { air: Record<string, unknown>; ground: Record<string, unknown> }>;
     expect([Object.keys(kept.housefly.air), kept.ant]).toEqual([['land'], (JSON.parse(hers ?? '{}') as typeof kept).ant]);
     cockpit.steers = null;
     hud.update(frame());
     controls.read();
-    expect([big().length, at('bite')]).toEqual([5, [500, 200]]);
+    expect([big().length, at('bite')]).toEqual([4, [500, 200]]);
   });
   it('bites the moment the finger lands, and the button says how it is with it', () => {
     cockpit.abilities.offer('bite', true, true);
@@ -380,7 +380,7 @@ describe('the submenu of a big button', () => {
     expect([controls.read().grab, one('.submenu').hidden]).toEqual([true, true]);
   });
   it('is there only for a button that has something to choose from, and says so with a mark', () => {
-    expect(['bite', 'sting', 'grip', 'grab'].map((id) => one(`.thumb-${id}`).classList.contains('has-more'))).toEqual([false, false, false, true]);
+    expect(['bite', 'sting', 'grab'].map((id) => one(`.thumb-${id}`).classList.contains('has-more'))).toEqual([false, false, true]);
     hold('sting', 900);
     expect(one('.submenu').hidden).toBe(true);
   });
@@ -558,7 +558,7 @@ describe('the little menu', () => {
 
 describe('with a keyboard', () => {
   const key = (code: string, type = 'keydown'): void => void window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
-  it('has the keys on the slots, one for each of the five, and nothing for thumbs', () => {
+  it('has the keys on the slots, one for each big button, and nothing for thumbs', () => {
     key('KeyW');
     controls.read();
     expect([button('slot-1'), button('slot-10')].map((b) => b.querySelector('kbd')?.textContent)).toEqual(['1', '0']);
@@ -580,7 +580,7 @@ describe('with a keyboard', () => {
       controls.read();
       key(code, 'keyup');
     }
-    expect(press.mock.calls).toEqual([['bite'], ['sting'], ['grip'], ['sense']]);
+    expect(press.mock.calls).toEqual([['bite'], ['sting'], ['sense']]);
     // Lying down, G is for the second of the two.
     cockpit.repose = 'rest';
     controls.read();
@@ -633,7 +633,8 @@ describe('Edit controls with a hotbar', () => {
   };
   it('has every new piece in it, and shapes only for what has one', () => {
     begin();
-    for (const id of ['stick', 'hop', 'bite', 'sting', 'grip', 'grab', 'act', 'more', 'hotbar', 'paces', 'vitals', 'needs', 'view', 'menu', 'quests']) expect(one(`[data-item="${id}"]`).hidden, id).toBe(false);
+    expect(document.querySelector('[data-item="grip"], .thumb-grip')).toBeNull();
+    for (const id of ['stick', 'hop', 'bite', 'sting', 'grab', 'act', 'more', 'hotbar', 'paces', 'vitals', 'needs', 'view', 'menu', 'quests']) expect(one(`[data-item="${id}"]`).hidden, id).toBe(false);
     pick('act');
     expect([...document.querySelectorAll<HTMLButtonElement>('.arrange-shape')].every((b) => b.disabled)).toBe(true);
     // Nobody flies here, so there is no layout for it, and none of its buttons to be seen when something else is picked.

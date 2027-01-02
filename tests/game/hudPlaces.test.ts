@@ -20,7 +20,7 @@ function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Gla
   const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(rowsOf(design)), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
   return [
     ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' || id === 'chat' ? { ...at(id, p, id === 'chat' ? { w: CHAT_ROUND, h: CHAT_ROUND } : { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
-    ...PAD[mode].filter((id) => !flier || !['sting', 'grip', 'grab', 'hop'].includes(id)).filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
+    ...PAD[mode].filter((id) => !flier || !['sting', 'grab', 'hop'].includes(id)).filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
   ];
 }
 
@@ -46,15 +46,18 @@ function check(name: string, pieces: ReturnType<typeof all>, glass: Glass, { hol
 describe('on Joshua’s phone', () => {
   const glass = glassOf(PLUS), spots = (design: Design, side: 'left' | 'right' = 'left', kit = WINGS): Record<string, Spot> => Object.fromEntries(all(placesFor(design, glass, missingIn(PLUS, side), kit), 'ground', glass, kit, design).map((s) => [s.id, s]));
   it('is his picture: ten slots in the middle of the lower edge, the big buttons in an arc round Bite, the stick on the left, and how she is under her portrait', () => {
-    const { bite, sting, grip, grab, hop, hotbar, stick, act, vitals, needs, map } = spots(NOTHING), slot = SLOT.w * (hotbar.w / barBox(rowsOf(NOTHING)).w);
+    const { bite, sting, grab, hop, hotbar, stick, act, vitals, needs, map, ...rest } = spots(NOTHING), free = pointOf(placesFor(NOTHING, glass, missingIn(PLUS, 'left'), WINGS).ground.grip, whole(glass)), slot = SLOT.w * (hotbar.w / barBox(rowsOf(NOTHING)).w);
     expect([hotbar.x, hotbar.y + hotbar.h / 2]).toEqual([expect.closeTo(466, 0), expect.closeTo(412, 0)]);
     expect([slot, hotbar.h].every((v) => v >= 44)).toBe(true);
     // Bite is the biggest, then Sting, and none is smaller than a thumb wants.
-    expect([bite.w, sting.w, grip.w, grab.w, hop.w].map(Math.round)).toEqual([96, 80, 72, 64, 64]);
+    expect([bite.w, sting.w, grab.w, hop.w].map(Math.round)).toEqual([96, 80, 64, 64]);
+    expect(Object.keys(rest)).not.toContain('grip');
     const far = (s: Spot): number => Math.hypot(s.x - bite.x, s.y - bite.y);
-    expect([sting, grip, grab].every((s) => far(s) < 100)).toBe(true);
-    // Grip, Carry and Hop go up from the lower edge, and Sting stands over Bite.
-    expect(grip.y > grab.y && grab.y > hop.y && Math.abs(sting.x - bite.x) < 15 && sting.y < bite.y).toBe(true);
+    expect([sting, grab].every((s) => far(s) < 100)).toBe(true);
+    // Carry and Hop go up from there, and Sting stands over Bite. Where Grip was up to v3.0.119 nothing stands: nothing has moved under her thumb for it.
+    expect([free.x, free.y]).toEqual([932 - 149, 430 - 46]);
+    for (const s of [bite, sting, grab, hop, hotbar, act]) expect(onTop(s, { ...free, w: 72, h: 72, shape: 'circle' }, 0.2)).toBe(false);
+    expect(grab.y > hop.y && Math.abs(sting.x - bite.x) < 15 && sting.y < bite.y).toBe(true);
     // The pill is over the slots, on the side of that thumb.
     expect([act.h, act.x > 600, act.y + act.h / 2 < hotbar.y - hotbar.h / 2]).toEqual([44, true, true]);
     expect([stick.x < 110, stick.y > 300, needs.y > vitals.y, needs.x < 100, map.x > 780]).toEqual([true, true, true, true, true]);
@@ -70,7 +73,7 @@ describe('on Joshua’s phone', () => {
   it('keeps the arc whole when the camera comes to lie on that side, and moves it in', () => {
     const [left, right] = [spots(NOTHING), spots(NOTHING, 'right')], by = left.sting.x - right.sting.x;
     expect(by).toBeGreaterThan(20);
-    for (const id of ['bite', 'sting', 'grip', 'grab', 'hop', 'fly', 'more']) expect([left[id].x - right[id].x, left[id].y - right[id].y], id).toEqual([expect.closeTo(by, 1), expect.closeTo(0, 1)]);
+    for (const id of ['bite', 'sting', 'grab', 'hop', 'fly', 'more']) expect([left[id].x - right[id].x, left[id].y - right[id].y], id).toEqual([expect.closeTo(by, 1), expect.closeTo(0, 1)]);
     expect(right.hotbar.h).toBeGreaterThanOrEqual(44);
   });
   it('has the Standard from before to load, with how she is at the bottom, where he had put everything', () => {

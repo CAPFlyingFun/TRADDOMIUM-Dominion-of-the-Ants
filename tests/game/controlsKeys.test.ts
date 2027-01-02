@@ -11,7 +11,7 @@ import { MineBox } from '../../src/game/mine';
 import { DEFAULT_SETTINGS, SettingsBox } from '../../src/game/settings';
 
 const HER = { kind: 'worker', growth: 1, stamina: 1, spent: false } as const;
-const DO = ['bite', 'grip', 'call'] as const satisfies readonly AbilityId[];
+const DO = ['bite', 'sting', 'call'] as const satisfies readonly AbilityId[];
 
 let host: HTMLElement;
 const open: { dispose(): void }[] = [];
@@ -40,7 +40,7 @@ function rig() {
     for (const id of DO) abilities.offer(id, near, near);
     return DO.flatMap((id) => {
       const wish = abilities.wish(id);
-      if (wish === 'does') abilities.did(id, { goesOn: id === 'grip' });
+      if (wish === 'does') abilities.did(id);
       if (wish === 'ends') abilities.ends(id);
       return wish === null ? [] : [`${id} ${wish}`];
     });
@@ -68,11 +68,11 @@ describe('the keys', () => {
     run(0.1);
     tap('KeyB');
     expect(run(0.1)).toEqual(['bite does']);
-    key('keydown', 'KeyH');
-    expect(run(1.7)).toEqual(['grip begins', 'grip does']);
-    key('keyup', 'KeyH');
+    tap('KeyJ');
+    expect(run(0.1)).toEqual(['sting does']);
+    // That was Grip's until v3.0.119. Nobody has it now.
     tap('KeyH');
-    expect(run(0.1)).toEqual(['grip ends']);
+    expect(run(0.1)).toEqual([]);
     tap('Digit2');
     expect(run(0.1)).toEqual(['call does']);
     // An empty one does nothing.

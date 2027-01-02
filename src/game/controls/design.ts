@@ -85,14 +85,21 @@ export const LONGEST_NAME = 24;
 export const LONGEST_TEXT = 100_000;
 const FAR = 4000;
 
+/**
+ * GRIP HAD A BUTTON until v3.0.119, beside Bite. She holds on by herself now (Joshua, 2027-01-01), and its place stays free: so nothing else moves under anybody's thumb. A design may still say where it was. That is read, so that everything else comes out where it stood
+ * (`bring.ts`), and never written.
+ */
+export const FREE = 'grip';
+
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
   both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'growth', 'map', 'quests', 'compass', 'place', 'alert', 'side', 'hotbar', 'chat'],
   ground: ['hop', 'fly', 'bite', 'sting', 'grip', 'grab', 'act', 'more'],
   air: ['down', 'up', 'land', 'bite', 'sting', 'grip', 'grab', 'act', 'more'],
 });
-/** The buttons there are in each. */
-export const PAD: Readonly<Record<Mode, readonly string[]>> = PARTS;
+/** All there is a place for in each, and the buttons there are. */
+export const LAID: Readonly<Record<Mode, readonly string[]>> = PARTS;
+export const PAD: Readonly<Record<Mode, readonly string[]>> = Object.freeze({ ground: PARTS.ground.filter((id) => id !== FREE), air: PARTS.air.filter((id) => id !== FREE) });
 /** And what one from up to v3.0.110 may: `main` was the big button, and there could be one for each thing instead of it. */
 const OLD_PARTS = Object.freeze({
   both: PARTS.both,

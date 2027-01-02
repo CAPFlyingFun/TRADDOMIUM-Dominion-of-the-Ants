@@ -32,7 +32,7 @@ const ITEMS: SlotUse[] = [...LOOKS.map((look) => itemUse({ look, of: '' })), ...
 const NOTHING: Design = { name: '', both: {}, ground: {}, air: {} };
 /** Of her with wings, and of every animal there is that she could ever be. */
 const SETS = ['ant', ...Object.keys(CREATURES)].map((creature) => setOf({ creature, wings: true, leaps: true }));
-const USES = [...new Set<SlotUse>([...SETS.flatMap(({ may, buttons }) => [...may, ...(buttons as readonly string[]).filter((b): b is 'bite' | 'sting' | 'grip' => ['bite', 'sting', 'grip'].includes(b))]), ...ITEMS])];
+const USES = [...new Set<SlotUse>([...SETS.flatMap(({ may, buttons }) => [...may, ...(buttons as readonly string[]).filter((b): b is 'bite' | 'sting' => ['bite', 'sting'].includes(b))]), ...ITEMS])];
 
 /** What stands on a slot with it, and in how many lines. */
 function shown(use: SlotUse): { readonly words: string; readonly pair: boolean; readonly label: string | null } {

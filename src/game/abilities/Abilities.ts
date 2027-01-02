@@ -51,8 +51,8 @@ export interface User extends Equipped {
   readonly spent: boolean;
 }
 
-/** What the world has a say in: how long Grip has to be held, and whether there is anything out of a story. */
-type World = Pick<WorldSettings, 'gripTime' | 'fantasyAbilities'>;
+/** What the world has a say in: whether there is anything out of a story. */
+type World = Pick<WorldSettings, 'fantasyAbilities'>;
 
 /** A tap no more than so long before she can do it again counts for then, s. */
 const EARLY = 0.3;
@@ -87,7 +87,7 @@ export class Abilities {
   private who: User = NOBODY;
   /** What she has put away (`loadout.ts`). */
   private away: Pick<Equipped, 'unequipped'> = NOBODY;
-  private world: World = { gripTime: ABILITIES.grip.hold, fantasyAbilities: 1 };
+  private world: World = { fantasyAbilities: 1 };
 
   // ---- A control ----------------------------------------------------------------------
 
@@ -215,7 +215,7 @@ export class Abilities {
   // ---------------------------------------------------------------------------------------
 
   private holds(id: AbilityId): number {
-    return Math.max(1e-3, id === 'grip' ? this.world.gripTime : ABILITIES[id].hold);
+    return Math.max(1e-3, ABILITIES[id].hold);
   }
 
   /** What about her keeps her from it, whatever is in reach. */

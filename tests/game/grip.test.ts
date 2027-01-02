@@ -149,18 +149,18 @@ describe('whoever only stands on it', () => {
     holds.stand('a1', her);
     expect(holds.under('a1')).toBe('stick');
     stick.up = 5.4;
-    holds.ride('a1', her);
+    holds.ride('a1', her, 1 / 30);
     expect(her.height).toBeCloseTo(5.9, 5);
     // A step of her own.
     her.at = world(8.1, 0);
     holds.stand('a1', her);
     stick.up = 5.6;
-    holds.ride('a1', her);
+    holds.ride('a1', her, 1 / 30);
     expect([her.at.wx, her.height]).toEqual([expect.closeTo(8.1, 5), expect.closeTo(6.1, 5)]);
     // It leaps away: she isn't dragged through the air.
     holds.stand('a1', her);
     stick.up = 30;
-    holds.ride('a1', her);
+    holds.ride('a1', her, 1 / 30);
     expect(her.height).toBeCloseTo(6.1, 5);
     // And off it she stands on nothing.
     holds.stand('a1', her);

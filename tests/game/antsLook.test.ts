@@ -157,6 +157,17 @@ describe('her legs', () => {
     expect(boneAt(view, models.worker.antennae[0].tip).distanceTo(feeler)).toBeGreaterThan(0.002);
     expect(boneAt(view, models.worker.gaster!.tip).distanceTo(tail)).toBeGreaterThan(0.0005);
   });
+
+  it('bends her abdomen down and forward under her to sting', async () => {
+    for (const kind of ['worker', 'soldier', 'flyer'] as const) {
+      const view = await viewOf(kind), end = walk(view, 0, 0.5, () => {}), { tip } = models[kind].gaster!, { bone } = models[kind].antennae[0], at = boneAt(view, tip).clone(), head = boneAt(view, bone).clone(), length = bodyLength(kind, DEFAULT_SETTINGS);
+      view.stings = 1;
+      walk(view, 0, 0.1, () => {}, 'surface', end);
+      const now = boneAt(view, tip);
+      expect(now.y, kind).toBeLessThan(at.y - 0.03 * length);
+      expect(now.distanceTo(head), kind).toBeLessThan(at.distanceTo(head) - 0.03 * length);
+    }
+  });
 });
 
 describe('her wings', () => {

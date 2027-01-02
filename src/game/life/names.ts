@@ -76,3 +76,10 @@ export function sourceParts(name: string): { readonly of: string; readonly x: nu
   const [, of, place] = name.split(':'), [x, z, i] = place.split('.').map(Number);
   return { of, x, z, i };
 }
+
+/** A number for a name, for whatever goes by chance and has to come out alike on every phone. IT STANDS FOR GOOD. */
+export function seedOf(name: string): number {
+  let h = 0x811c_9dc5;
+  for (let i = 0; i < name.length; i += 1) h = Math.imul(h ^ name.charCodeAt(i), 0x0100_0193);
+  return h | 0;
+}

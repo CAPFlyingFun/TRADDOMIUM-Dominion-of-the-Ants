@@ -133,7 +133,7 @@ import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
 import { isLoose, LooseSeeds, spareSeed } from '../school/seeds';
 import { ANT, type Ask, type Happened } from '../life/happenings';
-import { isHunter } from '../hunters/acts';
+import { isHunter, wildAt } from '../hunters/acts';
 import type { HunterKey } from '../hunters/contract';
 import { CREATURES } from '../wild/species';
 import { hitOf } from '../hunters/blows';
@@ -195,6 +195,8 @@ const SKYWARD = v3(0, 1, 0), AHEAD = v3(0, 0, 1), spotIn = (x: number, y: number
 const FRAME_MOST_MS = 50;
 /** Claims further apart than this, ms, come from a phone that is struggling: one frame each. */
 const STRUGGLING_MS = CLAIM_MS * 1.2;
+/** So long after she has hopped or fallen off an animal the speed it had may still be in her. */
+const FLUNG_MS = 1500;
 /** But a tenth of a silence counts at least, or saying little would be a way to hover. */
 const SILENCE_SHARE = 0.1;
 /** ...at least this fast, cm/s, or this share of how fast this world's air lets her fall, if that is less. */
@@ -805,6 +807,7 @@ export class Host {
     if (member !== null && member.link === link) {
       member.link = null;
       this.standing.delete(member.id);
+      this.steppedOff.delete(member.id);
       member.seenAt = nowMs;
       this.getsOff(member, '', true);
       this.away += 1;
@@ -1756,13 +1759,13 @@ export class Host {
     this.tellRides(m.id, toldOf(rein));
   }
 
-  /** She has climbed onto an animal of somebody's and is there on it, or no longer. That is told to whoever is near, and as long as it lasts she goes as fast as that goes. */
+  /** She has climbed onto an animal, somebody's or a wild one, and is there on it, or no longer. Whoever says she dangles by her jaws has to have been let take hold (`Referee.ts`). That is told to whoever is near, and as long as it lasts she goes as fast as that goes. */
   private onStands(m: Member, now: StandsOn | null, nowMs: number): void {
-    const species = now === null ? '' : this.tamer.find(now.on)?.species ?? '', at = now === null ? null : this.herd.placeOf(now.on), her = placeIn(m);
-    const isOn = now !== null && m.placed && !isDead(m.life) && this.reins.of(m.id)?.on !== now.on && hasParts(species) && canStand(species, now) && at !== null && Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z) <= this.longOf(now.on) * 2 + RIDE.host.apart;
+    const species = now === null ? '' : this.tamer.find(now.on)?.species ?? insectParts(now.on)?.species ?? '', at = now === null ? null : this.herd.placeOf(now.on), her = placeIn(m);
+    const isOn = now !== null && (now.how !== 'jaws' || this.referee.heldBy(m.id)?.on === now.on) && m.placed && !isDead(m.life) && this.reins.of(m.id)?.on !== now.on && hasParts(species) && canStand(species, now) && at !== null && Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z) <= this.longOf(now.on) * 2 + RIDE.host.apart;
     if (!isOn && !this.standing.has(m.id)) return;
     if (isOn) this.standing.set(m.id, { on: now.on, at: nowMs });
-    else this.standing.delete(m.id);
+    else this.stepsOff(m.id, nowMs);
     for (const { member, port } of this.links) if (member !== null && member !== m && !isApart(member, m) && this.toMember(member, her.x, her.z) < HEARD_WITHIN) port.send({ kind: 'stands', who: m.id, now: isOn ? now : null });
   }
   private readonly standing = new Map<string, { readonly on: string; readonly at: number }>();
@@ -1774,9 +1777,15 @@ export class Host {
     const at = this.herd.placeOf(stands.on), m = this.byId(id);
     if (m !== undefined && at !== null && nowMs - stands.at <= RIDE.stands.forgets * 1000 && this.toMember(m, at.x, at.z) <= RIDE.host.apart) return stands.on;
     // She has gone off it, or it is gone, whether that has been said or not.
-    this.standing.delete(id);
+    this.stepsOff(id, nowMs);
     return null;
   }
+
+  private stepsOff(id: string, nowMs: number): void {
+    if (this.standing.delete(id)) this.steppedOff.set(id, nowMs);
+  }
+  /** When somebody was last on an animal that took her along. As long as she is in the air after that, she may go on as fast as it went (`Holds.goes`). */
+  private readonly steppedOff = new Map<string, number>();
 
   /** The animal she goes about as is to take up her own ant, or to put her down. Nobody else's ant, so far: there is no asking her yet whether she wants to. */
   private onHolds(m: Member, { on, who }: Ask & { readonly ask: 'holds' }): void {
@@ -2996,8 +3005,8 @@ export class Host {
   // ---------------------------------------------------------------------------
 
   /** Her phone has shown it already. If it can't have been, it hears so and takes it back. */
-  private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
-    const her = antOf(m), no = this.referee.judge({ id: m.id, ...her, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
+  private onAbility(link: Connection, m: Member, { id, does, target, stamina, slip }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
+    const her = antOf(m), no = this.referee.judge({ id: m.id, ...her, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings, id === 'grip' ? { told: slip ?? null, worldMs: this.worldMs(nowMs), wild: wildAt(this.herd.find(target?.on ?? '')?.now.act ?? 'stands') } : null);
     if (no !== '') link.port.send({ kind: 'cant', id, words: no });
     else if (does === 'does' && target !== null && this.knocks.drowsy.isUnclaimed(target.on)) {
       this.referee.gone(target.on);
@@ -3188,6 +3197,7 @@ export class Host {
     // On an animal she goes as fast as that.
     const on = this.takenBy(member.id, nowMs);
     if (on !== null) return Math.max(top, isFlier(this.tamer.find(on)?.species ?? '') ? RIDE.host.flies : RIDE.host.fastest);
+    if (member.pose.mode === AIR && nowMs - (this.steppedOff.get(member.id) ?? -Infinity) < FLUNG_MS) return Math.max(top, RIDE.host.fastest);
     return nowMs < this.easeUntil ? Math.max(top, topSpeedOf(ant, this.before)) : top;
   }
 

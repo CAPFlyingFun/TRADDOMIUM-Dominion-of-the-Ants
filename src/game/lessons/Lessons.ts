@@ -18,7 +18,7 @@ export const LINGERS = 0.45;
 const LEAP = 5;
 
 /** What the screen knows of her at every frame. The rest is worked out from how it changes. */
-export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'came' | 'drank' | 'ate' | 'fromFlask' | 'bitten' | 'gripped' | 'paced' | 'least'> {
+export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'came' | 'drank' | 'ate' | 'fromFlask' | 'bitten' | 'climbed' | 'paced' | 'least'> {
   /** Which way the camera looks, degrees, and how far she has walked in this life, cm. */
   readonly bearing: number;
   readonly travelled: number;
@@ -26,9 +26,9 @@ export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'ca
   readonly food: number;
   readonly water: number;
   readonly held: number;
-  /** How often she has bitten something in this game, and how often she has taken hold of something to hang on to. */
+  /** How often she has bitten something in this game, and how often she has climbed onto an animal. */
   readonly bites: number;
-  readonly grips: number;
+  readonly climbs: number;
   /** The speed she has picked. */
   readonly pace: string;
 }
@@ -47,7 +47,7 @@ function load(shelf: Shelf): Kept {
 
 /** Less than this isn't a mouthful: she may have grown. */
 const MOUTHFUL = 0.004;
-const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0, gripped: 0, paced: false } as const;
+const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0, climbed: 0, paced: false } as const;
 
 export class Lessons {
   private kept: Kept;
@@ -133,7 +133,7 @@ export class Lessons {
     if (step > 0 && step < 20) did.walked += step;
     if (Math.abs(nearer) < LEAP) did.came = Math.max(0, did.came + nearer);
     did.bitten += Math.max(0, sight.bites - last.bites);
-    did.gripped += Math.max(0, sight.grips - last.grips);
+    did.climbed += Math.max(0, sight.climbs - last.climbs);
     did.paced ||= sight.pace !== last.pace;
     const ate = sight.food - last.food > MOUTHFUL, drank = sight.water - last.water > MOUTHFUL, less = sight.held < last.held - 1e-6;
     if (less) did.fromFlask ||= ate || drank;

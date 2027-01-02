@@ -3,11 +3,10 @@
  *
  * HOLDING ON AND BITING ARE TWO THINGS (Joshua, 2026-12-26). Both are abilities (`abilities/`): what she wants of them is asked of `cockpit.abilities`, and what
  * came of it is told there. Neither the buttons nor the keys are known here.
- *   GRIP, held for a moment, closes her jaws on the nearest free place within reach, and she hangs there with no finger on the button, while the worm whips about
- *   with her on it. She comes off when she wants to, when nothing is left of her grip (`grip.ts`) or of her stamina, and when what she holds is gone. Let go while it
- *   throws itself about, and she is thrown off.
+ *   HOLDING ON needs no button (Joshua, 2027-01-01; `attach.ts`). Her feet hold by themselves on whatever she climbs. While it throws itself about that wears, and when they slip her jaws try for a hold, which may fail. Then she dangles, and comes off when nothing is left of her
+ *   grip (`grip.ts`) or of her stamina, when she hops, and when what she holds is gone. The stick toward the animal brings her back onto her feet.
  *   BITE is one bite, on her feet, on her wings or hanging there, at whatever of it is in reach then. It never holds on. Every bite tires her, and which place it was at is kept.
- * Whoever only stands on it, or in its way, is thrown at once. While it is calm she can walk about on it, and it takes her along (`Holds.ts`).
+ * Whoever stands in its way is thrown at once. On a calm one she can walk about, and it takes her along (`Holds.ts`).
  *
  * WHAT THE WORM DOES is `prey.ts`: it throws itself about, and then goes head first into the ground. It digs right before its
  * head and no wider than it is (`tunnel.ts`, `Burrow.ts`), or takes a tunnel that is there already. Its scent leads her in after it. At the end
@@ -29,12 +28,13 @@ import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import { sizeRatio } from '../../engine/creatures/species';
-import type { Why } from '../abilities/Abilities';
 import type { Deed, Target } from '../abilities/deeds';
 import { ABILITIES, reachOf, type AbilityId } from '../abilities/table';
 import type { AntBody } from '../ants/body';
+import { bodyLength } from '../ants/kinds';
 import type { AntView, JawWork } from '../ants/AntView';
-import { tossed } from '../ants/notes';
+import { goesOn } from '../ants/air';
+import { notesOf, sign, tossed } from '../ants/notes';
 import { spend, tire } from '../ants/stamina';
 import { cockpit } from '../controls/cockpit';
 import { AimRing, TINT } from '../guide/AimRing';
@@ -61,9 +61,11 @@ import type { Led as LedBy, Mine } from '../net/BeastLine';
 import { Burrow } from './Burrow';
 import { Guest } from './Guest';
 import type { Cause, Fighters, Hunt, Wounded } from './contract';
-import { costOf, strain } from './grip';
+import { ANCHORS, chanceOf, curlAt, CURLS, FeetHold, lotOf, next, type Attached, type Ground, type Slip } from './attach';
+import { costOf, pulls, strain } from './grip';
 import { HEARD } from './shares';
 import { APART, Holds } from './Holds';
+import { skinAt, SURFACES } from './skins';
 import { biteOf, canBeFought, HELP, isPrey, Prey, PREY } from './prey';
 import { newSeat, Quarries, type Quarry, type Touch } from './quarry';
 import { burrowFrom, laying, tunnelOf, wideFor, type BurrowPlan, type TunnelState } from './tunnel';
@@ -96,6 +98,8 @@ export interface FightFrame {
   readonly dt: number;
   /** She can do nothing just now. */
   readonly idle: boolean;
+  /** And that only because she has something in her jaws: on her feet she is as ever, but there is no holding on with her jaws. */
+  readonly full?: boolean;
   /** What holds her in a web, for jaws that are there, or null: nothing does. */
   readonly snag?: (jaws: Vec3) => Snag | null;
 }
@@ -158,19 +162,20 @@ const OPENS = 0.24, STAYS = 0.3;
 const AGAIN = 0.25, UNDER = -0.2;
 /** She begins so far off its skin, cm. */
 const CLEAR = 0.2;
-/** A free place to hold on to beside one that isn't may be so much farther off than she reaches otherwise. */
-const ASIDE = 1.6;
 /** How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm. */
 const TAKES = 0.7, AHEAD = 2.2;
 /** The host is told how far it is dug every so many cm. */
 const TELLS = 12;
 /** ms of a frame for finding a worm's way through the soil. */
 const SEEKS = 2.5;
-const stone = newHit(), seat = newSeat();
-/** Seconds her abdomen is bent under her for a sting. What each sting of each species does is `knock/stings.ts`. */
-const CURLS = 0.7;
-/** Why nothing came of it, for the player. */
-const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
+const stone = newHit(), seat = newSeat(), side = v3();
+/** Why she can't just now, for the player. */
+const TIRED = 'Out of breath. Rest for a moment';
+/** cm. Down in a tunnel there is no room to hang: she trails along it, no lower than so much under her jaws. */
+const LOW = 0.1;
+/** cm: no nearer over the ground than that she is up on something. */
+const UP_ON = 0.05;
+const { feet: FEET, dangles: DANGLES } = SURFACES;
 /** What weighs most first. */
 const WHYS: readonly Cause[] = ['called', 'attacked', 'hers', 'ordered', 'prowls', 'struck'];
 /** No more than so many at one animal. */
@@ -204,6 +209,14 @@ export class Fight {
   private said = '';
   /** Her last bite: the host may say it can't have been. */
   private last: { readonly foe: Foe; readonly points: number; readonly place: number } | null = null;
+  /** How she is on an animal just now (`attach.ts`), which one that is, how well her feet hold there, and how far she has climbed back onto them, 0..1. */
+  private is: Attached = 'off';
+  private onto: string | null = null;
+  private readonly feet = new FeetHold();
+  private climbed = 0;
+  /** Her feet have slipped: seconds until her jaws have caught hold or not, how wild it was, and which way it threw her, if it did. */
+  private slip: { left: number; readonly wild: number; readonly shut: boolean; readonly way: Vec3 | null } | null = null;
+  private clock = 0;
   /** Seconds since she stung somebody. */
   private stung = Infinity;
   /** The animal somebody has called about, by its number among the insects. */
@@ -273,7 +286,7 @@ export class Fight {
 
   /** How far her abdomen is bent under her for a sting, 0..1 (`AntView.stings`). */
   get stings(): number {
-    return this.stung >= CURLS ? 0 : Math.sin((Math.PI * this.stung) / CURLS) ** 0.6;
+    return curlAt(this.stung);
   }
 
   /** Is this one asleep, or does it lie there tamed and wait for somebody to claim it, and doesn't fight either? By its name (`knock/`). */
@@ -310,7 +323,18 @@ export class Fight {
     return this.spot === null ? null : nameOf(this.spot.id);
   }
 
-  /** She holds on to it. */
+  /** How she is on an animal, and which one, by name. For whoever draws her, and for everybody else (`control/Stands.ts`). */
+  get attached(): { readonly is: Attached; readonly on: string | null } {
+    return { is: this.is, on: this.is === 'off' || this.onto === null ? null : nameOf(this.onto) };
+  }
+
+  /** Dangling: where her jaws are, and which way she faced when her feet slipped. Null: she doesn't. */
+  get dangling(): { readonly at: WorldPoint; readonly height: number; readonly forward: Vec3 } | null {
+    const { bite } = this, face = this.is === 'jaws' ? this.holds.facedAt(this.options.link.me, v3()) : null;
+    return face === null ? null : { at: world(bite.x, bite.z), height: bite.y, forward: face };
+  }
+
+  /** She holds on to it by her jaws. */
   get hangs(): boolean {
     return this.holds.at(this.options.link.me) !== undefined;
   }
@@ -322,24 +346,156 @@ export class Fight {
 
   // ---- Her --------------------------------------------------------------------------
 
-  /** She holds on: she goes where it goes, and nowhere by herself. False: she is on her own feet, and has been taken along by what she stands on. */
-  carry(body: AntBody, dt: number): boolean {
-    const { me } = this.options.link;
-    if (this.holds.at(me) !== undefined) return this.hang(me, body, dt, this.bite);
-    this.holds.ride(me, body);
+  /** She dangles by her jaws: she goes where it goes, and nowhere by herself. False: she is on her own feet, and has been taken along by what she stands on. `push`: which way over the ground the stick points, or null; true: she goes by herself, and wants back onto it. */
+  carry(body: AntBody, dt: number, push: Vec3 | true | null = null): boolean {
+    const { holds, options: { link: { me } } } = this;
+    if (holds.at(me) === undefined) {
+      holds.ride(me, body, dt);
+      return false;
+    }
+    if (!this.hang(me, body, dt)) return false;
+    this.clock += dt;
+    const calm = 1 - DANGLES.wild * pulls(this.wildOf(this.onto));
+    this.climbed = Math.min(1, Math.max(0, this.climbed + ((this.isToward(body, push) ? calm : -1) * dt) / DANGLES.climbs));
+    if (this.climbed < 1) return true;
+    // Her feet are on it again, and her jaws open.
+    const hold = holds.at(me), held = hold?.id ?? '', place = hold?.place ?? 0;
+    if (!holds.climbs(me, body)) return true;
+    this.tellHost(me, 'grip', 'ends', held, place);
+    cockpit.abilities.ends('grip');
+    this.turns('climbs');
+    this.feet.left = FEET.again;
     return false;
   }
 
+  /** Does the stick point at what she dangles from, at the very spot or at the middle of it? */
+  private isToward(body: AntBody, push: Vec3 | true | null): boolean {
+    if (push === true) return true;
+    const n = push === null ? null : this.holds.outAt(this.options.link.me, side);
+    if (push === null || n === null) return false;
+    const flat = Math.hypot(n.x, n.z);
+    if (flat < DANGLES.under || -(push.x * n.x + push.z * n.z) / flat > DANGLES.toward) return true;
+    const mid = this.options.fighters?.middleOf?.(this.onto ?? '') ?? null, x = (mid?.x ?? 0) - body.at.wx, z = (mid?.z ?? 0) - body.at.wz;
+    return mid !== null && push.x * x + push.z * z > DANGLES.toward * Math.hypot(x, z);
+  }
+
+  /** Hop, or wings, while she dangles: her jaws open. With nothing under her feet that is no leap, and she falls, as fast as it took her along (Joshua, 2027-01-01). */
+  drops(body: AntBody): void {
+    const { me } = this.options.link;
+    if (this.holds.at(me) === undefined) return;
+    this.comesOff(me);
+    this.falls(body);
+  }
+
+  /** She has hopped off what she stood on. The hop is as ever, and how fast that went is hers as well. */
+  hops(body: AntBody): void {
+    if (this.is === 'off') return;
+    this.turns('leaves');
+    this.slip = null;
+    goesOn(body, notesOf(body), this.holds.goes(this.options.link.me));
+  }
+
+  /** Her jaws are open, and there is nothing under her feet. */
+  private falls(body: AntBody): void {
+    this.turns('leaves');
+    set(body.velocity, 0, 0, 0);
+    tossed(body);
+    const notes = notesOf(body);
+    notes.hop.on = false;
+    goesOn(body, notes, this.holds.goes(this.options.link.me));
+    sign(body, notes);
+  }
+
+  private turns(turn: Parameters<typeof next>[1]): void {
+    this.is = next(this.is, turn);
+  }
+
+  /** How wild that one is just now, and how big, by its id. */
+  private wildOf(id: string | null): number {
+    const { foe, options: { fighters, insects } } = this;
+    if (id === null) return 0;
+    return foe?.id === id ? foe.prey.wild : fighters?.prey(id)?.wild ?? insects.worms.led.get(id)?.wild ?? 0;
+  }
+
+  private groundOf(id: string, place: number): Ground {
+    const { foe, options: { fighters, link } } = this, name = nameOf(id) ?? '';
+    return { skin: skinAt(insectParts(name)?.species ?? '', place), wild: this.wildOf(id), size: (foe?.id === id ? foe.prey : fighters?.prey(id))?.size ?? link.wild.who(name, link.settings.now)?.size ?? 1 };
+  }
+
+  /** Is she up on it, and not on the ground right beside it? */
+  private isUpOn({ at, height, up }: AntBody): boolean {
+    return up.y < 0.7 || height - this.options.detail.heightAt(at) > UP_ON;
+  }
+
+  /** Once a frame, when it is known what she stands on: whether her feet hold there. On a calm animal they do, and on one that is somebody's own always. */
+  private treads(body: AntBody, { dt, full = false, idle }: FightFrame): void {
+    const { holds, feet, options: { link: { me, settings: { now } } } } = this, on = holds.under(me), place = holds.placeUnder(me);
+    if (this.slip !== null) {
+      this.slip.left -= dt;
+      if (this.slip.left > 0 && on !== null) return;
+      return this.catches(body, full, this.slip);
+    }
+    // What she dangled from is dead or gone, or she has been put somewhere else.
+    if (this.is === 'jaws' && holds.at(me) === undefined) return body.mode === 'surface' ? this.falls(body) : this.turns('leaves');
+    if (on === null || place === null) {
+      if (this.is !== 'jaws') this.turns('leaves');
+      feet.left = Math.min(1, feet.left + dt / FEET.back);
+      return;
+    }
+    if (on !== this.onto) feet.left = 1;
+    this.onto = on;
+    this.turns('stands');
+    if (this.is === 'both' && this.stung > ANCHORS * 2 + CURLS) this.turns('opens');
+    const ground = this.groundOf(on, place);
+    // While she can do nothing at all she is somewhere else, or dead.
+    if ((idle && !full) || sortOf(on) === 'own' || !this.isUpOn(body)) return void (feet.left = Math.min(1, feet.left + dt / FEET.back));
+    feet.step(body, body.stamina, ground, now, dt);
+    if (feet.isGone) this.slides(ground.wild, null);
+  }
+
+  /** Her feet have lost it. `way`: it has thrown her, so fast. */
+  private slides(wild: number, way: Vec3 | null): void {
+    if (this.slip !== null) return;
+    this.slip = { left: FEET.slides, wild: Math.round(Math.min(1, wild) * 100) / 100, shut: this.is === 'both', way };
+    this.turns('slips');
+  }
+
+  /** And now her jaws try for it, by themselves. Whether they catch hold is a lot that the host draws as well. With something in them already there is no trying, and she keeps that. */
+  private catches(body: AntBody, full: boolean, { wild, shut, way }: NonNullable<Fight['slip']>): void {
+    const { holds, options: { link } } = this, { me, settings: { now } } = link, id = this.onto ?? '', name = nameOf(id) ?? '', kind = insectParts(name)?.species ?? '';
+    this.slip = null;
+    const has = full || this.dazed.has(me) || body.stamina < (ABILITIES.grip.needs ?? 0) ? null : holds.catches(me, reachOf('bite', bodyLength(body, now))), slip: Slip = { at: Math.round(link.worldMs()), wild, shut };
+    if (has !== null && lotOf(me, name, slip.at) < chanceOf(body, skinAt(kind, has.place), slip, now)) {
+      has.does();
+      this.turns('catches');
+      this.climbed = 0;
+      cockpit.abilities.did('grip', { goesOn: true });
+      this.tellHost(me, 'grip', 'does', id, has.place, body.stamina, slip);
+      this.fought = 0;
+      this.said = 'Your jaws caught hold! Push toward it to climb back up';
+      return;
+    }
+    this.turns('misses');
+    this.said = full ? 'It shook you off. Your jaws were full' : 'It shook you off!';
+    this.dazed.set(me, GRIP.dazed);
+    if (way === null) return this.throwOff(body);
+    copy(body.velocity, way);
+    body.repose = 'up';
+    tossed(body);
+    this.thrown = AGAIN;
+  }
+
   /** Somebody hangs on it for another moment. False: she doesn't any more. */
-  private hang(who: string, body: AntBody, dt: number, into?: Vec3): boolean {
-    const { holds, foe, options: { link: { me, settings: { now } } } } = this, hold = holds.at(who), hers = who === me;
+  private hang(who: string, body: AntBody, dt: number): boolean {
+    const { holds, foe, options: { link: { me, settings: { now } }, detail } } = this, hold = holds.at(who), hers = who === me;
     if (hold === undefined || dt <= 0) return hold !== undefined;
-    if (!holds.carry(who, body, dt, into)) {
+    if (!(hers ? holds.dangles(who, body, dt, { long: bodyLength(body, now), floor: this.burrow.hasIn(body) ? this.bite.y - LOW : detail.heightAt(body.at), climbs: this.climbed, clock: this.clock }, this.bite) : holds.carry(who, body, dt))) {
       this.comesOff(who, 'You lost your hold');
+      if (hers) this.falls(body);
       return false;
     }
-    const prey = foe?.id === hold.id ? foe.prey : null, wild = prey?.wild ?? 0;
-    hold.grip.step(body, body.stamina, { wild, size: prey?.size ?? 1 }, now, dt);
+    const prey = foe?.id === hold.id ? foe.prey : null, wild = hers ? this.wildOf(hold.id) : prey?.wild ?? 0;
+    hold.grip.step(body, body.stamina, { wild, size: hers ? this.groundOf(hold.id, hold.place).size : prey?.size ?? 1 }, now, dt);
     if (hers) {
       strain(body, now, dt);
       cockpit.abilities.lasts('grip', hold.grip.left);
@@ -350,6 +506,7 @@ export class Fight {
     this.comesOff(who, slips ? 'It shook you off!' : 'Out of breath. You had to let go');
     if (slips) this.dazed.set(who, GRIP.dazed);
     if (slips || wild >= FIGHT.throws) this.throwOff(body);
+    else if (hers) this.falls(body);
     return false;
   }
 
@@ -365,11 +522,11 @@ export class Fight {
   }
 
   /** What anybody does with her jaws the host has to know, and to check. */
-  private tellHost(who: string, id: AbilityId, does: Deed, animal: string, place: number, stamina = 1): void {
+  private tellHost(who: string, id: AbilityId, does: Deed, animal: string, place: number, stamina = 1, slip?: Slip): void {
     const { link } = this.options, on = nameOf(animal);
     let target: Target | null = null;
     if (on !== null && does !== 'ends' && this.quarry.seatOf(animal, place, seat)) target = { on, place, at: [seat.at.x, seat.at.y, seat.at.z].map((v) => Math.round(v * 100) / 100) as unknown as Target['at'] };
-    const ask = { ask: 'ability' as const, id, does, target, stamina };
+    const ask = { ask: 'ability' as const, id, does, target, stamina, ...(slip === undefined ? {} : { slip }) };
     if (who === link.me) link.ask(ask);
     else link.mates.ask(who, ask);
   }
@@ -377,7 +534,12 @@ export class Fight {
   /** The host says it can't have been so. */
   private cant(id: AbilityId, words: string): void {
     const { last, options: { link: { me } } } = this;
-    if (id === 'grip') this.comesOff(me, words);
+    // The lot came out otherwise there, or she has no breath left by its book: she falls.
+    if (id === 'grip' && this.holds.at(me) !== undefined && this.her !== null) {
+      this.comesOff(me, words);
+      this.dazed.set(me, GRIP.dazed);
+      this.falls(this.her);
+    }
     if ((id !== 'bite' && !isStingId(id)) || last === null) return;
     last.foe.prey.unbite(last.points, last.place);
     this.last = null;
@@ -401,7 +563,8 @@ export class Fight {
   }
 
   /** Once a frame, before the insects move. Returns what there is to say, or ''. */
-  update({ body, view, length, dt, idle, snag: held }: FightFrame): string {
+  update(frame: FightFrame): string {
+    const { body, view, length, dt, idle, snag: held } = frame;
     const { holds, quarry, options: { link: { me } } } = this, { abilities } = cockpit;
     this.her = body;
     this.snap += dt;
@@ -428,28 +591,25 @@ export class Fight {
     this.snags = snag !== null;
     const shown = !idle && this.since < LINGERS, near = touch !== null || hold !== undefined;
     abilities.offer('bite', shown || snag !== null, near || snag !== null);
-    abilities.offer('grip', shown, near && !this.dazed.has(me));
     for (const id of stingsOf(body.speciesId)) abilities.offer(id, shown, near);
     // Hanging on it she is at it.
     this.spot = hold !== undefined ? null : touch ?? (before !== null && this.isBefore(body, before) ? before : null);
     if (hold !== undefined) this.fought = 0;
     if (idle) {
       this.letGo(me, body);
-      abilities.still('grip');
       abilities.still('bite');
       for (const id of stingsOf(body.speciesId)) abilities.still(id);
     } else {
-      this.grips(body, touch, reach);
       const bite = abilities.wish('bite');
       if (bite === 'does' && snag !== null) this.nips(body, snag);
       else if (bite === 'does') this.bites(body, holds.at(me) ?? touch);
-      else if (bite === 'fails' && abilities.why('bite') === 'tired') this.said = holds.at(me) === undefined ? NO_GRIP.tired : 'Too tired to bite. You can still hold on';
+      else if (bite === 'fails' && abilities.why('bite') === 'tired') this.said = holds.at(me) === undefined ? TIRED : 'Too tired to bite. You can still hold on';
     }
     // Her signature sting and her second one, each on its own button or slot: whichever she presses is the one that lands.
     if (!idle) for (const id of stingsOf(body.speciesId)) {
       const sting = abilities.wish(id);
       if (sting === 'does') this.pricks(body, holds.at(me) ?? touch, id);
-      else if (sting === 'fails' && abilities.why(id) === 'tired') this.said = NO_GRIP.tired;
+      else if (sting === 'fails' && abilities.why(id) === 'tired') this.said = TIRED;
     }
     this.step(dt, body);
     if (holds.at(me) === undefined) {
@@ -458,6 +618,7 @@ export class Fight {
       // It is dead, or gone.
       abilities.ends('grip');
     }
+    this.treads(body, frame);
     this.gnaw(length, touch, snag);
     this.tell();
     const { said } = this;
@@ -478,28 +639,12 @@ export class Fight {
     return x * forward.x + y * forward.y + z * forward.z > BEFORE * Math.hypot(x, y, z);
   }
 
-  /** What she wants of her grip. */
-  private grips(body: AntBody, touch: Touch | null, reach: number): void {
-    const { abilities } = cockpit, { holds, options: { link: { me } } } = this, wish = abilities.wish('grip');
-    if (wish === 'ends') this.letGo(me, body);
-    else if (wish === 'begins' && touch !== null) this.tellHost(me, 'grip', 'begins', touch.id, touch.place, body.stamina);
-    else if (wish === 'fails') this.said = NO_GRIP[abilities.why('grip')];
-    if (wish !== 'does' || touch === null) return;
-    const place = holds.freeBy(touch, me, this.mouth, reach * ASIDE);
-    if (place === null || holds.take(me, touch.id, place, body) === null) {
-      abilities.fails('grip', 'taken');
-      this.said = NO_GRIP.taken;
-      return;
-    }
-    abilities.did('grip', { goesOn: true });
-    this.tellHost(me, 'grip', 'does', touch.id, place, body.stamina);
-  }
-
   private letGo(who: string, body: AntBody): void {
     const hold = this.holds.at(who), { foe } = this;
     if (hold === undefined) return;
     this.comesOff(who);
     if (foe?.id === hold.id && foe.prey.wild >= FIGHT.throws) this.throwOff(body);
+    else if (who === this.options.link.me) this.falls(body);
   }
 
   /** She is thrown that way. Hanging under it she only drops: up would be into it again. */
@@ -507,11 +652,7 @@ export class Fight {
     const far = Math.hypot(way.x, way.z) || 1, [aside, up] = FIGHT.flung;
     set(body.velocity, (way.x / far) * aside, body.up.y < UNDER ? 0 : up, (way.z / far) * aside);
     body.mode = 'air';
-    if (body !== this.her) return;
-    this.thrown = AGAIN;
-    if (!cockpit.abilities.is('grip', 'holding')) return;
-    cockpit.abilities.fails('grip', 'gone');
-    this.said = 'It threw you off!';
+    if (body === this.her) this.thrown = AGAIN;
   }
 
   /** Whoever hung on it a moment ago. */
@@ -525,9 +666,11 @@ export class Fight {
     this.fling(body, up);
   }
 
-  /** Whoever stands on a worm that throws itself about, or in its way, is thrown: away from it, or off to one side when she is right on top. Whom one that fights back throws, and when, its mind says (`struck`). */
+  /** Whoever is in the way of a worm that throws itself about, or stands on it with nothing to hold on by, is thrown: away from it, or off to one side when she is right on top. Whom one that fights back throws, and when, its mind says (`struck`). */
   private toss(body: AntBody, dt: number): void {
     const { foe, quarry } = this;
+    // Up on it her own feet have a say in it (`treads`).
+    if (body === this.her && this.is !== 'off' && this.onto === foe?.id && this.isUpOn(body)) return;
     if (foe === null || (foe.worm === null && foe.guest === undefined) || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
     const touch = quarry.touch(body.at, body.height, 0.12, foe.id);
     if (touch === null || !quarry.seatOf(foe.id, touch.place, seat)) return;
@@ -562,6 +705,9 @@ export class Fight {
     }
     abilities.did(id);
     this.stung = 0;
+    // Her feet are set, and her jaws close for it. Dangling they are in it already, and stay there when she is done.
+    this.turns('shuts');
+    if (this.holds.at(me) === undefined && this.quarry.seatOf(spot.id, spot.place, seat)) copy(this.bite, seat.at);
     this.whys.add('hers');
     this.quiet = 0;
     this.tellHost(me, id, 'does', spot.id, spot.place, body.stamina);
@@ -609,10 +755,19 @@ export class Fight {
   }
 
   /** One that fights back has struck somebody (`hunters/`): she is thrown so fast, cm/s, off whatever she held on to, or (null) she stays where she is. What that costs her is the host's to say. */
-  struck(who: string, body: AntBody, flung: Vec3 | null): void {
-    const { me } = this.options.link;
+  struck(who: string, body: AntBody, flung: Vec3 | null, by: string | null = null): void {
+    const { me, settings: { now } } = this.options.link, { feet } = this;
     if (who === me) this.fought = 0;
     if (flung === null) return;
+    // It is the one she has her feet on, and shakes itself: that is one hard jolt for them, and not the end yet.
+    const on = who === me && body.mode === 'surface' && this.holds.at(me) === undefined && by !== null && this.onto !== null && nameOf(this.onto) === by && this.holds.under(me) === this.onto ? this.onto : null;
+    if (on !== null && this.isUpOn(body)) {
+      const ground = this.groundOf(on, this.holds.placeUnder(me) ?? 0);
+      feet.jolt(body, body.stamina, ground, now);
+      if (feet.isGone) this.slides(ground.wild, { ...flung });
+      return;
+    }
+    if (who === me) this.slip = null;
     if (this.holds.at(who) !== undefined) {
       this.comesOff(who, 'It threw you off!');
       this.dazed.set(who, GRIP.dazed);
@@ -620,7 +775,10 @@ export class Fight {
     copy(body.velocity, flung);
     body.repose = 'up';
     tossed(body);
-    if (who === me) this.thrown = AGAIN;
+    if (who === me) {
+      this.turns('leaves');
+      this.thrown = AGAIN;
+    }
   }
 
   /** A spider has thrown silk round her: she can't hold on to anything any more, and not again for a moment. */
@@ -762,15 +920,16 @@ export class Fight {
 
   /** Her head goes to it and her jaws open and shut: on what she holds on to, on what she bites, and wide open while she tries to take hold. */
   private gnaw(length: number, touch: Touch | null, snag: Snag | null): void {
-    const { abilities } = cockpit, { every, bite } = this, hangs = this.hangs, takes = abilities.is('grip', 'holding'), { down, near, left } = abilities.now('bite'), again = down && near && left < OPENS;
-    if (!hangs && !takes && !again && this.snap > STAYS) {
+    const { abilities } = cockpit, { every, bite } = this, hangs = this.hangs, stings = this.stung < ANCHORS * 2 + CURLS, { down, near, left } = abilities.now('bite'), again = down && near && left < OPENS;
+    if (!hangs && !stings && !again && this.snap > STAYS) {
       this.work = null;
       return;
     }
-    if (!hangs && (takes || again) && touch !== null && this.quarry.seatOf(touch.id, touch.place, seat)) copy(bite, seat.at);
+    if (!hangs && !stings && again && touch !== null && this.quarry.seatOf(touch.id, touch.place, seat)) copy(bite, seat.at);
     // She dangles, and it with her.
     else if (snag !== null) copy(bite, snag.at);
-    const at = hangs || takes || again || this.bit, open = takes ? 1 : again ? 1 - left / OPENS : Math.max(0, 1 - (this.snap / every) * 5);
+    // For a sting they are open as they come and as they go, and shut on it in between.
+    const at = hangs || stings || again || this.bit, open = stings && !hangs ? Math.max(0, 1 - this.stung / ANCHORS, (this.stung - CURLS - ANCHORS) / ANCHORS) : again ? 1 - left / OPENS : Math.max(0, 1 - (this.snap / every) * 5);
     if (at) {
       const { lx, lz } = toLocal(world(bite.x, bite.z));
       this.bitten.set(lx, bite.y, lz);

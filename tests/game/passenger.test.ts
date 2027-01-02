@@ -193,7 +193,7 @@ describe('standing on it by her own feet', () => {
       const on = perchOn(joints(r), v3(her.at.wx, her.height, her.at.wz), 0.1)!;
       holds.stand(ME, her);
       expect([from.part, holds.under(ME)]).toEqual([from.part, animal.name]);
-      holds.ride(ME, her);
+      holds.ride(ME, her, 1 / 30);
       const there = perchIn(joints(r), on, v3());
       expect(isAt(r, [there.x, there.y, there.z])).toBeLessThan(0.05);
     }

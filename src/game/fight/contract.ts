@@ -60,6 +60,8 @@ export interface Fighters {
   readonly quarry: Quarry;
   /** This one, or null: it isn't here, or it is no more. */
   prey(name: string): Wounded | null;
+  /** Where the middle of it is just now, or null. Left out: nobody knows. */
+  middleOf?(name: string): Vec3 | null;
   /** How it has come to lie, for its `CarcassState`. */
   lineOf(name: string): readonly Vec3[] | null;
   /** It isn't among the living any more: what is left of it lies there (`harvest/`). */

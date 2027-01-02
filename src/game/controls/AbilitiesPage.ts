@@ -5,7 +5,7 @@
  * She can always look, and is told why nothing can be changed just now. It asks the host (`Host.onEquip`) and shows what that says of her, and never what was tapped.
  */
 import { isEquipped, isUnlocked, type Equipped } from '../abilities/loadout';
-import { ABILITIES, ABILITY_IDS, CATEGORIES, isAllowed, type AbilityId, type Category } from '../abilities/table';
+import { ABILITIES, ABILITY_IDS, CATEGORIES, isAllowed, isPressed, type AbilityId, type Category } from '../abilities/table';
 import { isStingId, stingsOf } from '../knock/stings';
 import { ANT_KINDS } from '../ants/kinds';
 import { stageOf, startOf } from '../life/growth';
@@ -70,7 +70,7 @@ export class AbilitiesPage {
     if (this.element.hidden) return;
     const { her: of, world: at, whyKept, onEquip } = this.options, her = of(), world = at(), puts = whyKept(false), takes = whyKept(true);
     // Of the stings only her own species' two: another ant's venom is nothing she could ever learn (`knock/stings.ts`).
-    const there = ABILITY_IDS.filter((id) => ABILITIES[id].ready && isAllowed(id, world) && (!isStingId(id) || stingsOf(her.speciesId).includes(id))), shown = `${puts}|${takes}|${there.map((id) => `${lockedWords(her, id, world)},${isEquipped(her, id)}`).join('|')}`;
+    const there = ABILITY_IDS.filter((id) => isPressed(id) && ABILITIES[id].ready && isAllowed(id, world) && (!isStingId(id) || stingsOf(her.speciesId).includes(id))), shown = `${puts}|${takes}|${there.map((id) => `${lockedWords(her, id, world)},${isEquipped(her, id)}`).join('|')}`;
     if (shown === this.shown) return;
     this.shown = shown;
     // A switch that was just pressed keeps the keyboard.

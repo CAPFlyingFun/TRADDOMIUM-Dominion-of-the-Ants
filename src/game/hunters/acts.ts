@@ -28,6 +28,10 @@ export const LEAST_SIGN = 0.6;
 /** And what comes then. */
 export const RUSHES: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'leaps', 'stag-beetle': 'charges', 'wolf-spider': 'charges', 'cane-spider': 'darts', 'ant-mimic': 'lunges', 'black-widow': 'lunges', 'orb-weaver': 'runs', 'cellar-spider': 'throws', 'grass-spider': 'darts' });
 
+/** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
+const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1, rocks: 0.45, whirls: 0.45 };
+export const wildAt = (act: Act): number => WILD[act] ?? 0;
+
 /** 0 up to `from`, 1 from `to` on, and softly between. */
 export const ramp = (from: number, to: number, t: number): number => {
   const s = Math.min(1, Math.max(0, (t - from) / (to - from)));

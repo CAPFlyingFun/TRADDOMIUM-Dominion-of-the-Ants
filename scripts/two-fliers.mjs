@@ -148,6 +148,32 @@ try {
     for (const p of [pose, who.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
   }
   await both(2500);
+  // To a place with nothing upright round it, for what rises there by itself may not come up under a leaf or beside a trunk. The land is the same in every run, and what grows there only here.
+  const open = await anna.page.evaluate(() => {
+    const g = window.dominion.inside, { body } = g, hit = { distance: 0, normal: { x: 0, y: 0, z: 0 }, kind: 'soil' };
+    let best = { far: -1, x: 0, z: 0 };
+    for (let k = 0; k < 600 && best.far < 150; k += 1) {
+      const r = 9 * Math.sqrt(k), a = k * 2.399963, wx = body.at.wx + Math.sin(a) * r, wz = body.at.wz + Math.cos(a) * r;
+      let far = 4;
+      const isFree = (d) => Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).every((t) => [12, 24, 40, 60, 85, 110].every((up) => { const at = { ...body.at, wx: wx + Math.sin(t) * d, wz: wz + Math.cos(t) * d }; return g.still.nearest(at, g.detail.heightAt(at) + up, hit).distance > 2.8; }));
+      while (far < 150 && isFree(far)) far += 4;
+      if (far > best.far) best = { far, x: wx, z: wz };
+    }
+    return best;
+  });
+  check(open.far >= 40, `a place with nothing upright for ${open.far} cm all round`);
+  for (const [who, dx] of [[anna, 0], [ben, 7]]) {
+    const at = await who.page.evaluate(([wx, wz]) => {
+      const g = window.dominion.inside, { body } = g;
+      body.at = { ...body.at, wx, wz };
+      body.height = g.detail.heightAt(body.at) + 0.05;
+      Object.assign(body, { mode: 'surface', speed: 0 });
+      Object.assign(body.up, { x: 0, y: 1, z: 0 });
+      return [body.at.wx, body.height, body.at.wz];
+    }, [open.x + dx, open.z]);
+    for (const p of [who.member().pose, who.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
+  }
+  await both(2000);
   const id = await (async () => {
     const m = anna.member(), at = { wx: m.pose.x / 512 + 3, wz: m.pose.z / 512 + 4 }, { cx, cz } = cellAt(at), ms = host.worldMs(host.steppedAt);
     let best = null;
@@ -213,11 +239,46 @@ try {
   }
   check((await hers()).settled, 'she has come to her seat and lies there');
   await close(anna, '2-at-her-seat', me, ben, id);
+  /**
+   * From here on up on the stick is the way that is free farthest from where it is, or what it flies into it sits down on, and there it would stay. The land is the same every time, but how far these pages get in a second isn't.
+   * Looked at about as high as it is, and by as much as the fly is wide.
+   */
+  const clears = async () => {
+    const free = await anna.page.evaluate(async () => {
+      const d = window.dominion, g = d.inside, { mount } = g.saddle, { body } = mount, hit = { distance: 0, normal: { x: 0, y: 0, z: 0 }, kind: 'soil' };
+      let best = { turn: 0, far: -1 };
+      for (let k = 0; k < 32; k += 1) {
+        const turn = (k * Math.PI) / 16;
+        let far = 0;
+        // What it has just come up beside is none of that.
+        for (far = 5; far < 320; far += 2.5) {
+          const at = { ...body.at, wx: body.at.wx + Math.sin(turn) * far, wz: body.at.wz + Math.cos(turn) * far };
+          if ([-12, -6, 0, 6, 12, 20].some((up) => g.still.nearest(at, Math.max(body.height + up, g.detail.heightAt(at) + 5), hit).distance < 2.6)) break;
+        }
+        if (far > best.far) best = { turn, far };
+      }
+      // As a thumb would have it, with the camera behind it that way.
+      window.turn = best.turn;
+      window.was ??= mount.step.bind(mount);
+      mount.step = (wish, ...more) => window.was({ ...wish, look: { x: Math.sin(best.turn), y: 0, z: Math.cos(best.turn) }, right: { x: -Math.cos(best.turn), y: 0, z: Math.sin(best.turn) } }, ...more);
+      return best.far;
+    });
+    check(free >= 150, `there is nothing upright before it for ${free.toFixed(0)} cm`);
+  };
+  /** Off whatever it sits on, and a little up. */
+  const rises = async () => {
+    if ((await hers()).flies === 'air') return;
+    await taps1('Space');
+    await holds('KeyE', true);
+    await both(700, id);
+    await holds('KeyE', false);
+  };
   const { refused } = host.stats;
   await taps1('Space');
   await holds('KeyE', true);
   await both(1500, id);
   await holds('KeyE', false);
+  await clears();
   await holds('KeyW', true);
   her = await hers();
   check(her.flies === 'air' && her.aboard && her.fly.over > 20, `it takes off with her, ${her.fly.over.toFixed(0)} cm up`);
@@ -226,8 +287,9 @@ try {
   await close(anna, '3-in-the-air-close', me, ben, id);
   await both(1200, id);
   // Ben is under it, or he would be too far off by now to see any of it.
-  const under = async () => {
-    const at = await anna.page.evaluate((id) => { const it = window.dominion.inside.insects.shown.find((m) => m.id === id); return [it.at.wx, it.at.wz]; }, id), stood = await ben.page.evaluate(([wx, wz]) => {
+  // `ahead`: so far on, cm, the way it is about to fly: it is past him in no time, and a small ant a meter off isn't drawn.
+  const under = async (ahead = 0) => {
+    const at = await anna.page.evaluate(({ id, ahead }) => { const it = window.dominion.inside.insects.shown.find((m) => m.id === id), turn = window.turn ?? 0; return [it.at.wx + Math.sin(turn) * ahead, it.at.wz + Math.cos(turn) * ahead]; }, { id, ahead }), stood = await ben.page.evaluate(([wx, wz]) => {
       const g = window.dominion.inside, { body } = g;
       body.at = { ...body.at, wx, wz };
       body.height = g.detail.heightAt(body.at) + 0.05;
@@ -244,6 +306,10 @@ try {
   await sinks();
   await under();
   await both(1200, id);
+  await rises();
+  await clears();
+  await under(45);
+  await both(700, id);
   await holds('KeyW', true);
   // Hard to one side, and back: it leans as far as it does.
   await holds('KeyA', true);
@@ -261,9 +327,11 @@ try {
   console.log(`     for Ben: ${JSON.stringify(await ben.page.evaluate(({ id, me }) => { const g = window.dominion.inside, it = g.insects.shown.find((m) => m.id === id), view = g.others.get(me)?.view; return { fly: it === undefined ? null : [it.behaviour, Math.round(it.height - g.body.height), Math.round(Math.hypot(it.at.wx - g.body.at.wx, it.at.wz - g.body.at.wz))], joints: g.jointsOf(id) !== null, ant: view === undefined ? null : [view.group.visible, view.detail], sits: window.dominion.link.beasts.rideOf(me)?.sits !== undefined }; }, { id, me }))}`);
   await close(ben, '5-in-the-air-for-ben', me, anna, id);
   const air = [0, 1].map((i) => [...left[i], ...right[i]].filter(({ on }) => on !== null).map(({ on }) => on)), spread = (all) => Math.max(...all.map((o) => off(o, all.at(-1))));
-  check(Math.min(air[0].length, air[1].length) > 15 && spread(air[0]) < 0.12 && spread(air[1]) < 0.12, `she stays on her seat through it: ${spread(air[0]).toFixed(3)} cm for Anna, ${spread(air[1]).toFixed(3)} cm for Ben`);
+  check(Math.min(air[0].length, air[1].length) > 15 && spread(air[0]) < 0.12 && spread(air[1]) < 0.12, `she stays on her seat through it: ${spread(air[0]).toFixed(3)} cm for Anna, ${spread(air[1]).toFixed(3)} cm for Ben, in ${air[0].length} and ${air[1].length} frames`);
   check(host.stats.refused === refused, 'nobody is put back');
-  // Onto something upright: the nearest there is, from right before it.
+  // Onto something upright: the nearest there is, from right before it, and in the air.
+  await rises();
+  await anna.page.evaluate(() => { window.dominion.inside.saddle.mount.step = window.was; });
   const wall = await anna.page.evaluate(() => {
     const g = window.dominion.inside, { body } = g.saddle.mount, hit = { distance: 0, normal: { x: 0, y: 0, z: 0 }, kind: 'soil' };
     let best = null;
@@ -284,7 +352,7 @@ try {
     await anna.page.evaluate(async (turn) => {
       // Straight at it, as a thumb would have it.
       const d = window.dominion, { mount } = d.inside.saddle, { STILL } = await import('/src/game/ants/body.ts');
-      const was = mount.step.bind(mount);
+      const { was } = window;
       mount.step = () => was({ ...STILL, look: { x: Math.sin(turn), y: 0, z: Math.cos(turn) }, right: { x: -Math.cos(turn), y: 0, z: Math.sin(turn) }, moveY: 1, pace: 4 });
       window.back = () => { mount.step = was; };
     }, wall.turn);
@@ -321,10 +389,18 @@ try {
   await puts('wing');
   await both(900, id);
   await anna.page.evaluate((id) => { window.said.length = 0; window.dominion.inside.getsOn(id, 'steer'); }, id);
-  for (let i = 0; i < 20 && !(await hers()).aboard; i += 1) await both(50, id);
-  await taps1('Space');
-  her = await hers();
-  check(her.flies === 'surface' && her.keeps === 'Your ant is on its wing', `with her on a wing it doesn't take off (${her.keeps})`);
+  // The tap in the very frames after she goes along on it: she is off the wing in less than a second, and from out here that may be too late.
+  const tapped = await anna.page.evaluate(async () => {
+    const d = window.dominion, g = d.inside, key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true })), step = async (n) => { for (let i = 0; i < n; i += 1) { await new Promise((r) => setTimeout(r, 15)); d.step(1 / 60, false); } };
+    for (let i = 0; i < 300 && !g.saddle.isAboard; i += 1) await step(1);
+    const on = g.saddle.keepsDown;
+    key('keydown');
+    await step(4);
+    key('keyup');
+    await step(2);
+    return { on, keeps: g.saddle.keepsDown, flies: g.saddle.mount?.body?.mode ?? null };
+  });
+  check(tapped.flies === 'surface' && tapped.on === 'Your ant is on its wing' && tapped.keeps === tapped.on, `with her on a wing it doesn't take off (${tapped.on}, ${tapped.flies})`);
   await shot(anna, '9-on-its-wing', 1);
   for (let i = 0; i < 30 && (await hers()).flies === 'surface'; i += 1) await both(150, id);
   her = await hers();

@@ -283,7 +283,20 @@ try {
   // And she has made up her mind to begin with her: near a nest every other one lets an ant be.
   const hungry = ({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); if (mind === null || !m.isMine(n)) return; mind.hunger = 1; for (const { who } of mind.home?.lodge.held ?? []) mind.meets(who).lot = 0; }, web);
   const full = ({ page }) => page.evaluate((n) => { const { minds: m } = window.dominion.inside.perils.beasts, mind = m.find(n); if (mind !== null && m.isMine(n)) mind.hunger = 0; }, web);
-  const pulls = ({ page }) => page.evaluate(() => { const { link, inside } = window.dominion; inside.snares.webOf(link.me)?.pulls(link.me); });
+  // Within a frame, as in the game: each begins by forgetting what shook the web in the last one. Done from out here it was never felt by a spider that Anna's own phone thinks for, and she waited there for good.
+  const pulls = ({ page }) => page.evaluate(() => {
+    const { link, inside: { snares } } = window.dominion;
+    if (window.pulling === undefined) {
+      const was = snares.begins.bind(snares);
+      snares.begins = (dt) => {
+        was(dt);
+        if (!window.pulling) return;
+        window.pulling = false;
+        snares.webOf(link.me)?.pulls(link.me);
+      };
+    }
+    window.pulling = true;
+  });
   // She is hungry, and feels Anna struggle. Ben looks on.
   let seconds = 0;
   for (let i = 0; i < 220 && wound < 6 && seconds < 40; i++) {

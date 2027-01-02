@@ -19,7 +19,8 @@ export interface OldBar {
   readonly main: AbilityId;
 }
 
-const isDone = (value: unknown): value is AbilityId => isAbilityId(value) && ABILITIES[value].ready && isPressed(value);
+/** Grip lay there as well, and was pressed (v3.0.119 was the last). It is known here, or a bar without it would be taken for one with it. */
+const isDone = (value: unknown): value is AbilityId => isAbilityId(value) && ABILITIES[value].ready && (isPressed(value) || value === 'grip');
 const isUse = (value: unknown): value is OldUse => (DEEDS as readonly unknown[]).includes(value) || isDone(value);
 const slots = (from: readonly unknown[]): Slots => Object.freeze(Array.from({ length: SLOTS }, (_, i) => (isUse(from[i]) && from.indexOf(from[i]) === i ? from[i] : null)));
 

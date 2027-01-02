@@ -8,8 +8,8 @@
   },
   "grip": {
     "name": "Grip",
-    "says": "Hold it down to lock your jaws onto an animal. You hang on, and it costs stamina, until you press it again.",
-    "stop": "Release", "category": "mandibles", "nature": "natural", "press": "hold", "repeats": false, "hold": 1.5, "gripping": true,
+    "says": "When an animal shakes her off her feet her jaws may catch hold of it by themselves. She dangles there, and that costs stamina.",
+    "stop": null, "category": "mandibles", "nature": "natural", "press": null, "repeats": false, "hold": 0, "gripping": true,
     "stamina": 0, "drain": 0.02, "needs": 0.05, "cooldown": 0, "range": 1.1, "least": 0.55, "damage": 0, "duration": 0,
     "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
   },

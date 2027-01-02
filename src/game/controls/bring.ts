@@ -7,11 +7,13 @@
  *                    hers, as far as there are any, and cover nothing. The slots stay where she had them, and are as big as she had them if ten of them have room there
  *   ONE FOR EACH     what was a button of its own and still is one stays where it was. The pill is where Eat was. Rest and Travel are in the slots
  *
+ * GRIP had a button up to v3.0.119. It is left out of any design that has it, and everything else stays just where it stood with it (`ungripped`).
+ *
  * All of it is worked out once, on the glass she plays on, and written down: from then on it is hers.
  *
  * Pure.
  */
-import { BUTTON, isPlain, measured, PAD, pointOf, renewed, SMALLEST, WAS, whole, type Design, type Look, type Looks, type Mode, type Placement, type Places } from './design';
+import { BUTTON, FREE, isPlain, measured, LAID, pointOf, renewed, SMALLEST, WAS, whole, type Design, type Look, type Looks, type Mode, type Placement, type Places } from './design';
 import type { Missing } from './devices';
 import type { Glass } from './glass';
 import { aside, barBox, boxOf, freed, laidSpots, LEAST, placed, placesFor, rowsOf, type Kit } from './places';
@@ -34,7 +36,7 @@ const SMALL = 44 / BUTTON.circle.w, FAR = 150;
 function named(looks: Looks | undefined, main: string, each: boolean): Looks | undefined {
   const out: Record<string, Look> = {};
   for (const [id, look] of Object.entries(looks ?? {})) {
-    const now = id === 'main' ? (each ? null : main) : id === 'eat' ? (each ? 'act' : null) : id === 'rest' || id === 'travel' || (!each && ['bite', 'grip', 'grab', 'land'].includes(id)) ? null : id;
+    const now = id === 'main' ? (each ? null : main) : id === 'eat' ? (each ? 'act' : null) : id === 'rest' || id === 'travel' || (!each && ['bite', 'grab', 'land'].includes(id)) || id === FREE ? null : id;
     if (now !== null) out[now] = look;
   }
   return Object.keys(out).length === 0 ? undefined : out;
@@ -43,7 +45,7 @@ function named(looks: Looks | undefined, main: string, each: boolean): Looks | u
 /** `hers`: what she had put somewhere, by the name it had then. Of those the ones that are still there, by today's. */
 function kept(hers: Places, mode: Mode, main: string, each: boolean): Record<string, Placement> {
   const out: Record<string, Placement> = {}, put = (id: string, p: Placement | undefined): void => {
-    if (p !== undefined && PAD[mode].includes(id)) out[id] = p;
+    if (p !== undefined && LAID[mode].includes(id)) out[id] = p;
   };
   for (const id of ['hop', 'fly', 'down', 'up', 'more']) put(id, hers[id]);
   if (each) {
@@ -59,19 +61,39 @@ function kept(hers: Places, mode: Mode, main: string, each: boolean): Record<str
 
 /** `design`: one that is `old`. `edges`: the glass she plays on, held sideways. */
 export function brought(design: Design, edges: Glass, missing: Missing, kit: Kit, { main: was = 'bite', each = false }: Before = {}): Design {
+  if (design.old !== true) return ungripped(design, edges, missing, kit);
   const { left } = design, hand = left === true ? { left } : {};
   if (isPlain(design)) return { name: '', ...hand, ...EMPTY };
-  const now = renewed(design, edges), glass = whole(edges), main = ['bite', 'grip', 'sting'].includes(was) ? was : 'bite', looks = named(now.looks, main, each);
+  const now = renewed(design, edges), glass = whole(edges), main = was === 'sting' ? was : 'bite', looks = named(now.looks, main, each);
   // One for each that she hadn't moved stood where the game had it then, and it is those that she knows.
   const then = (mode: Mode): Places => (each ? { ...Object.fromEntries(Object.entries(WAS[mode]).map(([id, p]) => [id, { ...p, ...measured(pointOf(p, edges), p.from, glass) }])), ...now[mode] } : now[mode]);
   const base: Design = { name: design.name, ...hand, ...(design.free === true ? { free: true as const } : {}), ...(looks === undefined ? {} : { looks }), both: now.both, ground: kept(then('ground'), 'ground', main, each), air: kept(then('air'), 'air', main, each) };
-  return fitted(freed(base, edges, missing, kit), edges, missing, kit);
+  return bare(fitted(freed(base, edges, missing, kit), edges, missing, kit));
+}
+
+/** Is it one from before, or does it have a button there is none for any more? */
+export const isFromBefore = ({ old, looks, ground, air }: Design): boolean => old === true || [looks ?? {}, ground, air].some((part) => FREE in part);
+
+/** The same without that button. */
+export function bare(design: Design): Design {
+  const without = <T>(part: Readonly<Record<string, T>>): Readonly<Record<string, T>> => Object.fromEntries(Object.entries(part).filter(([id]) => id !== FREE)), { looks, ...rest } = design, left = without(looks ?? {});
+  return { ...rest, ...(Object.keys(left).length === 0 ? {} : { looks: left }), ground: without(design.ground), air: without(design.air) };
+}
+
+/** One of today's with that button in it. Whatever had made way for it on this glass stays there, and says so from now on. */
+export function ungripped(design: Design, edges: Glass, missing: Missing, kit: Kit): Design {
+  const now = bare(design), glass = whole(edges), was = placesFor(design, edges, missing, kit), is = placesFor(now, edges, missing, kit);
+  const stays = (mode: Mode): Places => Object.fromEntries(Object.entries(was[mode]).filter(([id, p]) => {
+    const a = pointOf(p, glass), b = is[mode][id] === undefined ? null : pointOf(is[mode][id], glass);
+    return id !== FREE && now[mode][id] === undefined && b !== null && Math.hypot(a.x - b.x, a.y - b.y) > 0.1;
+  }));
+  return { ...now, ground: { ...stays('ground'), ...now.ground }, air: { ...stays('air'), ...now.air } };
 }
 
 /** With a place for everything that is new, round what she has. */
 function fitted(design: Design, edges: Glass, missing: Missing, kit: Kit): Design {
   const glass = whole(edges), room = { left: 0, top: 0, right: glass.wide, bottom: glass.high }, side = design.left === true ? -1 : 1, laid = laidSpots(design, placesFor(design, edges, missing, kit), edges, missing);
-  const round = (id: string): boolean => PAD.ground.includes(id) || PAD.air.includes(id), hers = (mode: Mode): Spot[] => Object.entries(design[mode]).map(([id, p]) => spotOf(id, p));
+  const round = (id: string): boolean => LAID.ground.includes(id) || LAID.air.includes(id), hers = (mode: Mode): Spot[] => Object.entries(design[mode]).map(([id, p]) => spotOf(id, p));
   const spotOf = (id: string, p: Placement): Spot => {
     const box = boxOf(id), { w, h } = box ?? BUTTON[p.shape ?? 'circle'];
     return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) };

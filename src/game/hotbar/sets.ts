@@ -24,7 +24,7 @@ import { DEED_IDS, PAGE_IDS, SLOTS, type SlotUse } from './contract';
 export const ANT = 'ant';
 
 /** Every big button there is. `grab` is Carry. In the air `hop` goes down and `fly` goes up. */
-export const BIG_IDS = ['bite', 'sting', 'grip', 'grab', 'hop', 'fly', 'land'] as const;
+export const BIG_IDS = ['bite', 'sting', 'grab', 'hop', 'fly', 'land'] as const;
 export type BigId = (typeof BIG_IDS)[number];
 
 /** One of several things a button can do. */
@@ -78,7 +78,8 @@ const stingsOf = (species: string | undefined): readonly Choice[] => STINGS[spec
 /** Into her jaws, or into her inventory. What she has in her jaws a tap puts down either way. */
 const LOADS: readonly Choice[] = [{ id: 'carry', word: 'Carry', says: 'Pick things up in your jaws' }, { id: 'collect', word: 'Collect', says: 'Put things in your inventory' }];
 
-const HER_BUTTONS: readonly BigId[] = ['bite', 'sting', 'grip', 'grab', 'hop'];
+/** Two for a fight and no third: holding on she does by herself (Joshua, 2027-01-01; `fight/attach.ts`). */
+const HER_BUTTONS: readonly BigId[] = ['bite', 'sting', 'grab', 'hop'];
 const hasButton = (id: AbilityId): boolean => (HER_BUTTONS as readonly string[]).includes(id);
 const HER_BAR: readonly SlotUse[] = [...ABILITY_IDS.filter((id) => isPressed(id) && !hasButton(id)), ...DEED_IDS, ...PAGE_IDS];
 

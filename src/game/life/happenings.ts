@@ -11,6 +11,7 @@ import { readOwnAsk, type OwnAsk } from '../own/wire';
 import { DEEDS, type Deed, type Target } from '../abilities/deeds';
 import { isAbilityId, type AbilityId } from '../abilities/table';
 import { CROP_KINDS, type CropKind } from './crop';
+import { readSlip, type Slip } from '../fight/attach';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { readCarcass, type CarcassState } from '../harvest/carcass';
 import { isAttack } from '../hunters/blows';
@@ -72,7 +73,7 @@ export type Ask =
   /** One of the small things a lesson asks for that only her phone knows of (`TOLD` in `quest/quests.ts`), and it would count: she has lowered her feelers, set a waypoint, got away from a hunter. */
   | { readonly ask: 'did'; readonly what: Told }
   /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
-  | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
+  | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number; readonly slip?: Slip }
   /** She is at this one of the quests that come again, by its name (`quest/rounds.ts`): it is to stay hers when the round turns. */
   | { readonly ask: 'take'; readonly quest: string }
   /** She takes one of them up again, or puts it away (`abilities/loadout.ts`). */
@@ -183,7 +184,7 @@ const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at, x, y, z, names, mg, look, anew, how, with: other } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at, x, y, z, names, mg, look, anew, how, slip, with: other } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -252,7 +253,7 @@ export function readAsk(raw: unknown): Ask | null {
     case 'slips':
       return sortOf(on) === 'own' ? { ask, on: on as string } : null;
     case 'stands': {
-      const { now } = raw as { readonly now?: { readonly on?: unknown } | null }, there = sortOf(now?.on) === 'own' ? readStands(now?.on as string, now) : null;
+      const { now } = raw as { readonly now?: { readonly on?: unknown } | null }, there = sortOf(now?.on) === 'own' || sortOf(now?.on) === 'insect' ? readStands(now?.on as string, now) : null;
       return now === null || there !== null ? { ask, now: there } : null;
     }
     case 'holds':
@@ -277,8 +278,8 @@ export function readAsk(raw: unknown): Ask | null {
     case 'take':
       return isRoundName(quest) ? { ask, quest } : null;
     case 'ability': {
-      const aimed = readTarget(target);
-      return isAbilityId(id) && DEEDS.includes(does as Deed) && aimed !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: aimed, stamina } : null;
+      const aimed = readTarget(target), slipped = slip === undefined ? null : readSlip(slip);
+      return isAbilityId(id) && DEEDS.includes(does as Deed) && aimed !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: aimed, stamina, ...(slipped === null ? {} : { slip: slipped }) } : null;
     }
     case 'equip':
       return isAbilityId(id) && typeof on === 'boolean' ? { ask, id, on } : null;

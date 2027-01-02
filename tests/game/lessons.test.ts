@@ -10,7 +10,7 @@ import { HOME_QUESTS, LESSON_QUESTS, WORLD_QUESTS } from '../../src/game/quest/q
 const STANDS: Sight = {
   taming: NO_TAMING,
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', collects: false, bagged: 0, there: false, full: false, school: true,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, prey: Infinity, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march', senses: false, wheel: false, lacks: false, points: 0, had: [],
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, prey: Infinity, canBite: false, bites: 0, canClimb: false, climbs: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march', senses: false, wheel: false, lacks: false, points: 0, had: [],
 };
 const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'up-the-root', HOP = 'little-hop', USE = 'packed-lunch', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** Out in the world. */
@@ -40,7 +40,7 @@ describe('the list', () => {
     const ids = LESSONS.map((l) => l.id), teach = [...LESSON_QUESTS, ...HOME_QUESTS, ...WORLD_QUESTS.filter((q) => q.meets !== undefined)].map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
-    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'grip', 'bite', 'worm', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
+    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'bite', 'grip', 'worm', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
   });
   it('is one short line each, but for what Joshua wrote himself', () => {
     for (const { id, words } of LESSONS) if (id !== 'save-now') expect(words.length, id).toBeLessThan(60);
@@ -277,12 +277,16 @@ describe('the tips', () => {
     expect(learned()).toEqual(expect.arrayContaining(['rest', 'sleep']));
   });
 
-  it('teach how to hang on before how to bite, and take one for the other when only one can be done', () => {
-    expect(next({ ...OUT, canBite: true, canGrip: true })).toBe('grip');
-    pass(0.1, { grips: 1 });
-    expect(next()).toBe('bite');
+  it('teach how to bite and then to climb right up onto it, for she holds on by herself, and not once more whoever learned the button for it', () => {
+    expect(next({ ...OUT, canBite: true, canClimb: true })).toBe('bite');
     pass(0.1, { bites: 3 });
+    expect(next()).toBe('grip');
+    const { words, more, shown } = LESSONS.find((l) => l.id === 'grip')!;
+    expect(`${words} ${more}`).not.toMatch(/Grip|Release/);
+    expect(shown).toBe('stick');
+    pass(0.1, { climbs: 1 });
     expect(learned()).toEqual(expect.arrayContaining(['grip', 'bite']));
+    expect(next({ canClimb: true, canBite: true })).not.toBe('grip');
   });
 
   it('tell her to call for help once she has bitten something bigger than she is', () => {

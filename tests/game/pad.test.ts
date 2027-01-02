@@ -18,11 +18,13 @@ const held = (down: readonly number[] = [], axes: readonly number[] = [0, 0, 0, 
 const at = (does: string): number => pad.buttons.indexOf(does);
 
 describe('a controller', () => {
-  it('has an action for each button, and none twice', () => {
+  it('has an action for each button but the left trigger, and none twice', () => {
     expect(pad.buttons).toHaveLength(16);
     expect(pad.names).toHaveLength(16);
     expect(new Set(pad.buttons).size).toBe(16);
-    for (const does of pad.buttons) expect(ACTION_IDS).toContain(does);
+    // That was Grip until v3.0.119. It stays free, so that nothing else has moved.
+    expect(pad.buttons.indexOf('')).toBe(6);
+    for (const does of pad.buttons) if (does !== '') expect(ACTION_IDS).toContain(does);
   });
 
   it('has sticks that are nothing near the middle, all at the rim, and never more', () => {

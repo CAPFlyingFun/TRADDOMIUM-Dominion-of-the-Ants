@@ -26,8 +26,8 @@ export interface Struggle {
 export const holdsFor = (who: Living, stamina: number, size: number, settings: WorldSettings): number =>
   (GRIP.lasts * jawsOf(who) * settings.gripStrength * (GRIP.tired + (1 - GRIP.tired) * stamina)) / Math.max(0.3, size);
 
-/** How much of its wildness gets at her grip, 0..1. */
-const pulls = (wild: number): number => Math.max(0, (Math.min(1, wild) - GRIP.calm) / (1 - GRIP.calm));
+/** How much of its wildness gets at her grip, and at her feet (`attach.ts`), 0..1. */
+export const pulls = (wild: number): number => Math.max(0, (Math.min(1, wild) - GRIP.calm) / (1 - GRIP.calm));
 
 /** What holding on takes of all her stamina, a second, 0..1. The host reckons with it too. */
 export const drainOf = (settings: WorldSettings): number => ABILITIES.grip.drain * settings.gripStamina;

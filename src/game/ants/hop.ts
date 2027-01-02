@@ -11,8 +11,12 @@
  * leaves at the speed she was going and the air slows her just enough to come
  * down within `reach`. A short or slow hop isn't slowed at all.
  *
+ * OFF AN ANIMAL THAT GOES she goes on as fast as that did, and hops from there (Joshua, 2027-01-01: “preserving the host's movement momentum”).
+ *
  * Pure.
  */
+import { set, v3, type Vec3 } from '../vec';
+
 export interface Hop {
   on: boolean;
   /** Seconds since she left, going up, and coming down. */
@@ -23,11 +27,13 @@ export interface Hop {
   height: number;
   /** How quickly she slows down along the way, per second. */
   slow: number;
+  /** How fast what she hopped off was going, cm/s: that stays with her as long as she is up, and nothing slows it. */
+  readonly taken: Vec3;
   /** The share of her top speed she came off at, and goes on paying for: 0 .. 1. */
   strain: number;
 }
 
-export const newHop = (): Hop => ({ on: false, t: 0, up: 0.1, down: 0.1, height: 0, slow: 0, strain: 0 });
+export const newHop = (): Hop => ({ on: false, t: 0, up: 0.1, down: 0.1, height: 0, slow: 0, taken: v3(), strain: 0 });
 
 /** Leave the ground at `speed` cm/s along it, to come down no farther than `reach` cm away. */
 export function beginHop(h: Hop, height: number, up: number, down: number, speed: number, reach: number, strain: number): void {
@@ -37,6 +43,7 @@ export function beginHop(h: Hop, height: number, up: number, down: number, speed
   h.down = down;
   h.height = height;
   h.strain = strain;
+  set(h.taken, 0, 0, 0);
   h.slow = slowing(speed, up + down, reach);
 }
 

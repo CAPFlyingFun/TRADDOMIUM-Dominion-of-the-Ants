@@ -179,8 +179,14 @@ try {
   await stands(anna, 300);
   const free = host.tamer.find(id).size * 30;
   let most = 0, gone = 0;
-  const [, seen] = await both(12_000, id);
+  const [own, seen] = await both(12_000, id);
   for (let i = 1; i < seen.length; i += 1) most = Math.max(most, off(seen[i].at, seen[i - 1].at) - (free * (seen[i].t - seen[i - 1].t)) / 1000);
+  // Where it jumped, for each of them: when, how long the frame was, from where to where (cm from where it stood), and how long it had stood still before.
+  for (const [name, all] of [['Anna', own], ['Ben', seen]]) for (let i = 1, still = 0; i < all.length; i += 1) {
+    const d = off(all[i].at, all[i - 1].at), dt = all[i].t - all[i - 1].t;
+    if (d - (free * dt) / 1000 > 2) console.log(`     ${name}: after ${((all[i].t - all[0].t) / 1000).toFixed(2)} s, in ${dt.toFixed(0)} ms, ${d.toFixed(1)} cm, from ${off(all[i - 1].at, before.at).toFixed(0)} to ${off(all[i].at, before.at).toFixed(0)} cm, still for ${(still / 1000).toFixed(1)} s before`);
+    still = d < 0.02 ? still + dt : 0;
+  }
   // It may have gone out of his picture, but not out of the world.
   gone = (await how(ben)).at === null ? 1 : 0;
   const comes = await until(async () => host.herd.walkerOf(id) === anna.member().id && await anna.page.evaluate((id) => { const g = window.dominion.inside, c = g.companions.find(id); return c !== null && Math.hypot(c.at.wx - g.body.at.wx, c.at.wz - g.body.at.wz) < 60; }, id), 30), again = await how(anna);

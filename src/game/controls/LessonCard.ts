@@ -20,7 +20,7 @@ const SLIDE = { y: 0.62, thumb: 26, far: 48, ant: 34, to: 0.86 } as const;
 /** What may stand there. */
 const PIECES = ['map', 'quests', ...BUTTONS] as const;
 
-const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'grip', 'sting', 'struggle', 'collect', 'fly', 'hop']);
+const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'sting', 'struggle', 'collect', 'fly', 'hop']);
 /** With these the button that ends it all shows without a tap. */
 const FIRST: ReadonlySet<string> = new Set(['look', 'walk', 'pace']);
 

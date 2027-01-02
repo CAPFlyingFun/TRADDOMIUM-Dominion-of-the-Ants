@@ -1,8 +1,9 @@
 /** What she can do: the table, where she is with each of it, and what the host lets pass. */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { Abilities, type User, type Wish } from '../../src/game/abilities/Abilities';
 import { Referee, type Claimant } from '../../src/game/abilities/Referee';
+import { chanceOf, lotOf, type Slip } from '../../src/game/fight/attach';
 import type { Target } from '../../src/game/abilities/deeds';
 import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isAllowed, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
 import { isStingId, whoseSting } from '../../src/game/knock/stings';
@@ -20,6 +21,7 @@ import { DEFAULT_SETTINGS, SETTING_SPECS } from '../../src/game/settings';
 import { NO_TRAVEL } from '../../src/game/travel/contract';
 import { knownTo } from '../../src/game/travel/travel';
 import { groundHeight, Room, type Phone } from './netRig';
+import { slipAt } from './slipRig';
 
 const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
 
@@ -29,7 +31,9 @@ describe('the table', () => {
     for (const id of ABILITY_IDS) {
       const a = ABILITIES[id];
       expect(CATEGORIES).toContain(a.category);
-      expect(PRESSES).toContain(a.press);
+      // Nobody presses Grip any more: her jaws see to it themselves (Joshua, 2027-01-01).
+      if (id === 'grip') expect(a.press).toBeNull();
+      else expect(PRESSES).toContain(a.press);
       expect(['natural', 'fantasy']).toContain(a.nature);
       // A second sting has no castes of its own: the one species it belongs to gives it (`gives` in data/species.json).
       expect(a.kinds.every((k) => ANT_KIND_IDS.includes(k)) && (a.kinds.length > 0 || whoseSting(id) !== undefined)).toBe(true);
@@ -39,7 +43,7 @@ describe('the table', () => {
       if (a.press === 'hold') expect(a.hold).toBeGreaterThan(0);
     }
     expect(['bite', 'grip', 'call', 'sense'].every((id) => ABILITIES[id as 'bite'].ready)).toBe(true);
-    expect([ABILITIES.grip.hold, ABILITIES.grip.drain, ABILITIES.fireball.cooldown, ABILITIES.fireball.duration]).toEqual([1.5, 0.02, 45, 5]);
+    expect([ABILITIES.grip.hold, ABILITIES.grip.drain, ABILITIES.fireball.cooldown, ABILITIES.fireball.duration]).toEqual([0, 0.02, 45, 5]);
     expect([isAbilityId('bite'), isAbilityId('toString'), isAbilityId(3)]).toEqual([true, false, false]);
   });
 
@@ -72,6 +76,11 @@ describe('what is prepared and not in the game yet', () => {
 });
 
 describe('where she is with it', () => {
+  // None that is in the game has to be held any more. What one would be like that has is tried on this one.
+  const grip = ABILITIES.grip as { press: string | null; hold: number };
+  beforeAll(() => void Object.assign(grip, { press: 'hold', hold: 1.5 }));
+  afterAll(() => void Object.assign(grip, { press: null, hold: 0 }));
+
   const DT = 1 / 30;
   /** So many seconds with this in reach; returns what she wanted meanwhile. */
   const run = (a: Abilities, id: 'bite' | 'grip', seconds: number, near = true, who = FIT, does: (wish: Wish) => void = () => {}): Wish[] => {
@@ -190,10 +199,8 @@ describe('what the host lets pass', () => {
   const WORM = insectName('earthworm', 9, -4, 1), S = DEFAULT_SETTINGS;
   const her = (id = 'a1', more: Partial<Claimant> = {}): Claimant => ({ id, kind: 'worker', growth: 1, at: world(100, 200), height: 50, down: false, mate: false, ...more });
   const at = (place: number, x = 100): Target => ({ on: WORM, place, at: [x, 50, 200] });
-  const grips = (r: Referee, who: Claimant, place: number, now = 10_000, held = 1500): string => {
-    r.judge(who, 'grip', 'begins', at(place), 1, now - held, S);
-    return r.judge(who, 'grip', 'does', at(place), 1, now, S);
-  };
+  /** Her feet have slipped, and her jaws have caught hold, or that is what her phone says. The world's clock goes with the host's here. */
+  const grips = (r: Referee, who: Claimant, place: number, now = 10_000, told: Slip | null = slipAt(who.id, WORM, place, now, { her: who }), wild = 0.45): string => r.judge(who, 'grip', 'does', at(place), 1, now, S, { told, worldMs: now, wild });
 
   it('a bite in reach, at a place there is, and no faster than anybody bites', () => {
     const r = new Referee();
@@ -220,10 +227,22 @@ describe('what the host lets pass', () => {
     expect(r.judge(her(), 'sting', 'does', at(3), 1, 2000, S)).toBe('Not so fast');
   });
 
-  it('a grip that was held for long enough, each at a place of her own', () => {
-    const r = new Referee();
-    expect(grips(r, her(), 20, 10_000, 700)).not.toBe('');
-    expect(r.judge(her('a9'), 'grip', 'does', at(40), 1, 10_000, S)).not.toBe('');
+  it('a hold of her jaws only when her feet have slipped and the lot for it came out well, each at a place of her own', () => {
+    const r = new Referee(), now = 10_000, good = slipAt('a1', WORM, 20, now), bad = slipAt('a1', WORM, 20, now, { catches: false });
+    // Of her own accord, by a lot that came out badly, by one that is long ago.
+    expect(r.judge(her(), 'grip', 'does', at(20), 1, now, S)).toBe('You lost your hold');
+    expect(grips(r, her(), 20, now, null)).toBe('You lost your hold');
+    expect(grips(new Referee(), her(), 20, now, bad)).toBe('You lost your hold');
+    expect(grips(new Referee(), her(), 20, now + 20_000, good)).toBe('You lost your hold');
+    // One slip is one lot: what has been drawn isn't drawn again.
+    const twice = new Referee();
+    expect([grips(twice, her(), 20, now, good), grips(twice, her(), 20, now, good)]).toEqual(['', 'You lost your hold']);
+    // How wild the animal is the host has heard as well, and the wilder of the two counts.
+    const edge = slipAt('a1', WORM, 20, now, { wild: 0 }), lot = lotOf('a1', WORM, edge.at), calm = chanceOf(her(), 'moist', { wild: 0, shut: false }, S), wild = chanceOf(her(), 'moist', { wild: 1, shut: false }, S);
+    expect(lot).toBeLessThan(calm);
+    expect(grips(new Referee(), her(), 20, now, { ...edge, wild: 0 }, 1)).toBe(lot < wild ? '' : 'You lost your hold');
+    // Put away or not, for nobody presses it.
+    expect(grips(new Referee(), her('a1', { unequipped: ['grip'] }), 20, now, good)).toBe('');
     expect(grips(r, her(), 20)).toBe('');
     expect(r.heldBy('a1')).toEqual({ on: WORM, place: 20 });
     expect(grips(r, her('a2'), 20 + APART - 1)).toMatch(/holding on/);
@@ -287,6 +306,9 @@ describe('on the wire', () => {
     expect(readAsk(JSON.parse(JSON.stringify(ask)))).toEqual(ask);
     expect(readAsk({ ...ask, does: 'ends', target: null })).toEqual({ ...ask, does: 'ends', target: null });
     for (const bad of [{ id: 'fly' }, { does: 'x' }, { stamina: 2 }, { stamina: NaN }, { target: { ...target, on: 'a1' } }, { target: { ...target, at: [1, 2] } }, { target: { ...target, place: 'x' } }]) expect(readAsk({ ...ask, ...bad })).toBeNull();
+    const slip = { at: 1_700_000_000_000, wild: 0.45, shut: false };
+    expect(readAsk({ ...ask, id: 'grip', slip })).toEqual({ ...ask, id: 'grip', slip });
+    expect(readAsk({ ...ask, id: 'grip', slip: { at: 'x' } })).toEqual({ ...ask, id: 'grip' });
     expect(readHostMessage({ kind: 'cant', id: 'grip', words: 'No' })).toEqual({ kind: 'cant', id: 'grip', words: 'No' });
     expect(readHostMessage({ kind: 'cant', id: 'x', words: 'No' })).toBeNull();
     // For somebody she walks: a nestmate or a guardian, and nobody else.
@@ -303,7 +325,8 @@ describe('phones and their host', () => {
     p.link.onCant((id, w) => words.push(`${id}: ${w}`));
     return words;
   };
-  const does = (p: Phone, id: 'bite' | 'grip', deed: 'begins' | 'does' | 'ends', place: number, off = 0, stamina = 1): void => p.link.ask({ ask: 'ability', id, does: deed, target: target(p, place, off), stamina });
+  const does = (p: Phone, id: 'bite' | 'grip', deed: 'begins' | 'does' | 'ends', place: number, off = 0, stamina = 1, slip?: Slip): void => p.link.ask({ ask: 'ability', id, does: deed, target: target(p, place, off), stamina, ...(slip === undefined ? {} : { slip }) });
+  const slips = (p: Phone, place: number): Slip => slipAt(p.link.me, WORM, place, p.link.worldMs(), { her: { kind: p.body!.kind, growth: p.body!.growth } });
 
   it('a phone hears of what can’t have been, and of nothing else', async () => {
     const room = new Room({ alone: true }), her = room.phone('p-her');
@@ -318,7 +341,7 @@ describe('phones and their host', () => {
     does(her, 'bite', 'does', 12, 40);
     await room.run(100);
     expect(words).toEqual(['bite: Nothing in reach']);
-    // Never begun.
+    // Her feet never slipped.
     does(her, 'grip', 'does', 12);
     await room.run(100);
     expect(words.at(-1)).toMatch(/^grip: /);
@@ -328,9 +351,7 @@ describe('phones and their host', () => {
     const room = new Room(), a = room.phone('p-anna'), b = room.phone('p-ben');
     await room.run(2500);
     const [toA, toB] = [told(a), told(b)], holds = async (p: Phone, place: number): Promise<void> => {
-      does(p, 'grip', 'begins', place);
-      await room.run(1500);
-      does(p, 'grip', 'does', place, 0, 0.1);
+      does(p, 'grip', 'does', place, 0, 0.1, slips(p, place));
       await room.run(200);
     };
     await holds(a, 20);
@@ -339,7 +360,7 @@ describe('phones and their host', () => {
     await holds(b, 30);
     expect([toA.length, toB.length]).toEqual([0, 1]);
     // A tenth of it lasts five seconds, and a little more is let pass. She says nothing more of it herself.
-    await room.run(6500);
+    await room.run(9500);
     expect(toA).toEqual(['grip: Out of breath. You had to let go']);
   });
 
@@ -347,9 +368,7 @@ describe('phones and their host', () => {
     const room = new Room({ alone: true }), her = room.phone('p-her'), no: string[] = [];
     await room.run(2500);
     her.link.onNo((w) => no.push(w));
-    does(her, 'grip', 'begins', 12);
-    await room.run(1500);
-    does(her, 'grip', 'does', 12);
+    does(her, 'grip', 'does', 12, 0, 1, slips(her, 12));
     await room.run(20_000);
     does(her, 'grip', 'ends', 12);
     await room.run(28_000);

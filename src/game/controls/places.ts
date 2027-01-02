@@ -1,7 +1,7 @@
 /**
  * WHERE EVERY PIECE OF THE SCREEN STANDS THAT NOBODY HAS MOVED, in points. There are two pictures of it, and one that can be loaded. All of it is for a phone held sideways: the game is played no other way (Joshua, 2026-12-31).
  *
- *   STANDARD   Joshua's and ChatGPT's of 2026-12-31: who and how she is in the upper left, the stick under that, ten slots in the middle of the lower edge, and round the right thumb the five big buttons in an arc about the biggest of them, Bite.
+ *   STANDARD   Joshua's and ChatGPT's of 2026-12-31: who and how she is in the upper left, the stick under that, ten slots in the middle of the lower edge, and round the right thumb the big buttons in an arc about the biggest of them, Bite.
  *              It was drawn for an iPhone 15 Plus, 932 x 430. On a smaller phone what the thumbs have is as much smaller, but no slot is ever too small for a thumb (`LEAST`)
  *   SMALL      where ten slots and the buttons don't fit beside each other the buttons stand over the slots, closer together
  *   AT THE BOTTOM   how she is stands there in one wide block (`isLow`): the Standard from v3.0.66 to v3.0.110, from the layout Joshua made in the game (2026-12-27). Only where the glass is wide enough for it (`HIS_LEAST`)
@@ -15,7 +15,7 @@
  *
  * Pure.
  */
-import { across, BUTTON, cornerOf, isLow, measured, mirrored, PAD, pointOf, STICK_WIDE, THUMBS, whole, type Corner, type Design, type Mode, type Placement, type Places } from './design';
+import { across, BUTTON, FREE, cornerOf, isLow, measured, mirrored, LAID, pointOf, STICK_WIDE, THUMBS, whole, type Corner, type Design, type Mode, type Placement, type Places } from './design';
 import type { Missing } from './devices';
 import type { Glass } from './glass';
 import { freeSpot, inside, onTop, type Room, type Spot } from './room';
@@ -88,7 +88,7 @@ const LOW_AT = 30, LOW_APART = 2, LOW_BAR = LEAST;
 
 /** By the middles, for the right hand: from the right and from the bottom, and points across. */
 type Ring = Readonly<Record<string, readonly [number, number, number]>>;
-/** The arc round Bite: Sting over it at the edge, Grip beside it, Carry and Hop on the way up. With wings Fly is the next one in, and in the air, over that, what lands her. */
+/** The arc round Bite: Sting over it at the edge, beside it the free place where Grip was (`FREE` in `design.ts`), Carry and Hop on the way up. With wings Fly is the next one in, and in the air, over that, what lands her. */
 const ARC: Ring = { bite: [62, 62, 96], sting: [52, 156, 80], grip: [149, 46, 72], grab: [132, 122, 64], hop: [120, 198, 64], fly: [192, 168, 60], land: [176, 234, 60] };
 /** The same on a small phone, over the slots. */
 const SMALL_ARC: Ring = { bite: [50, 98, 80], sting: [45, 177, 68], grip: [124, 92, 60], grab: [112, 153, 56], hop: [172, 137, 56], fly: [172, 196, 54], land: [231, 170, 54] };
@@ -263,7 +263,7 @@ export function laidSpots(design: Design, { both, ground, air }: UsualPlaces, ed
   taken.push(...topOf(design, edges).map((s, i) => ({ ...s, id: i === 0 ? 'compass' : 'place' })));
   if (laid.side === undefined) taken.push({ id: 'side', x: Math.max(SIDE_AT.left, hole !== null && hole.left < glass.wide / 2 ? hole.right : 0) + SIDE_AT.more + LOOSE.side.w / 2, y: SIDE_AT.top + LOOSE.side.h / 2, ...LOOSE.side });
   for (const mode of ['ground', 'air'] as const) for (const [id, p] of Object.entries({ ...(mode === 'ground' ? ground : air), ...design[mode] })) {
-    if (PAD[mode].includes(id)) lay(id, p, boxOf(id) ?? BUTTON[p.shape ?? 'circle'], boxOf(id) === undefined ? p.shape ?? 'circle' : undefined);
+    if (LAID[mode].includes(id)) lay(id, p, boxOf(id) ?? BUTTON[p.shape ?? 'circle'], boxOf(id) === undefined ? p.shape ?? 'circle' : undefined);
   }
   return taken;
 }
@@ -383,7 +383,7 @@ function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): Usua
 
   // The buttons, each in the same place on the ground and in the air as far as it is there in both.
   const parts: Record<Mode, Record<string, Placement>> = { ground: {}, air: {} };
-  for (const mode of ['ground', 'air'] as const) for (const id of PAD[mode]) if (design[mode][id] !== undefined) taken.push(spotOf(design[mode][id], boxOf(id)));
+  for (const mode of ['ground', 'air'] as const) for (const id of LAID[mode]) if (design[mode][id] !== undefined) taken.push(spotOf(design[mode][id], boxOf(id)));
   // Two rows of slots or one, they have their place before the buttons. Over her bars it is the other way round.
   if (!isHis) layBar(thumb.hotbar);
   // Whoever has round buttons gets round ones.
@@ -406,7 +406,7 @@ function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): Usua
     layBar(rows.across === 2 ? at('right middle', 330, 0, 0.9) : stands.needs !== undefined ? HIS_THUMB.hotbar : { ...measured({ x: under.x, y: under.y - under.h / 2 - LOW_APART - (bar.h * LOW_BAR) / 2 }, 'middle bottom', glass), size: LOW_BAR });
   }
   laySpot('act');
-  for (const mode of ['ground', 'air'] as const) for (const id of PAD[mode]) if (design[mode][id] === undefined) parts[mode][id] = seen.get(id) as Placement;
+  for (const mode of ['ground', 'air'] as const) for (const id of LAID[mode]) if (design[mode][id] === undefined) parts[mode][id] = seen.get(id) as Placement;
   if (stands.paces === undefined) {
     const usual = keys && isHis ? { ...thumb.paces, x: -(LOW.needs.w + PACES.w) / 2 - 30 } : thumb.paces, want = spotOf(usual, PACES), spot = aside(want, clear, room);
     both.paces = spot === want ? usual : placed(spot, usual, glass);
@@ -430,10 +430,10 @@ function freely({ free: _, ...design }: Design, edges: Glass, missing: Missing, 
     return spot === want ? usual : placed(spot, usual, glass);
   };
   const others = [...(design.both.map === undefined ? [] : [spotOf('map', design.both.map, SAID.map)]), ...(design.both.hotbar === undefined ? [] : [spotOf('hotbar', design.both.hotbar, barBox(rowsOf(design)))])];
-  if (kit.wings && design.ground.fly === undefined) ground.fly = settle('fly', ground.fly, [...PAD.ground.filter((id) => id !== 'fly').map((id) => spotOf(id, design.ground[id] ?? ground[id])), ...others]);
+  if (kit.wings && design.ground.fly === undefined) ground.fly = settle('fly', ground.fly, [...LAID.ground.filter((id) => id !== 'fly').map((id) => spotOf(id, design.ground[id] ?? ground[id])), ...others]);
   const air: Record<string, Placement> = {};
-  for (const id of PAD.air) air[id] = design.ground[TWIN[id] ?? id] ?? (TWIN[id] === undefined ? still.air[id] : ground[TWIN[id]]);
-  if (kit.wings && design.air.land === undefined) air.land = settle('land', air.land, [...PAD.air.filter((id) => id !== 'land').map((id) => spotOf(id, design.air[id] ?? air[id])), ...others]);
+  for (const id of LAID.air) air[id] = design.ground[TWIN[id] ?? id] ?? (TWIN[id] === undefined ? still.air[id] : ground[TWIN[id]]);
+  if (kit.wings && design.air.land === undefined) air.land = settle('land', air.land, [...LAID.air.filter((id) => id !== 'land').map((id) => spotOf(id, design.air[id] ?? air[id])), ...others]);
   return { ...still, ground, air };
 }
 
@@ -442,7 +442,7 @@ export function freed(design: Design, edges: Glass, missing: Missing, kit: Kit):
   if (design.free === true) return design;
   const glass = whole(edges), was = placesFor(design, edges, missing, kit), free: Design = { ...design, free: true }, plain = placesFor(free, edges, missing, kit);
   const stays = (part: 'both' | Mode): Places => Object.fromEntries((Object.entries(was[part]) as [string, Usual][]).flatMap(([id, p]) => {
-    if (part === 'both' && id === 'chat') return [];
+    if ((part === 'both' && id === 'chat') || id === FREE) return [];
     const { edge: _, ...now } = { ...p, ...middleOf(p) }, to = (plain[part] as Readonly<Record<string, Usual>>)[id], a = pointOf(now, glass), b = to === undefined ? null : pointOf(middleOf(to), glass);
     return b !== null && Math.hypot(a.x - b.x, a.y - b.y) < 0.1 && Math.abs(now.size - to.size) < 1e-3 ? [] : [[id, now]];
   }));

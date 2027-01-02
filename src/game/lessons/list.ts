@@ -76,9 +76,9 @@ export interface Doing {
   /** There is something to bite before her; she has bitten it so often; and it has got away into its tunnel. */
   readonly canBite: boolean;
   readonly bitten: number;
-  /** And to hold on to; and she has done that so often. */
-  readonly canGrip: boolean;
-  readonly gripped: number;
+  /** And to climb; and she has done that so often. */
+  readonly canClimb: boolean;
+  readonly climbed: number;
   readonly hunts: boolean;
   /** She is in a fight, and could call for help. */
   readonly foe: boolean;
@@ -98,7 +98,7 @@ export interface Doing {
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'struggle' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'sting' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | 'sense' | 'map' | 'menu' | 'ask' | 'travel' | 'collect' | 'bag' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'struggle' | 'hop' | 'eat' | 'grab' | 'bite' | 'sting' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | 'sense' | 'map' | 'menu' | 'ask' | 'travel' | 'collect' | 'bag' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -251,8 +251,9 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'silk-look', quest: SILK, words: 'Point at the web and tap its name under the crosshair', more: 'Struggle pulls you free but shakes the web. Biting a thread is slow, and much quieter.', shown: null, again: true, when: ({ foe }) => !foe, done: until(SILK) },
 
   // Tips. A fight doesn’t wait.
-  { id: 'grip', words: 'Hold Grip until the ring is full to hang on', more: 'Then take your finger off and bite away. Tap Release to let go. Holding on uses up stamina.', shown: 'grip', when: ({ canGrip }) => canGrip, done: ({ gripped }) => gripped > 0 },
-  { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. If you’re not holding on, it may throw you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
+  { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. On its back you bite it where its jaws don’t get, until it shakes you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
+  // By the name it had when there was a button for it (up to v3.0.119): whoever has learned that one isn't taught it again.
+  { id: 'grip', words: 'Walk right up onto it. You hold on by yourself', more: 'When it shakes itself your feet may slip. Your jaws try to catch hold then, and you dangle: push the stick toward it to climb back up, or tap Hop to let go. Dangling uses up stamina.', shown: 'stick', when: ({ canClimb }) => canClimb, done: ({ climbed }) => climbed > 0 },
   { id: 'worm', words: 'You can hunt that. Walk up to it, head first', more: 'Bite lights up when her jaws can reach it. If it’s too strong for you, back off or call for help.', shown: null, when: ({ prey, canBite, school }) => !school && prey <= COMES.worm && !canBite, done: ({ canBite, bitten }) => canBite || bitten > 0 },
   { id: 'call', words: 'Tap Signal, then Help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', menu: 'Tap the crosshair, then Help', when: ({ canCall }) => canCall, done: ({ called }) => called },
   { id: 'hunt', words: 'It dug in! Follow the red trail after it', more: 'Down there it rests and heals. Finish it before it gets away for good.', shown: null, when: ({ hunts }) => hunts, done: ({ hunts, seconds }) => !hunts && seconds > 1 },

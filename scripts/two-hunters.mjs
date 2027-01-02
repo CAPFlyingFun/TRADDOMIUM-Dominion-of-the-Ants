@@ -291,8 +291,15 @@ try {
       console.log(`on the way ${(i * 0.4).toFixed(0)} s. cm to go, every 4 s: Anna ${way[0].join(' ')} | Ben ${way[1].join(' ')}`);
       check(fars.every((far) => far !== null && far < 4), `both get to it: ${fars.map((far) => far?.toFixed(1))} cm`);
       for (const { page } of [anna, ben]) await page.keyboard.down('KeyJ');
-      for (let i = 0; i < 150 && !(await seen(anna, which)).asleep; i++) await both(400);
+      const trail = [];
+      for (let i = 0; i < 150 && !(await seen(anna, which)).asleep; i++) {
+        await both(400);
+        trail.push((await Promise.all([anna, ben].map(async (who) => `${Math.round((await seen(who, which)).far ?? -1)}${await who.page.evaluate(() => { const { body, perils } = window.dominion.inside; return ` ${body.mode}${perils.fight?.holds?.state ?? ''}`; })}`))).join(' / '));
+      }
+      console.log(`while they sting it, every 0.4 s, cm off it: ${trail.join(' | ')}`);
       for (const { page } of [anna, ben]) await page.keyboard.up('KeyJ');
+      // It runs about while they are at it, so one of them may be a good way off when it falls asleep: she still comes up to it.
+      for (let i = 0; i < 40 && !(await Promise.all([anna, ben].map(async (who) => (await seen(who, which)).far))).every((far) => far !== null && far < 4); i++) await both(400);
       return Promise.all([anna, ben].map(({ page }) => page.evaluate(() => window.stung)));
     };
     const stings = await knocksOut(name);
