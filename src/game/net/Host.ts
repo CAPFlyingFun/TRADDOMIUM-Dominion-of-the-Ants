@@ -102,6 +102,7 @@ import { Lender, type Here } from '../own/Lender';
 import { isFlier } from '../ants/flight';
 import { antWeighs, apartFrom, HOLD, isNearEnough, roomBeside, whyNotHold } from '../control/hold';
 import { canBoard, type Boards, type Sits } from '../control/Passenger';
+import { canStand, type Stands as StandsOn } from '../control/Stands';
 import { Reins, toldOf } from '../control/Reins';
 import { NEEDS, RIDE, rides as ridesAny, whyNotRide, type How, type Rides } from '../control/ride';
 import type { OwnAsk } from '../own/wire';
@@ -497,7 +498,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'preyed' && m.ask.ask !== 'walked' && m.ask.ask !== 'web' && m.ask.ask !== 'steals' && m.ask.ask !== 'rests' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'preyed' && m.ask.ask !== 'walked' && m.ask.ask !== 'web' && m.ask.ask !== 'steals' && m.ask.ask !== 'rests' && m.ask.ask !== 'stands' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -802,6 +803,7 @@ export class Host {
     link.member = null;
     if (member !== null && member.link === link) {
       member.link = null;
+      this.standing.delete(member.id);
       member.seenAt = nowMs;
       this.getsOff(member, '', true);
       this.away += 1;
@@ -887,6 +889,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'rides') this.onRides(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'slips') this.onSlips(link.member, message.ask.on);
     else if (message.kind === 'ask' && message.ask.ask === 'holds') this.onHolds(link.member, message.ask);
+    else if (message.kind === 'ask' && message.ask.ask === 'stands') this.onStands(link.member, message.ask.now, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'knock') this.onKnock(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'bag') this.onBag(link.member, message.ask);
     else if (message.kind === 'ask' && message.ask.ask === 'share') this.onGives(link.member, message.ask.what, message.ask.to, nowMs);
@@ -1750,6 +1753,28 @@ export class Host {
     if (rein === null || rein.on !== on || rein.sits === null) return;
     rein.sits = null;
     this.tellRides(m.id, toldOf(rein));
+  }
+
+  /** She has climbed onto an animal of somebody's and is there on it, or no longer. That is told to whoever is near, and as long as it lasts she goes as fast as that goes. */
+  private onStands(m: Member, now: StandsOn | null, nowMs: number): void {
+    const species = now === null ? '' : this.tamer.find(now.on)?.species ?? '', at = now === null ? null : this.herd.placeOf(now.on), her = placeIn(m);
+    const isOn = now !== null && m.placed && !isDead(m.life) && this.reins.of(m.id)?.on !== now.on && isHunter(species) && canStand(species, now) && at !== null && Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z) <= this.longOf(now.on) * 2 + RIDE.host.apart;
+    if (!isOn && !this.standing.has(m.id)) return;
+    if (isOn) this.standing.set(m.id, { on: now.on, at: nowMs });
+    else this.standing.delete(m.id);
+    for (const { member, port } of this.links) if (member !== null && member !== m && !isApart(member, m) && this.toMember(member, her.x, her.z) < HEARD_WITHIN) port.send({ kind: 'stands', who: m.id, now: isOn ? now : null });
+  }
+  private readonly standing = new Map<string, { readonly on: string; readonly at: number }>();
+
+  /** The animal that takes her along just now: one she rides, or one she stands on. */
+  private takenBy(id: string, nowMs: number): string | null {
+    const rides = this.reins.underOf(id), stands = this.standing.get(id);
+    if (rides !== null || stands === undefined) return rides;
+    const at = this.herd.placeOf(stands.on), m = this.byId(id);
+    if (m !== undefined && at !== null && nowMs - stands.at <= RIDE.stands.forgets * 1000 && this.toMember(m, at.x, at.z) <= RIDE.host.apart) return stands.on;
+    // She has gone off it, or it is gone, whether that has been said or not.
+    this.standing.delete(id);
+    return null;
   }
 
   /** The animal she goes about as is to take up her own ant, or to put her down. Nobody else's ant, so far: there is no asking her yet whether she wants to. */
@@ -3160,7 +3185,7 @@ export class Host {
   private topSpeed(member: Member, nowMs: number): number {
     const ant = antOf(member), top = topSpeedOf(ant, this.settings);
     // On an animal she goes as fast as that.
-    if (this.reins.underOf(member.id) !== null) return Math.max(top, RIDE.host.fastest);
+    if (this.takenBy(member.id, nowMs) !== null) return Math.max(top, RIDE.host.fastest);
     return nowMs < this.easeUntil ? Math.max(top, topSpeedOf(ant, this.before)) : top;
   }
 
@@ -3213,7 +3238,7 @@ export class Host {
       this.refuse(link, m, nowMs);
       return;
     }
-    const taken = this.reins.underOf(m.id), under = taken === null ? null : this.herd.placeOf(taken);
+    const taken = this.takenBy(m.id, nowMs), under = taken === null ? null : this.herd.placeOf(taken);
     if (!this.alone && ((under !== null && Math.hypot(under.x - next.x / STEPS_PER_CM, under.z - next.z / STEPS_PER_CM) > RIDE.host.apart) || !this.mayBeAloft(m, next, passed, nowMs))) {
       copyWirePose(m.pose, m.footing);
       this.refuse(link, m, nowMs);

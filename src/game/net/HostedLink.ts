@@ -637,6 +637,9 @@ export class HostedLink implements WorldLink {
       case 'rides':
         this.beasts.rides(message.who, message.now);
         return;
+      case 'stands':
+        this.beasts.stands(message.who, message.now, this.worldMs());
+        return;
       case 'hangs':
         this.beasts.hangs(message.who, message.on);
         return;

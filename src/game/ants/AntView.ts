@@ -27,7 +27,8 @@ import { stepLegs, type Stride } from './antLegs';
 import { antModel, copyAnt, isSkinned, shellLight, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
-import { Grip } from './grip';
+import type { Stance } from '../control/Footholds';
+import { Grip, type Planted } from './grip';
 import { tintOf, type LookId } from './looks';
 import { shareAt } from '../life/growth';
 import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
@@ -86,6 +87,20 @@ const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease:
 /** How far her abdomen goes down and forward under her for a sting, rad. */
 const STINGS = 1.15;
 const SWEEPS = Object.freeze({ wide: 0.42, rates: [1.35, 1.05] as const, ease: 0.22 });
+
+/** How she holds on to an animal that moves (`control/Clings.ts`). */
+export interface OnAnimal {
+  /** One for each of her legs, in the order of `stance`. */
+  readonly feet: readonly Planted[];
+  /** How far she has let her body down, in her own lengths. */
+  readonly low: number;
+  /** Where she looks, rad: to her left, and down. */
+  readonly yaw: number;
+  readonly nod: number;
+  /** s of the world's clock: her breath and her feelers go by it. */
+  readonly clock: number;
+}
+const stances = new WeakMap<AntModel, readonly Stance[]>();
 
 /** What her jaws are busy with. */
 export interface JawWork {
@@ -218,6 +233,8 @@ export class AntView implements Living<AntLookId> {
   /** Set before `update`: she has her feelers down on the ground, and her head so far down over it, rad. 0: she hasn't. */
   feels = 0;
   private feeling = 0;
+  /** Set before `update`: she holds on to an animal, or null. */
+  held: OnAnimal | null = null;
   /** Set before `update`: how far her abdomen is bent under her for a sting, 0..1. */
   stings = 0;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
@@ -362,7 +379,10 @@ export class AntView implements Living<AntLookId> {
     const pace = Math.max(speed, Math.abs(this.turning) * 0.4);
     const lies = LIES[pose.repose ?? 'up'];
     m.alive += dt * lies.stirs;
-    this.settled = ease(this.settled, lies.low * this.hips, LIES.ease, dt);
+    const { held } = this;
+    if (held !== null) m.alive = held.clock * LIES.rest.stirs;
+    // How low she is on an animal is worked out with where her feet are.
+    this.settled = held !== null ? held.low * model.length : ease(this.settled, lies.low * this.hips, LIES.ease, dt);
     this.levelled = ease(this.levelled, lies.level, LIES.ease, dt);
     m.turnRate = this.turning;
     const winged = model.wings.length > 0;
@@ -398,12 +418,12 @@ export class AntView implements Living<AntLookId> {
     s.height = (FOOT_LIFT + (FOOT_LIFT_FAST - FOOT_LIFT) * Math.min(1, pace / 20)) * unit;
     s.moving = m.moving;
     s.air = this.aloft;
-    const grip = ground === null ? null : this.grip;
+    const grip = ground === null && held === null ? null : this.grip;
     s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - this.aloft) - Math.max(grip?.lowered ?? 0, this.settled);
     const rise = model.drop + s.risen;
     rig.root.position.y = rise;
     this.holding = ease(this.holding, pose.mode === 'surface' || near > 1 ? 1 : 0, 0.05, dt);
-    if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
+    grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt, held?.feet ?? null);
     stepLegs(rig.legs, s, grip, rise);
     grip?.end(dt);
     this.feeling = ease(this.feeling, this.feels > 0 ? 1 : 0, SWEEPS.ease, dt);
@@ -424,7 +444,7 @@ export class AntView implements Living<AntLookId> {
   /** Her head toward what she reaches for, and her jaws as wide as it is. */
   private useJaws(rise: number, sinks: number, dt: number): void {
     const { work, motion: m } = this, { mouth } = this.model!, scale = this.group.scale.y;
-    let yaw = 0, nod = sinks;
+    let yaw = this.held?.yaw ?? 0, nod = sinks + (this.held?.nod ?? 0);
     const roll = work?.roll ?? 0;
     if (work !== null) {
       if (work.reach === null) {
@@ -461,6 +481,23 @@ export class AntView implements Living<AntLookId> {
     if (this.model === null) return null;
     const { mouth, length } = this.model, own = bodyLength(this, settings), scale = own / length;
     return { length: own, height: this.mouthHeight(settings), neck: mouth.neck.z * scale, jaw: (mouth.at.z - mouth.neck.z) * scale };
+  }
+
+  /** How she stands on her six legs, or null while there is nothing of her yet. */
+  get stance(): readonly Stance[] | null {
+    const { model } = this;
+    if (model === null) return null;
+    let own = stances.get(model);
+    if (own === undefined) stances.set(model, own = model.legs.map(({ foot, root, upper, lower, spec }) => ({
+      x: foot.x / model.length, z: foot.z / model.length, ankle: (foot.y + model.drop) / model.length, root: [root.x / model.length, (root.y + model.drop) / model.length, root.z / model.length] as const,
+      reach: (upper.length() + lower.length()) / model.length, set: (Math.round(spec.phase) % 2) as 0 | 1,
+    })));
+    return own;
+  }
+
+  /** Is any work done on her legs just now? Not when she is far off, nor while nobody looks. */
+  get hasLegs(): boolean {
+    return this.model !== null && !this.isCheap && this.unseen < 3;
   }
 
   /** How high her mouth is over what she stands on, cm. */

@@ -13,7 +13,8 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { Act } from '../hunters/contract';
 import type { OwnSeen } from '../tame/contract';
-import type { Rides } from '../control/ride';
+import { RIDE, type Rides } from '../control/ride';
+import type { Stands } from '../control/Stands';
 import { v3, type Vec3 } from '../vec';
 import { BEASTS, BEASTS_AT_ONCE, writeBeasts, type InTheirJaws, type Walked } from './beasts';
 import type { MateLineOptions } from './MateLine';
@@ -254,6 +255,21 @@ export class BeastLine {
   /** What somebody goes about on, or as: me too. The same object as long as that lasts. Null: she goes on her own feet. */
   readonly rideOf = (who: string): Rides | null => this.riders.get(who) ?? null;
 
+  // ---- Who stands on one by herself (`control/Stands.ts`) ---------------------------------------------------
+
+  private readonly standers = new Map<string, { readonly now: Stands; readonly at: number }>();
+
+  stands(who: string, now: Stands | null, worldMs: number): void {
+    if (now === null) this.standers.delete(who);
+    else this.standers.set(who, { now, at: worldMs });
+  }
+
+  /** Where on an animal she stands, or null: on none, or nothing has been heard of it for a while. */
+  standsOf(who: string, worldMs: number): Stands | null {
+    const it = this.standers.get(who);
+    return it === undefined || worldMs - it.at > RIDE.stands.forgets * 1000 ? null : it.now;
+  }
+
   /** Who is on this one, or goes about as it, by her id, or null: nobody. */
   riderOf(animal: string): string | null {
     for (const [who, { on }] of this.riders) if (on === animal) return who;
@@ -324,6 +340,7 @@ export class BeastLine {
     this.told.clear();
     this.holds.clear();
     this.riders.clear();
+    this.standers.clear();
     this.claimed.clear();
     this.own.clear();
     this.waits.clear();

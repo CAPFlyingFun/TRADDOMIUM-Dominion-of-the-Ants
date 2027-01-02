@@ -94,6 +94,40 @@ const shot = async ({ page }, name, pictures = 4) => {
   await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 });
   console.log(`shot ${out}/${name}.png`);
 };
+/** Her alone from close by, from her side and from behind, without any words over it: how her feet stand and how she holds herself. `whose`: her ant, as that page draws it. The other page plays on meanwhile. */
+const close = async (who, name, whose, other, id) => {
+  const words = await who.page.addStyleTag({ content: 'body * { visibility: hidden !important; } body canvas { visibility: visible !important; }' });
+  await who.page.evaluate(() => { const own = window.dominion.inside.options.gl.domElement; for (const c of document.querySelectorAll('canvas')) if (c !== own) c.style.setProperty('display', 'none', 'important'); });
+  for (const way of ['side', 'behind']) {
+    const feet = async () => {
+      const said = await who.page.evaluate(({ way, whose }) => {
+        const d = window.dominion, g = d.inside, view = whose === d.link.me ? g.me : g.others.get(whose)?.view, { near } = g.passes, { fov } = near;
+        if (view === undefined) return null;
+        for (let i = 0; i < 4; i += 1) {
+          d.step(1 / 60, false);
+          const { group } = view, V = group.position.constructor, [x, y, z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => new V(...e).applyQuaternion(group.quaternion)), to = group.position.clone().addScaledVector(y, 0.06);
+          near.position.copy(to).addScaledVector(way === 'side' ? x : z, way === 'side' ? 3.2 : -3.2).addScaledVector(way === 'side' ? z : x, 0.7).addScaledVector(y, way === 'side' ? 0.7 : 1.3);
+          near.up.copy(y);
+          near.lookAt(to);
+          near.fov = 21;
+          near.updateProjectionMatrix();
+          g.render();
+        }
+        near.up.set(0, 1, 0);
+        near.fov = fov;
+        near.updateProjectionMatrix();
+        const { held } = view;
+        return held === null ? null : { low: held.low, holds: held.feet.filter((f) => f.holds).length, parts: held.feet.map((f) => f.on?.part ?? -1) };
+      }, { way, whose });
+      await who.page.screenshot({ path: `${out}/${name}-${way}.png`, timeout: 120_000 });
+      console.log(`shot ${out}/${name}-${way}.png ${JSON.stringify(said)}`);
+      if (way === 'side') check(said !== null && said.holds >= 3, `${name}: she holds on with ${said?.holds ?? 0} of her six feet`);
+    };
+    await Promise.all([feet(), plays(other, 9000, id, whose)]);
+  }
+  await words.evaluate((e) => e.remove());
+  await who.page.evaluate(() => { for (const c of document.querySelectorAll('canvas')) c.style.removeProperty('display'); });
+};
 try {
   const anna = await joins('Anna', 'worker'), ben = await joins('Ben', 'worker'), me = anna.member().id, both = (ms, id) => Promise.all([plays(anna, ms, id, me), plays(ben, ms, id, me)]);
   await both(1000);
@@ -129,10 +163,20 @@ try {
   await both(3000, id);
   const off = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), sits = () => host.reins.of(me)?.sits ?? null, hers = () => anna.page.evaluate(() => { const g = window.dominion.inside, { body } = g; return { at: [body.at.wx, body.height, body.at.wz], over: body.height - g.detail.heightAt(body.at), mode: body.mode, aboard: g.saddle.isAboard, settled: g.saddle.isSettled, how: g.saddle.how, on: g.afoot.on, stands: g.fight.standsOn(window.dominion.link.me) }; });
   /** Somebody is put there: so far before the animal and to its side, or (`leg`) on a leg of it, and looks at it. */
-  const puts = async (who, { x = 0, z = 0, leg }) => {
-    const at = await who.page.evaluate(async ({ id, x, z, leg }) => {
+  const puts = async (who, { x = 0, z = 0, leg, jaw = false }) => {
+    const at = await who.page.evaluate(async ({ id, x, z, leg, jaw }) => {
       const g = window.dominion.inside, m = g.perils.beasts.minds.moved.find((o) => o.name === id), { body } = g, f = m.forward, l = Math.hypot(f.x, f.z), moves = g.perils.beasts.quarry.jointsOf(id);
-      if (leg === undefined) {
+      if (jaw) {
+        // On the middle of its left mandible, from above, looking to its head.
+        const { limbsOf, outOf, perchAt, perchIn, pointed } = await import('/src/game/hunters/perches.ts'), { eggs, legs, key } = moves.kind, { long, r } = limbsOf(key)[legs.length][1], perch = perchAt(eggs.length + legs.length * 3 + 1, 0, r[0], long / 2), out = { x: 0, y: 0, z: 0 }, n = { x: 0, y: 0, z: 0 }, { frame } = moves;
+        perchIn(moves, perch, out);
+        outOf(key, perch, n);
+        pointed(moves, perch.part, n.x, n.y, n.z, n);
+        Object.assign(body.up, Object.fromEntries(['x', 'y', 'z'].map((k) => [k, frame.x[k] * n.x + frame.y[k] * n.y + frame.z[k] * n.z])));
+        body.at = { ...body.at, wx: out.x, wz: out.z };
+        body.height = out.y;
+        Object.assign(body.forward, { x: -f.x, y: -f.y, z: -f.z });
+      } else if (leg === undefined) {
         body.at = { ...body.at, wx: m.at.wx + (f.x * x + f.z * z) / l, wz: m.at.wz + (f.z * x - f.x * z) / l };
         body.height = g.detail.heightAt(body.at) + 0.05;
         Object.assign(body.up, { x: 0, y: 1, z: 0 });
@@ -148,9 +192,11 @@ try {
         Object.assign(body.forward, { x: -way.x, y: -way.y, z: -way.z });
       }
       Object.assign(body, { mode: 'surface', speed: 0 });
+      // What she stood on a moment ago doesn't take her back to where that was.
+      g.fight.holds.stands.delete(window.dominion.link.me);
       g.camera.startAfresh();
       return [body.at.wx, body.height, body.at.wz];
-    }, { id, x, z, leg });
+    }, { id, x, z, leg, jaw });
     for (const p of [who.member().pose, who.member().footing]) Object.assign(p, { x: Math.round(at[0] * 512), height: Math.round(at[1] * 512), z: Math.round(at[2] * 512) });
   };
   // No card before what is to be seen, and the camera nearer, as two fingers would have it.
@@ -172,6 +218,7 @@ try {
   check(her.how === 'steer' && her.aboard && sits() !== null, 'she takes it over, and her ant goes along on it, by the host as well');
   // Both at once: the time goes on meanwhile, and from a phone that says nothing for some seconds the others hear of none of its animals.
   await Promise.all([shot(anna, `${species}-2-on-her-way`), shot(ben, `${species}-2-on-her-way-ben`)]);
+  await close(anna, `${species}-2-close`, me, ben, id);
   const { refused } = host.stats, climbs = await both(7000, id), jumps = (all, k) => {
     let most = 0;
     for (let i = 1; i < all.length; i += 1) if (all[i].on !== null && all[i - 1].on !== null) most = Math.max(most, off(all[i].on, all[i - 1].on) - k * (all[i].t - all[i - 1].t) / 1000);
@@ -184,11 +231,15 @@ try {
   }
   check((await hers()).settled, 'she has come to her seat and lies there');
   await shot(anna, `${species}-3-at-her-seat`);
+  await close(anna, `${species}-3-close`, me, ben, id);
+  await both(2500, id);
+  await close(ben, `${species}-3-close-ben`, me, anna, id);
   await both(1500, id);
   await Promise.all([shot(ben, `${species}-3-at-her-seat-ben`), plays(anna, 9000, id, me)]);
   await anna.page.keyboard.down('KeyW');
   const goes = await both(3500, id);
   await shot(anna, `${species}-4-it-walks-with-her`);
+  await close(anna, `${species}-4-close`, me, ben, id);
   await anna.page.keyboard.up('KeyW');
   const way = off(goes[0].at(-1).at, goes[0][0].at), same = (all) => { const on = all.filter((f) => f.on !== null).map((f) => f.on), mid = on.at(-1); return Math.max(...on.map((o) => off(o, mid))); };
   check(way > 10, `it walks off with her, ${way.toFixed(0)} cm`);
@@ -221,8 +272,10 @@ try {
   await anna.page.evaluate((id) => { const { link, inside } = window.dominion; link.order({ who: 'one', one: id, order: 'follow', far: 'normal' }); inside.mine.change({ pace: 'forage' }); }, id);
   await both(1500, id);
   let many = 0;
-  const legs = [1, 5, 0, 4, 2, 3], where = () => anna.page.evaluate((id) => { const m = window.dominion.inside.perils.beasts.minds.moved.find((o) => o.name === id); return [m.at.wx, m.height, m.at.wz]; }, id);
+  const legs = [1, 5, 0, 4, 2, 3, 5, 4, 2], where = () => anna.page.evaluate((id) => { const m = window.dominion.inside.perils.beasts.minds.moved.find((o) => o.name === id); return [m.at.wx, m.height, m.at.wz]; }, id);
+  let tried = 0;
   for (const leg of legs) {
+    tried += 1;
     await anna.page.evaluate(({ id, leg }) => {
       const g = window.dominion.inside, moves = g.perils.beasts.quarry.jointsOf(id), { legs } = moves.kind, tip = new Float64Array(3), hip = new Float64Array(3), foot = { x: 0, y: 0, z: 0 }, root = { x: 0, y: 0, z: 0 }, { body } = g;
       moves.rig.spot(legs[leg].joint + 2, 0, 0, legs[leg].long[2], tip);
@@ -248,9 +301,9 @@ try {
     if (now.on === id) many += 1;
     console.log(`     2 cm before leg ${leg}, straight on: ${now.on === id ? `on it, ${now.over.toFixed(2)} cm up, and it goes ${moved.toFixed(2)} cm in the next second` : 'not on it'}`);
     // The last one she gets onto is the one it goes on from.
-    if (now.on === id && leg === legs.at(-1)) break;
+    if (now.on === id && tried >= 6) break;
   }
-  check(many >= 2, `told to follow it lets her climb on: ${many} of ${legs.length} times, without her steering at all`);
+  check(many >= 2, `told to follow it lets her climb on: ${many} of ${tried} times, without her steering at all`);
   her = await hers();
   check(her.on === id, `the last time as well, and she stands ${her.over.toFixed(2)} cm up`);
   if (her.on === id) {
@@ -272,6 +325,28 @@ try {
     await sees(`${species}-9-at-her-seat-for-ben`);
     await anna.page.evaluate(() => window.dominion.inside.saddle.ends());
     await both(1200, id);
+  }
+  if (species === 'stag-beetle') {
+    // The last ride has to be over, or she is still on her seat by it.
+    for (let i = 0; i < 20 && (await hers()).how !== null; i += 1) await both(400, id);
+    const onPart = () => anna.page.evaluate(async (id) => { const { perchOn } = await import('/src/game/hunters/perches.ts'), g = window.dominion.inside, { body } = g; return perchOn(g.perils.beasts.quarry.jointsOf(id), { x: body.at.wx, y: body.height, z: body.at.wz }, 0.25)?.part ?? -1; }, id), isJaw = (part) => part >= 21 && part < 27;
+    await puts(anna, { jaw: true });
+    await both(1500, id);
+    her = await hers();
+    const part = await onPart();
+    check(her.on === id && isJaw(part), `she stands on a mandible of it (part ${part}), ${her.over.toFixed(2)} cm over the ground`);
+    await shot(anna, `${species}-10-on-a-mandible`);
+    await both(1500, id);
+    const there = await ben.page.evaluate((who) => { const { link, inside } = window.dominion; return { on: link.beasts.standsOf(who, link.worldMs())?.at.part ?? -1, drawn: inside.standers.has(who) }; }, me);
+    check(isJaw(there.on) && there.drawn, `and Ben's phone knows on which part: ${there.on}`);
+    await close(ben, `${species}-10-mandible-ben`, me, anna, id);
+    await both(1500, id);
+    await anna.page.evaluate((id) => window.dominion.inside.getsOn(id, 'steer'), id);
+    await both(500, id);
+    check((await hers()).aboard, 'and from there she goes along on it as well');
+    await close(anna, `${species}-10-mandible`, me, ben, id);
+    await anna.page.evaluate(() => window.dominion.inside.saddle.ends());
+    await both(1500, id);
   }
   // Her line breaks while she is on it.
   await puts(anna, { leg: 3 });

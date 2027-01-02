@@ -67,11 +67,12 @@ import { readWebState, type WebState } from '../webs/state';
 import { readSeat, SEATS_AT_ONCE } from '../wild/Wilds';
 import { regionOf } from '../world/regions';
 import { readSits } from '../control/Passenger';
+import { readStands, type Stands } from '../control/Stands';
 import { isHow, type Rides } from '../control/ride';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 32;
+export const PROTOCOL = 33;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -260,6 +261,8 @@ export type HostMessage =
   | { readonly kind: 'hangs'; readonly who: string; readonly on: string | null }
   /** To everybody near, and to herself: she sits on this animal from now on, or goes about as it (`control/`), or (null) neither any more. */
   | { readonly kind: 'rides'; readonly who: string; readonly now: Rides | null }
+  /** To everybody near her: she stands on this animal, there (`control/Stands.ts`), or (null) on none any more. */
+  | { readonly kind: 'stands'; readonly who: string; readonly now: Stands | null }
   /** And how one that was brought down has come to lie, and what tunnel a worm has dug, or (null) that it is no more. */
   | { readonly kind: 'left'; readonly carcass?: CarcassState; readonly tunnel?: TunnelState | null }
   /** To the phone of whoever was thrown, or that walks her: an animal another phone walks has struck her. cm/s. */
@@ -493,6 +496,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return Array.isArray(raw.asked) ? { kind: 'asked', asked: raw.asked.flatMap((one) => readAsked(one) ?? []) } : null;
     case 'own':
       return Array.isArray(raw.own) ? { kind: 'own', own: raw.own.slice(0, 40).map(readOwnSeen).filter((o) => o !== null) } : null;
+    case 'stands': {
+      const now = isObject(raw.now) && isOwnName(raw.now.on) ? readStands(raw.now.on, raw.now) : null;
+      return sortOf(raw.who) === 'player' && (raw.now === null || now !== null) ? { kind: 'stands', who: raw.who as string, now } : null;
+    }
     case 'rides': {
       const now = isObject(raw.now) ? raw.now : null, sits = readSits(now?.sits);
       return sortOf(raw.who) === 'player' ? { kind: 'rides', who: raw.who as string, now: now !== null && isOwnName(now.on) && isHow(now.how) ? { on: now.on, how: now.how, ...(sortOf(now.jaws) === 'player' ? { jaws: now.jaws as string } : {}), ...(sits === null ? {} : { sits }) } : null } : null;

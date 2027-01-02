@@ -23,6 +23,7 @@ import { HOLD } from '../control/hold';
 import type { Seat } from '../fight/quarry';
 import type { SolidList } from '../ground/solidBox';
 import { set, v3, type Vec3 } from '../vec';
+import { isOwnName } from '../tame/contract';
 import type { BodyKey, Zone } from './contract';
 import { KINDS } from './kinds';
 import type { Egg, Moves } from './moves';
@@ -117,6 +118,11 @@ export const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])
   'orb-weaver': [[0.043, 0.033], [0.031, 0.0215], [0.019, 0.0105]],
   'cellar-spider': [[0.0092, 0.0077], [0.0077, 0.006], [0.0055, 0.0029]],
   'grass-spider': [[0.048, 0.041], [0.037, 0.026], [0.021, 0.013]],
+};
+
+/** The mandibles of those who have any long enough to stand on, as they are drawn (`beetle/body.ts`): the left one, by the joint it goes with, from its root to its tip while the animal stands, and how thick it is at each of these places, cm. */
+export const JAW_BARS: Readonly<Partial<Record<BodyKey, readonly { readonly on: number; readonly line: readonly (readonly [number, number, number])[]; readonly r: readonly number[] }[]>>> = {
+  'stag-beetle': [{ on: 3, line: [[0.19, 0.19, 0.725], [0.232, 0.193, 0.79], [0.258, 0.2, 0.882], [0.198, 0.221, 0.982]], r: [0.054, 0.046, 0.032, 0.009] }],
 };
 
 /** How wide and high an egg is so far ahead, as a share of what it is at its thickest. */
@@ -275,6 +281,16 @@ export function hardenBody(moves: Moves, x: number, y: number, z: number, near: 
       into.add({ shape: 'capsule', kind: 'plant', ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: ra * size, rb: rb * size });
       laid += 1;
     }
+  }
+  // The mandibles of one that is somebody's own: whoever it goes along with may climb those as well. In a fight with a wild one nobody stands on them.
+  if (whole === null && isOwnName(moves.name)) for (const { on, line, r } of JAW_BARS[key] ?? []) for (const side of [1, -1]) for (let q = 0; q < 3; q += 1) {
+    for (const [n, to] of [[q, a], [q + 1, b]] as const) {
+      rig.carry(on + (side === 1 ? 0 : 1), line[n][0] * side, line[n][1], line[n][2], spot);
+      moves.world(spot, 0, to);
+    }
+    if (Math.hypot((a.x + b.x) / 2 - x, (a.y + b.y) / 2 - y, (a.z + b.z) / 2 - z) - (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / 2 + r[q] * size) > near) continue;
+    into.add({ shape: 'capsule', kind: 'plant', ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: r[q] * size, rb: r[q + 1] * size });
+    laid += 1;
   }
   return laid;
 }

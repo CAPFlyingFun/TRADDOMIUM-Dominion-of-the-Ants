@@ -120,7 +120,8 @@ export class Moves {
   private lag = 0;
   private readonly was = v3();
   /** What it was at, for how long, and how far on it is with its breath, 0..1. */
-  private act: Act | null = null;
+  /** What it is at just now. */
+  act: Act | null = null;
   private since = 0;
   private breathed: number;
   private turn = 0;

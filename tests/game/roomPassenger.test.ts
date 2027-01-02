@@ -193,6 +193,35 @@ describe('others on it', () => {
   }, LONG);
 });
 
+describe('somebody who stands on it by herself', () => {
+  it('the others near hear where on it she is, and that she is off it; from afar nobody is believed', async () => {
+    const { w, all: [anna, ben], id } = await some(2, 'cane-spider'), back = perchAt(1, 0, 0.66, -0.5), { link: { me } } = ben.phone, { link } = anna.phone, now = { on: id, at: back, face: [0, 0, 1] as const };
+    ben.phone.link.ask({ ask: 'stands', now });
+    await w.goes(300);
+    expect(link.beasts.standsOf(me, link.worldMs())).toEqual(now);
+    ben.phone.link.ask({ ask: 'stands', now: null });
+    await w.goes(300);
+    expect(link.beasts.standsOf(me, link.worldMs())).toBeNull();
+    // A part it hasn't got, and then from two metres off.
+    ben.phone.link.ask({ ask: 'stands', now: { ...now, at: perchAt(60, 0, 0, 0) } });
+    await w.goes(300);
+    expect(link.beasts.standsOf(me, link.worldMs())).toBeNull();
+    w.puts(ben, beside(FIELD, 200));
+    await w.goes(500);
+    ben.phone.link.ask({ ask: 'stands', now });
+    await w.goes(300);
+    expect(link.beasts.standsOf(me, link.worldMs())).toBeNull();
+    // And once it is not heard again for some seconds it is forgotten.
+    w.puts(ben, beside(FIELD, 3));
+    await w.goes(500);
+    ben.phone.link.ask({ ask: 'stands', now });
+    await w.goes(300);
+    expect(link.beasts.standsOf(me, link.worldMs())).toEqual(now);
+    await w.goes(RIDE.stands.forgets * 1000 + 500);
+    expect(link.beasts.standsOf(me, link.worldMs())).toBeNull();
+  }, LONG);
+});
+
 describe('twenty on one', () => {
   it('twenty Workers of twenty players on one stag beetle that goes about: all stay on it, nobody is refused or put back, and it costs the wire next to nothing', async () => {
     const MANY = 20, { w, all: [anna], id, insects } = await some(1, 'stag-beetle'), i = inner(w), seats = seatsOn('stag-beetle', 0.45, i.tamer.find(id)!.size);

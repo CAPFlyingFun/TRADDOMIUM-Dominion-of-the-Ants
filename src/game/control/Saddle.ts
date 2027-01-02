@@ -34,7 +34,7 @@ import { Flown } from './Flown';
 import type { WorldSettings } from '../settings';
 import { Mount } from './Mount';
 import { Riders } from './Riders';
-import { newAboard, Passenger, type Boards } from './Passenger';
+import { newAboard, Passenger, type Aboard, type Boards } from './Passenger';
 import { mgOf } from '../bag/bag';
 import { apartFrom, canHold, HOLD, isNearEnough, isTaken, lightOf, riddenLight, whyNotHold, type Apart } from './hold';
 import { placeDown, placeOff, type Place } from './off';
@@ -204,6 +204,10 @@ export class Saddle {
   /** Does she go along on it? */
   get isAboard(): boolean {
     return this.passenger !== null;
+  }
+  /** How she is there, and since when, or null: she doesn't. */
+  get going(): { readonly is: Aboard; readonly since: number } | null {
+    return this.passenger === null ? null : { is: this.aboard, since: this.passenger.sits.since };
   }
   /** She has got to her seat, and lies there. */
   get isSettled(): boolean {

@@ -24,6 +24,7 @@ import { readSpending } from './spending';
 import { DROP, isSpread, readReport, STROKE, type Gift, type OwnReport, type Spread } from '../tame/contract';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 import { readBoards, type Boards } from '../control/Passenger';
+import { readStands, type Stands } from '../control/Stands';
 import { isHow, type How } from '../control/ride';
 import { isRoundName } from '../quest/rounds';
 import { TOLD, type Told } from '../quest/quests';
@@ -88,6 +89,8 @@ export type Ask =
   | { readonly ask: 'rides'; readonly on: null }
   /** Her own ant is off the animal she goes about as again, which she held on to. */
   | { readonly ask: 'slips'; readonly on: string }
+  /** She has climbed onto it by herself and is there on it (`control/Stands.ts`), or (null) on none any more. */
+  | { readonly ask: 'stands'; readonly now: Stands | null }
   /** The animal she goes about as takes up this ant, or (null) puts down whom it has. */
   | { readonly ask: 'holds'; readonly on: string; readonly who: string | null }
   /** She puts points of one of hers into its stats (`Tamer.trains`). */
@@ -248,6 +251,10 @@ export function readAsk(raw: unknown): Ask | null {
     }
     case 'slips':
       return sortOf(on) === 'own' ? { ask, on: on as string } : null;
+    case 'stands': {
+      const { now } = raw as { readonly now?: { readonly on?: unknown } | null }, there = sortOf(now?.on) === 'own' ? readStands(now?.on as string, now) : null;
+      return now === null || there !== null ? { ask, now: there } : null;
+    }
     case 'holds':
       return sortOf(on) === 'own' && (who === null || sortOf(who) === 'player') ? { ask, on: on as string, who: who as string | null } : null;
     case 'walked':

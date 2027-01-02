@@ -1,53 +1,19 @@
 /** The way over an animal's body to her seat, on all nine of them, while they stand, walk and turn: along the skin, without a jump, and the same on every phone. */
 import { describe, expect, it } from 'vitest';
 import { COMPANIONS } from '../../src/game/companions/contract';
-import { world } from '../../src/engine/world/coords';
-import { Slips } from './climbRig';
+import { DT, far, Goer, Slips, starts, WORKER } from './climbRig';
 import { canBoard, newAboard, Passenger, readSits } from '../../src/game/control/Passenger';
 import { HUNTER_KEYS } from '../../src/game/hunters/acts';
 import { seatsOn } from '../../src/game/hunters/climbs';
-import type { Act, HunterKey, Moved } from '../../src/game/hunters/contract';
-import { Floor } from '../../src/game/hunters/feet';
-import { KINDS, SCALES } from '../../src/game/hunters/kinds';
-import { Moves } from '../../src/game/hunters/moves';
-import { bodyPartOf, partsOf, perchAt, perchIn, perchOn, skinGap, intoFrame, type Perch } from '../../src/game/hunters/perches';
-import { BARS } from '../../src/game/hunters/places';
+import type { HunterKey } from '../../src/game/hunters/contract';
+import { KINDS } from '../../src/game/hunters/kinds';
+import { bodyPartOf, limbsOf, partsOf, perchAt, perchIn, perchOn, skinGap, intoFrame, type Perch } from '../../src/game/hunters/perches';
 import { RIDE } from '../../src/game/control/ride';
 import { saddleAt } from '../../src/game/hunters/saddles';
 import { newSeat } from '../../src/game/fight/quarry';
 import { dot, v3 } from '../../src/game/vec';
-
-const DT = 1 / 60, WORKER = 0.45, FLAT = new Floor({ nearest: ({ wx: _ }, height, out) => { out.distance = height; out.normal.x = out.normal.z = 0; out.normal.y = 1; out.kind = 'soil'; return out; } });
-
-/** One that goes so fast, cm/s, and turns so fast, rad/s. */
-class Goer {
-  readonly moves: Moves;
-  private x = 0;
-  private z = 0;
-  private turn = 0;
-  private since = 0;
-  constructor(readonly key: HunterKey, readonly size = 1, name = 'o:1') {
-    this.moves = new Moves(KINDS[key], name, SCALES[key] * size);
-    for (let i = 0; i < 40; i += 1) this.step(0, 0);
-  }
-  step(speed: number, turns: number, act: Act = speed > 0 ? 'walks' : 'stands'): void {
-    this.turn += turns * DT;
-    this.x += Math.sin(this.turn) * speed * DT;
-    this.z += Math.cos(this.turn) * speed * DT;
-    this.since += DT;
-    const m: Moved = { name: 'o:1', species: this.key, size: this.size, at: world(this.x, this.z), height: 0, up: v3(0, 1, 0), forward: v3(Math.sin(this.turn), 0, Math.cos(this.turn)), speed, act, since: this.since, along: 0, looks: null, weary: 0 };
-    this.moves.step(m, FLAT, DT);
-  }
-}
-/** On every leg low down and under it, on the head, the belly and the end of it. */
-function starts(key: HunterKey): readonly Perch[] {
-  const { eggs, legs } = KINDS[key], head = eggs[0], last = eggs.length - 1, end = eggs[last];
-  return [
-    ...legs.flatMap(({ long }, i) => [perchAt(eggs.length + i * 3 + 2, 0, -BARS[key][2][1], long[2] * 0.7), perchAt(eggs.length + i * 3 + 1, BARS[key][1][0], 0, long[1] * 0.4)]),
-    perchAt(0, 0, head.at[1], head.at[2] + head.r[2]), perchAt(last, 0, end.at[1] - end.r[1], end.at[2]), perchAt(last, 0, end.at[1], end.at[2] - end.r[2]),
-  ];
-}
-const far = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+import { SolidList } from '../../src/game/ground/solidBox';
+import { hardenBody } from '../../src/game/hunters/places';
 
 interface Crawl {
   /** The most she gets on in one frame, and the farthest from its skin and the deepest in it she ever is, cm. And how long it takes, s. */
@@ -141,8 +107,9 @@ describe.each(HUNTER_KEYS)('%s', (key) => {
   it('each part has the name of the part of the body it is, the same always', () => {
     const { eggs, legs } = KINDS[key], names = Array.from({ length: partsOf(key) }, (_, i) => bodyPartOf(key, i));
     expect(names.slice(0, eggs.length)).toEqual(eggs.length === 3 ? ['head', 'body', 'abdomen'] : ['body', 'abdomen']);
-    expect(new Set(names).size).toBe(eggs.length + legs.length);
-    expect(names.slice(-3)).toEqual(Array(3).fill(`leg:${legs.length - 1}`));
+    expect(new Set(names).size).toBe(eggs.length + limbsOf(key).length);
+    expect(names.slice((legs.length - 1) * 3 + eggs.length, legs.length * 3 + eggs.length)).toEqual(Array(3).fill(`leg:${legs.length - 1}`));
+    expect(names.slice(legs.length * 3 + eggs.length)).toEqual(key === 'stag-beetle' ? ['jaw:0', 'jaw:0', 'jaw:0', 'jaw:1', 'jaw:1', 'jaw:1'] : []);
   });
 });
 
@@ -177,5 +144,26 @@ it('what the wire says of her is read safely', () => {
   expect(readSits(JSON.parse(JSON.stringify(sits)))).toEqual(sits);
   expect(readSits({ ...sits, to: null })).toEqual({ ...sits, to: null });
   for (const bad of [null, 7, {}, { ...sits, since: 'x' }, { ...sits, from: null }, { ...sits, to: undefined }, { ...sits, from: { part: -1, at: [0, 0, 0] } }, { ...sits, from: { part: 1.5, at: [0, 0, 0] } }, { ...sits, from: { part: 1, at: [0, 99, 0] } }, { ...sits, from: { part: 1, at: [0, 0] } }]) expect(readSits(bad)).toBeNull();
-  expect([canBoard('stag-beetle', sits), canBoard('stag-beetle', { ...sits, from: perchAt(21, 0, 0, 0) })]).toEqual([true, false]);
+  expect([canBoard('stag-beetle', sits), canBoard('stag-beetle', { ...sits, from: perchAt(27, 0, 0, 0) })]).toEqual([true, false]);
+});
+
+describe('the mandibles of a stag beetle', () => {
+  it('are solid on one that is somebody’s, just where somebody on them has her feet, and not on a wild one', () => {
+    const own = new Goer('stag-beetle', 1, 'o:12'), wild = new Goer('stag-beetle', 1, 'i:stag-beetle:1.1:1'), p = v3(), lay = ({ moves }: Goer): SolidList => {
+      const into = new SolidList();
+      perchIn(moves, perchAt(KINDS['stag-beetle'].eggs.length, 0, 0, 0), p);
+      hardenBody(moves, p.x, p.y, p.z, 20, into);
+      return into;
+    }, mine = lay(own), theirs = lay(wild), limbs = limbsOf('stag-beetle').slice(KINDS['stag-beetle'].legs.length);
+    expect([limbs.length, mine.solids.length - theirs.solids.length]).toEqual([2, 6]);
+    const bars = mine.solids.slice(-6);
+    limbs.flat().forEach(({ long, r }, i) => {
+      const at = perchIn(own.moves, perchAt(KINDS['stag-beetle'].eggs.length + (KINDS['stag-beetle'].legs.length * 3) + i, 0, r[0] + (r[1] - r[0]) * 0.5, long / 2), v3()), gaps = bars.map((b) => {
+        if (b.shape !== 'capsule') return Infinity;
+        const dx = b.bx - b.ax, dy = b.by - b.ay, dz = b.bz - b.az, t = Math.min(1, Math.max(0, ((at.x - b.ax) * dx + (at.y - b.ay) * dy + (at.z - b.az) * dz) / (dx * dx + dy * dy + dz * dz)));
+        return Math.abs(Math.hypot(at.x - b.ax - dx * t, at.y - b.ay - dy * t, at.z - b.az - dz * t) - b.ra - (b.rb - b.ra) * t);
+      });
+      expect(Math.min(...gaps)).toBeLessThan(0.02);
+    });
+  });
 });

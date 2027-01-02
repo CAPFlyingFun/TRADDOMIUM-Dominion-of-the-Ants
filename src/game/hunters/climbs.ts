@@ -5,6 +5,7 @@
  *
  *   ON A LEG      along it, and round to its upper side as she goes
  *   ON THE TRUNK  over the skin by the shortest way there is. First from spot to spot of a net over all of it, where it costs more to pass close by a hip, and then that is drawn tight like a thread, which keeps outside of the body and of its legs
+ *   ON A MANDIBLE toward the head, as on a leg toward the hip
  *   DOWN          to the foot that is nearest by that way, but for its first two
  *
  * Pure.
@@ -14,9 +15,9 @@ import { normalize, v3, type Vec3 } from '../vec';
 import type { BodyKey } from './contract';
 import { KINDS, SCALES } from './kinds';
 import type { Egg, Moves } from './moves';
-import { barGap, eggGap, limbOf, perchAt, type Perch } from './perches';
+import { barGap, carried, eggGap, limbOf, limbsOf, perchAt, pointed, type Perch } from './perches';
 import { BARS } from './places';
-import { standing, type LegPlan, type Rig } from './rig';
+import { standing, type Rig } from './rig';
 
 /** So near to one another, of its length, the spots of a way are, and no nearer than that on a tiny one's leg. */
 const DENSE = 0.012;
@@ -200,30 +201,28 @@ function across(key: BodyKey, from: Vec3, to: Vec3, but: number, all = costs(net
 
 /** Where a spot of the trunk, or of a leg, is while the animal stands still. */
 function atRest(key: BodyKey, { part, at: [x, y, z] }: Perch): Vec3 {
-  const limb = limbOf(key, part);
-  if (limb === null) return v3(x, y, z);
   const to = new Float64Array(3);
-  netOf(key).rig.spot(KINDS[key].legs[limb.leg].joint + limb.piece, x, y, z, to);
+  carried({ rig: netOf(key).rig, kind: KINDS[key] }, part, x, y, z, to);
   return v3(to[0], to[1], to[2]);
 }
 
 /** Along a leg from so far on it, and round to its upper side: toward its hip until the trunk is right there, or to its tip. */
 function along(key: BodyKey, leg: number, from: { readonly piece: 0 | 1 | 2; readonly z: number; readonly turn: number }, down: boolean): Spot[] {
-  const { eggs, legs, long } = KINDS[key], plan: LegPlan = legs[leg], out: Spot[] = [], step = DENSE * long, n = v3();
+  const { eggs, long } = KINDS[key], limb = limbsOf(key)[leg], out: Spot[] = [], step = DENSE * long, n = v3();
   let { piece, z, turn } = from;
   for (;;) {
-    const [ra, rb] = BARS[key][piece], L = plan.long[piece], r = ra + (rb - ra) * (z / L), s = Math.sin(turn), c = Math.cos(turn), spot: Spot = { ...perchAt(eggs.length + leg * 3 + piece, s * r, c * r, z), n: [s, c, 0] };
+    const { r: [ra, rb], long: L } = limb[piece], r = ra + (rb - ra) * (z / L), s = Math.sin(turn), c = Math.cos(turn), spot: Spot = { ...perchAt(eggs.length + leg * 3 + piece, s * r, c * r, z), n: [s, c, 0] };
     out.push(spot);
     if (!down && piece === 0 && (z <= 0 || trunkGap(eggs, atRest(key, spot), n) <= OVER * long)) return out;
     if (down && piece === 2 && z >= L) return out;
     turn -= Math.sign(turn) * Math.min(Math.abs(turn), step / (1.5 * r));
     if (down ? z >= L : z <= 0) {
       piece = (piece + (down ? 1 : -1)) as 0 | 1 | 2;
-      z = down ? 0 : plan.long[piece];
+      z = down ? 0 : limb[piece].long;
     } else z = down ? Math.min(L, z + step) : Math.max(0, z - step);
   }
 }
-const onLeg = ({ piece, at: [x, y, z] }: { readonly piece: 0 | 1 | 2; readonly at: readonly [number, number, number] }, plan: LegPlan): { readonly piece: 0 | 1 | 2; readonly z: number; readonly turn: number } => ({ piece, z: Math.min(plan.long[piece], Math.max(0, z)), turn: Math.atan2(x, y) });
+const onLeg = ({ piece, at: [x, y, z] }: { readonly piece: 0 | 1 | 2; readonly at: readonly [number, number, number] }, long: number): { readonly piece: 0 | 1 | 2; readonly z: number; readonly turn: number } => ({ piece, z: Math.min(long, Math.max(0, z)), turn: Math.atan2(x, y) });
 /** Right on the skin of the trunk where a leg goes into it. */
 function rootOf(key: BodyKey, spot: Spot): Vec3 {
   const { eggs } = KINDS[key], p = atRest(key, spot), out = v3();
@@ -245,7 +244,7 @@ export class Way {
   /** The leg it goes along, or -1: none. */
   readonly leg: number;
 
-  constructor(private readonly key: BodyKey, readonly spots: readonly Spot[]) {
+  constructor(key: BodyKey, readonly spots: readonly Spot[]) {
     const far = [0];
     for (let i = 1; i < spots.length; i += 1) far.push(far[i - 1] + apart(atRest(key, spots[i - 1]), atRest(key, spots[i])));
     this.far = far;
@@ -254,8 +253,8 @@ export class Way {
   }
 
   /** So far along it: where that is in the animal's frame just now, and out of the skin. */
-  at({ rig, kind: { eggs, legs } }: Moves, along: number, p: Vec3, n: Vec3): void {
-    const { far, spots, key } = this;
+  at(moves: Moves, along: number, p: Vec3, n: Vec3): void {
+    const { far, spots } = this;
     let i = 0, top = far.length - 1;
     while (top - i > 1) {
       const mid = (i + top) >> 1;
@@ -266,15 +265,15 @@ export class Way {
     p.x = p.y = p.z = n.x = n.y = n.z = 0;
     for (const [k, w] of [[i, 1 - t], [top, t]] as const) {
       if (w === 0) continue;
-      const { part, at: [x, y, z], n: [nx, ny, nz] } = spots[k], limb = limbOf(key, part), j = limb === null ? eggs[part].on : legs[limb.leg].joint + limb.piece, o = j * 9, { r } = rig;
-      if (limb === null) rig.carry(j, x, y, z, a);
-      else rig.spot(j, x, y, z, a);
+      const { part, at: [x, y, z], n: [nx, ny, nz] } = spots[k];
+      carried(moves, part, x, y, z, a);
+      pointed(moves, part, nx, ny, nz, way);
       p.x += a[0] * w;
       p.y += a[1] * w;
       p.z += a[2] * w;
-      n.x += (r[o] * nx + r[o + 3] * ny + r[o + 6] * nz) * w;
-      n.y += (r[o + 1] * nx + r[o + 4] * ny + r[o + 7] * nz) * w;
-      n.z += (r[o + 2] * nx + r[o + 5] * ny + r[o + 8] * nz) * w;
+      n.x += way.x * w;
+      n.y += way.y * w;
+      n.z += way.z * w;
     }
     normalize(n);
   }
@@ -287,7 +286,7 @@ const ways = new Map<string, Way>();
 export function wayOver(key: BodyKey, from: Perch, to: Perch | null): Way {
   const name = `${key}|${from.part}|${from.at.join()}|${to === null ? '' : `${to.part}|${to.at.join()}`}`, known = ways.get(name);
   if (known !== undefined) return known;
-  const { legs } = KINDS[key], limb = limbOf(key, from.part), begins = limb === null ? null : onLeg({ piece: limb.piece, at: from.at }, legs[limb.leg]), out = v3();
+  const { legs } = KINDS[key], limb = limbOf(key, from.part), begins = limb === null ? null : onLeg({ piece: limb.piece, at: from.at }, limbsOf(key)[limb.leg][limb.piece].long), isLeg = limb !== null && limb.leg < legs.length, out = v3();
   let spots: Spot[] | null = null;
   if (to !== null && limbOf(key, to.part) === null) {
     if (limb === null || begins === null) spots = across(key, atRest(key, from), atRest(key, to), -1);
@@ -295,9 +294,10 @@ export function wayOver(key: BodyKey, from: Perch, to: Perch | null): Way {
       const up = along(key, limb.leg, begins, false);
       spots = join(up, across(key, rootOf(key, up[up.length - 1]), atRest(key, to), limb.leg));
     }
-  } else if (to === null && limb !== null && begins !== null) spots = along(key, limb.leg, begins, true);
+  } else if (to === null && isLeg && begins !== null) spots = along(key, limb.leg, begins, true);
   else if (to === null) {
-    const at = atRest(key, from), all = costs(netOf(key), at);
+    // From a mandible over its root first.
+    const first = limb === null || begins === null ? [] : along(key, limb.leg, begins, false), at = first.length === 0 ? atRest(key, from) : rootOf(key, first[first.length - 1]), all = costs(netOf(key), at);
     let best: { readonly up: Spot[]; readonly leg: number } | null = null, least = Infinity;
     // Not by its first two legs: some of them hold those up to feel about with.
     for (let i = 2; i < legs.length; i += 1) {
@@ -306,12 +306,15 @@ export function wayOver(key: BodyKey, from: Perch, to: Perch | null): Way {
       least = cost;
       best = { up, leg: i };
     }
-    if (best !== null) spots = join([], across(key, at, rootOf(key, best.up[best.up.length - 1]), best.leg, all))?.concat(best.up.reverse()) ?? null;
+    if (best !== null) spots = join(first, across(key, at, rootOf(key, best.up[best.up.length - 1]), best.leg, all))?.concat(best.up.reverse()) ?? null;
   }
   if (spots === null) {
     const { eggs } = KINDS[key];
     if (limb === null) trunkGap(eggs, atRest(key, from), out);
-    else barGap(BARS[key][limb.piece], legs[limb.leg].long[limb.piece], ...from.at, out);
+    else {
+      const { r, long } = limbsOf(key)[limb.leg][limb.piece];
+      barGap(r, long, ...from.at, out);
+    }
     spots = [{ ...from, n: [out.x, out.y, out.z] }];
   }
   const made = new Way(key, spots);

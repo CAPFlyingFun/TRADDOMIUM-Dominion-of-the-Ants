@@ -22,6 +22,11 @@ export class Afoot {
     } else if ((this.missed += dt) > SLIPS) this.name = null;
   }
 
+  /** The one her feet are on just now, for however short a while, or null. */
+  get touches(): string | null {
+    return this.missed <= SLIPS ? this.name : null;
+  }
+
   /** The one she has stood on for long enough, or null. */
   get on(): string | null {
     return this.stood >= STANDS && this.missed <= SLIPS ? this.name : null;
