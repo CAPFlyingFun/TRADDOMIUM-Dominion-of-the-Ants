@@ -11,6 +11,8 @@
  *
  *   A PLAYER GOES ABOUT AS IT  (`control/Flown.ts`) and it flies, lands and walks as her own ant would, by its own numbers (`ants/flight.ts`). What it has been told waits. Told to feed it goes to what there is right there, until the stick is pushed
  *
+ *   SHE IS ON IT, or climbs it: it sits still for her (`Boarding.ts`), and up in the air it comes down with her first. With somebody on a wing it doesn't take off, whoever wants it to
+ *
  * It goes round nothing: a push away from whatever is near keeps it out of the stems. There is nothing in the air to get lost among, and when it is far behind it is fast.
  *
  * Pure.
@@ -19,7 +21,7 @@ import { newCreature, type CreatureState } from '../../engine/creatures/state';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { stableHash } from '../../engine/world/random';
 import { aheadOn, headingOn } from '../../engine/creatures/surface';
-import { newBody, type AntBody } from '../ants/body';
+import { newBody, STILL, type AntBody } from '../ants/body';
 import { FLIERS } from '../ants/flight';
 import { isFlying, stepAnt } from '../ants/motion';
 import type { Soars } from '../control/Flown';
@@ -34,6 +36,7 @@ import { GIFTS } from '../wildlife/habits';
 import type { Place } from '../wildlife/larder';
 import { sitsBack } from '../ants/stamina';
 import { fliesWith } from '../bag/laden';
+import { Boarding } from './Boarding';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsOptions } from './contract';
 import { blocks, roundHer } from './places';
@@ -66,6 +69,10 @@ const TOWARD = 0.8;
 const SALT = 0x0f17, UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 /** cm/s: slower than this on its feet it stands. A push of the stick as light as this is none. */
 const STANDS = 0.3, PUSHED = 0.02;
+/** cm: so far round it a place is looked for to come down on with her, in steps, and so many ways round each time. s: until it looks again when there was none, or tries another one when it doesn't get to this. */
+const ROUNDS = [0, 3, 7, 14, 28, 55, 110, 220, 440, 800, 1400], WAYS = 12, AGAIN_FOR = 1.5, GIVES_UP = 9;
+/** What it comes down on with her looks up at least so much, and for so long a way down it is looked what is in between, in steps. */
+const LEVEL = 0.75, FALLS = 40;
 const SITS: ReadonlySet<string> = new Set(['idle', 'feed', 'rest']);
 
 /** Where it sits, or is about to. `eats`: there is something for it. */
@@ -99,6 +106,14 @@ export class OnWings extends Companion {
   rank = 0;
   /** A player goes about as it: what she wants of it. Null: nobody does. */
   reins: Soars | null = null;
+  private readonly boarding = new Boarding();
+  /** It is to take off as soon as nobody is on a wing any more, and what has been said of that. */
+  private wantsUp = false;
+  private saidUp = '';
+  /** s it has been on its way down with her, s until it looks for a place once more, and how many it has given up. */
+  private sinking = 0;
+  private rests = 0;
+  private skips = 0;
   override get isSteered(): boolean {
     return this.reins !== null && !this.isGone;
   }
@@ -184,6 +199,7 @@ export class OnWings extends Companion {
     this.breathes(dt);
     this.seesToHunger();
     this.shies(dt);
+    if (!this.isGone && this.waitsFor(round)) return;
     if (this.follows && !this.isLeft && far > BEHIND.far && her.mode === 'surface') {
       const place = round.unseen(this);
       if (place !== null) this.put({ ...place, height: place.height + FLY.over * 4 });
@@ -197,6 +213,90 @@ export class OnWings extends Companion {
     } else this.settles(round);
     this.moved();
     this.doing = this.isGone ? 'goes' : c.behaviour === 'feed' ? 'eats' : this.follows ? 'follows' : this.stays ? (SITS.has(c.behaviour) ? 'stays' : 'goes') : SITS.has(c.behaviour) ? 'rests' : 'goes';
+  }
+
+  // ---- With her on it --------------------------------------------------------------------------------------
+
+  /** It sits still for her, or comes down with her. False: she isn't at it. */
+  private waitsFor(round: Round): boolean {
+    const { c, name, at, length, obeys: { news }, o: { insects } } = this, isOn = round.standsOn === name, sits = SITS.has(c.behaviour);
+    const climbs = this.boarding.isOn({ name, at, length, news, jointsOf: () => insects.jointsOf?.(name) ?? null }, round, this.up > 0);
+    if (!isOn && !(climbs && sits)) return false;
+    if (sits) {
+      this.spot ??= { at: c.at, height: c.height, up: c.up, eats: false };
+      this.sat = 0;
+    } else if (!this.comesDownWith(round)) this.flies(set(to, c.at.wx, c.height, c.at.wz), round);
+    this.moved();
+    this.doing = c.behaviour === 'feed' ? 'eats' : sits ? 'stays' : 'goes';
+    return true;
+  }
+
+  /** Down with her, on the nearest good place. False: there is none in its reach. */
+  private comesDownWith(round: Round): boolean {
+    this.rests -= round.dt;
+    this.sinking += round.dt;
+    if (this.spot !== null && this.sinking > GIVES_UP) {
+      // Something is in its way there.
+      this.spot = null;
+      this.skips += 1;
+      this.rests = 0;
+    }
+    if (this.spot === null) {
+      if (this.rests > 0) return false;
+      this.rests = AGAIN_FOR;
+      this.sinking = 0;
+      this.spot = this.goodPlace();
+      if (this.spot === null) return false;
+    }
+    this.comesDown(this.spot, round);
+    if (SITS.has(this.c.behaviour)) this.sinking = this.skips = this.rests = 0;
+    return true;
+  }
+
+  /** The nearest to it that is dry and level, on top of whatever there is. Null: none, out at sea. */
+  private goodPlace(): Spot | null {
+    const { c, o: { country, still, insects } } = this, first = c.heading;
+    let skips = this.skips;
+    for (const [i, off] of ROUNDS.entries()) for (let k = 0; k < (i === 0 ? 1 : WAYS); k += 1) {
+      const turn = first + (k * Math.PI * 2) / WAYS, at = world(c.at.wx + Math.sin(turn) * off, c.at.wz + Math.cos(turn) * off), floor = country.heightAt(at);
+      if (!Number.isFinite(floor) || !country.isGood(at)) continue;
+      // Farther off nobody knows yet what stands there.
+      const isLaid = off < LAID, top = isLaid ? insects.sitsOn(at) : floor;
+      let height = Math.max(c.height, top + OVER * 2);
+      for (let n = 0; isLaid && n < FALLS && height > top + THERE; n += 1) {
+        const { distance } = still.nearest(at, height, hit);
+        if (distance < THERE) break;
+        height -= distance * 0.95;
+      }
+      const isCovered = isLaid && height > top + THERE * 2;
+      if (isLaid && still.nearest(at, isCovered ? height : top + THERE, hit).normal.y < LEVEL) continue;
+      // Right under it a leaf is as good as the ground. Elsewhere it would have to find its way to it first.
+      if ((isCovered && off > 0) || (skips -= 1) >= 0) continue;
+      return isCovered ? { at, height: height - hit.distance, up: copy(v3(), hit.normal), eats: false } : { at, height: top, up: UP, eats: false };
+    }
+    this.skips = 0;
+    return null;
+  }
+
+  /** Why it can't take off just now, or ''. */
+  private get kept(): string {
+    return this.o.onWing?.(this.name) ?? '';
+  }
+
+  /** Is it to take off in this frame? Wanted once, it does so as soon as nobody is on a wing any more. */
+  private takesOff(r: Soars): boolean {
+    const isUp = r.body.mode === 'air';
+    if (isUp) this.wantsUp = false;
+    else if (r.wish.fly) this.wantsUp = true;
+    if (!this.wantsUp) {
+      this.saidUp = '';
+      return isUp && r.wish.fly;
+    }
+    const why = r.rises ? this.kept : `${this.r.name} can’t take off with so much on it`;
+    if (why !== '' && why !== this.saidUp) r.says = why;
+    this.saidUp = why;
+    if (why === '' || !r.rises) this.wantsUp = false;
+    return why === '';
   }
 
   // ---- A player goes about as it --------------------------------------------------------------------------
@@ -224,8 +324,24 @@ export class OnWings extends Companion {
   private isFlown(r: Soars, round: Round): void {
     const { c, v, laden, o: { still, link: { settings: { now } } } } = this, { dt } = round, { body, wish } = r, push = Math.hypot(wish.moveX, wish.moveY);
     this.seesToHunger();
+    if (r.lands && body.mode === 'air') {
+      this.leavesFood(r);
+      if (this.comesDownWith(round)) {
+        r.wish = STILL;
+        this.moved();
+        this.embodies(body);
+        this.doing = 'goes';
+        return;
+      }
+      r.hasNowhere = true;
+    }
+    if (!r.lands) this.sinking = this.skips = this.rests = 0;
+    const stays = r.lands && body.mode !== 'air', rises = !stays && this.takesOff(r);
+    if (stays) this.wantsUp = false;
+    r.hasLanded = stays && body.speed < STANDS;
+    if (r.hasLanded) this.boarding.keeps(this.obeys.news);
     r.wish = { ...wish, fly: false };
-    if (r.feeds && (push > PUSHED || wish.fly || wish.lift !== 0)) this.leavesTable(r);
+    if (r.feeds && (push > PUSHED || wish.fly || wish.lift !== 0 || stays)) this.leavesTable(r);
     if (r.feeds && this.feeds(r, round)) {
       // On its way there, and as it eats, it goes by itself.
       this.moved();
@@ -236,8 +352,8 @@ export class OnWings extends Companion {
       return;
     }
     body.burden = laden.burden;
-    const wasUp = body.mode === 'air', slow = isFlying(body) ? laden.slows : 1;
-    stepAnt(body, { ...wish, moveX: wish.moveX * slow, moveY: wish.moveY * slow, slowed: laden.slows }, still, now, dt);
+    const wasUp = body.mode === 'air', slow = stays ? 0 : (isFlying(body) ? laden.slows : 1) * r.light;
+    stepAnt(body, { ...wish, moveX: wish.moveX * slow, moveY: wish.moveY * slow, lift: wish.lift > 0 ? wish.lift * r.light : wish.lift, fly: rises, slowed: laden.slows }, still, now, dt);
     this.breath = body.stamina;
     this.isTired = body.spent;
     const isUp = body.mode === 'air', is = !isUp ? (body.speed > STANDS ? 'wander' : 'idle') : !wasUp ? 'takeoff' : c.behaviour === 'takeoff' && c.behaviourS < LEAPS ? 'takeoff' : 'fly';
@@ -262,6 +378,11 @@ export class OnWings extends Companion {
   /** It goes to what there is to eat right here and sits at it. False: that is over, or there is nothing. */
   private feeds(r: Soars, round: Round): boolean {
     const { c } = this;
+    if (c.behaviour !== 'feed' && this.spot?.eats !== true && this.kept !== '') {
+      r.says = this.kept;
+      r.feeds = false;
+      return false;
+    }
     if (this.spot?.eats !== true) {
       const { table } = this.o.insects, place = table.seeks(c, RIDE.flies.feeds);
       if (place === null) {
@@ -280,6 +401,11 @@ export class OnWings extends Companion {
     return true;
   }
 
+  /** It has something else to do than to eat. */
+  private leavesFood(r: Soars): void {
+    if (r.feeds) this.leavesTable(r);
+  }
+
   private leavesTable(r: Soars): void {
     const { c } = this;
     r.feeds = false;
@@ -290,7 +416,7 @@ export class OnWings extends Companion {
 
   /** On its feet with what it has on it, cm/s, for a player who goes about as it. */
   get fastest(): number {
-    return FLIERS.housefly.walks * this.laden.slows;
+    return FLIERS.housefly.walks * this.laden.slows * (this.reins?.light ?? 1);
   }
 
   /** Is there something for it right here? For the button. */
@@ -359,15 +485,16 @@ export class OnWings extends Companion {
   /** Through the air toward there, along with her if it goes with her, and off whatever is in its way. `down`: it comes down there, and what is there is no longer in its way. */
   private flies(there: Vec3, { her, goes, dt, leader: { heading: ahead } }: Round, most = 0, down = false): void {
     if (dt <= 0) return;
-    const { c, v, o: { still, country } } = this, isOff = SITS.has(c.behaviour);
+    const { c, v, o: { still, country } } = this, isOff = SITS.has(c.behaviour), isFree = this.follows && !this.isSteered;
+    if (isOff && this.kept !== '') return;
     if (isOff) {
       c.behaviour = 'takeoff';
       c.behaviourS = 0;
       set(v, c.up.x * LOOKS, c.up.y * LOOKS + LOOKS, c.up.z * LOOKS);
       c.up = UP;
     } else if (!down && c.behaviour !== 'fly' && c.behaviourS > LEAPS) c.behaviour = 'fly';
-    const dx = there.x - c.at.wx, dy = there.y - c.height, dz = there.z - c.at.wz, far = Math.hypot(dx, dy, dz), hers = this.follows ? Math.hypot(goes.x, goes.y, goes.z) : 0;
-    const top = Math.max(most, down ? FLY.sinks : far > LAGS ? FLY.hurries : Math.max(FLY.pace, hers * 1.4)) * this.laden.slows, k = far > 1e-6 ? Math.min(top, far * FLY.draws) / far : 0, along = this.follows && !down ? this.laden.slows : 0;
+    const dx = there.x - c.at.wx, dy = there.y - c.height, dz = there.z - c.at.wz, far = Math.hypot(dx, dy, dz), hers = isFree ? Math.hypot(goes.x, goes.y, goes.z) : 0;
+    const top = Math.max(most, down ? FLY.sinks : far > LAGS ? FLY.hurries : Math.max(FLY.pace, hers * 1.4)) * this.laden.slows, k = far > 1e-6 ? Math.min(top, far * FLY.draws) / far : 0, along = isFree && !down ? this.laden.slows : 0;
     const wx = dx * k + goes.x * along - v.x, wy = dy * k + goes.y * along - v.y, wz = dz * k + goes.z * along - v.z, more = Math.min(1, (FLY.quickens * dt) / (Math.hypot(wx, wy, wz) || 1));
     set(v, v.x + wx * more, v.y + wy * more, v.z + wz * more);
     let x = c.at.wx + v.x * dt, y = c.height + v.y * dt, z = c.at.wz + v.z * dt;
@@ -387,7 +514,7 @@ export class OnWings extends Companion {
     }
     c.at = world(x, z);
     c.height = y;
-    const pace = Math.hypot(v.x, v.z), turn = wrap((pace > LOOKS ? Math.atan2(v.x, v.z) : Math.atan2(ahead.x, ahead.z)) - c.heading), much = FLY.turns * dt;
+    const pace = Math.hypot(v.x, v.z), turn = wrap((pace > LOOKS ? Math.atan2(v.x, v.z) : this.isSteered ? c.heading : Math.atan2(ahead.x, ahead.z)) - c.heading), much = FLY.turns * dt;
     c.heading = wrap(c.heading + Math.max(-much, Math.min(much, turn)));
     c.pitch = down ? 0 : Math.atan2(v.y, Math.max(LOOKS * 2, pace)) * 0.5;
   }

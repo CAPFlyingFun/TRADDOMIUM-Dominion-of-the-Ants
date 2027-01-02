@@ -12,7 +12,7 @@
  * Pure.
  */
 import type { Act } from '../hunters/contract';
-import type { Moves } from '../hunters/moves';
+import type { Jointed } from '../hunters/bodies';
 import { intoFrame } from '../hunters/perches';
 import { copy, cross, normalize, set, tangent, v3 } from '../vec';
 import { Footholds, type Foot, type Held, type Stance } from './Footholds';
@@ -72,7 +72,7 @@ export class Clings {
   }
 
   /** When the animal has moved and she on it. `length`: how long she is, cm. `others`: whoever else has her feet on it. */
-  step(moves: Moves, is: Pick<Aboard, 'at' | 'up' | 'forward' | 'speed' | 'isThere'>, length: number, worldMs: number, dt: number, others?: Iterable<Footholds>): void {
+  step(moves: Jointed, is: Pick<Aboard, 'at' | 'up' | 'forward' | 'speed' | 'isThere'>, length: number, worldMs: number, dt: number, others?: Iterable<Footholds>): void {
     const { held, was, lay, speed, off, sways, footholds } = this, { size } = moves.frame, s = Math.min(dt, LONGEST);
     intoFrame(moves, is.at, q);
     set(q, q.x * size, q.y * size, q.z * size);
@@ -119,7 +119,7 @@ export class Clings {
   }
 
   /** What swings round faster than anybody could hold on leaves her body a little behind. */
-  private trails(moves: Moves, length: number, dt: number): void {
+  private trails(moves: Jointed, length: number, dt: number): void {
     const { held: { at }, was, lay } = this, { x, y, z, size, at: mid } = moves.frame, most = H.whips * dt;
     // By the animal, and by the world: a foot of it that stands still goes back under its body.
     const byIt = Math.hypot(q.x - lay.x, q.y - lay.y, q.z - lay.z), byAll = Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z);

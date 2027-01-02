@@ -33,6 +33,11 @@
     "says": "Passengers, who hold on by their own feet. PROPOSALS of Joshua (2027-01-01), to be tried and not approved: they only count in a world where weight does (transportWeights, off). There may be as many as there is room in the world for",
     "each": [10, "mg that all of them together weigh more than the animal itself"],
     "slows": [0.05, "of its top speed each of those takes"],
-    "most": [0.95, "of its top speed they can take at the most"]
+    "most": [0.95, "of its top speed they can take at the most"],
+    "air": {
+      "says": "And on one that flies (Joshua, 2026-12-31: an airborne payload of its own). Just as much proposed, and just as much switched off",
+      "bears": [0.3, "of what it weighs itself it carries through the air. With more on it it doesn't take off"],
+      "slows": [0.6, "of its speed and of how fast it climbs all of that costs it, and less as much less"]
+    }
   }
 }

@@ -102,6 +102,7 @@ import { Lender, type Here } from '../own/Lender';
 import { isFlier } from '../ants/flight';
 import { antWeighs, apartFrom, HOLD, isNearEnough, roomBeside, whyNotHold } from '../control/hold';
 import { canBoard, type Boards, type Sits } from '../control/Passenger';
+import { hasParts } from '../hunters/bodies';
 import { canStand, type Stands as StandsOn } from '../control/Stands';
 import { Reins, toldOf } from '../control/Reins';
 import { NEEDS, RIDE, rides as ridesAny, whyNotRide, type How, type Rides } from '../control/ride';
@@ -1743,7 +1744,7 @@ export class Host {
 
   /** She says that her ant stands on it. That can be, if the two are in one place: then she goes along on it, or, being a Flyer, gets down. Else she follows. Nobody is refused for weight, length or number (Joshua, 2027-01-01). */
   private boards(m: Member, { id, species }: Recruited, how: How, sits: Boards | undefined, far: number, worldMs: number): Sits | null {
-    if (sits === undefined || how !== 'steer' || !isHunter(species) || !canBoard(species, sits) || (!this.alone && far > this.longOf(id) * 2 + RIDE.host.apart)) return null;
+    if (sits === undefined || how !== 'steer' || !hasParts(species) || !canBoard(species, sits) || (!this.alone && far > this.longOf(id) * 2 + RIDE.host.apart)) return null;
     return { from: sits.from, to: ridesAny(antOf(m).kind) ? sits.to : null, since: worldMs };
   }
 
@@ -1758,7 +1759,7 @@ export class Host {
   /** She has climbed onto an animal of somebody's and is there on it, or no longer. That is told to whoever is near, and as long as it lasts she goes as fast as that goes. */
   private onStands(m: Member, now: StandsOn | null, nowMs: number): void {
     const species = now === null ? '' : this.tamer.find(now.on)?.species ?? '', at = now === null ? null : this.herd.placeOf(now.on), her = placeIn(m);
-    const isOn = now !== null && m.placed && !isDead(m.life) && this.reins.of(m.id)?.on !== now.on && isHunter(species) && canStand(species, now) && at !== null && Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z) <= this.longOf(now.on) * 2 + RIDE.host.apart;
+    const isOn = now !== null && m.placed && !isDead(m.life) && this.reins.of(m.id)?.on !== now.on && hasParts(species) && canStand(species, now) && at !== null && Math.hypot(at.x - her.x, at.y - her.y, at.z - her.z) <= this.longOf(now.on) * 2 + RIDE.host.apart;
     if (!isOn && !this.standing.has(m.id)) return;
     if (isOn) this.standing.set(m.id, { on: now.on, at: nowMs });
     else this.standing.delete(m.id);
@@ -3185,7 +3186,8 @@ export class Host {
   private topSpeed(member: Member, nowMs: number): number {
     const ant = antOf(member), top = topSpeedOf(ant, this.settings);
     // On an animal she goes as fast as that.
-    if (this.takenBy(member.id, nowMs) !== null) return Math.max(top, RIDE.host.fastest);
+    const on = this.takenBy(member.id, nowMs);
+    if (on !== null) return Math.max(top, isFlier(this.tamer.find(on)?.species ?? '') ? RIDE.host.flies : RIDE.host.fastest);
     return nowMs < this.easeUntil ? Math.max(top, topSpeedOf(ant, this.before)) : top;
   }
 

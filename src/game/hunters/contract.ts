@@ -25,6 +25,8 @@ import type { Vec3 } from '../vec';
 export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow' | 'orb-weaver' | 'cellar-spider' | 'grass-spider';
 /** And all there is a body for. */
 export type BodyKey = HunterKey;
+/** And all that have parts to hold on to (`bodies.ts`). */
+export type PartsKey = BodyKey | 'housefly';
 
 /**
  * What one is at. Both: `stands` · `walks` · `watches` it has seen somebody and faces her · `shakes` somebody hangs on it and is to come off · `flinches` it was bitten · `staggers` out of breath, and slow ·

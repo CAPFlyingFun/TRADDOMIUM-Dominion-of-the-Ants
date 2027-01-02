@@ -24,7 +24,9 @@ import type { Seat } from '../fight/quarry';
 import type { SolidList } from '../ground/solidBox';
 import { set, v3, type Vec3 } from '../vec';
 import { isOwnName } from '../tame/contract';
-import type { BodyKey, Zone } from './contract';
+import type { BodyKey, PartsKey, Zone } from './contract';
+import { BODIES, type Jointed } from './bodies';
+import { FLY_BARS } from '../insects/fly/parts';
 import { KINDS } from './kinds';
 import type { Egg, Moves } from './moves';
 
@@ -108,7 +110,7 @@ const JAWS: Readonly<Record<BodyKey, { readonly on: number; readonly at: readonl
   'grass-spider': { on: 2, at: [0.045, 0.08, 0.79], reach: 0.22 },
 };
 /** Its legs as something to walk round and to climb: how thick each piece is at its two ends, cm. */
-export const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = {
+export const BARS: Readonly<Record<PartsKey, readonly (readonly [number, number])[]>> = {
   'jumping-spider': [[0.04, 0.036], [0.034, 0.026], [0.02, 0.014]],
   'stag-beetle': [[0.04, 0.04], [0.026, 0.045], [0.014, 0.011]],
   'wolf-spider': [[0.095, 0.082], [0.074, 0.052], [0.043, 0.026]],
@@ -118,10 +120,11 @@ export const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])
   'orb-weaver': [[0.043, 0.033], [0.031, 0.0215], [0.019, 0.0105]],
   'cellar-spider': [[0.0092, 0.0077], [0.0077, 0.006], [0.0055, 0.0029]],
   'grass-spider': [[0.048, 0.041], [0.037, 0.026], [0.021, 0.013]],
+  housefly: FLY_BARS,
 };
 
 /** The mandibles of those who have any long enough to stand on, as they are drawn (`beetle/body.ts`): the left one, by the joint it goes with, from its root to its tip while the animal stands, and how thick it is at each of these places, cm. */
-export const JAW_BARS: Readonly<Partial<Record<BodyKey, readonly { readonly on: number; readonly line: readonly (readonly [number, number, number])[]; readonly r: readonly number[] }[]>>> = {
+export const JAW_BARS: Readonly<Partial<Record<PartsKey, readonly { readonly on: number; readonly line: readonly (readonly [number, number, number])[]; readonly r: readonly number[] }[]>>> = {
   'stag-beetle': [{ on: 3, line: [[0.19, 0.19, 0.725], [0.232, 0.193, 0.79], [0.258, 0.2, 0.882], [0.198, 0.221, 0.982]], r: [0.054, 0.046, 0.032, 0.009] }],
 };
 
@@ -251,7 +254,7 @@ export interface Whole {
 const HOLDS = 0.1;
 
 /** What of it is solid within `near` of there, cm. How many that were. */
-export function hardenBody(moves: Moves, x: number, y: number, z: number, near: number, into: SolidList, whole: Whole | null = null): number {
+export function hardenBody(moves: Jointed, x: number, y: number, z: number, near: number, into: SolidList, whole: Whole | null = null): number {
   const { rig, kind: { key, eggs, legs }, frame: { size } } = moves, bars = BARS[key];
   let laid = 0;
   for (let i = 0; i < eggs.length; i += 1) {
@@ -290,6 +293,14 @@ export function hardenBody(moves: Moves, x: number, y: number, z: number, near: 
     }
     if (Math.hypot((a.x + b.x) / 2 - x, (a.y + b.y) / 2 - y, (a.z + b.z) / 2 - z) - (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / 2 + r[q] * size) > near) continue;
     into.add({ shape: 'capsule', kind: 'plant', ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: r[q] * size, rb: r[q + 1] * size });
+    laid += 1;
+  }
+  // A wing, as long as it doesn't beat.
+  for (const { joint, at: [px, py, pz], r } of moves.isUp === true ? [] : BODIES[key].pads) {
+    rig.spot(joint, px, py, pz, spot);
+    moves.world(spot, 0, a);
+    if (Math.hypot(a.x - x, a.y - y, a.z - z) - r[2] * size > near) continue;
+    into.add({ shape: 'ellipsoid', kind: 'plant', x: a.x, y: a.y, z: a.z, rx: r[0] * size, ry: r[1] * size, rz: r[2] * size, up: moves.way(rig.r, joint * 9 + 3, v3()), side: moves.way(rig.r, joint * 9, v3()) });
     laid += 1;
   }
   return laid;

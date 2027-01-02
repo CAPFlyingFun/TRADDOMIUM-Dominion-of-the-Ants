@@ -24,6 +24,10 @@ import { statsOf } from '../../src/game/wild/numbers';
 import { Wilds } from '../../src/game/wild/Wilds';
 import { isHunter } from '../../src/game/hunters/acts';
 import { FRAME_MS, groundHeight, Phone, Room, surface, type PhoneOptions } from './netRig';
+import { OnWings } from '../../src/game/companions/OnWings';
+import { FlyParts } from '../../src/game/insects/fly/parts';
+import { SITTING } from '../../src/game/insects/wild';
+import { v3 } from '../../src/game/vec';
 
 let bodies: Hunters | null = null;
 const hunters = (like?: Hunters): Hunters => new Hunters({ still: surface, groundAt: groundHeight, dotsAt: (length, distance) => (length * 640) / Math.max(0.1, distance), like });
@@ -95,7 +99,17 @@ export class Field {
     this.companions = new Companions({ link, beasts, insects, still: surface, country: { settings: link.settings.now, heightAt: groundHeight, isGood: isFree, isFree }, hunt: () => null, sets: () => undefined, bleeds: () => false, sees: isFree });
     this.saddle = new Saddle({ link, body: this.body, companions: this.companions, seatOf: (name, out) => beasts.quarry.saddleOf(name, out), still: surface, jawsOf: (name, long, out) => beasts.quarry.jawsOf(name, long, out),
       weighs: () => antWeighs(this.body, 0, 0, link.settings.now), kept: () => '',
-      standsOn: () => this.standsOn, jointsOf: (name) => beasts.quarry.jointsOf(name), others: () => link.others().map((ant) => ({ id: ant.id, at: ant.pose.at, height: ant.pose.height, weighs: () => antWeighs(ant, 0, 0, link.settings.now) })) });
+      standsOn: () => this.standsOn, jointsOf: (name) => beasts.quarry.jointsOf(name) ?? this.flyOf(name), others: () => link.others().map((ant) => ({ id: ant.id, at: ant.pose.at, height: ant.pose.height, weighs: () => antWeighs(ant, 0, 0, link.settings.now) })) });
+  }
+
+  /** A fly of hers, as it stands or flies: here nobody draws it. */
+  private flyOf(name: string): FlyParts | null {
+    const c = this.companions?.find(name);
+    if (!(c instanceof OnWings)) return null;
+    const parts = new FlyParts(name);
+    parts.isUp = !SITTING.has(c.c.behaviour);
+    parts.stands(v3(c.c.at.wx, c.c.height, c.c.at.wz), c.c.up, c.c.heading, c.length / 0.65);
+    return parts;
   }
 
   get body(): AntBody {

@@ -16,7 +16,7 @@ import { stableHash } from '../../engine/world/random';
 import { copy, cross, normalize, set, v3, type Vec3 } from '../vec';
 import { clamp, ramp, swing } from './acts';
 import type { Act, BodyKey, Moved } from './contract';
-import { Feet, FREE, STANDS, W, WISH, type Floor, type Frame, type GaitPlan } from './feet';
+import { facing, Feet, FREE, placed, STANDS, W, WISH, type Floor, type Frame, type GaitPlan } from './feet';
 import { AHEAD, ASIDE, BREATH, LIES, NOD, POSTURE, RISE, SHIVER, SWINGS, TILT, TURN, WAG, Want, WEAVE, type Pose, type Self } from './posture';
 import { bendLeg, Rig, type JointPlan, type LegPlan } from './rig';
 
@@ -388,13 +388,11 @@ export class Moves {
 
   /** A place of its body told in the animal's own frame, into the world. */
   world(p: ArrayLike<number>, o: number, out: Vec3): Vec3 {
-    const { at, x, y, z, size } = this.frame, a = p[o] * size, b = p[o + 1] * size, c = p[o + 2] * size;
-    return set(out, at.x + x.x * a + y.x * b + z.x * c, at.y + x.y * a + y.y * b + z.y * c, at.z + x.z * a + y.z * b + z.z * c);
+    return placed(this.frame, p, o, out);
   }
 
   /** The same for a way: no place in it, only a direction. */
   way(r: ArrayLike<number>, o: number, out: Vec3): Vec3 {
-    const { x, y, z } = this.frame, a = r[o], b = r[o + 1], c = r[o + 2];
-    return set(out, x.x * a + y.x * b + z.x * c, x.y * a + y.y * b + z.y * c, x.z * a + y.z * b + z.z * c);
+    return facing(this.frame, r, o, out);
   }
 }

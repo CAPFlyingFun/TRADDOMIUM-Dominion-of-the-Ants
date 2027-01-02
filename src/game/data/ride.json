@@ -87,9 +87,10 @@
     "looks": [0.5, "s from one look at who else is on it to the next"],
     "behind": [12, "cm, besides twice its length. Nobody farther off is taken to be on it. The others are seen a little later than the animal the player moves"],
     "seats": {
-      "says": "And where that is on those that nobody can be mounted on: the same as seat below. A housefly has none yet: it is moved as the small ones are, and has no parts to hold on to (v3.0.119)",
+      "says": "And where that is on those that nobody can be mounted on: the same as seat below. On a housefly it is the thorax, right between the roots of its wings",
       "ant-mimic": [2, -0.07],
-      "cellar-spider": [1, -0.02]
+      "cellar-spider": [1, -0.02],
+      "housefly": [1, 0.1]
     },
     "stops": [[0.4, 3], "cm/s. Back to ant waits until the animal goes no faster than that, and for so many s at the most"]
   },

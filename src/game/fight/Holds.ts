@@ -11,6 +11,7 @@
 import { world } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
 import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
+import { isOwnName } from '../tame/contract';
 import { Grip } from './grip';
 import { inSeat, newSeat, outOfSeat, type Quarry, type Touch } from './quarry';
 
@@ -38,8 +39,8 @@ interface Footing {
 const CLINGS = 0.06;
 /** Two hold on no nearer together than so many places. */
 export const APART = 4;
-/** Her feet are on it when it is no farther than this from them, cm; and what goes farther than this in a frame, cm, has not taken her along. */
-const ON_IT = 0.05, LEAPS = 1.5;
+/** Her feet are on it when it is no farther than this from them, cm; and what goes farther than this in a frame, cm, has not taken her along: a wild one, and one that is somebody's, for that may be a fly, which goes 120 cm in a second. */
+const ON_IT = 0.05, LEAPS = 1.5, FLIES = 8;
 
 const seat = newSeat(), spot = v3(), side = v3();
 
@@ -120,7 +121,7 @@ export class Holds {
     this.stands.delete(who);
     if (body.mode !== 'surface' || !this.quarry.seatOf(was.id, was.place, seat)) return;
     const { x, y, z } = outOfSeat(seat, was.from, spot), to = v3(seat.at.x + x, seat.at.y + y, seat.at.z + z);
-    if (Math.hypot(to.x - body.at.wx, to.y - body.height, to.z - body.at.wz) > LEAPS) return;
+    if (Math.hypot(to.x - body.at.wx, to.y - body.height, to.z - body.at.wz) > (isOwnName(was.id) ? FLIES : LEAPS)) return;
     body.at = world(to.x, to.z);
     body.height = to.y;
     normalize(outOfSeat(seat, was.up, body.up));

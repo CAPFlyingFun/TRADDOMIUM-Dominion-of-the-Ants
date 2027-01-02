@@ -1,7 +1,7 @@
 /** What an animal can carry in its jaws and what that leaves of its speed (`control/hold.ts`), with the weights there are in the game. */
 import { describe, expect, it } from 'vitest';
 import type { AntKindId } from '../../src/game/ants/kinds';
-import { apartFrom, antWeighs, canHold, capacityOf, holdsWith, isNearEnough, HOLD, isTaken, leftBy, lightOf, loadRatio, riddenBy, riddenLight, ridesAs, roomBeside, weightCounts, whyNotHold } from '../../src/game/control/hold';
+import { canRise, apartFrom, antWeighs, canHold, capacityOf, holdsWith, isNearEnough, HOLD, isTaken, leftBy, lightOf, loadRatio, riddenBy, riddenLight, ridesAs, roomBeside, weightCounts, whyNotHold } from '../../src/game/control/hold';
 import { placeDown } from '../../src/game/control/off';
 import { CombinedSurface } from '../../src/game/ground/surface';
 import { isRideable } from '../../src/game/control/ride';
@@ -100,7 +100,14 @@ describe('whoever holds on to it by her own feet', () => {
   it('is no part of what its jaws and its inventory come to, and with the switch off she costs it nothing at all', () => {
     expect(riddenLight(beetle, 10_000, OFF)).toBe(1);
     expect(riddenBy(beetle, 10_000)).toBeCloseTo(0.05, 6);
-    expect(Object.keys(HOLD.riders)).toEqual(['each', 'slows', 'most']);
+    expect(Object.keys(HOLD.riders)).toEqual(['each', 'slows', 'most', 'air']);
+  });
+  it('on one that flies has numbers of its own, proposed, and as much switched off: 0.3 of its mass and no more, and up to 0.6 of its speed', () => {
+    const fly = beast('housefly'), can = 0.3 * massOf('housefly', 1);
+    expect([riddenLight(fly, 10_000, OFF), canRise(fly, 10_000, OFF)]).toEqual([1, true]);
+    expect([riddenLight(fly, can / 2, ON), canRise(fly, can / 2, ON)]).toEqual([0.7, true]);
+    expect(riddenLight(fly, can, ON)).toBeCloseTo(0.4, 6);
+    expect([canRise(fly, can * 1.01, ON), canRise(beetle, 10_000, ON)]).toEqual([false, true]);
   });
 });
 

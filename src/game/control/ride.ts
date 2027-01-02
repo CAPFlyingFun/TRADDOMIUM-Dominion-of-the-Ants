@@ -14,7 +14,7 @@ import { isFlier, type FlierId } from '../ants/flight';
 import { isHunter, RUSHES } from '../hunters/acts';
 import { longOf } from '../hunters/kinds';
 import type { AntKindId } from '../ants/kinds';
-import type { HunterKey } from '../hunters/contract';
+import type { HunterKey, PartsKey } from '../hunters/contract';
 import { BORROWS, type Right } from '../own/contract';
 import { canBe, type Capability } from '../tame/can';
 import { plain } from '../told';
@@ -52,7 +52,7 @@ interface Numbers {
   readonly leaps: readonly number[];
   readonly seat: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>>;
   readonly boards: { readonly near: number; readonly toward: number; readonly lasts: number; readonly anew: number; readonly comes: number; readonly straight: number };
-  readonly rides: { readonly stands: number; readonly slips: number; readonly reach: number; readonly crawls: number; readonly turns: number; readonly faces: number; readonly room: number; readonly looks: number; readonly behind: number; readonly stops: readonly [speed: number, seconds: number]; readonly seats: Readonly<Partial<Record<HunterKey, readonly [egg: number, ahead: number]>>> };
+  readonly rides: { readonly stands: number; readonly slips: number; readonly reach: number; readonly crawls: number; readonly turns: number; readonly faces: number; readonly room: number; readonly looks: number; readonly behind: number; readonly stops: readonly [speed: number, seconds: number]; readonly seats: Readonly<Partial<Record<PartsKey, readonly [egg: number, ahead: number]>>> };
   readonly feet: { readonly strays: number; readonly along: number; readonly neat: number; readonly settles: number; readonly taut: number; readonly easy: number; readonly wide: number; readonly leads: number; readonly looks: number; readonly deep: number; readonly apart: number; readonly takes: readonly [quick: number, slow: number]; readonly fast: number; readonly lifts: number };
   readonly holds: {
     readonly crawls: number; readonly lies: number; readonly pressed: number; readonly calm: number; readonly hard: number; readonly presses: readonly [down: number, up: number]; readonly settles: number; readonly swings: number; readonly damps: number; readonly gives: number;

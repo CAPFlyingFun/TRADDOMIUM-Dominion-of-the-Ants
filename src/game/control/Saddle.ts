@@ -7,7 +7,7 @@
  *   IN ITS JAWS  going about as one that can, the player has it take up her own ant (`hold.ts`). She comes the last bit by herself, hangs there and does nothing, and nothing keeps anybody from biting her. Put down she stands on free firm ground before it, and where there
  *                is none it keeps her, and that is said. The player is back in her only once she stands. What ends all of it ends this too: then she comes down right there
  *   PASSENGER    she had her feet on the animal when the player took it over (Joshua, 2026-12-31): then she crawls to her seat on it by herself and stays there (`Passenger.ts`). It is no carrying, and nothing of the animal is taken up by it. Whoever throws
- *                her, grabs her or catches her in a web ends it, and she follows from where she is then. A Flyer only crawls down. Back to ant lets the animal stop first, and then the player is in her, on its back, right where she is
+ *                her, grabs her or catches her in a web ends it, and she follows from where she is then. A Flyer only crawls down. One that flies lands first before the player is in her again. Back to ant lets the animal stop first, and then the player is in her, on its back, right where she is
  *   GETTING OFF  puts her on the first free place round it (`off.ts`). If there is none she is on its back, and walks down
  *
  * IT IS OVER, and one line says why, when she says so, when somebody throws her off its back, when the animal has no health left, when it is some kilometres from her, when she has hardly any health left, when she isn't allowed any more, and when the connection is gone.
@@ -16,6 +16,7 @@
  */
 import { bodyLength } from '../ants/kinds';
 import type { AntBody } from '../ants/body';
+import { tossed } from '../ants/notes';
 import { tire } from '../ants/stamina';
 import type { Companions } from '../companions/Companions';
 import { OnFoot } from '../companions/OnFoot';
@@ -23,10 +24,10 @@ import { OnWings } from '../companions/OnWings';
 import { newSeat, type Seat } from '../fight/quarry';
 import type { SurfaceWorld } from '../ground/surface';
 import type { WorldLink } from '../net/link';
-import type { BodyKey } from '../hunters/contract';
+import type { PartsKey } from '../hunters/contract';
 import { seatsOn } from '../hunters/climbs';
-import type { Moves } from '../hunters/moves';
-import { perchIn, perchOn } from '../hunters/perches';
+import type { Jointed } from '../hunters/bodies';
+import { perchIn, perchOn, wingOf } from '../hunters/perches';
 import { copy, v3, type Vec3 } from '../vec';
 import { world } from '../../engine/world/coords';
 import type { Guarding } from './Guarding';
@@ -36,7 +37,7 @@ import { Mount } from './Mount';
 import { Riders } from './Riders';
 import { newAboard, Passenger, type Aboard, type Boards } from './Passenger';
 import { mgOf } from '../bag/bag';
-import { apartFrom, canHold, HOLD, isNearEnough, isTaken, lightOf, riddenLight, whyNotHold, type Apart } from './hold';
+import { apartFrom, canHold, canRise, HOLD, isNearEnough, isTaken, lightOf, riddenLight, whyNotHold, type Apart } from './hold';
 import { placeDown, placeOff, type Place } from './off';
 import { RIDE, rides as ridesAny, type How, type Rides } from './ride';
 
@@ -58,7 +59,7 @@ export interface SaddleOptions {
   readonly kept?: () => string;
   /** The animal she has had her feet on for a while (`Afoot`), or null. And the joints of one, as it is drawn just now, or null: it isn't here. Left out: nobody ever goes along on one. */
   readonly standsOn?: () => string | null;
-  readonly jointsOf?: (name: string) => Moves | null;
+  readonly jointsOf?: (name: string) => Jointed | null;
   /** Others who may be on it as well: where each of them is, and what she weighs, mg, for when she is. Left out: nobody is. */
   readonly others?: () => Iterable<Other>;
 }
@@ -84,6 +85,8 @@ export interface Vital {
 const SURE = 2;
 /** s: no sooner than that has an animal come to a stand. */
 const SETTLED = 0.15;
+/** s: with no land in reach that is said again no sooner than this, nor is it looked for. */
+const NO_LAND = 6;
 /** Below this share of her food or water a line says so, while she is somewhere else in mind. */
 const LOW = 0.15;
 /** Below the first share of her health the player is told, and not again before she has the second. */
@@ -125,6 +128,8 @@ export class Saddle {
   private readonly slowed = { changes: -1, settings: null as WorldSettings | null, leaves: 1 };
   private readonly weighed = { growth: NaN, bag: NaN };
   private stopping = 0;
+  /** s until one that flies looks once more for land to come down on with her. */
+  private noLand = 0;
   /** She has put her down, and s until the host has to have heard of it. */
   private put = 0;
 
@@ -149,7 +154,7 @@ export class Saddle {
     const from = perchOn(moves, v3(body.at.wx, body.height, body.at.wz), RIDE.rides.reach), long = bodyLength(body, link.settings.now);
     if (from === null) return null;
     if (!ridesAny(body.kind)) return { from, to: null };
-    const { kind: { key }, frame: { size } } = moves, seats = seatsOn(key as BodyKey, long, size), there = [...(others?.() ?? [])], at = v3();
+    const { kind: { key }, frame: { size } } = moves, seats = seatsOn(key as PartsKey, long, size), there = [...(others?.() ?? [])], at = v3();
     // With all of them taken she lies among the others, where there is most room yet: nobody is refused for how many there are (Joshua, 2027-01-01). With no place at all she stays where she is.
     let to = from, most = -1;
     for (const seat of seats) {
@@ -168,11 +173,13 @@ export class Saddle {
     const { link } = this.o, now = link.beasts.rideOf(link.me);
     if (now === null && this.mount === null) return;
     // It stops first (Joshua, 2026-12-31: “stop the controlled creature safely”). Who is about to die can't wait for that.
-    if (this.passenger !== null && !hurries) {
-      if (this.then === null) {
-        this.then = words;
-        this.stopping = 0;
-      }
+    // And in the air it lands first, however much of a hurry there is: nowhere is she put down in the air or on water.
+    const { mount } = this, isUp = mount instanceof Flown && mount.body.mode === 'air';
+    if (this.passenger !== null && (!hurries || isUp)) {
+      if (this.then !== null || (isUp && this.noLand > 0)) return;
+      this.then = words;
+      this.stopping = 0;
+      if (isUp) this.said = words === '' ? `${mount.animal.r.name} lands first` : `${words}. ${mount.animal.r.name} lands`;
       return;
     }
     // Out of its jaws first (Joshua, 2026-12-31: “set her down safely before switching”).
@@ -209,6 +216,11 @@ export class Saddle {
   get going(): { readonly is: Aboard; readonly since: number } | null {
     return this.passenger === null ? null : { is: this.aboard, since: this.passenger.sits.since };
   }
+  /** Why one that flies has to wait for her before it takes off, in words, or ''. */
+  get keepsDown(): string {
+    const { passenger, mount } = this;
+    return passenger === null || mount === null ? '' : passenger.sits.to === null ? 'Your ant is getting off' : wingOf(mount.animal.r.species as PartsKey, passenger.part) !== null ? 'Your ant is on its wing' : '';
+  }
   /** She has got to her seat, and lies there. */
   get isSettled(): boolean {
     return this.passenger !== null && this.aboard.isThere;
@@ -226,8 +238,9 @@ export class Saddle {
   }
 
   /** Once a frame: does she, by the host's word? */
-  private boarded(mount: Mount, { sits }: Rides, dt: number): void {
+  private boarded(mount: Mount | Flown, { sits }: Rides, dt: number): void {
     const { body, guarding } = this.o, { animal } = mount;
+    this.noLand -= dt;
     this.off = sits === undefined ? 0 : this.off - dt;
     const now = sits === undefined || this.off > 0 ? null : sits;
     if (now === null && this.passenger !== null) {
@@ -250,13 +263,26 @@ export class Saddle {
     mount.stays = then !== null;
     if (then === null) return;
     this.stopping += dt;
-    if (this.stopping < SETTLED || (animal.speed > slow && this.stopping < most)) return;
+    if (mount instanceof Flown) {
+      if (mount.reins.hasNowhere) {
+        this.then = null;
+        mount.stays = false;
+        this.noLand = NO_LAND;
+        this.said = `There is no land near. Fly ${animal.r.name} there first`;
+      } else if (mount.reins.hasLanded) {
+        this.then = null;
+        this.goes(then);
+      }
+      return;
+    }
+    if (this.stopping < SETTLED || (mount.animal.speed > slow && this.stopping < most)) return;
     this.then = null;
     this.goes(then);
   }
 
   /** Who is on it, and what that leaves it of its speed. Worked out when somebody gets on or off or has come to weigh something else, and not in between (Joshua, 2027-01-01). */
-  private counts({ animal, reins }: Mount, dt: number): void {
+  private counts(mount: Mount | Flown, dt: number): void {
+    const { animal, reins } = mount, speed = mount.body.speed;
     const { o: { link, body, weighs, others, jointsOf }, riders, slowed, weighed } = this, settings = link.settings.now, { me } = link;
     if (this.passenger === null) riders.off(me);
     else if (!riders.has(me) || weighed.growth !== body.growth || weighed.bag !== (body.bag ?? 0) || slowed.settings !== settings) {
@@ -268,7 +294,7 @@ export class Saddle {
       this.looks = RIDE.rides.looks;
       const moves = jointsOf?.(animal.name) ?? null, there = new Set([me]);
       // Of the others it is known where they are a moment later than where it is itself. While it goes nobody is taken to be off it for that.
-      const stands = animal.speed < RIDE.rides.stops[0];
+      const stands = speed < RIDE.rides.stops[0];
       for (const { id, at, height, weighs: mg } of others?.() ?? []) {
         const isOn = riders.has(id), far = Math.hypot(at.wx - animal.at.wx, height - animal.height, at.wz - animal.at.wz);
         if (far > animal.length * 2 + RIDE.rides.behind || (stands ? moves === null || perchOn(moves, v3(at.wx, height, at.wz), RIDE.rides.reach) === null : !isOn)) continue;
@@ -279,11 +305,12 @@ export class Saddle {
     }
     if (slowed.changes !== riders.changes || slowed.settings !== settings) Object.assign(slowed, { changes: riders.changes, settings, leaves: riddenLight(animal.r, riders.mg, settings) });
     // What it has in its jaws counts besides, and whichever of the two leaves it less.
-    if (slowed.leaves < animal.light) animal.light = reins.light = slowed.leaves;
+    if (mount instanceof Flown) Object.assign(mount.reins, { light: slowed.leaves, rises: canRise(animal.r, riders.mg, settings) });
+    else if (slowed.leaves < mount.animal.light) mount.animal.light = reins.light = slowed.leaves;
   }
 
   /** When the animal has moved and is drawn: she on it, a little farther on her way. */
-  private crawls(mount: Mount, passenger: Passenger, dt: number): void {
+  private crawls(mount: Mount | Flown, passenger: Passenger, dt: number): void {
     const { body, link, still, jointsOf } = this.o, { aboard } = this, moves = jointsOf?.(mount.name) ?? null;
     if (moves === null) return;
     passenger.step(moves, bodyLength(body, link.settings.now), link.worldMs?.() ?? 0, dt, aboard);
@@ -524,10 +551,10 @@ export class Saddle {
       this.hurt = life.health < QUITS;
       this.warned = 0;
       // Is she on it, she goes along on it.
-      if (now.how === 'steer' && (now.sits === undefined || !(this.mount instanceof Mount))) this.o.guarding?.begins(this.mount, animal.length);
+      if (now.how === 'steer' && now.sits === undefined) this.o.guarding?.begins(this.mount, animal.length);
     }
     if (now.how === 'steer' && this.mount instanceof Mount) this.carriesHer(this.mount, now, dt);
-    if (now.how === 'steer' && this.mount instanceof Mount) this.boarded(this.mount, now, dt);
+    if (now.how === 'steer' && this.mount !== null) this.boarded(this.mount, now, dt);
     // That may have been the end of it.
     if (now.how === 'steer' && this.mount !== null) this.minds(animal, life);
   }
@@ -561,7 +588,7 @@ export class Saddle {
     if (mount === null) return;
     mount.follows();
     if (this.inJaws && mount instanceof Mount) this.hangs(mount, dt);
-    if (this.passenger !== null && mount instanceof Mount) this.crawls(mount, this.passenger, dt);
+    if (this.passenger !== null) this.crawls(mount, this.passenger, dt);
     if (mount.how === 'ride' && this.o.seatOf(mount.name, this.seat)) sits(body, this.seat);
   }
 
@@ -574,7 +601,11 @@ export class Saddle {
       const { animal } = mount, long = bodyLength(body, link.settings.now), lies = { at: animal.at, height: animal.height, heading: animal.heading, long: animal.length }, place = this.down ?? placeDown(lies, long, still) ?? placeOff(lies, long, still);
       if (place !== null) this.stands(mount, place);
     }
-    // Whoever goes along on it stays right where she is on it, on her feet.
+    // Whoever goes along on it stays right where she is on it, on her feet. If it is no longer there she falls, as fast as it went.
+    if (this.passenger !== null && mount instanceof Flown && mount.body.mode === 'air' && (mount.animal.isDown || mount.animal.isGone || this.o.companions?.find(mount.name) !== mount.animal)) {
+      tossed(body);
+      copy(body.velocity, mount.body.velocity);
+    }
     this.passenger = null;
     this.inJaws = false;
     this.hold = 'never';

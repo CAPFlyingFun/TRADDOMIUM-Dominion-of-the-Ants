@@ -2,76 +2,18 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Behaviour } from '../../src/engine/creatures/state';
 import { world } from '../../src/engine/world/coords';
-import { STILL, type AntIntent } from '../../src/game/ants/body';
 import { FLIERS } from '../../src/game/ants/flight';
 import { isFlying } from '../../src/game/ants/motion';
-import { OnWings } from '../../src/game/companions/OnWings';
-import { Flown } from '../../src/game/control/Flown';
-import { asksFor, isRideable, lengthOf, RIDE, whyNotRide, type Rides } from '../../src/game/control/ride';
-import { Saddle } from '../../src/game/control/Saddle';
-import { CombinedSurface } from '../../src/game/ground/surface';
-import type { Ask } from '../../src/game/life/happenings';
-import { nameOf, SITTING } from '../../src/game/insects/wild';
-import { v3 } from '../../src/game/vec';
+import { asksFor, isRideable, lengthOf, RIDE, whyNotRide } from '../../src/game/control/ride';
+import { SITTING } from '../../src/game/insects/wild';
 import { rod } from './antsWorlds';
-import { clearInsects, DT, GROUND, makeBodies, ME, pasture, type Pasture } from './companionsRig';
+import { clearInsects, DT, GROUND, makeBodies } from './companionsRig';
+import { apart, as, idle, push, type As } from './flownRig';
 
 beforeAll(makeBodies, 120_000);
 afterEach(clearInsects);
 const LONG = 120_000, FLY = FLIERS.housefly;
 
-/** The thumb pushes that way, 0 being along wz. */
-const push = (turn: number, more: Partial<AntIntent> = {}): AntIntent => ({ ...STILL, look: v3(Math.sin(turn), 0, Math.cos(turn)), right: v3(-Math.cos(turn), 0, Math.sin(turn)), moveY: 1, pace: 5, ...more });
-const idle = (more: Partial<AntIntent> = {}): AntIntent => ({ ...push(0, more), moveY: 0 });
-const apart = (a: { wx: number; wz: number }, b: { wx: number; wz: number }): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
-
-interface As {
-  readonly p: Pasture;
-  readonly saddle: Saddle;
-  readonly fly: OnWings;
-  readonly mount: Flown;
-  readonly asked: Ask[];
-  readonly words: string[];
-  readonly life: { food: number; water: number; health: number };
-  now: Rides | null;
-  /** So many seconds with the thumbs so. What is pressed is pressed once. */
-  goes(seconds: number, wish?: AntIntent, each?: () => void): void;
-}
-
-/** One that is hers, and the player goes about as it. It sits. */
-async function as(more: Parameters<typeof pasture>[1] = {}): Promise<As> {
-  const p = await pasture(true, more), sits = () => p.insects.about.filter((c) => c.species === 'housefly' && SITTING.has(c.behaviour)).sort((a, b) => apart(a.at, p.her.at) - apart(b.at, p.her.at))[0];
-  p.pass(20, () => sits() !== undefined);
-  const c = sits()!;
-  p.her.at = world(c.at.wx + 6, c.at.wz);
-  p.wins(nameOf(c.id) as string);
-  p.pass(0.3);
-  const fly = p.of(), asked: Ask[] = [], still = new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => p.solids });
-  if (!(fly instanceof OnWings)) throw new Error('it has no wings');
-  p.pass(20, () => SITTING.has(fly.c.behaviour));
-  const saddle: Saddle = new Saddle({ link: { me: ME, settings: { now: p.settings } as never, ask: (a: Ask) => void asked.push(a), beasts: { rideOf: (): Rides | null => r.now } }, body: p.her, companions: p.companions, seatOf: () => false, still });
-  const r: As = {
-    p, saddle, fly, asked, words: [] as string[], now: { on: fly.name, how: 'steer' } as Rides | null, life: { food: 1, water: 1, health: 1 },
-    get mount() {
-      if (!(saddle.mount instanceof Flown)) throw new Error('nobody flies it');
-      return saddle.mount;
-    },
-    goes(seconds: number, wish: AntIntent = idle(), each?: () => void) {
-      let now = wish;
-      p.pass(seconds, () => {
-        saddle.follows();
-        each?.();
-        const said = saddle.news();
-        if (said !== '') r.words.push(said);
-        saddle.update(DT, false, r.life);
-        saddle.mount?.step(now);
-        now = { ...now, fly: false };
-      });
-    },
-  };
-  r.goes(0.2);
-  return r;
-}
 const how = ({ fly }: As): Behaviour => fly.c.behaviour;
 
 describe('which of them', () => {

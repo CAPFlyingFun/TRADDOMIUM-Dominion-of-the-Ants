@@ -23,9 +23,9 @@ import { sortOf } from '../life/names';
 import { ORDERS } from '../orders/contract';
 import { breathWith, easyShare } from '../bag/laden';
 import { statsOfOwn } from '../tame/own';
-import { intoFrame, skinGap } from '../hunters/perches';
-import { copy, set, v3 } from '../vec';
+import { copy, v3 } from '../vec';
 import { kindFor } from '../wildlife/kinds';
+import { Boarding } from './Boarding';
 import { Companion, type Begins, type Round } from './Companion';
 import { COMPANIONS, type CompanionsOptions } from './contract';
 import { Beside } from './places';
@@ -38,7 +38,6 @@ const ANYWHERE = 1e6;
 /** rad: so far to either side it looks from where it stands beside her. */
 const ASIDE = 2.2;
 const SALT = 0x0c07;
-const { boards: BOARDS } = RIDE, spot = v3(), out = v3();
 
 type Writes<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -69,11 +68,7 @@ export class OnFoot extends Companion {
   private goesTo: WorldPoint | null = null;
   /** What its mind has eaten that is counted already. */
   private counted = 0;
-  /** s it holds still yet for her to climb it. And she has told it something else meanwhile: then not before she has let go and comes anew. */
-  private holds = 0;
-  private passes = false;
-  /** s since she was at it. */
-  private away = 0;
+  private readonly boarding = new Boarding();
   /** Where it was when it had got on last, and how long ago that is, s. */
   private mark: WorldPoint;
   private stuck = 0;
@@ -180,39 +175,8 @@ export class OnFoot extends Companion {
 
   /** Does it hold still for her to climb it, or to get down? */
   private holdsFor(round: Round): boolean {
-    const { task, foe, obeys: { news }, o: { beasts: { minds } } } = this, isAt = round.standsOn === this.name || this.isClimbed(round), isNear = isAt || this.isMet(round);
-    if (news !== this.heard) {
-      this.passes = isNear && this.heard >= 0;
-      this.heard = news;
-      this.holds = 0;
-    }
-    this.away = isNear ? 0 : this.away + round.dt;
-    if (this.away > BOARDS.anew) this.passes = false;
-    if (foe !== null || task !== undefined || minds.find(this.name)?.tells.doing === 'flees') this.holds = 0;
-    else if (isAt && !this.passes) this.holds = BOARDS.lasts;
-    // It waits for whoever comes up to it, and no longer than she does.
-    else this.holds = Math.max(this.holds - round.dt, isNear && !this.passes ? round.dt : 0);
-    return this.holds > 0;
-  }
-  /** How many things it had been told when that was looked at last. */
-  private heard = -1;
-
-  /** Does she come straight up to it from close by? A wolf spider would be gone before she is there. */
-  private isMet({ her, pushes = null }: Round): boolean {
-    const dx = this.at.wx - her.at.wx, dz = this.at.wz - her.at.wz, far = Math.hypot(dx, dz);
-    return pushes !== null && her.mode === 'surface' && far < BOARDS.comes + this.length && pushes.x * dx + pushes.z * dz > BOARDS.straight * far;
-  }
-
-  /** Is she right at a part of it, and pushed toward that? */
-  private isClimbed({ her, length, pushes = null }: Round): boolean {
-    if (pushes === null || her.mode !== 'surface' || this.farFrom(her.at) > this.length * 2 + length) return false;
-    const moves = this.o.beasts.quarry.jointsOf(this.name);
-    if (moves === null) return false;
-    const gap = skinGap(moves, intoFrame(moves, set(spot, her.at.wx, her.height, her.at.wz), spot), out) * moves.frame.size;
-    if (gap > BOARDS.near * length) return false;
-    // Out of the skin, over the ground: what she has to go against.
-    const { x, z } = moves.frame, { y } = moves.frame, nx = x.x * out.x + y.x * out.y + z.x * out.z, nz = x.z * out.x + y.z * out.y + z.z * out.z, flat = Math.hypot(nx, nz);
-    return flat < 1e-3 || -(pushes.x * nx + pushes.z * nz) / flat > BOARDS.toward;
+    const { name, at, length, obeys: { news }, task, foe, o: { beasts: { minds, quarry } } } = this;
+    return this.boarding.isOn({ name, at, length, news, jointsOf: () => quarry.jointsOf(name) }, round, foe !== null || task !== undefined || minds.find(name)?.tells.doing === 'flees');
   }
 
   /** A player moves it. Whatever it goes for it has been shown, and only until she wants to go on. */

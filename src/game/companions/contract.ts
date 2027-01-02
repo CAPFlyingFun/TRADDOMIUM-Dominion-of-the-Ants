@@ -16,7 +16,7 @@ import type { Hunt } from '../fight/contract';
 import type { IsLaidOut, SurfaceWorld } from '../ground/surface';
 import type { Country } from '../guard/follow';
 import type { Beasts } from '../hunters/Beasts';
-import type { Moves } from '../hunters/moves';
+import type { Jointed } from '../hunters/bodies';
 import type { Insects } from '../insects/Insects';
 import type { WorldLink } from '../net/link';
 import { plain } from '../told';
@@ -45,9 +45,11 @@ export interface CompanionsOptions {
   /** `beasts`: where those are that other phones walk. Left out: there are none. */
   readonly link: Pick<WorldLink, 'me' | 'hers' | 'wild' | 'worldMs' | 'settings'> & { readonly beasts?: Pick<WorldLink['beasts'], 'of' | 'placeOf' | 'claims'> } & Partial<Pick<WorldLink, 'drowsy'>>;
   /** Where a spider and a beetle have their minds, and where those are who hunt. */
-  readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean; jointsOf(name: string): Moves | null } };
+  readonly beasts: Pick<Beasts, 'minds' | 'leave' | 'stirs'> & { readonly quarry: { isWatched(name: string): boolean; jointsOf(name: string): Jointed | null } };
   /** Where a fly and an aphid are seated and fed. */
-  readonly insects: Pick<Insects, 'about' | 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'>;
+  readonly insects: Pick<Insects, 'about' | 'find' | 'worms' | 'table' | 'sitsOn' | 'lead' | 'roomAt'> & Partial<Pick<Insects, 'jointsOf'>>;
+  /** Who is on a wing of this fly, or has to get off it first, in words (`control/`), or '': nobody, and it can take off. Left out: nobody ever is. */
+  readonly onWing?: (name: string) => string;
   /** The ground they stand on, and where it is good to stand. */
   readonly country: Country;
   /** The ground with everything that lies and grows on it, for who flies between that. */

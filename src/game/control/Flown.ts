@@ -4,6 +4,8 @@
  *
  * THE ANIMAL MOVES ITSELF when its turn comes (`OnWings.ts`): here the wish of the thumbs is only kept for it. So it is drawn, fed and shared with the others like any of its kind.
  *
+ * WITH HER ON IT (`Passenger.ts`) it flies as ever. It doesn't take off while somebody is on a wing of it, and before the player is back in her it lands by itself (Joshua, 2027-01-01).
+ *
  * Pure.
  */
 import { STILL, type AntBody, type AntIntent } from '../ants/body';
@@ -20,6 +22,14 @@ export interface Soars {
   feeds: boolean;
   /** Why nothing came of that, in words, or ''. */
   says: string;
+  /** It is to come down by itself, on the nearest good place, and stay there: the player wants to be back in her ant, and that one is on it. */
+  lands: boolean;
+  /** It has, or there is no such place in its reach. */
+  hasLanded: boolean;
+  hasNowhere: boolean;
+  /** What whoever holds on to it leaves it of its speed and its climb, and whether it can take off with them (`hold.ts`). 1 and true as long as weight doesn't count. */
+  light: number;
+  rises: boolean;
 }
 
 export class Flown implements Steered {
@@ -27,7 +37,7 @@ export class Flown implements Steered {
   readonly how: How = 'steer';
 
   constructor(readonly animal: OnWings) {
-    this.reins = { body: animal.asBody(), wish: STILL, feeds: false, says: '' };
+    this.reins = { body: animal.asBody(), wish: STILL, feeds: false, says: '', lands: false, hasLanded: false, hasNowhere: false, light: 1, rises: true };
     animal.reins = this.reins;
   }
 
@@ -47,6 +57,14 @@ export class Flown implements Steered {
     const { reins } = this;
     // It may not have had its turn since a button was pressed.
     reins.wish = { ...wish, fly: wish.fly || reins.wish.fly, jump: false, rest: false };
+  }
+
+  /** It is to come down, or may fly on. */
+  set stays(on: boolean) {
+    const { reins } = this;
+    if (on === reins.lands) return;
+    reins.lands = on;
+    reins.hasLanded = reins.hasNowhere = false;
   }
 
   /** Its body is where it is. */

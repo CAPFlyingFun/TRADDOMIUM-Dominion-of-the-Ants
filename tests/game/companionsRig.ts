@@ -72,6 +72,9 @@ export class Pasture {
   /** Which way her thumb pushes her, whether she gets on or not. */
   pushes: Vec3 | null = null;
   bleeds = false;
+  /** All of it is land, where somebody can sit down. And why a fly of hers has to stay where it sits, or ''. */
+  dry = true;
+  onWing: (name: string) => string = () => '';
 
   constructor(readonly insects: Insects, readonly wild: Wilds) {
     const still = new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => this.solids });
@@ -87,8 +90,8 @@ export class Pasture {
       bodyOf: () => null, strikes: () => undefined, own: { seats: () => this.companions.seats, leftOf: (name) => this.companions.leftOf(name) }, helps: (name, points, by) => void this.helped.push({ name, points, by }),
     });
     this.makes = () => new Companions({
-      link, beasts: this.beasts, insects, still, country: { settings: this.settings, heightAt: () => GROUND, isGood: () => true, isFree: (at) => still.nearest(at, GROUND + 0.6, { distance: 0, normal: v3(), kind: 'soil' }).distance > 0.3 },
-      hunt: () => this.hunt, sets: (name) => { this.sets.push(name); if (this.prey?.name !== name) this.prey = { name, why: 'ordered' }; }, bleeds: () => this.bleeds, sees: () => this.sees,
+      link, beasts: this.beasts, insects, still, country: { settings: this.settings, heightAt: () => GROUND, isGood: () => this.dry, isFree: (at) => still.nearest(at, GROUND + 0.6, { distance: 0, normal: v3(), kind: 'soil' }).distance > 0.3 },
+      hunt: () => this.hunt, sets: (name) => { this.sets.push(name); if (this.prey?.name !== name) this.prey = { name, why: 'ordered' }; }, bleeds: () => this.bleeds, sees: () => this.sees, onWing: (name) => this.onWing(name),
     });
     this.companions = this.makes();
   }

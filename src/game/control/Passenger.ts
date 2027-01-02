@@ -12,8 +12,8 @@
  * Pure.
  */
 import { wayOver, type Way } from '../hunters/climbs';
-import type { BodyKey } from '../hunters/contract';
-import type { Moves } from '../hunters/moves';
+import type { PartsKey } from '../hunters/contract';
+import type { Jointed } from '../hunters/bodies';
 import { intoFrame, isPerch, partsOf, skinGap, type Perch } from '../hunters/perches';
 import { cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { RIDE } from './ride';
@@ -37,7 +37,7 @@ export function readSits(raw: unknown): Sits | null {
   return boards !== null && typeof since === 'number' && Number.isFinite(since) ? { ...boards, since } : null;
 }
 /** Has one of these such a place at all? */
-export const canBoard = (key: BodyKey, { from, to }: Boards): boolean => from.part < partsOf(key) && (to === null || to.part < partsOf(key));
+export const canBoard = (key: PartsKey, { from, to }: Boards): boolean => from.part < partsOf(key) && (to === null || to.part < partsOf(key));
 
 /** As she is there: x = wx, y = height, z = wz. `speed`: how fast she crawls, cm/s. `isThere`: she is where she wanted to go. */
 export interface Aboard {
@@ -68,19 +68,24 @@ export class Passenger {
   /** How far along she is seen, cm of the plan. NaN: nobody has seen her yet. */
   private along = NaN;
   private risen = 0;
+  /** The part of it she is on just now. */
+  part: number;
   /** What is added to her place, and which way she faces: in the animal's own frame, so that it goes along with it. */
   private readonly off = v3();
   private readonly faces = v3();
 
   /** `was`: where she is seen just now, and which way she faces, in the world. Left out: nowhere yet. */
-  constructor(readonly sits: Sits, private was: { readonly at: Vec3; readonly forward: Vec3 } | null = null) {}
+  constructor(readonly sits: Sits, private was: { readonly at: Vec3; readonly forward: Vec3 } | null = null) {
+    this.part = sits.from.part;
+  }
 
   /** When the animal has moved: she on it. `length`: how long she is, cm. */
-  step(moves: Moves, length: number, worldMs: number, dt: number, out: Aboard): void {
+  step(moves: Jointed, length: number, worldMs: number, dt: number, out: Aboard): void {
     const { sits, off, faces } = this, { kind: { key }, frame: { size, x, y, z, at: mid } } = moves, way = this.way ??= wayOver(key, sits.from, sits.to), l = length / size, pace = R.crawls * l, isNew = Number.isNaN(this.along);
     const to = Math.min(way.long, Math.max(0, (worldMs - sits.since) / 1000) * pace), was = isNew ? to : this.along;
     // Never back: a clock that is set right is no reason to.
     const now = this.along = Math.max(was, Math.min(to, was + pace * HURRIES * dt));
+    this.part = way.partAt(now);
     this.look(moves, way, now, FEET * l, at, n);
     this.look(moves, way, now, LEANS * l, p, up);
     // A leg that swings goes into the trunk with its upper end, and between two looks the skin may be higher than both: there she is so much farther out, the way her back points.
@@ -122,7 +127,7 @@ export class Passenger {
   }
 
   /** So far from `at` the way she has up it is out of the skin, cm of the plan. */
-  private over(moves: Moves, way: Way, l: number): number {
+  private over(moves: Jointed, way: Way, l: number): number {
     let high = 0;
     for (let i = 0; i < TRIES && high < HIGHEST * l; i += 1) {
       const gap = skinGap(moves, set(p, at.x + up.x * high, at.y + up.y * high, at.z + up.z * high), skin, way.leg);
@@ -133,7 +138,7 @@ export class Passenger {
   }
 
   /** The middle of some looks at the way round so far along it, each that much to either side at the most. */
-  private look(moves: Moves, way: Way, along: number, wide: number, to: Vec3, out: Vec3): void {
+  private look(moves: Jointed, way: Way, along: number, wide: number, to: Vec3, out: Vec3): void {
     if (wide === 0) return way.at(moves, along, to, out);
     const here = v3(), over = v3();
     set(to, 0, 0, 0);

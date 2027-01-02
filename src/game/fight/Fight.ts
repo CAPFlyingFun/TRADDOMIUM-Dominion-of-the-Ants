@@ -250,8 +250,8 @@ export class Fight {
 
   constructor(private readonly options: FightOptions) {
     this.burrow = new Burrow(options);
-    const { insects: { worms }, fighters = null } = options;
-    this.quarry = fighters === null ? worms : new Quarries([worms, fighters.quarry]);
+    const { insects: { worms, flies }, fighters = null } = options;
+    this.quarry = new Quarries([worms, ...(flies === undefined ? [] : [flies]), ...(fighters === null ? [] : [fighters.quarry])]);
     this.holds = new Holds(this.quarry);
     options.scene.add(this.ring.mesh);
     this.offCant = options.link.onCant((id, words) => this.cant(id, words));

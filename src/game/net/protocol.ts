@@ -72,7 +72,7 @@ import { isHow, type Rides } from '../control/ride';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;

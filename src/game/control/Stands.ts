@@ -6,8 +6,8 @@
  *
  * Pure. The server runs this file.
  */
-import type { BodyKey } from '../hunters/contract';
-import type { Moves } from '../hunters/moves';
+import type { PartsKey } from '../hunters/contract';
+import type { Jointed } from '../hunters/bodies';
 import { intoPart, isPerch, outOf, partsOf, perchIn, perchOn, pointed, type Perch } from '../hunters/perches';
 import { copy, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { Aboard } from './Passenger';
@@ -28,7 +28,7 @@ export function readStands(on: string, raw: unknown): Stands | null {
   const { at, face } = (raw ?? {}) as { readonly at?: unknown; readonly face?: unknown };
   return isPerch(at) && Array.isArray(face) && face.length === 3 && face.every((n) => typeof n === 'number' && Math.abs(n) <= 1.01) ? { on, at: { part: at.part, at: at.at }, face: face as unknown as Stands['face'] } : null;
 }
-export const canStand = (key: BodyKey, { at: { part } }: Stands): boolean => part < partsOf(key);
+export const canStand = (key: PartsKey, { at: { part } }: Stands): boolean => part < partsOf(key);
 
 const p = v3(), n = v3(), to = v3();
 
@@ -38,7 +38,7 @@ export class SaysStands {
   private at = -Infinity;
 
   /** Once a frame. `nowMs`: by the world's clock, for the others forget by that as well: on a slow phone the frames count for less. `moves`: the animal she has had her feet on for a while, or null. Returns what is to be said, null: she is off it, undefined: nothing. */
-  step(on: string | null, moves: Moves | null, body: { readonly at: { readonly wx: number; readonly wz: number }; readonly height: number; readonly forward: Vec3 }, nowMs: number): Stands | null | undefined {
+  step(on: string | null, moves: Jointed | null, body: { readonly at: { readonly wx: number; readonly wz: number }; readonly height: number; readonly forward: Vec3 }, nowMs: number): Stands | null | undefined {
     const { said } = this, since = (nowMs - this.at) / 1000;
     if (on === null || moves === null) {
       if (said === null) return undefined;
@@ -68,7 +68,7 @@ export class Stander {
   private fresh = true;
 
   /** When the animal has moved. `lies`: she has lain down there. */
-  step(moves: Moves, stands: Stands, lies: boolean, dt: number, out: Aboard): void {
+  step(moves: Jointed, stands: Stands, lies: boolean, dt: number, out: Aboard): void {
     const { off, up, faces, is } = this, { x, y, z, at: mid } = moves.frame, { part } = stands.at;
     // The place, its way out and the way she faces: in the animal's own three ways, cm.
     const spot = perchIn(moves, stands.at, to), a = spot.x - mid.x, b = spot.y - mid.y, c = spot.z - mid.z;

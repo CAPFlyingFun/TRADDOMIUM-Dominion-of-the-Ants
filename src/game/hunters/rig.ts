@@ -218,15 +218,15 @@ export function bendLeg(rig: Rig, leg: LegPlan, x: number, y: number, z: number,
   p[e + 2] = hz + wz * d;
   // All three pieces bend in one plane, and this stands square on it.
   const nx = ky * wz - kz * wy, ny = kz * wx - kx * wz, nz = kx * wy - ky * wx;
-  piece(r, j, p[k] - p[h], p[k + 1] - p[h + 1], p[k + 2] - p[h + 2], nx, ny, nz);
-  piece(r, j + 1, p[e] - p[k], p[e + 1] - p[k + 1], p[e + 2] - p[k + 2], nx, ny, nz);
-  piece(r, j + 2, -lx, -ly, -lz, nx, ny, nz);
+  layPiece(r, j, p[k] - p[h], p[k + 1] - p[h + 1], p[k + 2] - p[h + 2], nx, ny, nz);
+  layPiece(r, j + 1, p[e] - p[k], p[e + 1] - p[k + 1], p[e + 2] - p[k + 2], nx, ny, nz);
+  layPiece(r, j + 2, -lx, -ly, -lz, nx, ny, nz);
   const tx = p[e] - lx * c - x, ty = p[e + 1] - ly * c - y, tz = p[e + 2] - lz * c - z;
   return Math.sqrt(tx * tx + ty * ty + tz * tz);
 }
 
 /** Its own z along the piece, x square on the plane it bends in, and y out of the bend. */
-function piece(r: Float64Array, j: number, zx: number, zy: number, zz: number, nx: number, ny: number, nz: number): void {
+export function layPiece(r: Float64Array, j: number, zx: number, zy: number, zz: number, nx: number, ny: number, nz: number): void {
   const o = j * 9, l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1e-9;
   zx /= l;
   zy /= l;

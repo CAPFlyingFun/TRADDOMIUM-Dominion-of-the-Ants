@@ -8,7 +8,7 @@
  *
  * Pure.
  */
-import type { Moves } from '../hunters/moves';
+import type { Jointed } from '../hunters/bodies';
 import { intoFrame, outOf, perchIn, perchOn, pointed, skinGap, type Perch } from '../hunters/perches';
 import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 import { RIDE } from './ride';
@@ -69,7 +69,7 @@ export class Footholds {
   }
 
   /** When the animal has moved and she on it. `crawls`: how fast she goes over it, cm/s. `others`: whoever else has her feet on it. Returns how many were set down anew or lifted. */
-  step(moves: Moves, body: Held, length: number, crawls: number, dt: number, others: Iterable<Footholds> = NOBODY): number {
+  step(moves: Jointed, body: Held, length: number, crawls: number, dt: number, others: Iterable<Footholds> = NOBODY): number {
     const { feet, legs } = this;
     cross(X, body.up, body.forward);
     this.goes = crawls / length;
@@ -113,7 +113,7 @@ export class Footholds {
   private turn = 0;
 
   /** Has another part of the animal come over what that foot stands on? Two of them are asked about in each frame. */
-  private isSwallowed(i: number, moves: Moves, length: number): boolean {
+  private isSwallowed(i: number, moves: Jointed, length: number): boolean {
     const { at, on } = this.feet[i];
     return i % 3 === this.turn && on !== null && skinGap(moves, intoFrame(moves, at, a), n) * moves.frame.size < -F.deep * length * 1.5;
   }
@@ -142,7 +142,7 @@ export class Footholds {
     return false;
   }
 
-  private lifts(i: number, moves: Moves, body: Held, length: number, others: Iterable<Footholds>): number {
+  private lifts(i: number, moves: Jointed, body: Held, length: number, others: Iterable<Footholds>): number {
     const foot = this.feet[i], from = foot.on;
     this.land(i, moves, body, length, Math.min(F.leads, this.goes * F.takes[1]), others);
     if (foot.on === null && from === null) return 0;
@@ -153,7 +153,7 @@ export class Footholds {
   }
 
   /** Where that foot is to stand, `lead` of her lengths farther on than where it belongs. */
-  private land(i: number, moves: Moves, { at, up, forward, low }: Held, length: number, lead: number, others: Iterable<Footholds>): void {
+  private land(i: number, moves: Jointed, { at, up, forward, low }: Held, length: number, lead: number, others: Iterable<Footholds>): void {
     const foot = this.feet[i], leg = this.legs[i], [rx, ry, rz] = leg.root, trunk = moves.kind.eggs.length;
     // As long as she lies still a foot of hers would rather be on the trunk than on a leg of the animal beside her, which goes to and fro.
     let second: Perch | null = null;
@@ -190,7 +190,7 @@ export class Footholds {
   }
 
   /** The spot of its skin nearest to there, and really on the outside of it: where two parts go into one another that is not the nearest of the one. */
-  private skinAt(moves: Moves, p: Vec3, length: number): Perch | null {
+  private skinAt(moves: Jointed, p: Vec3, length: number): Perch | null {
     copy(spot, p);
     for (let k = 0; k < 3; k += 1) {
       const perch = perchOn(moves, spot, F.looks * length);
@@ -205,7 +205,7 @@ export class Footholds {
   }
 
   /** Where it is now: with what it stands on, or on its way from there to where it is set down. */
-  private carry(foot: Foot, moves: Moves, length: number, dt: number): void {
+  private carry(foot: Foot, moves: Jointed, length: number, dt: number): void {
     const { on, from } = foot;
     if (on === null) {
       foot.holds = false;
@@ -237,7 +237,7 @@ export class Footholds {
 const NOBODY: readonly Footholds[] = [];
 
 /** Out of the skin at a perch, in the world. */
-function way(moves: Moves, perch: Perch, out: Vec3): void {
+function way(moves: Jointed, perch: Perch, out: Vec3): void {
   const { frame: { x, y, z }, kind: { key } } = moves;
   outOf(key, perch, out);
   pointed(moves, perch.part, out.x, out.y, out.z, out);

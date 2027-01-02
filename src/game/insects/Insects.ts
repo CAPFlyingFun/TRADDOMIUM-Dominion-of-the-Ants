@@ -51,6 +51,12 @@ import type { Shown } from './SharedSmall';
 import { awayFromNest, beginningOf, disturbanceOf, manyOf, nameOf, NAPS, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type InJaws, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
 import { WormView, type Led } from './worm/WormView';
+import { isOwnName } from '../tame/contract';
+import type { Jointed } from '../hunters/bodies';
+import { hardenBody } from '../hunters/places';
+import { readFly } from './fly/drawn';
+import { FlyQuarry } from './fly/FlyQuarry';
+import { FLY as FLY_BODY, FlyParts } from './fly/parts';
 
 export interface InsectsOptions {
   readonly seed: number;
@@ -432,6 +438,7 @@ export class Insects {
       if (there?.inWeb === true) this.drawn.push({ ...c, up: there.up, pitch: 0, behaviour: c.species === 'housefly' ? 'fly' : 'idle', tier: 'full' });
     }
     this.view.update(this.drawn, eye, dt, eyeHeight);
+    this.pictures += 1;
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(centre === undefined ? her : { ...her, at: centre, height: eyeHeight });
     this.harden(her);
@@ -615,6 +622,35 @@ export class Insects {
 
   // ---- What she bumps into -----------------------------------------------------------
 
+  // ---- Flies that are somebody's, as something to hold on to (`fly/`) --------------------
+
+  private readonly parts = new Map<string, { readonly parts: FlyParts; drawn: number }>();
+  /** How many times they have been drawn. */
+  private pictures = 0;
+  /** An ant can stand on those. */
+  readonly flies = new FlyQuarry(() => this.ownFlies(), (name) => this.jointsOf(name));
+
+  private *ownFlies(): Generator<string> {
+    for (const { id, species } of this.shown) if (species === 'housefly' && isOwnName(id)) yield id;
+  }
+
+  /** The parts of somebody's fly as it is drawn just now, or null: it isn't here, or lies there. Looked up once for each picture, and only when somebody asks. */
+  jointsOf(name: string): Jointed | null {
+    const c = this.shown.find(({ id }) => id === name);
+    if (c === undefined || c.species !== 'housefly' || !isOwnName(name)) {
+      this.parts.delete(name);
+      return null;
+    }
+    let own = this.parts.get(name);
+    if (own === undefined) this.parts.set(name, own = { parts: new FlyParts(name), drawn: -1 });
+    if (own.drawn === this.pictures) return own.parts;
+    own.drawn = this.pictures;
+    const { parts } = own, size = unitsOfMm(c.lengthMm) / FLY_BODY.long, root = this.view.rootOf(name);
+    parts.isUp = !SITTING.has(c.behaviour);
+    if (root === null || !readFly(parts, root, size)) parts.stands(v3(c.at.wx, c.height, c.at.wz), c.up, c.heading, size);
+    return parts;
+  }
+
   /** What of them is near her can be stood on and walked round. Once a frame, and before she comes back to where she stood. */
   harden({ at, height, length }: Pick<Passer, 'at' | 'height' | 'length'>): void {
     const near = NEAR + length;
@@ -624,6 +660,13 @@ export class Insects {
       if (c.tier === 'far') continue;
       const long = unitsOfMm(c.lengthMm);
       if (Math.hypot(c.at.wx - at.wx, c.height - height, c.at.wz - at.wz) > near) continue;
+      // One that is somebody's is as solid as it looks, and in the air as well: whoever is on it stays on it.
+      const own = c.species === 'housefly' && isOwnName(c.id) ? this.jointsOf(c.id) : null;
+      if (own !== null) {
+        list ??= new SolidList();
+        hardenBody(own, at.wx, height, at.wz, near, list);
+        continue;
+      }
       if (c.species === 'housefly' && !SITTING.has(c.behaviour)) continue;
       const { wide, high, up } = c.species === 'housefly' ? FLY : APHID, u = c.up, s = Math.sin(c.heading), k = Math.cos(c.heading);
       list ??= new SolidList();

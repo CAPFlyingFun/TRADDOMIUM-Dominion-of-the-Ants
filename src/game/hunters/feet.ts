@@ -12,7 +12,7 @@
 import type { WorldPoint } from '../../engine/world/coords';
 import { stableHash } from '../../engine/world/random';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import type { Vec3 } from '../vec';
+import { set, type Vec3 } from '../vec';
 import { hipOf, type LegPlan, type Rig } from './rig';
 
 /** Where an animal is in the world, x = wx, y = height, z = wz, its own three ways, and how many times as big as in the plan it is. */
@@ -22,6 +22,17 @@ export interface Frame {
   readonly y: Vec3;
   readonly z: Vec3;
   size: number;
+}
+
+/** Where a spot of its plan is in the world. */
+export function placed({ at, x, y, z, size }: Frame, p: ArrayLike<number>, o: number, out: Vec3): Vec3 {
+  const a = p[o] * size, b = p[o + 1] * size, c = p[o + 2] * size;
+  return set(out, at.x + x.x * a + y.x * b + z.x * c, at.y + x.y * a + y.y * b + z.y * c, at.z + x.z * a + y.z * b + z.z * c);
+}
+/** The same for a way: no place in it, only a direction. */
+export function facing({ x, y, z }: Frame, r: ArrayLike<number>, o: number, out: Vec3): Vec3 {
+  const a = r[o], b = r[o + 1], c = r[o + 2];
+  return set(out, x.x * a + y.x * b + z.x * c, x.y * a + y.y * b + z.y * c, x.z * a + y.z * b + z.z * c);
 }
 
 export interface GaitPlan {

@@ -14,6 +14,7 @@
  *
  * Pure. The server runs this file.
  */
+import { isFlier } from '../ants/flight';
 import type { Living } from '../ants/kinds';
 import { mgOf } from '../bag/bag';
 import data from '../data/hold.json';
@@ -41,7 +42,7 @@ interface Numbers {
   readonly draws: number;
   readonly hangs: readonly [number, number];
   readonly nears: number;
-  readonly riders: { readonly each: number; readonly slows: number; readonly most: number };
+  readonly riders: { readonly each: number; readonly slows: number; readonly most: number; readonly air: { readonly bears: number; readonly slows: number } };
 }
 export const HOLD = plain(data) as unknown as Numbers;
 
@@ -80,8 +81,15 @@ export const weightCounts = ({ transportWeights }: Pick<WorldSettings, 'transpor
 export const lightOf = (it: Beast, load: Load, settings: WorldSettings): number => (weightCounts(settings) ? leftBy(loadRatio(it, load, settings)) : 1);
 /** What all who hold on to one of these by their own feet, `mg` together, leave it of its top speed and its leap, as Joshua has proposed it (2027-01-01) and not yet approved: as long as they weigh no more than the animal itself it costs nothing, and from there on a twentieth for each 10 mg, and the share of that for less than 10. */
 export const riddenBy = ({ species, size }: Pick<Recruited, 'species' | 'size'>, mg: number): number => 1 - Math.min(HOLD.riders.most, Math.max(0, mg - massOf(species, size)) * (HOLD.riders.slows / HOLD.riders.each));
+/** The same of one that flies: so much of its speed and its climb is left to it, and whether it can take off at all. Proposed as well, and not approved. */
+export function flownBy({ species, size }: Pick<Recruited, 'species' | 'size'>, mg: number): { readonly light: number; readonly rises: boolean } {
+  const { bears, slows } = HOLD.riders.air, can = bears * massOf(species, size);
+  return { light: 1 - slows * Math.min(1, Math.max(0, mg) / can), rises: mg <= can };
+}
 /** And as this world has it. */
-export const riddenLight = (it: Pick<Recruited, 'species' | 'size'>, mg: number, settings: Pick<WorldSettings, 'transportWeights'>): number => (weightCounts(settings) ? riddenBy(it, mg) : 1);
+export const riddenLight = (it: Pick<Recruited, 'species' | 'size'>, mg: number, settings: Pick<WorldSettings, 'transportWeights'>): number => (!weightCounts(settings) ? 1 : isFlier(it.species) ? flownBy(it, mg).light : riddenBy(it, mg));
+/** Can one that flies take off with all of them on it? */
+export const canRise = (it: Pick<Recruited, 'species' | 'size'>, mg: number, settings: Pick<WorldSettings, 'transportWeights'>): boolean => !weightCounts(settings) || !isFlier(it.species) || flownBy(it, mg).rises;
 /** So much of somebody on its back slows it, mg. */
 export const ridesAs = (mg: number, settings: WorldSettings): number => (weightCounts(settings) ? mg : 0);
 
